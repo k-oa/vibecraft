@@ -1,0 +1,8 @@
+{
+  "_doc": "Server settings. simRadius: columns (16x16) kept loaded and simulated around each player. syncRadius: default radius (blocks) inside which clients receive world changes; clients can ask for more (their near-detail distance).",
+  "tickRate": 20,
+  "simRadius": 5,
+  "syncRadius": 160,
+  "genColumnsPerTick": 6,
+  "playerStateRate": 20
+}

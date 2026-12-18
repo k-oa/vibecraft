@@ -1,0 +1,12 @@
+{
+  "_doc": "Every placeable block (except air) is an item automatically (kind 'block'). Extra items are listed here. kind: tap (use on tap), charge (hold to draw, release), liquid (pours 8/8 of a liquid, infinite), bucket (scoop/pour up to 8/8). 'action' names a server action handler (server/actions). 'hotbar' is the default hotbar; everything else is in the inventory (•••).",
+  "hotbar": ["grass", "wood", "iron", "water", "leaves", "ice", "sand", "bow", "fire", "shock", "throw"],
+  "items": [
+    {"name": "water", "label": "Water", "icon": "🟦", "tileIcon": "water", "kind": "liquid", "liquid": "water", "action": "pour"},
+    {"name": "bucket", "label": "Bucket", "icon": "🪣", "image": "bucket", "kind": "bucket", "action": "bucket"},
+    {"name": "bow", "label": "Bow", "icon": "🏹", "image": "bow", "kind": "charge", "action": "shoot", "pose": -1.5, "model": "bow", "viewmodel": "bow"},
+    {"name": "fire", "label": "Fire", "icon": "🔥", "kind": "tap", "action": "ignite"},
+    {"name": "shock", "label": "Shock", "icon": "⚡", "kind": "tap", "action": "shock"},
+    {"name": "throw", "label": "Throw", "icon": "🍎", "image": "apple", "kind": "charge", "action": "throw", "model": "apple", "viewmodel": "throw", "consumes": "raw", "hideInInventory": true}
+  ]
+}

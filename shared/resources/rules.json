@@ -1,0 +1,71 @@
+{
+ "_doc": "Gameplay numbers that are not per-block. Units: metres, seconds. Values marked (P2) are Project 2's originals.",
+ "player": {
+  "halfWidth": 0.3,
+  "height": 1.79,
+  "eyeHeight": 1.62,
+  "walkSpeed": 2.2,
+  "runSpeed": 5.2,
+  "swimSpeed": 2.5,
+  "gravity": 20,
+  "waterGravity": 6,
+  "jumpSpeed": 7,
+  "swimUpSpeed": 4,
+  "stepHeight": 0.5,
+  "reach": 6.5,
+  "flySpeed": 12
+ },
+ "fluids": {
+  "_doc": "Automaton step every tickSeconds. At most maxCellsPerStep active cells per step: cells within nearRadius blocks of a player first, then the backlog (oldest first). At most levelCellsPerStep cells visited by lake leveling per step.",
+  "tickSeconds": 0.15,
+  "levels": 8,
+  "maxCellsPerStep": 3000,
+  "levelCellsPerStep": 6000,
+  "nearRadius": 48
+ },
+ "fire": {
+  "_doc": "Burning cells tick every tickSeconds (+- jitter fraction). Burn progress per second = progress.base + progress.perFace x burning faces; the block burns out when progress reaches its blocks.json fire.time. spread = chance per tick per candidate face.",
+  "tickSeconds": 0.75,
+  "jitter": 0.5,
+  "progress": {
+   "base": 0.5,
+   "perFace": 0.5
+  },
+  "spread": {
+   "sameBlock": 0.6,
+   "opposite": 0.35,
+   "coplanar": 0.3,
+   "corner": 0.25,
+   "touching": 0.35
+  }
+ },
+ "shock": {
+  "stepDelay": 0.08,
+  "glowSeconds": 2.5,
+  "maxCells": 600
+ },
+ "apples": {
+  "pickupDistance": 1.4,
+  "pickupDelay": 1.2,
+  "tapReach": 10,
+  "radius": 0.16,
+  "gravity": 14
+ },
+ "arrows": {
+  "gravity": 7,
+  "speedMin": 14,
+  "speedMax": 36,
+  "stuckSeconds": 8,
+  "flySeconds": 10
+ },
+ "throw": {
+  "speedMin": 4,
+  "speedMax": 15,
+  "lift": 1.5
+ },
+ "bedrockY": 0,
+ "randomTick": {
+  "perSection": 8,
+  "_doc": "cells picked at random per loaded 16x16x16 section per server tick (Minecraft uses 3). A cell is ticked every 4096/perSection/20 s on average (~26 s)."
+ }
+}

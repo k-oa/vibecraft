@@ -1,0 +1,46 @@
+// Picking and the block outline (Project 2). pick(ndcX, ndcY) casts from the camera through that screen point against the
+// real block shapes (liquids are ignored, like air: water cannot be mined) and returns the hit (x,y,z, face, py, prev = cell in front of the face, t, c=[x,y,z]) when it is
+// within reach of the player, else null. `ray` keeps the last camera ray (items aim along it).
+// Outline (Bedrock touch style): while a finger is on the screen, the block under it gets a thin dark outline that fits
+// the block's shape. Hidden while aiming or with the emote menu open.
+import { THREE } from '../lib/three.js';
+
+const PICK_RANGE = 14;
+export default {
+  name: 'outline', order: 88, deps: ['ecs', 'player', 'renderer', 'physics', 'registry', 'rules', 'system:emote'],
+  create({ ecs, player, renderer, physics, registry, rules, 'system:emote': emotes }) {
+    const c = ecs.c, cam = renderer.cam, ray = new THREE.Raycaster(), REACH = rules.player.reach;
+    function pick(sx = 0, sy = 0) {
+      cam.updateMatrixWorld(); ray.setFromCamera({ x: sx, y: sy }, cam);
+      const o = ray.ray.origin, d = ray.ray.direction, pp = c.transform.get(player).pos;
+      const h = physics.raycast(o.x, o.y, o.z, d.x, d.y, d.z, PICK_RANGE);
+      if (!h) return null;
+      h.c = [h.x, h.y, h.z];
+      return Math.hypot(h.x + .5 - pp.x, h.y + .5 - pp.y - 1, h.z + .5 - pp.z) <= REACH ? h : null;
+    }
+    // outline = edges of the shape's bounding box
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: .65 }));
+    outline.visible = false; renderer.scene.add(outline);
+    function fit(obj, h, grow) {
+      const info = physics.infoAt(h.x, h.y, h.z), b = [1, 1, 1, 0, 0, 0];
+      for (const x of info ? info.boxes : [[0, 0, 0, 1, 1, 1]]) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], x[k]); b[k + 3] = Math.max(b[k + 3], x[k + 3]); }
+      obj.scale.set(b[3] - b[0] + grow, b[4] - b[1] + grow, b[5] - b[2] + grow);
+      obj.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2);
+    }
+    /** first liquid along the same kind of ray, within reach (bucket) */
+    function pickLiquid(sx = 0, sy = 0) {
+      cam.updateMatrixWorld(); ray.setFromCamera({ x: sx, y: sy }, cam);
+      const o = ray.ray.origin, d = ray.ray.direction, pp = c.transform.get(player).pos;
+      const h = physics.raycastLiquid(o.x, o.y, o.z, d.x, d.y, d.z, PICK_RANGE);
+      return h && Math.hypot(h.x + .5 - pp.x, h.y + .5 - pp.y - 1, h.z + .5 - pp.z) <= REACH ? h : null;
+    }
+    return {
+      pick, pickLiquid, ray, fit,
+      update() {
+        const f = c.focus.get(player), h = f && !c.drawing.has(player) && !emotes.isOpen() ? pick(f.sx, f.sy) : null;
+        const was = outline.visible; outline.visible = !!h; if (h) fit(outline, h, .004);
+        if (h || was) renderer.bump();
+      },
+    };
+  },
+};

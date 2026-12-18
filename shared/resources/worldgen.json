@@ -1,0 +1,9 @@
+{
+  "_doc": "Terrain generator settings (shared/worldgen/Terrain.js). Client workers and the server must use the same values and seed, so the server sends the seed in Welcome. Terrain shape is Project 1's; temperature, ice, iron and apples are new.",
+  "seed": 0,
+  "height": 256,
+  "seaLevel": 64,
+  "trees": { "cell": 7, "chance": 0.6, "apples": { "max": 3 } },
+  "temperature": { "scale": 2400, "coldBelow": 0.36, "edgeDither": 0.015 },
+  "ironOre": { "region": 16, "veinsPerRegion": 2, "chance": 0.55, "minY": 2, "maxDepthBelowSurface": 4, "maxY": 120, "radius": 1.6 }
+}

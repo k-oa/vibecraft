@@ -1,0 +1,88 @@
+// Block textures. One 2D canvas strip (Project 2's atlas: tiles side by side, used for held blocks and icons) and the
+// same pixels as a texture array (Project 1's terrain shader: one 16x16 layer per tile, mipmapped).
+// Tile order = blocks.json "tiles". Placeholder art (window.PLACEHOLDER, optional) is painted over the procedural tiles
+// once decoded; then 'atlas' is emitted so the HUD refreshes its icons.
+import { THREE } from '../../lib/three.js';
+import { paintTiles, oreOverlay } from './painters.js';
+import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
+
+export class Atlas {
+  constructor({ registry, shapes, events }) {
+    this.reg = registry; this.shapes = shapes; this.events = events;
+    this.names = registry.tiles; this.NT = this.names.length;
+    const c = this.canvas = document.createElement('canvas'); c.width = this.NT * 16; c.height = 16;
+    this.g = c.getContext('2d', { willReadFrequently: true });
+    const px = paintTiles(this.names);
+    this.names.forEach((n, t) => px[n].forEach((col, i) => { this.g.fillStyle = col; this.g.fillRect(t * 16 + i % 16, i / 16 | 0, 1, 1); }));
+    this._derived();
+    this.canvasTex = new THREE.CanvasTexture(c); this.canvasTex.magFilter = this.canvasTex.minFilter = THREE.NearestFilter;
+    this.data = new Uint8Array(16 * 16 * 4 * this.NT);
+    this.arrayTex = new THREE.DataArrayTexture(this.data, 16, 16, this.NT);
+    const t = this.arrayTex; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    this._upload();
+    if (globalThis.PLACEHOLDER) {
+      const im = new Image();
+      im.onload = () => {
+        const n = Math.min(12, this.NT, im.width / 16);   // the placeholder pack covers the first 12 tiles
+        this.g.clearRect(0, 0, n * 16, 16); this.g.drawImage(im, 0, 0, n * 16, 16, 0, 0, n * 16, 16);
+        this._derived(); this._upload(); this.canvasTex.needsUpdate = true; this.events.emit('atlas');
+      };
+      im.src = globalThis.PLACEHOLDER.atlas;
+    }
+  }
+  setAnisotropy(a) { this.arrayTex.anisotropy = a; this.arrayTex.needsUpdate = true; }
+  // tiles made from other tiles (so they follow the placeholder pack when it is present)
+  _derived() {
+    const ore = this.names.indexOf('iron_ore'), stone = this.names.indexOf('stone');
+    if (ore >= 0 && stone >= 0) { this.g.drawImage(this.canvas, stone * 16, 0, 16, 16, ore * 16, 0, 16, 16); oreOverlay(this.g, ore * 16); }
+  }
+  // canvas -> texture array. Rows are flipped: canvas row 0 (top of the picture) must be at the top of a block face
+  _upload() {
+    const img = this.g.getImageData(0, 0, this.NT * 16, 16).data, d = this.data;
+    for (let t = 0; t < this.NT; t++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const s = (y * this.NT * 16 + t * 16 + x) * 4, o = (t * 256 + (15 - y) * 16 + x) * 4;
+      d[o] = img[s]; d[o + 1] = img[s + 1]; d[o + 2] = img[s + 2]; d[o + 3] = 255;
+    }
+    this.arrayTex.needsUpdate = true;
+  }
+  tileURL(i) { const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(this.canvas, i * 16, 0, 16, 16, 0, 0, 16, 16); return c.toDataURL(); }
+  /** hotbar/inventory icon for a block: top texture for cubes, silhouettes for slabs, stairs and layers */
+  blockIcon(id) {
+    const shape = this.reg.shape[id], top = this.reg.tile(id, 2), side = this.reg.tile(id, 0);
+    if (shape === SHAPE.CUBE || shape === SHAPE.FLUID) return this.tileURL(top);
+    const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
+    const part = (t, sx, sy, w, h) => g.drawImage(this.canvas, t * 16 + sx, sy, w, h, sx, sy, w, h);
+    if (shape === SHAPE.SLAB) part(side, 0, 8, 16, 8);
+    else if (shape === SHAPE.STAIRS) { part(side, 0, 8, 16, 8); part(side, 8, 0, 8, 8); }
+    else if (shape === SHAPE.LAYER) part(top, 0, 12, 16, 4);
+    return c.toDataURL();
+  }
+  /** cube textured with one tile on every face (liquids in the hand, bucket contents) */
+  tileCube(tile, size, opacity = 1) {
+    const geo = new THREE.BoxGeometry(size, size, size), uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (tile + uv.getX(i)) / this.NT);
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.canvasTex, transparent: opacity < 1, opacity }));
+  }
+  /** textured model of a block (held items, first-person): its real shape, centred, `size` metres wide */
+  blockModel(id, size, state = 0) {
+    const reg = this.reg, g = new THREE.Group(), NT = this.NT;
+    const boxes = reg.shape[id] === SHAPE.FLUID ? [[0, 0, 0, 1, 1, 1]] : this.shapes.info(id, state).boxes;
+    const mat = new THREE.MeshBasicMaterial({ map: this.canvasTex, transparent: reg.render[id] === RENDER.TRANSPARENT, opacity: reg.render[id] === RENDER.TRANSPARENT ? .8 : 1 });
+    for (const b of boxes) {
+      const geo = new THREE.BoxGeometry((b[3] - b[0]) * size, (b[4] - b[1]) * size, (b[5] - b[2]) * size), uv = geo.attributes.uv;
+      for (let f = 0; f < 6; f++) {
+        const k = reg.tile(id, f), ax = f >> 1;
+        // u/v ranges of this box face inside the tile: sides show the box's height range, top/bottom its x/z range
+        const ur = ax === 0 ? [b[2], b[5]] : [b[0], b[3]], vr = ax === 1 ? [b[2], b[5]] : [b[1], b[4]];
+        for (let j = 0; j < 4; j++) {
+          const i = f * 4 + j;
+          uv.setXY(i, (k + ur[0] + uv.getX(i) * (ur[1] - ur[0])) / NT, vr[0] + uv.getY(i) * (vr[1] - vr[0]));
+        }
+      }
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(((b[0] + b[3]) / 2 - .5) * size, ((b[1] + b[4]) / 2 - .5) * size, ((b[2] + b[5]) / 2 - .5) * size);
+      g.add(m);
+    }
+    return g;
+  }
+}

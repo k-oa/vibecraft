@@ -1,0 +1,97 @@
+// Procedural 16x16 block textures (Project 2's painters, unchanged): soft clustered shapes, 3-5 tone ramps, light from
+// the top-left, dark seams between shapes. paintTiles(names) -> { [name]: Array(256) of CSS colours }.
+// A tile without a painter here is drawn magenta so a missing texture is obvious.
+export function paintTiles(names) {
+  const T = {}, idx = n => n;
+  let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, ri = n => rnd() * n | 0;
+  const buf = {};
+  const put = (t, x, y, col) => { buf[t][((y % 16 + 16) % 16) * 16 + ((x % 16 + 16) % 16)] = col; };
+  const get = (t, x, y) => buf[t][((y % 16 + 16) % 16) * 16 + ((x % 16 + 16) % 16)];
+  const fill = (t, col) => { buf[t] = Array(256).fill(col); };
+  const wrapD = (a, b) => { const d = Math.abs(a - b) % 16; return Math.min(d, 16 - d); };
+
+  // dirt: rounded clods (tiling Voronoi cells) with dark seams, lit top-left, a few pebbles
+  seed = 11; fill('dirt', '#86573a');
+  const seeds = [...Array(9)].map(() => [rnd() * 16, rnd() * 16]);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const d = seeds.map(([sx, sy]) => [Math.hypot(wrapD(x + .5, sx), wrapD(y + .5, sy)), sx, sy]).sort((a, b) => a[0] - b[0]);
+    const [d1, sx, sy] = d[0], edge = d[1][0] - d1;
+    let dx = x + .5 - sx, dy = y + .5 - sy; if (dx > 8) dx -= 16; if (dx < -8) dx += 16; if (dy > 8) dy -= 16; if (dy < -8) dy += 16;
+    const lit = -(dx + dy) / Math.max(1, d1 * 2);
+    put('dirt', x, y, edge < .9 ? '#5c3a22' : lit > .35 ? '#a06c42' : lit < -.4 ? '#704529' : '#86573a');
+  }
+  for (let k = 0; k < 4; k++) { const x = ri(16), y = ri(16); put('dirt', x, y, '#a89482'); put('dirt', x + 1, y, '#8d7a69'); }
+
+  // grass top: leaf tufts, each a small lit-to-shadow diagonal cluster on a two-tone base
+  seed = 23; fill('grass_top', '#5fa33a');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x * 7 + y * 13 + ri(5)) % 9 < 3) put('grass_top', x, y, '#549634');
+  for (let k = 0; k < 22; k++) {
+    const x = ri(16), y = ri(16);
+    put('grass_top', x, y, '#8fcb52'); put('grass_top', x + 1, y, '#76b844'); put('grass_top', x, y + 1, '#76b844'); put('grass_top', x + 1, y + 1, '#4e8c30'); put('grass_top', x + 2, y + 1, '#447d2b');
+  }
+  // grass side: dirt below, grass cap with uneven drips and a dark lip under each drip
+  buf.grass_side = buf.dirt.slice(); seed = 31;
+  for (let x = 0; x < 16; x++) {
+    const len = 2 + [0, 1, 1, 2, 3, 1, 0, 2, 4, 1, 1, 3, 0, 2, 1, 2][x];
+    for (let y = 0; y < len; y++) put('grass_side', x, y, y === 0 ? '#8fcb52' : y === 1 ? '#6fb042' : (y + x) % 3 ? '#5fa33a' : '#549634');
+    put('grass_side', x, len, '#3f7428');
+  }
+  // log side (bark): wavy vertical grooves, each ridge lit on the left
+  seed = 41; fill('wood_side', '#74502d');
+  const grooves = [1, 5, 10, 13], off = [...Array(16)].map((_, y) => Math.round(Math.sin(y * .7) * .6 + Math.sin(y * 1.9 + 1) * .5));
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const gx = grooves.map(g0 => ((x - g0 - off[y]) % 16 + 16) % 16), d = Math.min(...gx);
+    put('wood_side', x, y, d === 0 ? '#3e2716' : d === 1 ? '#916238' : d === 2 ? '#7d5530' : '#674526');
+  }
+  for (let k = 0; k < 5; k++) { const x = ri(16), y = ri(16); if (get('wood_side', x, y) !== '#3e2716') put('wood_side', x, y, '#5a3c22'); }
+  // log top: rounded-square growth rings inside a bark rim
+  seed = 53; fill('wood_top', '#b0824a');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const ax = Math.abs(x - 7.5), ay = Math.abs(y - 7.5), d = .65 * Math.max(ax, ay) + .35 * Math.hypot(ax, ay);
+    put('wood_top', x, y, Math.max(ax, ay) > 7 ? '#4e331d' : Math.max(ax, ay) > 6 ? '#6e4a2a' : d < 1.2 ? '#9c6d3b' : (d | 0) % 2 ? '#c39558' : '#b0824a');
+  }
+  for (let k = 0; k < 6; k++) { const x = 2 + ri(12), y = 2 + ri(12); if (get('wood_top', x, y) === '#c39558') put('wood_top', x, y, '#cfa266'); }
+  // iron: stacked horizontal sheets (lit top edge, shaded bottom edge), faint brushed streaks
+  seed = 59; fill('iron', '#d3d6db');
+  for (let band = 0; band < 4; band++) {
+    const y0 = band * 4;
+    for (let x = 0; x < 16; x++) { put('iron', x, y0, '#f0f2f4'); put('iron', x, y0 + 1, '#e0e3e7'); put('iron', x, y0 + 3, '#a9aeb6'); }
+    for (let k = 0; k < 3; k++) { const x = ri(14), y = y0 + 1 + ri(2); put('iron', x, y, '#c6cad0'); put('iron', x + 1, y, '#c6cad0'); put('iron', x + 2, y, '#cdd0d5'); }
+  }
+  // water: calm surface with soft wave crests
+  fill('water', '#3a78d8');
+  for (let r = 0; r < 16; r += 4) for (let x = 0; x < 16; x++) {
+    const y = r + Math.round(Math.sin((x + r * 1.7) * Math.PI / 8) * 1.2);
+    put('water', x, y, '#5d98ec'); if (x % 4 === 1) put('water', x, y, '#86b9f5'); put('water', x, y + 1, '#336cc6');
+  }
+  // leaves: shaded leaf clusters over dark gaps
+  seed = 67; fill('leaves', '#255c20');
+  for (let k = 0; k < 26; k++) {
+    const x = ri(16), y = ri(16);
+    put('leaves', x, y, '#5aa43a'); put('leaves', x + 1, y, '#468f31'); put('leaves', x, y + 1, '#468f31'); put('leaves', x + 1, y + 1, '#357828'); put('leaves', x - 1, y + 1, '#357828'); put('leaves', x, y + 2, '#2c6a24');
+  }
+  for (let k = 0; k < 12; k++) put('leaves', ri(16), ri(16), '#173a14');
+  // ice: pale blue with diagonal light streaks and a few darker cracks
+  seed = 79; fill('ice', '#a7d3f4');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x + 2 * y) % 11 < 2) put('ice', x, y, '#9bcaf0');
+  for (const [x0, y0, n] of [[1, 2, 6], [7, 0, 5], [10, 6, 6], [2, 10, 5], [12, 12, 4]]) for (let i = 0; i < n; i++) put('ice', x0 + i, y0 + i, i === 0 ? '#ffffff' : '#d9efff');
+  for (const [x0, y0] of [[5, 13], [13, 3]]) for (let i = 0; i < 3; i++) put('ice', x0 + i, y0 - i, '#7fb1e2');
+  // sand / stone / snow: simple fallbacks (the placeholder atlas replaces them)
+  seed = 83; fill('sand', '#dcc78f'); for (let k = 0; k < 40; k++) put('sand', ri(16), ri(16), rnd() < .5 ? '#e8d6a2' : '#c9b27a');
+  seed = 89; fill('stone', '#7d7d7d'); for (let k = 0; k < 50; k++) put('stone', ri(16), ri(16), rnd() < .5 ? '#8e8e8e' : '#6b6b6b');
+  seed = 97; fill('snow', '#f2f6fa'); for (let k = 0; k < 30; k++) put('snow', ri(16), ri(16), rnd() < .5 ? '#ffffff' : '#dfe7ef');
+  // iron ore (new): drawn over the stone tile by oreOverlay(), so it matches whichever stone texture is active
+  for (const n of names) T[idx(n)] = buf[n] || Array(256).fill('#ff00ff');
+  return T;
+}
+
+/** iron ore specks (rust-beige clusters with a dark rim) painted over a stone tile, on a 2D canvas context at (ox,0) */
+export function oreOverlay(g, ox) {
+  let seed = 101; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, ri = n => rnd() * n | 0;
+  for (let k = 0; k < 6; k++) {
+    const x = 1 + ri(12), y = 1 + ri(12);
+    for (const [dx, dy, c] of [[0, 0, '#d8a77a'], [1, 0, '#c58a5e'], [0, 1, '#b07850'], [1, 1, '#8f5c3a'], [2, 1, '#6b4a3a'], [1, 2, '#6b4a3a'], [-1, 0, '#e9c39a']]) {
+      g.fillStyle = c; g.fillRect(ox + ((x + dx) & 15), (y + dy) & 15, 1, 1);
+    }
+  }
+}

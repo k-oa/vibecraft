@@ -1,0 +1,22 @@
+{
+  "_doc": "Block table. ids are stable (saved worlds and the protocol use them); never reuse an id (7 was water, now a liquid: liquids.json). fire: {time = burn progress until it burns out (see rules.json fire.progress), consumed, catches}; melts: {liquid, level (eighths), nearFire, after (s)}. See ARCHITECTURE.md > Data files.",
+  "tiles": ["grass_top", "grass_side", "dirt", "wood_side", "wood_top", "iron", "water", "leaves", "ice", "sand", "stone", "snow", "iron_ore"],
+  "blocks": [
+    {"id": 0, "name": "air", "shape": "none", "render": "none", "replaceable": true},
+    {"id": 1, "name": "grass", "label": "Grass", "icon": "🟩", "hardness": 0.6, "textures": {"top": "grass_top", "side": "grass_side", "bottom": "dirt"}, "fire": {"time": 4, "consumed": false, "catches": false}},
+    {"id": 2, "name": "dirt", "label": "Dirt", "icon": "🟫", "hardness": 0.5, "textures": {"all": "dirt"}},
+    {"id": 3, "name": "stone", "label": "Stone", "icon": "⬛", "hardness": 1.5, "textures": {"all": "stone"}},
+    {"id": 4, "name": "sand", "label": "Sand", "icon": "🟨", "hardness": 0.4, "textures": {"all": "sand"}, "shape": "fluid", "flows": true},
+    {"id": 5, "name": "wood", "label": "Wood", "icon": "🟫", "hardness": 1.2, "textures": {"top": "wood_top", "side": "wood_side", "bottom": "wood_top"}, "fire": {"time": 6, "consumed": true, "catches": true}},
+    {"id": 6, "name": "leaves", "label": "Leaves", "icon": "🍃", "hardness": 0.3, "textures": {"all": "leaves"}, "fire": {"time": 2.5, "consumed": true, "catches": true}},
+    {"id": 8, "name": "snow", "label": "Snow", "icon": "⬜", "hardness": 0.4, "textures": {"all": "snow"}},
+    {"id": 9, "name": "iron", "label": "Iron", "icon": "⬜", "hardness": 2, "textures": {"all": "iron"}, "conducts": true},
+    {"id": 10, "name": "ice", "label": "Ice", "icon": "🧊", "hardness": 0.5, "textures": {"all": "ice"}, "melts": {"liquid": "water", "level": 8, "nearFire": true, "after": 1.5}},
+    {"id": 11, "name": "iron_ore", "label": "Iron Ore", "icon": "🪨", "hardness": 2, "textures": {"all": "iron_ore"}},
+    {"id": 12, "name": "stone_slab", "label": "Stone Slab", "hardness": 1.5, "textures": {"all": "stone"}, "shape": "slab", "fullBlock": "stone"},
+    {"id": 13, "name": "stone_stairs", "label": "Stone Stairs", "hardness": 1.5, "textures": {"all": "stone"}, "shape": "stairs"},
+    {"id": 14, "name": "wood_slab", "label": "Wood Slab", "hardness": 1.2, "textures": {"top": "wood_top", "side": "wood_side", "bottom": "wood_top"}, "shape": "slab", "fullBlock": "wood", "fire": {"time": 4, "consumed": true, "catches": true}},
+    {"id": 15, "name": "wood_stairs", "label": "Wood Stairs", "hardness": 1.2, "textures": {"top": "wood_top", "side": "wood_side", "bottom": "wood_top"}, "shape": "stairs", "fire": {"time": 5, "consumed": true, "catches": true}},
+    {"id": 16, "name": "snow_layer", "label": "Snow Layer", "hardness": 0.2, "textures": {"all": "snow"}, "shape": "layer"}
+  ]
+}

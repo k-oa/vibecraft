@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>VibeCraft</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<!-- HUD (Project 2). ui/Hud.js fills #bar; input/TouchInput.js drives the stick; ui/DebugPanel.js owns #dbg* -->
+<div class="u" id="info"></div><div class="u b" id="cam">👁</div><div class="u b" id="dbgBtn">⚙</div><div class="u b" id="conBtn">⌨</div>
+<div class="u" id="cross">+</div><div class="u" id="radial"></div><div class="u" id="power"><i></i></div>
+<div class="u" id="stickBase"><div id="knob"></div></div>
+<div class="u b" id="jump">⤒</div><div class="u b" id="down">⤓</div><div class="u" id="bar"></div>
+<div id="stats"><canvas id="g" width="240" height="72"></canvas><div id="txt"></div></div>
+<div id="menu"></div>
+<div id="loading">Loading…</div>
+<!-- three.js r160 as a classic script (global THREE); client/lib/three.js re-exports it for modules -->
+<script src="lib/three.min.js"></script>
+<!-- optional placeholder art (NOT for distribution): delete this line + the file to use the procedural textures -->
+<script src="render/textures/placeholder_ans.js"></script>
+<script type="module" src="main.js"></script>
+</body></html>

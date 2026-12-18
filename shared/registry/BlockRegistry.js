@@ -1,0 +1,63 @@
+// BlockRegistry: blocks.json turned into flat typed arrays for hot loops (meshing, physics, simulation) plus the
+// original definitions for everything else. Pure data, no browser APIs: used by the client, its workers and the server.
+//
+// Face order everywhere in the project: 0 +x, 1 -x, 2 +y (top), 3 -y (bottom), 4 +z, 5 -z.
+export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5 };
+export const RENDER = { NONE: 0, OPAQUE: 1, TRANSPARENT: 2 };
+const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5 };
+const RENDER_NAMES = { none: 0, opaque: 1, transparent: 2 };
+export const MAX_BLOCKS = 256;
+
+export class BlockRegistry {
+  constructor(json) {
+    this.json = json;
+    this.tiles = json.tiles.slice();
+    const tileIndex = new Map(this.tiles.map((t, i) => [t, i]));
+    this.defs = [];
+    this.byName = new Map();
+    this.shape = new Uint8Array(MAX_BLOCKS);
+    this.render = new Uint8Array(MAX_BLOCKS);
+    this.flows = new Uint8Array(MAX_BLOCKS);
+    this.flammable = new Uint8Array(MAX_BLOCKS);   // 1 = can burn (blocks.json fire), 2 = fire also spreads onto it (fire.catches)
+    this.conducts = new Uint8Array(MAX_BLOCKS);
+    this.replaceable = new Uint8Array(MAX_BLOCKS);
+    this.hardness = new Float32Array(MAX_BLOCKS);
+    this.faceTile = new Uint16Array(MAX_BLOCKS * 6);
+    for (const d of json.blocks) {
+      if (d.id < 0 || d.id >= MAX_BLOCKS || this.defs[d.id]) throw new Error('Bad or duplicate block id ' + d.id);
+      const def = { ...d };
+      def.shapeId = SHAPE_NAMES[d.shape || 'cube'];
+      def.renderId = RENDER_NAMES[d.render || 'opaque'];
+      if (def.shapeId === undefined || def.renderId === undefined) throw new Error('Unknown shape/render in block ' + d.name);
+      this.defs[d.id] = def;
+      this.byName.set(d.name, def);
+      this.shape[d.id] = def.shapeId;
+      this.render[d.id] = def.renderId;
+      this.flows[d.id] = d.flows ? 1 : 0;
+      this.conducts[d.id] = d.conducts ? 1 : 0;
+      this.flammable[d.id] = d.fire ? (d.fire.catches ? 2 : 1) : 0;
+      this.replaceable[d.id] = d.replaceable ? 1 : 0;
+      this.hardness[d.id] = d.hardness ?? 0.8;
+      const t = d.textures || {};
+      const pick = f => t[f] ?? (f === 'top' || f === 'bottom' ? t.all ?? t.side : t.all) ?? t.top;
+      const names = [pick('side'), pick('side'), pick('top'), pick('bottom'), pick('side'), pick('side')];
+      names.forEach((n, f) => {
+        if (n === undefined) return;
+        if (!tileIndex.has(n)) throw new Error(`Block ${d.name}: unknown tile ${n}`);
+        this.faceTile[d.id * 6 + f] = tileIndex.get(n);
+      });
+    }
+    for (const def of this.defs) if (def && def.fullBlock) def.fullBlockId = this.id(def.fullBlock);
+    this.AIR = 0;
+    this.SAND = this.idOr('sand', -1);
+  }
+  id(name) { const d = this.byName.get(name); if (!d) throw new Error('Unknown block ' + name); return d.id; }
+  idOr(name, fallback) { const d = this.byName.get(name); return d ? d.id : fallback; }
+  def(id) { return this.defs[id]; }
+  tile(id, face) { return this.faceTile[id * 6 + face]; }
+  /** blocks that take part in collision (player, apples, arrows, camera) */
+  hasCollision(id) { return this.shape[id] !== SHAPE.NONE; }
+  isOpaqueCube(id) { return this.shape[id] === SHAPE.CUBE && this.render[id] === RENDER.OPAQUE; }
+  /** every block except air can be held and placed */
+  placeable() { return this.defs.filter(d => d && d.id !== 0); }
+}
