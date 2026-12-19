@@ -16,7 +16,7 @@ export default {
         lighting.update(dt);
         terrainRenderer.dyn.update(src, cam.position, options.values.dynLight);
         src.length = 0;
-        for (const [e, m] of c.model) { const t = c.transform.get(e); if (t) tintObject(m.root, lighting.lightColor(t.pos.x, t.pos.y + 1.2, t.pos.z, col)); }
+        for (const [e, m] of c.model) { const t = c.transform.get(e); if (t && !c.studio.has(e)) tintObject(m.root, lighting.lightColor(t.pos.x, t.pos.y + 1.2, t.pos.z, col)); }
       },
     };
   },

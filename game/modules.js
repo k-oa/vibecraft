@@ -14,5 +14,6 @@ export const MODULES = [
   'apples',        // apples on trees, throwing
   'arrows',        // bow and arrows
   'time',          // server-owned time of day
+  'avatar',        // character appearance, creator, expressions
   'debug',         // operator commands (/tp, /fly, /noclip) and client debug overlays
 ];

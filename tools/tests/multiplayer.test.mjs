@@ -98,6 +98,23 @@ ok(!!arrow, "alice sees bob's arrow");
 ticks(40);
 ok(arrow && A.ecs.has(arrow[0], 'stuck'), 'and sees it stuck in the log');
 
+// ---- appearance (game/avatar): set by its owner, validated by the server, seen by everyone
+{
+  const opts = k.get('resources').appearance;
+  ok(A.ecs.c.appearance.get(ea) && A.ecs.c.appearance.get(ea).outfit === opts.defaults.outfit, "alice sees bob's default appearance");
+  B.send('set_appearance', { ...opts.defaults, gender: 1, size: 0, outfit: 1, hair: 5, ears: 1, tail: 2, bust: 60, eyeColor: 0xff00ff });
+  ticks(2);
+  const seen = A.ecs.c.appearance.get(ea);
+  ok(seen.gender === 1 && seen.size === 0 && seen.outfit === 1 && seen.tail === 2 && seen.bust === 60 && seen.eyeColor === 0xff00ff, 'bob changed his look: alice sees it (size, outfit, tail, chest, colors)');
+  ok(C.ecs.c.appearance.get(C.see(B)).hair === 5, 'carol sees it too');
+  B.send('set_appearance', { ...opts.defaults, gender: 9, size: 200, outfit: 99, eyeY: 7, bust: 255, skin: 0 }); ticks(2);
+  const bad = A.ecs.c.appearance.get(ea);
+  ok(bad.gender === opts.defaults.gender && bad.size === opts.defaults.size && bad.outfit === opts.defaults.outfit && bad.eyeY === opts.defaults.eyeY && bad.bust === 100,
+    'out-of-range choices fall back to the defaults, sliders are clamped (validated on the server)');
+  A.send('player_state', { x: sp.x, y: sp.y, z: sp.z, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '', face: 3 }); ticks(2);
+  ok(B.ecs.c.avatar.get(eb).face === 3, "bob sees alice's facial expression");
+}
+
 // ---- commands: permissions on the server
 ok(B.cmd('/fly').ok === false, 'bob (not an operator) may not use /fly');
 ok(A.cmd('/fly').ok && A.ecs.c.abilities.get(A.player).fly === true, 'alice (operator) gets flight; her client receives the ability');

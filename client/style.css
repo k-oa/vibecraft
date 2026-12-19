@@ -51,3 +51,6 @@ canvas{display:block}
 #menu button{min-width:56px;height:40px;border:2px solid #fff8;border-radius:8px;background:#0007;color:#fff;font:inherit;margin-top:8px}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:600 20px system-ui;text-shadow:0 1px 2px #000;pointer-events:none}
 #err{position:fixed;top:120px;left:8px;right:8px;background:#900;color:#fff;white-space:pre-wrap;font:12px monospace;z-index:9;padding:6px}
+
+/* a full-screen menu is open (client/ui/widgets.js 'creator') */
+body.menu-open .u,body.menu-open #stats,body.menu-open #loading{display:none!important}

@@ -10,7 +10,7 @@ const players = {
     const c = ecs.c, P = rules.player;
     events.on('join', s => {
       c.player.set(s.e, { name: s.name });
-      c.avatar.set(s.e, { yaw: 0, ground: true, anim: -1, held: '' });
+      c.avatar.set(s.e, { yaw: 0, ground: true, anim: -1, held: '', face: 0 });
       c.inventory.set(s.e, { items: [], bucket: 0 });
       c.abilities.set(s.e, { fly: false, noclip: false });
       c.owner.get(s.e).predicts.push('pos', 'vel', 'avatar');
@@ -19,7 +19,7 @@ const players = {
       if (!validator.acceptMove(s, m)) return;
       const p = c.pos.get(s.e), v = c.vel.get(s.e), a = c.avatar.get(s.e);
       p.x = m.x; p.y = m.y; p.z = m.z; v.x = m.vx; v.y = m.vy; v.z = m.vz;
-      a.yaw = m.yaw; a.ground = m.ground; a.anim = m.anim; a.held = m.held.slice(0, 32);
+      a.yaw = m.yaw; a.ground = m.ground; a.anim = m.anim; a.held = m.held.slice(0, 32); a.face = m.face;
     });
     // would a block with this shape at (x,y,z) overlap any player?
     function blocksPlayer(x, y, z, id, state) {

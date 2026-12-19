@@ -13,10 +13,19 @@ the time of day... each in its own folder, declaring what it replicates. Single 
 Worker over the same binary protocol as online play, and `server/node/main.mjs` is a dedicated multiplayer server.
 
 New in the merged game: client / server / shared split, data-driven blocks and items, slabs, stairs, snow layers,
-transparent blocks (water now; glass is one JSON entry), cold regions with snow and frozen sea, iron ore, apples on
+transparent blocks (water now; glass is one JSON entry), a character creator (body size and type, eyes, expressions,
+hairstyles, ears, tails, hats, outfits, chest physics; inventory › 👤 Character), cold regions with snow and frozen sea, iron ore, apples on
 generated trees, water and sand simulated everywhere (no infinite sources: oceans can drain), collision against the
 real block shapes, Minecraft lighting with RGB colours (sky + block light, smooth lighting, ambient occlusion,
 coloured torches, held torches light the world dynamically).
+
+## Characters
+
+![Characters made with the creator: maid, knight, mage, elven ranger, cozy sweater, witch, kimono, fantasy gown](docs/images/characters.png)
+
+Inventory › 👤 Character: body type (slim or classic arms), height (8, 10 or 12 px), 12 eye shapes, expressions,
+11 hairstyles with two-tone colors, cat / fox / elf / bunny ears, cat and fox tails, headwear, 10 outfits with custom
+colors, and chest options with physics. Every combination uses the same animations. See ARCHITECTURE.md §12.
 
 ## Run
 

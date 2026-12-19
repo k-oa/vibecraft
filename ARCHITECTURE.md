@@ -9,7 +9,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 ## 1. The big picture
 
 ```
- game/modules.js ── [core, player, entities, chemistry, fluids, fire, electricity, torches, apples, arrows, time, debug]
+ game/modules.js ── [core, player, entities, chemistry, fluids, fire, electricity, torches, apples, arrows, time, avatar, debug]
         │  each game/<m>/module.js declares messages, replicated components, cell-state layers
         ▼
    GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
@@ -46,7 +46,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `game/modules.js` | **The list of modules = the game.** Server and clients load the same list. |
 | `game/<m>/module.js` | Shared declarations: `requires`, `sides`, `messages`, `components`, `cellStates`, `resources` |
 | `game/<m>/server.js`, `client.js` | `{ systems: [...] }` (+ `services` on the client). Bigger modules keep files in a folder (`game/player/client/`) |
-| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `materials.json`, `reactions.json`, `entities.json` (prefabs), `worldgen.json`, `rules.json`, `server.json` |
+| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `materials.json`, `reactions.json`, `entities.json` (prefabs), `appearance.json` (character options), `worldgen.json`, `rules.json`, `server.json` |
 | `shared/registry/` | `BlockRegistry` (typed arrays for hot loops + resolved material props), `LiquidRegistry`, `ItemRegistry`, `MaterialRegistry`, `PrefabRegistry`, `content.js` (registers all of them) |
 | `shared/ecs/` | `Ecs` (component stores with add/remove hooks, `query`), `EventBus`, `Scheduler` (errors isolated per system), `Container` (DI), `installSystems` (dependency-sorted) |
 | `shared/net/` | `codec.js` (schema-driven binary encoding), `Schema.js` (GameSchema from the modules), `Transport.js` (transports, `Endpoint`) |
@@ -142,20 +142,20 @@ failures. The client shows the first error of each system in the red box, naming
 ## 5. Systems and frame order
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
-time 3 → debugCommands 4 → players 5 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
+time 3 → debugCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
 liquidItems 31 → chemistry 35 → fire 40 → attachments 46 → shock 50 → anchors 54 → bodies 55 → lifetimes 56 →
 pickups 57 → apples 60 → bow 65 → **replication 900**.
 
-Client frame: input 1 → debugCommands 2 → sky 3 → climb 19 → movement 20 (predict + send state) → mining 25 →
+Client frame: input 1 → debugCommands 2 → sky 3 → creator 4 → climb 19 → movement 20 (predict + send state) → mining 25 →
 entityMotion 30 → entityPicker 31 → fireView 40 → chargeView 50 → appleView 60 → torches 62 → tools 64 →
-arrowView 65 → emote 66 → remotePlayers 68 → character 70 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
+arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → character 70 → faces 71 → secondary 72 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
 outline 88 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
-Protocol today (20 messages, 9 replicated components, 2 layers):
+Protocol today (21 messages, 10 replicated components, 2 layers):
 `hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
 `blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
-`correct` · time: `time`. Components: `prefab` `pos` `vel` (core), `player` `avatar` `inventory` `abilities` (player),
-`stuck` (entities), `cooked` (chemistry). Layers: `fire`, `charge`.
+`correct` · time: `time` · avatar: `set_appearance`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
+`inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `appearance` (avatar). Layers: `fire`, `charge`.
 
 ## 6. Simulation rules (server)
 
@@ -342,6 +342,7 @@ needs a design decision).
 | Terrain, biomes, ores, trees | `shared/worldgen/Terrain.js` + `worldgen.json` (keep it deterministic) |
 | Meshing, culling, LOD, shaders, light rules | `client/render/…`, `shared/lighting/LightEngine.js` (see §7, §7b) |
 | Character animation, climb, emotes, first-person arms | `game/player/client/character.js`, `climb.js`, `emote.js`, `viewmodel.js` |
+| A hairstyle, outfit, eye shape, ear, tail, hat, expression | an entry in `appearance.json` + its painter in `game/avatar/client/paint.js` and/or its 3D part in `parts.js` (§12) |
 
 ## 9. Debugging
 
@@ -392,6 +393,39 @@ with the existing mesher worker. Kinetic blocks (shafts, propellers) will want b
 **UI redesign.** Systems already talk to the HUD only through `UiState` keys and events. A new UI replaces
 `client/ui/` (and the touch controls in `game/player/client/input.js`).
 
-**Player model redesign.** Every character goes through the `model` component built by
-`client/render/models/character.js` and animated by `game/player/client/character.js`; remote and local players
-share it.
+**Player model.** Done: see §12.
+
+## 12. Characters
+
+**Rig** (`client/render/models/character.js`): one parametric Minecraft-style rig for everyone. Arm width 3 px
+(female) or 4 px (male), limbs and body 8, 10 or 12 px tall, head 8³. Limbs are split at elbows and knees. The rig only
+exposes angles to animations; lengths live in `model.dims` (segment length, hip and shoulder height, eye height), and
+`solveLimb` / `climb.js` take them from there, so every animation works for every body. Textures use the standard
+Minecraft 64×64 skin layout with the outer layer (a real Minecraft skin, slim or classic, would map too).
+The collision box is the same for every size (fair gameplay); the camera eye height follows `dims.eye`.
+
+**Appearance** (`game/avatar`): a flat record of choices (indexes into `appearance.json` lists), colours and 0–100
+sliders, replicated as the `appearance` component. The owner sends it (`set_appearance`) after joining and from the
+creator; the server only validates it (`appearance.js` `sanitize`). It is saved in the browser (`localStorage`).
+
+**Building a character** (`game/avatar/client/`): `paint.js` paints the skin (skin → outfit → hair → face) with
+original pixel art; `parts.js` adds 3D parts on the rig's attach points (`attach.head / body / hips`): hair volume
+(ponytail, twin tails, long back hair, bun, braid, side locks, spikes), ears (cat, fox, elf, bunny), tails (cat,
+fox), headwear (witch hat, flower crown, maid headband, ribbon, beret, circlet, hood), skirts (short / knee / long /
+gown, tapered, with `legSwing` < 1 so long dresses take smaller steps), kimono sleeves, and the chest (female only,
+after Wildfire's Female Gender mod: size, separation, height, lift; physics on/off, bounce, floppiness; the boxes show
+the torso's own front pixels so clothes continue on them). `models.js` systems: `avatars` (rebuild a model when its
+appearance changes), `faces` (expressions + blinking: only the head's front is repainted), `secondary` (springs for
+hair, ears, tails, skirts, sleeves and chest, pushed by the body's motion and vertical acceleration).
+
+**Expressions**: neutral, happy, laugh, angry, sad, surprised, sleepy, wink, shy (`appearance.json` `expressions`).
+They are entries on the emote wheel (`emotes.addRadial`), last 10 s, and travel in `player_state.face` → the
+`avatar.face` field other clients read. Any entity can show one through an `expression {id, t}` component.
+
+**Creator** (`creator.js`): inventory › 👤 Character, and automatically on the first start. The world is replaced by a
+studio (`renderer.stage`, no second WebGL context); the preview is a real character entity (component `studio`: not
+tinted by world light) animated by the normal systems: idle / walk / run / wave buttons, expression buttons, drag to
+turn, double-tap to zoom on the face. Thumbnails are painted with `paint.js`.
+
+Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arms beyond the 3-px painting, eyes that
+look around, hair physics on the outer layer (only the extra hair pieces swing).

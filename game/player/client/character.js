@@ -21,7 +21,7 @@ export function locomotion(m,b,dt){
   const P=m.P,run=smooth(2.6,4.4,m.sp),move=smooth(.1,.9,m.sp),stride=lerp(.72,1.1,run),G=(w,r)=>lerp(w,r,run);
   m.phase+=m.sp*dt/stride*Math.PI;
   const u=m.phase/(2*Math.PI),c=Math.cos(2*Math.PI*u),s1=Math.sin(2*Math.PI*u),c2=Math.cos(4*Math.PI*(u-.05));
-  const front=G(-26,-36)*D,back=G(30,44)*D,lift=G(1.6,3);
+  const ls=m.legSwing??1,front=G(-26,-36)*D*ls,back=G(30,44)*D*ls,lift=G(1.6,3);   // legSwing < 1: small steps (long dresses)
   for(const [leg,o] of [[P.legL,0],[P.legR,.5]]){
     const [a,l]=legCurve(u+o,front,back,lift);
     leg.rotation.x=a*move;leg.position.y=leg.userData.y+l*.6*PX*move;leg.lower.rotation.x=(.03+l*.07)*move;   // lift = raise the leg + a little knee

@@ -1,3 +1,4 @@
+import { SKY } from '../render/terrain/TerrainMaterial.js';
 // Rendering at the end of the frame:
 //   terrain (90): mesh uploads, LOD, job queue (render/terrain/TerrainRenderer.js)
 //   render (100): culling, terrain opaque, three.js scene, terrain transparent, renderer.overlays (first-person arms), stats. With the "skip rendering when nothing changes" option,
@@ -15,6 +16,7 @@ export const renderSystem = {
     return {
       update() {
         const t0 = performance.now(), iv = t0 - last; last = t0;
+        if (renderer.stage) { const st = renderer.stage; R.setRenderTarget(null); R.setClearColor(st.clear, 1); R.clear(); R.render(st.scene, st.cam); R.setClearColor(SKY, 1); debugPanel.frame(iv, performance.now() - t0, false); return; }
         const moved = camChanged();
         if (options.values.idle && !moved && renderer.ver === lastVer) { debugPanel.frame(iv, performance.now() - t0, true); return; }
         lastVer = renderer.ver;
