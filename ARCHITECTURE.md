@@ -9,7 +9,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 ## 1. The big picture
 
 ```
- game/modules.js ── [core, player, entities, chemistry, fluids, fire, electricity, torches, apples, arrows, time, debug]
+ game/modules.js ── [core, player, entities, chemistry, structure, fluids, fire, electricity, torches, apples, arrows, time, avatar, debug]
         │  each game/<m>/module.js declares messages, replicated components, cell-state layers
         ▼
    GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
@@ -46,7 +46,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `game/modules.js` | **The list of modules = the game.** Server and clients load the same list. |
 | `game/<m>/module.js` | Shared declarations: `requires`, `sides`, `messages`, `components`, `cellStates`, `resources` |
 | `game/<m>/server.js`, `client.js` | `{ systems: [...] }` (+ `services` on the client). Bigger modules keep files in a folder (`game/player/client/`) |
-| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `materials.json`, `reactions.json`, `entities.json` (prefabs), `worldgen.json`, `rules.json`, `server.json` |
+| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `materials.json`, `reactions.json`, `entities.json` (prefabs), `appearance.json` (character options), `worldgen.json`, `rules.json`, `server.json` |
 | `shared/registry/` | `BlockRegistry` (typed arrays for hot loops + resolved material props), `LiquidRegistry`, `ItemRegistry`, `MaterialRegistry`, `PrefabRegistry`, `content.js` (registers all of them) |
 | `shared/ecs/` | `Ecs` (component stores with add/remove hooks, `query`), `EventBus`, `Scheduler` (errors isolated per system), `Container` (DI), `installSystems` (dependency-sorted) |
 | `shared/net/` | `codec.js` (schema-driven binary encoding), `Schema.js` (GameSchema from the modules), `Transport.js` (transports, `Endpoint`) |
@@ -68,7 +68,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `client/systems/` | Engine client systems: `lighting` (sun, dynamic lights, model tint), `terrain`, `render` |
 | `client/render/` | Terrain renderer, mesher/occlusion/shadow workers, lighting, textures, models (unchanged by the module split) |
 | `platform/android/` | WebView host |
-| `tools/tests/` | `codec`, `server`, `multiplayer`, `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
+| `tools/tests/` | `codec`, `server`, `multiplayer`, `structure`, `movement`, `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
 
 ## 3. Patterns used everywhere
 
@@ -113,7 +113,7 @@ failures. The client shows the first error of each system in the red box, naming
 **UI is a separate layer.** Systems write `ui.set(key, value)` / `ui.say(text)` (`client/ui/UiState.js`); widgets in
 `client/ui/` render them. No game system touches the DOM, except the touch controls (`game/player/client/input.js`).
 
-**Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'columnLoaded'`, `'columnUnloading'`,
+**Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'blockChanged' (x,y,z,id,oldId)` when the block itself changed, `'columnLoaded'`, `'columnUnloading'`,
 `'join'`, `'leave'`, `'unanchored'`, `'pickedUp'`, `'cooked'`, `'entitySpawned'`. Client: `'tool'` (selection changed),
 `'use'` (swing), `'release'` (shot/throw), `'atlas'`, `'replica:spawn'`, `'replica:remove'`, `'replica:<component>'`.
 
@@ -142,20 +142,20 @@ failures. The client shows the first error of each system in the red box, naming
 ## 5. Systems and frame order
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
-time 3 → debugCommands 4 → players 5 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → chemistry 35 → fire 40 → attachments 46 → shock 50 → anchors 54 → bodies 55 → lifetimes 56 →
+time 3 → debugCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
+liquidItems 31 → chemistry 35 → fire 40 → attachments 46 → structure 48 → shock 50 → anchors 54 → bodies 55 → lifetimes 56 →
 pickups 57 → apples 60 → bow 65 → **replication 900**.
 
-Client frame: input 1 → debugCommands 2 → sky 3 → climb 19 → movement 20 (predict + send state) → mining 25 →
-entityMotion 30 → entityPicker 31 → fireView 40 → chargeView 50 → appleView 60 → torches 62 → tools 64 →
-arrowView 65 → emote 66 → remotePlayers 68 → character 70 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
+Client frame: input 1 → debugCommands 2 → sky 3 → creator 4 → climb 19 → movement 20 (predict + send state) → mining 25 →
+entityMotion 30 → entityPicker 31 → fireView 40 → chargeView 50 → appleView 60 → fallingBlockView 61 → torches 62 → tools 64 →
+arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → character 70 → faces 71 → secondary 72 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
 outline 88 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
-Protocol today (20 messages, 9 replicated components, 2 layers):
+Protocol today (21 messages, 11 replicated components, 2 layers):
 `hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
 `blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
-`correct` · time: `time`. Components: `prefab` `pos` `vel` (core), `player` `avatar` `inventory` `abilities` (player),
-`stuck` (entities), `cooked` (chemistry). Layers: `fire`, `charge`.
+`correct` · time: `time` · avatar: `set_appearance`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
+`inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `fallingBlock` (structure), `appearance` (avatar). Layers: `fire`, `charge`.
 
 ## 6. Simulation rules (server)
 
@@ -174,7 +174,13 @@ Protocol today (20 messages, 9 replicated components, 2 layers):
   displaces the water upwards, so it sinks.
 - **Liquids** (water): fall into the free room below, then *communicating vessels*: water connected in a layer (up to
   1024 cells) gets one common surface at once, so ponds level instantly; bigger bodies (the sea) use a local rule
-  (give a neighbour half the difference). A film of 1/8 or less does not spread (puddles stay). Volume is conserved:
+  (give a neighbour half the difference). A film of 1/8 or less does not spread (puddles stay) unless there is a way
+  down within `DRAIN_R` (5) cells along the floor: then it runs towards it, so slopes and stairs drain completely
+  instead of keeping a film on every terrace. **Shape-aware openings**: each block shape has a per-face mask of which
+  1/8-height rows are open (`shapes.info().open`); water only passes a side face through rows open on both sides,
+  and only once its surface is above the lowest shared open row (the sill). So a bottom slab is a dam with a 1/2-block
+  sill, a top slab lets water pass underneath, stairs block their tall side and spill over their low side, and water
+  pours off a slab's edge instead of leaking through it. Volume is conserved:
   no infinite sources, oceans drain. A block placed into water pushes it up/sideways; what has no room is deleted.
 - **Fire** (`game/fire`; scheduled tick per burning cell, every ~0.75 s; the face mask is the `fire` cell-state layer): a face can burn if its block is flammable, no water is in
   front, and it is not fully covered. It spreads (chances in `rules.fire.spread`) to the same block's other faces, coplanar
@@ -190,6 +196,15 @@ Protocol today (20 messages, 9 replicated components, 2 layers):
   capped at `rules.shock.maxCells`. Each cell is set in the `charge` layer `stepDelay × distance` after the shock and
   cleared `glowSeconds` later, so the server knows what is live (clients draw the glow from the same layer).
 - **Bodies** (`game/entities`): apples bounce, arrows stick; parameters per prefab in `entities.json`.
+- **Structural integrity** (`game/structure`, after 7 Days to Die's overhangs): blocks must be held. Natural ground
+  (generated cells of a `ground` material: earth, stone, snow, sand, ice) is fixed to the world; everything built (and
+  generated trees) is held by resting on something held (stability = the material's `support` + 1) or by a held
+  neighbour beside or above it (stability − 1, at most its own `support`). Blocks left with no stability become
+  `fallingBlock` entities that land as blocks again (`brittle` materials, leaves, break, and a falling block crashes
+  through leaves). `weak` materials (leaves) only hold their own material, so a log can't hang from a canopy and a cut
+  tree comes down whole. The check runs after each block change on the connected structure around it (at most 4096
+  cells, then it is assumed held; 6 checks per tick); spans: stone 8, wood 6, foliage 5, metal 12, earth 2, snow 1.
+  Contraptions (flying machines) will be their own grids, not part of the world's structures.
 
 ## 7. Rendering (client)
 
@@ -335,6 +350,8 @@ needs a design decision).
 | A console command that only changes this client's view | `console.register(...)` in a client system (`game/debug/client/commands.js`) |
 | Something that changes slowly by itself | `randomTick.onBlock(id, fn)` in a server system, or a `randomTick` reaction |
 | Gameplay numbers | `rules.json`; per entity kind: `entities.json`; per material: `materials.json` |
+| How far a material can overhang / whether it is ground | `support`, `ground`, `brittle`, `weak` in `materials.json` (`game/structure`) |
+| How water passes a block shape | `open` masks in `shared/world/shapes.js` (computed from the shape's boxes; nothing to set by hand) |
 | HUD / widgets | `client/ui/` (read `UiState` keys; systems never touch the DOM) |
 | Move the player from the server | `system:players`.`teleport(session, x, y, z)` / `push(session, vx, vy, vz)` |
 | Anticheat | `server/anticheat/Validator.js` |
@@ -342,6 +359,7 @@ needs a design decision).
 | Terrain, biomes, ores, trees | `shared/worldgen/Terrain.js` + `worldgen.json` (keep it deterministic) |
 | Meshing, culling, LOD, shaders, light rules | `client/render/…`, `shared/lighting/LightEngine.js` (see §7, §7b) |
 | Character animation, climb, emotes, first-person arms | `game/player/client/character.js`, `climb.js`, `emote.js`, `viewmodel.js` |
+| A hairstyle, outfit, eye shape, ear, tail, hat, expression | an entry in `appearance.json` + its painter in `game/avatar/client/paint.js` and/or its 3D part in `parts.js` (§12) |
 
 ## 9. Debugging
 
@@ -349,7 +367,7 @@ needs a design decision).
 fly around to inspect), `/hitbox`, `/chunk`, `/stats`, `/pos`, `/seed`, `/net` (bytes in/out), `/dark`, `/sun az el`,
 `/light`. Server commands (forwarded; operators only where marked): `/fly`*, `/noclip`* (flight is an ability the
 server grants; double-tap jump switches flying/walking), `/tp x y z`* (`~` = relative), `/cycle s`*, `/time hh:mm`*,
-`/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
+`/fill x1 y1 z1 x2 y2 z2 block [state]`* (up to 32768 cells, `~` relative), `/water x y z [x2 y2 z2] [eighths]`*, `/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
 Errors show in a red box naming the system and module. `globalThis.vibecraft` = `{container, scheduler, net}`.
 
 Multiplayer locally: `node server/node/main.mjs` (add `--ops` to make everyone an operator), then open
@@ -392,6 +410,47 @@ with the existing mesher worker. Kinetic blocks (shafts, propellers) will want b
 **UI redesign.** Systems already talk to the HUD only through `UiState` keys and events. A new UI replaces
 `client/ui/` (and the touch controls in `game/player/client/input.js`).
 
-**Player model redesign.** Every character goes through the `model` component built by
-`client/render/models/character.js` and animated by `game/player/client/character.js`; remote and local players
-share it.
+**Player model.** Done: see §12.
+
+## 11b. Movement on steps
+
+Walking up a slab or stair step moves the body up at once and walking down keeps the feet on the ground (step-down
+snap, so there is no tiny fall per step); collision stays exact (`shared/physics/movement.js`). Each snap is added to
+`body.stepped`; the client turns it into `transform.stepOffset`, which the camera and the character model add to the
+position and which eases back to 0 in about a tenth of a second (`game/player/client/movement.js`). Remote players are
+already smoothed by their position lerp. Covered by `tools/tests/movement.test.mjs`.
+
+## 12. Characters
+
+**Rig** (`client/render/models/character.js`): one parametric Minecraft-style rig for everyone. Arm width 3 px
+(female) or 4 px (male), limbs and body 8, 10 or 12 px tall, head 8³. Limbs are split at elbows and knees. The rig only
+exposes angles to animations; lengths live in `model.dims` (segment length, hip and shoulder height, eye height), and
+`solveLimb` / `climb.js` take them from there, so every animation works for every body. Textures use the standard
+Minecraft 64×64 skin layout with the outer layer (a real Minecraft skin, slim or classic, would map too).
+The collision box is the same for every size (fair gameplay); the camera eye height follows `dims.eye`.
+
+**Appearance** (`game/avatar`): a flat record of choices (indexes into `appearance.json` lists), colours and 0–100
+sliders, replicated as the `appearance` component. The owner sends it (`set_appearance`) after joining and from the
+creator; the server only validates it (`appearance.js` `sanitize`). It is saved in the browser (`localStorage`).
+
+**Building a character** (`game/avatar/client/`): `paint.js` paints the skin (skin → outfit → hair → face) with
+original pixel art; `parts.js` adds 3D parts on the rig's attach points (`attach.head / body / hips`): hair volume
+(ponytail, twin tails, long back hair, bun, braid, side locks, spikes), ears (cat, fox, elf, bunny), tails (cat,
+fox), headwear (witch hat, flower crown, maid headband, ribbon, beret, circlet, hood), skirts (short / knee / long /
+gown, tapered, with `legSwing` < 1 so long dresses take smaller steps), kimono sleeves, and the chest (female only,
+after Wildfire's Female Gender mod: size, separation, height, lift; physics on/off, bounce, floppiness; the boxes show
+the torso's own front pixels so clothes continue on them). `models.js` systems: `avatars` (rebuild a model when its
+appearance changes), `faces` (expressions + blinking: only the head's front is repainted), `secondary` (springs for
+hair, ears, tails, skirts, sleeves and chest, pushed by the body's motion and vertical acceleration).
+
+**Expressions**: neutral, happy, laugh, angry, sad, surprised, sleepy, wink, shy (`appearance.json` `expressions`).
+They are entries on the emote wheel (`emotes.addRadial`), last 10 s, and travel in `player_state.face` → the
+`avatar.face` field other clients read. Any entity can show one through an `expression {id, t}` component.
+
+**Creator** (`creator.js`): inventory › 👤 Character, and automatically on the first start. The world is replaced by a
+studio (`renderer.stage`, no second WebGL context); the preview is a real character entity (component `studio`: not
+tinted by world light) animated by the normal systems: idle / walk / run / wave buttons, expression buttons, drag to
+turn, double-tap to zoom on the face. Thumbnails are painted with `paint.js`.
+
+Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arms beyond the 3-px painting, eyes that
+look around, hair physics on the outer layer (only the extra hair pieces swing).

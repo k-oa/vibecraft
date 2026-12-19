@@ -13,10 +13,21 @@ the time of day... each in its own folder, declaring what it replicates. Single 
 Worker over the same binary protocol as online play, and `server/node/main.mjs` is a dedicated multiplayer server.
 
 New in the merged game: client / server / shared split, data-driven blocks and items, slabs, stairs, snow layers,
-transparent blocks (water now; glass is one JSON entry), cold regions with snow and frozen sea, iron ore, apples on
+transparent blocks (water now; glass is one JSON entry), a character creator (body size and type, eyes, expressions,
+hairstyles, ears, tails, hats, outfits, chest physics; inventory › 👤 Character), cold regions with snow and frozen sea, iron ore, apples on
 generated trees, water and sand simulated everywhere (no infinite sources: oceans can drain), collision against the
 real block shapes, Minecraft lighting with RGB colours (sky + block light, smooth lighting, ambient occlusion,
-coloured torches, held torches light the world dynamically).
+coloured torches, held torches light the world dynamically), structural integrity (built blocks reach out only as far
+as their material allows; cut a tree and it falls), water that respects slab and stair shapes and drains down slopes,
+and smooth walking up and down stairs.
+
+## Characters
+
+![Characters made with the creator: maid, knight, mage, elven ranger, cozy sweater, witch, kimono, fantasy gown](docs/images/characters.png)
+
+Inventory › 👤 Character: body type (slim or classic arms), height (8, 10 or 12 px), 12 eye shapes, expressions,
+11 hairstyles with two-tone colors, cat / fox / elf / bunny ears, cat and fox tails, headwear, 10 outfits with custom
+colors, and chest options with physics. Every combination uses the same animations. See ARCHITECTURE.md §12.
 
 ## Run
 
@@ -36,15 +47,16 @@ To use it locally, generate it from your own copy of the pack with `tools/bake_a
 ## Check before committing
 
 `tools/check.sh`: syntax of every module, the "comment swallowed code" check from Project 2, codec tests, server tests
-(oceans draining, sand collapsing, slabs/stairs/layers placement, shape collision, fire, melting, shock, torches),
-multiplayer tests (three clients: replication, privacy, late joiners, permissions, garbage input), mesher, light,
-shadow and stress tests.
+(oceans draining, sand collapsing, water against slabs and stairs, slopes draining, slabs/stairs/layers placement,
+shape collision, fire, melting, shock, torches), multiplayer tests (three clients: replication, privacy, late joiners,
+permissions, garbage input, falling blocks), structure tests (terrain stays, trees fall, bridge spans), movement tests
+(stairs up and down without leaving the ground), mesher, light, shadow and stress tests.
 
 ## Where things are
 
 | Folder | What |
 |---|---|
-| `game/` | **feature modules** (`game/modules.js` lists them): player, entities, chemistry, fluids, fire, electricity, torches, apples, arrows, time, debug |
+| `game/` | **feature modules** (`game/modules.js` lists them): player, entities, chemistry, structure, fluids, fire, electricity, torches, apples, arrows, time, avatar, debug |
 | `shared/` | binary protocol + codec, JSON resources, registries (blocks, items, materials, prefabs), ECS + DI, module loader, world generator, shapes, physics |
 | `server/` | authoritative world, cell-state layers, entity persistence, sessions, replication, commands, anticheat hooks, Node dedicated server |
 | `client/` | rendering (terrain, models, lighting), world / entity / cell-state mirrors, UI state + HUD, console |

@@ -1,5 +1,6 @@
 import { LIQ_EIGHTH } from '../../shared/world/coords.js';
-// DOM HUD (Project 2): hotbar and the inventory overlay (•••) with an empty Crafting tab. It reads the hotbar, the
+// DOM HUD (Project 2): hotbar and the inventory overlay (•••) with an empty Crafting tab and the 👤 Character button
+// (emits 'creator:open', handled by game/avatar). It reads the hotbar, the
 // player's inventory component (replicated from the server) and events; messages and other widgets: ui/widgets.js.
 export class Hud {
   constructor({ hotbar, items, itemViews, events, ecs, player, ui }) {
@@ -9,6 +10,7 @@ export class Hud {
     this.bar.onpointerdown = e => { if (e.target.closest('#more')) return this.openInv(); const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };
     this.panel.onpointerdown = e => {
       const t = e.target.closest('[data-t]'), k = e.target.closest('[data-k]');
+      if (e.target.closest('[data-char]')) { this.panel.style.display = 'none'; events.emit('creator:open'); return; }   // game/avatar
       if (t) { this.tab = t.dataset.t; this.renderInv(); }
       else if (k) { hotbar.choose(+k.dataset.k); this.panel.style.display = 'none'; }
       else if (e.target.closest('[data-x]') || e.target === this.panel) this.panel.style.display = 'none';
@@ -31,7 +33,7 @@ export class Hud {
     const filled = list.length + inv.items.length;
     const pane = this.tab === 'items' ? `<div class="grid" style="grid-template-columns:repeat(10,40px)">${items}${slot('').repeat(Math.max(0, 30 - filled))}</div>`
       : `<div style="display:flex;align-items:center;gap:14px"><div class="grid" style="grid-template-columns:repeat(3,40px)">${slot('').repeat(9)}</div><b style="font-size:26px">➜</b>${slot('')}<span style="max-width:140px;font-size:13px">No recipes yet.</span></div>`;
-    this.panel.innerHTML = `<div class="panel"><div class="tabs"><b data-t="items" class="${this.tab === 'items' ? 'on' : ''}">Inventory</b><b data-t="craft" class="${this.tab === 'craft' ? 'on' : ''}">Crafting</b><span data-x>✕</span></div>${pane}</div>`;
+    this.panel.innerHTML = `<div class="panel"><div class="tabs"><b data-t="items" class="${this.tab === 'items' ? 'on' : ''}">Inventory</b><b data-t="craft" class="${this.tab === 'craft' ? 'on' : ''}">Crafting</b><b data-char>👤 Character</b><span data-x>✕</span></div>${pane}</div>`;
   }
   openInv() { this.renderInv(); this.panel.style.display = 'flex'; }
 }

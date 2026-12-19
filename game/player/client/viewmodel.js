@@ -26,8 +26,14 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
     const IDLE_R=V3(.27,-.21,-.5),HIDE_L=V3(-.3,-.8,-.45),BOW_S=.85;   // resting right hand, left hand parked below the view, bow scale
     function vmArm(){
       const g=new THREE.Group(),skin=new THREE.Mesh(new THREE.BoxGeometry(.11,.11,ARM),mat(0xc68e6b));
-      skin.position.z=ARM/2;g.add(skin);vmRoot.add(g);return g;                            // forearm along +z, hand at z=ARM
+      skin.position.z=ARM/2;g.add(skin);g.skin=skin;vmRoot.add(g);return g;                // forearm along +z, hand at z=ARM
     }
+    // the arms match the character (game/avatar 'avatar:changed'): slim arms are 3/4 as wide; colour = its forearm
+    events.on('avatar:changed',(e,m)=>{
+      if(e!==player)return;
+      const [x,y]=[44,20+m.dims.segPx+1],d=m.canvas.getContext('2d').getImageData(x,y,1,1).data,col=(d[0]<<16)|(d[1]<<8)|d[2];
+      for(const a of [vm.r,vm.l]){const mt=a.skin.material;mt.color.setHex(col);if(mt.userData.base)mt.userData.base.setHex(col);a.skin.scale.x=m.dims.armW/4}   // tintObject keeps the base colour in userData
+    });
     const vm={r:vmArm(),l:vmArm(),item:new THREE.Group(),bowHolder:new THREE.Group(),apple:null,block:null,kind:'',
       t:0,swing:0,rel:null,eq:0,lastYaw:0,lastPitch:0};
     vmRoot.add(vm.item,vm.bowHolder);

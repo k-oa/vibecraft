@@ -8,6 +8,7 @@
 //
 // Events (EventBus 'events'):
 //   'block' (x, y, z, id, state, liq)     after every successful write (block or liquid)
+//   'blockChanged' (x, y, z, id, oldId)   after a write that changed the block (not only its liquid)
 //   'columnLoaded' (column, savedExtra)   savedExtra: whatever systems stored when it unloaded (see 'columnUnloading')
 //   'columnUnloading' (column, extra)     systems may put data into extra (e.g. fallen apples); it comes back on load
 import { Column, localIndex } from './Column.js';
@@ -55,16 +56,25 @@ export class ServerWorld {
     return this.terrain.genPacked(x, y, z);
   }
   id(x, y, z) { return cellId(this.cell(x, y, z)); }
+  /** is the cell still as the generator made it? (never edited; structural integrity anchors natural ground) */
+  isNatural(x, y, z) {
+    const key = colKey(Math.floor(x / COL), Math.floor(z / COL)), col = this.columns.get(key), i = localIndex(x, y, z);
+    if (col) return !col.changed.has(i);
+    const sv = this.saved.get(key); return !(sv && sv.edits.has(i));
+  }
   state(x, y, z) { return cellState(this.cell(x, y, z)); }
   liquid(x, y, z) { return cellLiquid(this.cell(x, y, z)); }
   /** write every layer; false when unchanged or not loaded */
   setCell(x, y, z, id, state, liq) {
     if (y < 0 || y >= this.H) return false;
     const key = colKey(Math.floor(x / COL), Math.floor(z / COL)), col = this.columns.get(key);
-    if (!col || !col.set(localIndex(x, y, z), id, state, liq)) return false;
+    if (!col) return false;
+    const i = localIndex(x, y, z), old = col.cell(i);
+    if (!col.set(i, id, state, liq)) return false;
     this.editedCols.add(key);
     this.changes.push(x, y, z, packCell(id, state, liq));
     this.events.emit('block', x, y, z, id, state, liq);
+    if ((old & 0xfffff) !== (id | state << 12)) this.events.emit('blockChanged', x, y, z, id, cellId(old));
     return true;
   }
   /** change the block, keep the liquid */

@@ -1,0 +1,118 @@
+// Structural integrity tests (node tools/tests/structure.test.mjs): game/structure on the real server.
+// Natural terrain never collapses; trees fall when their trunk is cut; built blocks reach out only as far as their
+// material's span; blocks that lose support fall and land as blocks (leaves break).
+import { testServer, fakeClient } from './load.mjs';
+import { cellId } from '../../shared/world/coords.js';
+let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
+
+const { server } = await testServer({ onError: (where, err) => { console.log('ERROR ' + where + ': ' + err.stack); fails++; } });
+const cl = fakeClient(server), w = cl.of('welcome')[0];
+const k = server.container, world = k.get('world'), registry = k.get('registry'), ecs = k.get('ecs'), st = k.get('system:structure');
+const id = n => registry.id(n), blk = (x, y, z) => cellId(world.cell(x, y, z));
+const ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
+const settle = (sec = 15) => { for (let i = 0; i < sec * 20; i++) { server.tick(); if (!st.pending && !st.falling) return true; } return false; };
+ticks(60);
+const [sx, , sz] = w.spawn.x !== undefined ? [w.spawn.x, w.spawn.y, w.spawn.z] : w.spawn;
+const X = Math.round(sx), Z = Math.round(sz);
+const ground = (x, z) => { for (let y = world.H - 1; y > 0; y--) { const b = blk(x, y, z); if (b && b !== id('leaves') && b !== id('wood') && registry.hasCollision(b)) return y; } return 0; };
+// a flat open n x m patch (same ground height, nothing above it) near (x, z), searched in rings of 8
+function flat(x, z, n, m = n) {
+  for (let r = 0; r < 12; r++) for (let a = -r; a <= r; a++) for (const [qx, qz] of [[x + a * 8, z - r * 8], [x + a * 8, z + r * 8], [x - r * 8, z + a * 8], [x + r * 8, z + a * 8]]) {
+    const g = ground(qx, qz); let good = g > 0;
+    for (let i = -1; i <= n && good; i++) for (let j = -1; j <= m && good; j++) {
+      if (ground(qx + i, qz + j) !== g) good = false;
+      for (let y = g + 1; y < g + 16 && good; y++) if (blk(qx + i, y, qz + j)) good = false;
+    }
+    if (good) return [qx, g, qz];
+  }
+  throw new Error('no flat patch near ' + x + ' ' + z);
+}
+const count = (x0, x1, y0, y1, z0, z1, b) => { let n = 0; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) n += blk(x, y, z) === b; return n; };
+
+// ---- natural terrain: digging out a cave under it does not bring anything down
+{
+  const gx = X + 3, gz = Z + 3, gy = ground(gx, gz);
+  for (let x = gx - 2; x <= gx + 2; x++) for (let z = gz - 2; z <= gz + 2; z++) for (let y = gy - 4; y <= gy - 2; y++) world.set(x, y, z, 0);
+  settle();
+  ok(blk(gx, gy, gz) !== 0 && blk(gx, gy - 1, gz) !== 0 && !st.falling, `a 5x5 cave dug under the ground: the ground above stays (natural terrain is anchored)`);
+}
+
+// ---- a generated tree: standing as generated, falls when its trunk is cut; logs land, leaves break
+{
+  let tree = null;
+  for (let r = 0; r < 60 && !tree; r++) for (let a = -r; a <= r && !tree; a++) for (const [x, z] of [[X + a, Z - r], [X + a, Z + r], [X - r, Z + a], [X + r, Z + a]]) {
+    const gy = ground(x, z);
+    const freeTrunk = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => !blk(x + i, gy + 1, z + j) && !blk(x + i, gy + 2, z + j) && !blk(x + i, gy + 3, z + j));
+    if (freeTrunk && blk(x, gy + 1, z) === id('wood') && blk(x, gy + 5, z) === id('wood') && blk(x, gy + 6, z) !== id('wood') && world.isNatural(x, gy + 1, z)) { tree = [x, gy, z]; break; }
+  }
+  ok(!!tree, 'found a generated tree near spawn' + (tree ? ' at ' + tree.join(' ') : ''));
+  if (tree) {
+    const [tx, ty, tz] = tree, logs = () => count(tx - 3, tx + 3, ty + 1, ty + 9, tz - 3, tz + 3, id('wood')), leaves = () => count(tx - 2, tx + 2, ty + 4, ty + 8, tz - 2, tz + 2, id('leaves'));
+    const L0 = leaves();
+    // touching the canopy (taking one leaf) checks the tree: as generated, every leaf is held
+    world.set(tx + 2, ty + 4, tz + 2, 0); settle();
+    ok(leaves() === L0 - (L0 > 0 ? 1 : 0) || leaves() >= L0 - 1, `a generated tree stands as generated: ${leaves()} of ${L0} leaves still there after touching it`);
+    world.set(tx, ty + 1, tz, 0);
+    ok(settle(), 'the tree finished falling');
+    const fallen = count(tx - 1, tx + 1, ty, ty + 6, tz - 1, tz + 1, id('wood')), leafLeft = leaves();
+    if (blk(tx, ty + 5, tz) === id('wood')) { const col = []; for (let y = ty; y <= ty + 8; y++) col.push(registry.def(blk(tx, y, tz)).name); console.log('  trunk column now:', col.join(' ')); }
+    ok(blk(tx, ty + 5, tz) !== id('wood') && fallen >= 3, `cutting the bottom log brings the trunk down: ${fallen} logs landed at the foot of the tree`);
+    ok(leafLeft < L0 / 3, `its leaves fell and broke (${leafLeft} of ${L0} left)`);
+  }
+}
+
+// ---- leaves can't hold a log: one placed on top of a canopy crashes down through it to the ground
+{
+  let spot = null;
+  for (let r = 0; r < 60 && !spot; r++) for (let a = -r; a <= r && !spot; a++) for (const [x, z] of [[X + a, Z - r], [X + a, Z + r], [X - r, Z + a], [X + r, Z + a]]) {
+    let y = world.H - 1; while (y > 0 && !blk(x, y, z)) y--;
+    if (blk(x, y, z) === id('leaves') && blk(x, y - 1, z) === id('leaves') && world.isNatural(x, y, z)) { spot = [x, y, z]; break; }
+  }
+  ok(!!spot, 'found the top of a canopy');
+  if (spot) {
+    const [x, y, z] = spot, g = ground(x, z);
+    world.set(x, y + 1, z, id('wood')); settle();
+    ok(blk(x, y + 1, z) === 0 && blk(x, y, z) !== id('leaves') && blk(x, g + 1, z) === id('wood'), `a log placed on leaves crashed through the canopy and landed on the ground (${y + 1} -> ${g + 1})`);
+  }
+}
+
+// ---- built structures: a stone bridge reaches 8 blocks out from its pillar, the 9th falls
+{
+  const [bx, g0, bz] = flat(X + 8, Z - 12, 12, 1), by = g0 + 8;
+  for (let y = g0 + 1; y <= by; y++) world.set(bx, y, bz, id('stone'));
+  for (let a = 1; a <= 10; a++) world.set(bx + a, by, bz, id('stone'));
+  settle();
+  const span = []; for (let a = 1; a <= 10; a++) span.push(blk(bx + a, by, bz) === id('stone') ? 1 : 0);
+  ok(span.slice(0, 8).every(v => v) && !span[8] && !span[9], `stone bridge from a pillar: ${span.join('')} (8 blocks held, the rest fell)`);
+  // take the pillar out from under: everything on it comes down
+  world.set(bx, g0 + 1, bz, 0);
+  settle();
+  const landed = count(bx + 1, bx + 10, g0 + 1, g0 + 1, bz, bz, id('stone'));
+  ok(count(bx, bx + 10, by, by, bz, bz, id('stone')) === 0 && landed === 10, `the pillar was knocked out at the bottom: the whole bridge came down (all ${landed} deck blocks are on the ground)`);
+}
+
+// ---- a block placed in mid-air falls; a slab hanging under a held block stays
+{
+  const [hx, g1, hz] = flat(X - 10, Z + 10, 6, 1), hy = g1 + 12;
+  world.set(hx, hy, hz, id('wood')); settle();
+  ok(blk(hx, hy, hz) === 0 && blk(hx, g1 + 1, hz) === id('wood'), 'a log placed in mid-air fell and landed on the ground');
+  for (let y = g1 + 1; y <= hy; y++) world.set(hx + 3, y, hz, id('stone'));
+  world.set(hx + 4, hy, hz, id('stone')); world.set(hx + 4, hy - 1, hz, id('wood_slab')); settle();
+  ok(blk(hx + 4, hy, hz) === id('stone') && blk(hx + 4, hy - 1, hz) === id('wood_slab'), 'a slab hanging under a held block stays');
+}
+
+// ---- big structures cost a bounded amount of work: a 40x40 stone floor on one corner pillar
+{
+  const fx = X + 40, fz = Z + 40;
+  const me = ecs.c.pos.get(k.get('sessions').map.values().next().value.e); me.x = fx + 20; me.z = fz + 20; ticks(40);   // load the columns there
+  const fy = Math.max(ground(fx, fz), 0) + 20;
+  for (let y = ground(fx, fz) + 1; y < fy; y++) world.set(fx, y, fz, id('stone'));
+  st.enabled = false; for (let a = 0; a < 40; a++) for (let b = 0; b < 40; b++) world.set(fx + a, fy, fz + b, id('stone')); st.enabled = true;
+  world.set(fx + 1, fy, fz, 0);
+  const t0 = performance.now(), lost = st.check(fx + 20, fy, fz + 20), ms = performance.now() - t0;
+  ok(ms < 50 && lost.length > 1000, `the 1600-block floor is checked in ${ms.toFixed(1)} ms: ${lost.length} blocks out of reach of the pillar`);
+  settle();
+  ok(blk(fx + 3, fy, fz + 3) === id('stone') && blk(fx + 30, fy, fz + 30) === 0, 'near the pillar the floor stays, far corners fell');
+}
+
+console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

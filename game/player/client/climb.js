@@ -8,7 +8,8 @@ import { THREE } from '../../../client/lib/three.js';
 import { PX, SEG, solveLimb } from '../../../client/render/models/character.js';
 import { wrapAngle as wrap } from '../../../shared/util/math.js';
 
-const HIP=12*PX,SHOULDER=12*PX;   // hip height above the feet, shoulder distance above the hip
+const HIP=12*PX,SHOULDER=12*PX;   // reference hip height / shoulder distance (12-px body): the climb path is planned with it;
+// smaller characters follow the same path (same collision box) with their own limb lengths (model.dims, IK reaches as far as it can)
 // Key poses. hip=[u,f], th=torso pitch (+ leans forward), head=pitch (- looks up), hL/hR/fL/fR = hand/foot targets [u,f].
 function climbKeys(S0,E,full){
   const shoulder=(h,th)=>[h[0]+SHOULDER*Math.cos(th),h[1]+SHOULDER*Math.sin(th)];
@@ -61,10 +62,11 @@ const ledgeToWorld=(cl,u,f)=>new THREE.Vector3(cl.O.x+cl.fx*f,cl.O.y+u,cl.O.z+cl
 function climbPose(m,cl){
   const c=cl.pose||sampleClimb(cl.keys,0),P=m.P,th=c.th,L=p=>[p[0]-c.hip[0]+HIP,p[1]-c.hip[1]];
   m.upper.rotation.x=th;P.head.rotation.x=c.head;
-  const sy=HIP+SHOULDER*Math.cos(th),sz=SHOULDER*Math.sin(th),ELBOW=-1,KNEE=1;
+  const H=m.dims?m.dims.hip:HIP,SH=m.dims?m.dims.shoulder:SHOULDER;
+  const sy=H+SH*Math.cos(th),sz=SH*Math.sin(th),ELBOW=-1,KNEE=1;
   const hl=L(c.hL),hr=L(c.hR),fl=L(c.fL),fr=L(c.fR);
   solveLimb(P.armL,th,sy,sz,hl[0],hl[1],ELBOW);solveLimb(P.armR,th,sy,sz,hr[0],hr[1],ELBOW);
-  solveLimb(P.legL,0,HIP,0,fl[0],fl[1],KNEE);solveLimb(P.legR,0,HIP,0,fr[0],fr[1],KNEE);
+  solveLimb(P.legL,0,H,0,fl[0],fl[1],KNEE);solveLimb(P.legR,0,H,0,fr[0],fr[1],KNEE);
 }
 
 export default {

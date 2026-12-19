@@ -1,0 +1,458 @@
+{
+ "_doc": "Character appearance options (game/avatar). The server validates every field against these lists (a choice is an index into its list), clients paint and build the model from them (game/avatar/client/paint.js, parts.js know each id). Colors are 0xRRGGBB. Sliders are 0..100. Add an option: an entry here + its painter / part in the client (look for the id). Order matters: indexes are stored and sent.",
+ "genders": [
+  {
+   "id": "male",
+   "label": "♂",
+   "armWidth": 4
+  },
+  {
+   "id": "female",
+   "label": "♀",
+   "armWidth": 3
+  }
+ ],
+ "sizes": [
+  8,
+  10,
+  12
+ ],
+ "eyes": [
+  {
+   "id": "dot",
+   "label": "Dot"
+  },
+  {
+   "id": "round",
+   "label": "Round"
+  },
+  {
+   "id": "soft",
+   "label": "Soft"
+  },
+  {
+   "id": "lashes",
+   "label": "Lashes"
+  },
+  {
+   "id": "tall",
+   "label": "Tall"
+  },
+  {
+   "id": "sharp",
+   "label": "Sharp"
+  },
+  {
+   "id": "sleepy",
+   "label": "Sleepy"
+  },
+  {
+   "id": "sparkle",
+   "label": "Sparkle"
+  },
+  {
+   "id": "wide",
+   "label": "Wide"
+  },
+  {
+   "id": "gentle",
+   "label": "Gentle"
+  },
+  {
+   "id": "fierce",
+   "label": "Fierce"
+  },
+  {
+   "id": "doll",
+   "label": "Doll"
+  }
+ ],
+ "mouths": [
+  {
+   "id": "none",
+   "label": "None"
+  },
+  {
+   "id": "small",
+   "label": "Small"
+  },
+  {
+   "id": "smile",
+   "label": "Smile"
+  },
+  {
+   "id": "cat",
+   "label": ":3"
+  },
+  {
+   "id": "fang",
+   "label": "Fang"
+  }
+ ],
+ "cheeks": [
+  {
+   "id": "none",
+   "label": "None"
+  },
+  {
+   "id": "blush",
+   "label": "Blush"
+  },
+  {
+   "id": "freckles",
+   "label": "Freckles"
+  }
+ ],
+ "hair": [
+  {
+   "id": "short",
+   "label": "Short"
+  },
+  {
+   "id": "messy",
+   "label": "Messy"
+  },
+  {
+   "id": "bob",
+   "label": "Bob"
+  },
+  {
+   "id": "long",
+   "label": "Long"
+  },
+  {
+   "id": "ponytail",
+   "label": "Ponytail"
+  },
+  {
+   "id": "twintails",
+   "label": "Twin tails"
+  },
+  {
+   "id": "bun",
+   "label": "Bun"
+  },
+  {
+   "id": "braid",
+   "label": "Side braid"
+  },
+  {
+   "id": "hime",
+   "label": "Hime cut"
+  },
+  {
+   "id": "wavy",
+   "label": "Wavy"
+  },
+  {
+   "id": "bald",
+   "label": "None"
+  }
+ ],
+ "hairAccents": [
+  {
+   "id": "none",
+   "label": "None"
+  },
+  {
+   "id": "tips",
+   "label": "Dyed tips"
+  },
+  {
+   "id": "streak",
+   "label": "Streak"
+  },
+  {
+   "id": "inner",
+   "label": "Inner color"
+  }
+ ],
+ "ears": [
+  {
+   "id": "none",
+   "label": "Human"
+  },
+  {
+   "id": "cat",
+   "label": "Cat"
+  },
+  {
+   "id": "fox",
+   "label": "Fox"
+  },
+  {
+   "id": "elf",
+   "label": "Elf"
+  },
+  {
+   "id": "bunny",
+   "label": "Bunny"
+  }
+ ],
+ "tails": [
+  {
+   "id": "none",
+   "label": "None"
+  },
+  {
+   "id": "cat",
+   "label": "Cat"
+  },
+  {
+   "id": "fox",
+   "label": "Fox"
+  }
+ ],
+ "headwear": [
+  {
+   "id": "none",
+   "label": "None"
+  },
+  {
+   "id": "witch",
+   "label": "Witch hat"
+  },
+  {
+   "id": "flowers",
+   "label": "Flower crown"
+  },
+  {
+   "id": "maid",
+   "label": "Maid headband"
+  },
+  {
+   "id": "ribbon",
+   "label": "Ribbon"
+  },
+  {
+   "id": "beret",
+   "label": "Beret"
+  },
+  {
+   "id": "circlet",
+   "label": "Circlet"
+  },
+  {
+   "id": "hood",
+   "label": "Hood"
+  }
+ ],
+ "outfits": [
+  {
+   "id": "adventurer",
+   "label": "Adventurer",
+   "colors": [
+    3832394,
+    6965808
+   ]
+  },
+  {
+   "id": "maid",
+   "label": "Maid dress",
+   "colors": [
+    2499630,
+    16052458
+   ]
+  },
+  {
+   "id": "mage",
+   "label": "Mage robe",
+   "colors": [
+    4020904,
+    15255656
+   ]
+  },
+  {
+   "id": "ranger",
+   "label": "Elven ranger",
+   "colors": [
+    4020797,
+    9132597
+   ]
+  },
+  {
+   "id": "kimono",
+   "label": "Kimono",
+   "colors": [
+    14176362,
+    3029610
+   ]
+  },
+  {
+   "id": "sweater",
+   "label": "Cozy sweater",
+   "colors": [
+    15247520,
+    4867160
+   ]
+  },
+  {
+   "id": "knight",
+   "label": "Knight",
+   "colors": [
+    11186368,
+    9120314
+   ]
+  },
+  {
+   "id": "princess",
+   "label": "Fantasy gown",
+   "colors": [
+    16299212,
+    16769162
+   ]
+  },
+  {
+   "id": "idol",
+   "label": "Idol stage",
+   "colors": [
+    16743080,
+    16777215
+   ]
+  },
+  {
+   "id": "witch",
+   "label": "Witch",
+   "colors": [
+    3811914,
+    10115800
+   ]
+  }
+ ],
+ "expressions": [
+  {
+   "id": "neutral",
+   "label": "Neutral",
+   "icon": "😐"
+  },
+  {
+   "id": "happy",
+   "label": "Happy",
+   "icon": "😊"
+  },
+  {
+   "id": "laugh",
+   "label": "Laugh",
+   "icon": "😆"
+  },
+  {
+   "id": "angry",
+   "label": "Angry",
+   "icon": "😠"
+  },
+  {
+   "id": "sad",
+   "label": "Sad",
+   "icon": "😢"
+  },
+  {
+   "id": "surprised",
+   "label": "Surprised",
+   "icon": "😲"
+  },
+  {
+   "id": "sleepy",
+   "label": "Sleepy",
+   "icon": "😴"
+  },
+  {
+   "id": "wink",
+   "label": "Wink",
+   "icon": "😉"
+  },
+  {
+   "id": "shy",
+   "label": "Shy",
+   "icon": "😳"
+  }
+ ],
+ "palettes": {
+  "skin": [
+   16770776,
+   16176056,
+   15251606,
+   13802098,
+   11564366,
+   9066040,
+   6175270,
+   15980256,
+   13621503,
+   12180400
+  ],
+  "hair": [
+   3877408,
+   7031343,
+   11037757,
+   15253616,
+   16314592,
+   14211300,
+   2499630,
+   12732986,
+   16748464,
+   9332440,
+   6267112,
+   4372640,
+   3820186,
+   15907032
+  ],
+  "eyes": [
+   3836632,
+   4241504,
+   9198138,
+   10377944,
+   14039626,
+   14721072,
+   3195072,
+   16740512,
+   15257680,
+   6318200
+  ],
+  "cloth": [
+   2499630,
+   16052458,
+   4020904,
+   3832394,
+   13123674,
+   15247520,
+   11055296,
+   16299212,
+   4862048,
+   6965808,
+   15255656,
+   8042728,
+   16743080,
+   5925434
+  ]
+ },
+ "defaults": {
+  "gender": 0,
+  "size": 2,
+  "skin": 15251606,
+  "eyes": 1,
+  "eyeColor": 3836632,
+  "eyeY": 0,
+  "eyeGap": 0,
+  "mouth": 0,
+  "cheeks": 0,
+  "hair": 0,
+  "hairColor": 3877408,
+  "hairAccent": 0,
+  "accentColor": 15253616,
+  "ears": 0,
+  "tail": 0,
+  "headwear": 0,
+  "outfit": 0,
+  "outfitColor": 3832394,
+  "outfitAccent": 6965808,
+  "bust": 0,
+  "bustSep": 30,
+  "bustHeight": 50,
+  "bustLift": 40,
+  "bustPhysics": true,
+  "bustBounce": 50,
+  "bustFloppy": 40
+ },
+ "femaleDefaults": {
+  "bust": 35
+ }
+}

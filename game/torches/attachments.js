@@ -12,8 +12,9 @@ const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
 export default {
   name: 'attachments', order: 46, deps: ['world', 'registry', 'shapes', 'events'],
   create({ world, registry, shapes, events }) {
-    let todo = [];
-    events.on('block', (x, y, z) => { todo.push(x, y, z); });
+    let todo = [], washed = [];
+    // a liquid entering the cell breaks the block, even if the liquid has flowed on by the time this system runs
+    events.on('block', (x, y, z, id, st, liq) => { todo.push(x, y, z); if (liq && registry.breaksInLiquid[id]) washed.push(x, y, z, id); });
     function check(x, y, z) {
       const id = world.id(x, y, z); if (!id) return;
       if (registry.breaksInLiquid[id] && world.liquid(x, y, z)) return world.set(x, y, z, 0);
@@ -27,6 +28,7 @@ export default {
       /** would a torch with this state at (x,y,z) be held? (placement already checks; exposed for tests) */
       supported(x, y, z, st) { const d = torchSupport(st), v = world.cell(x + d[0], y + d[1], z + d[2]); return supports(registry, shapes, v & 4095, (v >>> 12) & 255, torchSupportFace(st)); },
       update() {
+        if (washed.length) { const w = washed; washed = []; for (let i = 0; i < w.length; i += 4) if (world.id(w[i], w[i + 1], w[i + 2]) === w[i + 3]) world.set(w[i], w[i + 1], w[i + 2], 0); }
         if (!todo.length) return;
         const t = todo; todo = [];
         for (let i = 0; i < t.length; i += 3) { const x = t[i], y = t[i + 1], z = t[i + 2]; check(x, y, z); for (const n of N6) check(x + n[0], y + n[1], z + n[2]); }

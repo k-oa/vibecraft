@@ -3,6 +3,11 @@
 // itself ('correct': teleport, knockback...).
 // Flight (/fly collides with blocks, /noclip passes through, granted by the server: flight.js): stick = move,
 // jump = up, ⤓ = down; double-tap jump switches between flying and walking (input.js).
+// Steps: walking up or down a slab or stair moves the body at once (shared/physics/movement.js); the camera and the
+// model follow through t.stepOffset, which starts at minus that distance and eases back to 0 (about a tenth of a
+// second), so stairs feel like a ramp instead of a jolt.
+
+const STEP_EASE = 18;   // 1/s: how fast the camera catches up after a step (Minecraft eases its camera similarly)
 
 export default {
   name: 'movement', order: 20, deps: ['ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'flight', 'physics', 'rules', 'hotbar'],
@@ -28,10 +33,12 @@ export default {
         const t = c.transform.get(player), b = c.body.get(player), i = c.intent.get(player), v = c.view.get(player);
         if (flight.isFlying) fly(t.pos, b, i, v.yaw, dt);
         else if (!c.climb.has(player)) movement.step(t.pos, b, i, v.yaw, dt, hooks);   // climb.js drives the position while climbing
+        if (b.stepped) { t.stepOffset = Math.max(-1, Math.min(1, (t.stepOffset || 0) - b.stepped)); b.stepped = 0; }
+        if (t.stepOffset) { t.stepOffset *= Math.exp(-dt * STEP_EASE); if (Math.abs(t.stepOffset) < 1e-3 || flight.isFlying || c.climb.has(player)) t.stepOffset = 0; }
         if (t.pos.y < -10 && !flight.isFlying) { const s = c.spawnPoint.get(player); t.pos.set(s[0], s[1] + 2, s[2]); b.vy = 0; }
         if ((acc += dt) >= every) {
           acc = 0; const em = c.emote.get(player);
-          net.send('player_state', { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1, held: hotbar.current()?.name || '' });
+          net.send('player_state', { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1, held: hotbar.current()?.name || '', face: c.expression.get(player)?.id || 0 });
         }
       },
     };
