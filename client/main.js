@@ -19,6 +19,7 @@ import { createPlayer } from './world/player.js';
 import { createRenderer } from './render/Renderer.js';
 import { Atlas } from './render/textures/Atlas.js';
 import { TerrainRenderer } from './render/terrain/TerrainRenderer.js';
+import { Lighting } from './render/lighting/Lighting.js';
 import { ItemViews } from './render/models/ItemViews.js';
 import { Hotbar } from './ui/Hotbar.js';
 import { Hud } from './ui/Hud.js';
@@ -45,12 +46,16 @@ import zoom from './systems/zoom.js';
 import viewmodel from './systems/viewmodel.js';
 import { terrainSystem, renderSystem } from './systems/render.js';
 import debugDraw from './systems/debugDraw.js';
+import torches from './systems/torches.js';
+import lighting from './systems/lighting.js';
 
 /** install order (a system may depend on 'system:<name>' of an earlier one); the frame order is each system's `order` */
-export const CLIENT_SYSTEMS = [emote, climb, movement, outline, mining, appleView, arrowView, tools, fireView, chargeView,
-  remotePlayers, character, aim, camera, zoom, viewmodel, debugDraw, terrainSystem, renderSystem];
+export const CLIENT_SYSTEMS = [emote, climb, movement, outline, mining, appleView, arrowView, tools, fireView, chargeView, torches,
+  remotePlayers, character, aim, camera, zoom, viewmodel, debugDraw, lighting, terrainSystem, renderSystem];
 
 addEventListener('error', e => showError(`${e.message} (${e.filename}:${e.lineno})`));
+// a lost GPU context shows as a white screen: say so instead
+addEventListener('webglcontextlost', e => showError('GPU context lost (the graphics driver reset). Please report what you were doing. Reload to continue.'), true);
 addEventListener('unhandledrejection', e => showError(String(e.reason && e.reason.stack || e.reason)));
 
 async function start() {
@@ -76,7 +81,8 @@ async function start() {
     .register('movement', k => createMovement(k.pick(['physics', 'shapes', 'rules'])))
     .register('renderer', () => createRenderer(options))
     .register('atlas', k => new Atlas(k.pick(['registry', 'shapes', 'events'])))
-    .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world') }))
+    .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world'), registry: k.get('registry') }))
+    .register('lighting', k => new Lighting({ renderer: k.get('renderer'), terrainRenderer: k.get('terrainRenderer'), options, registry: k.get('registry'), world: k.get('world') }))
     .register('player', k => createPlayer(k.pick(['ecs', 'renderer', 'welcome', 'net', 'events'])))
     .register('hotbar', k => new Hotbar(k.pick(['items', 'events'])))
     .register('itemViews', k => new ItemViews(k.pick(['atlas', 'registry'])))
@@ -89,7 +95,7 @@ async function start() {
   new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player']));
   k.get('events').emit('tool');   // equip the first item
   const con = new Console();
-  installCommands({ console: con, ...k.pick(['debug', 'ecs', 'player', 'options', 'debugPanel', 'welcome', 'renderer', 'terrainRenderer']) });
+  installCommands({ console: con, ...k.pick(['debug', 'ecs', 'player', 'options', 'debugPanel', 'welcome', 'renderer', 'terrainRenderer', 'lighting']) });
   k.value('console', con);
 
   // loading screen until the ground under the player is meshed

@@ -23,13 +23,14 @@ import scheduler from './systems/scheduler.js';
 import fluids from './systems/fluids.js';
 import fire from './systems/fire.js';
 import melt from './systems/melt.js';
+import attachments from './systems/attachments.js';
 import shock from './systems/shock.js';
 import apples from './systems/apples.js';
 import arrows from './systems/arrows.js';
 import net from './net/NetSystem.js';
 
 /** Systems in install order (a system can depend on 'system:<name>' of an earlier one). Tick order is `order`. */
-export const SERVER_SYSTEMS = [chunkLoader, randomTick, scheduler, fluids, fire, melt, shock, apples, arrows, net];
+export const SERVER_SYSTEMS = [chunkLoader, randomTick, scheduler, fluids, fire, melt, attachments, shock, apples, arrows, net];
 
 export function createServer(resources, { seed } = {}) {
   const k = new Container();
@@ -69,7 +70,7 @@ export function createServer(resources, { seed } = {}) {
       if (m.syncRadius) session.syncRadius = m.syncRadius;
       ep.send(S2C.WELCOME, { protocol: PROTOCOL_VERSION, playerId: session.id, seed: worldgenCfg.seed, spawn, inventory: { raw: 0, baked: 0, bucket: 0 } });
     });
-    ep.on(C2S.PLAYER_STATE, m => { if (session && validator.acceptMove(session, m)) Object.assign(ecs.c.transform.get(session.e), { x: m.x, y: m.y, z: m.z, yaw: m.yaw, vx: m.vx, vy: m.vy, vz: m.vz, ground: m.ground, anim: m.anim }); });
+    ep.on(C2S.PLAYER_STATE, m => { if (session && validator.acceptMove(session, m)) Object.assign(ecs.c.transform.get(session.e), { x: m.x, y: m.y, z: m.z, yaw: m.yaw, vx: m.vx, vy: m.vy, vz: m.vz, ground: m.ground, anim: m.anim, held: typeof m.held === 'string' ? m.held.slice(0, 32) : '' }); });
     ep.on(C2S.SYNC_RADIUS, m => { if (session) session.syncRadius = Math.max(32, Math.min(2048, +m.r || 160)); });
     ep.on(C2S.EMOTE, m => { if (session) for (const o of sessions) if (o !== session) o.send(S2C.EMOTE, { player: session.id, id: m.id }); });
     for (const type of [C2S.BREAK, C2S.PLACE, C2S.ACTION, C2S.PICK_ENTITY]) ep.on(type, m => { if (session) actions[type](session, m); });

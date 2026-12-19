@@ -89,6 +89,7 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
     
     events.on('atlas',()=>{if(vm.kind)setHeldItem()});
     return {
+      root:vmRoot,
       render(R){
         if(!vmScene.visible)return;
         vmCam.aspect=cam.aspect;vmCam.updateProjectionMatrix();

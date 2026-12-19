@@ -6,6 +6,7 @@
 // Flowing blocks (sand) follow Project 2's rules: the surface sits at level/8 (full when the same block is above), sides
 // between two cells of the same block show only the height difference, the top of a full cell is hidden by anything above.
 import { quad } from './buffers.js';
+import { faceLight } from './lighting.js';
 import { SHAPE, RENDER } from '../../../../shared/registry/BlockRegistry.js';
 import { OPP, rectCovered, fluidHeightOf } from '../../../../shared/world/shapes.js';
 
@@ -20,7 +21,8 @@ function boxFace(x, y, z, b, f, t, tr) {
 }
 
 export { boxFace };
-export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes) {
+// lit: corner light from the cell in front of a face on the cell boundary, else from the block's own cell (lib/lighting.js)
+export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes, o = 1, lit = false) {
   const sX = H, sZ = H * W, rect = [0, 0, 1, 1], box = [0, 0, 0, 1, 1, 1];
   const above = (i, y, id) => y + 1 < H && a[i + 1] === id;
   // does the neighbour at index j hide a face rect of our block (id, transparent?) at face f?
@@ -34,7 +36,7 @@ export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes) {
     return rectCovered(r, info.cover[OPP[f]]);
   }
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
-    const col = sX * (x + 1) + sZ * (z + 1);
+    const col = sX * (x + o) + sZ * (z + o);
     for (let y = cOff; y < cOff + n; y++) {
       const i = y + col; if (kd[i] !== 2) continue;
       const id = a[i], s = st[i], tr = reg.render[id] === RENDER.TRANSPARENT, tb = id * 6;
@@ -43,12 +45,12 @@ export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes) {
         box[4] = h;
         for (let f = 0; f < 6; f++) {
           const ny = y + DY[f], j = i + DY[f] + sX * DX[f] + sZ * DZ[f], nid = ny < 0 ? -1 : ny >= H ? 0 : a[j];
-          if (f === 2) { if (h >= 1 && nid) continue; box[1] = 0; boxFace(x, y, z, box, f, reg.faceTile[tb + f], tr); continue; }
+          if (f === 2) { if (h >= 1 && nid) continue; box[1] = 0; if (lit) faceLight(h >= 1 ? j : i, h >= 1 ? ny : y, 1, i, y); boxFace(x, y, z, box, f, reg.faceTile[tb + f], tr); continue; }
           rect[0] = 0; rect[1] = 0; rect[2] = 1; rect[3] = f === 3 ? 1 : h;
           if (hidden(j, ny, f, rect, id, false)) continue;
           let low = 0;
           if (nid === id) { if (f === 3) continue; low = fluidHeightOf(st[j], above(j, ny, id)); if (low >= h) continue; }
-          box[1] = low; boxFace(x, y, z, box, f, reg.faceTile[tb + f], tr);
+          box[1] = low; if (lit) faceLight(j, ny, f >> 1, i, y); boxFace(x, y, z, box, f, reg.faceTile[tb + f], tr);
         }
         box[1] = 0; box[4] = 1;
         continue;
@@ -56,7 +58,9 @@ export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes) {
       const info = shapes.info(id, s);
       for (const fc of info.faces) {
         const f = fc.f;
-        if (fc.boundary) { const ny = y + DY[f], j = i + DY[f] + sX * DX[f] + sZ * DZ[f]; if (hidden(j, ny, f, fc.rect, id, tr)) continue; }
+        const ny = y + DY[f], j = i + DY[f] + sX * DX[f] + sZ * DZ[f];
+        if (fc.boundary && hidden(j, ny, f, fc.rect, id, tr)) continue;
+        if (lit) { if (fc.boundary) faceLight(j, ny, f >> 1, i, y); else faceLight(i, y, f >> 1); }
         boxFace(x, y, z, fc.box, f, reg.faceTile[tb + f], tr);
       }
     }

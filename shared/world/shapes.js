@@ -7,11 +7,18 @@
 //   stairs bits0-1: facing = side of the tall back half (STAIR_FACING), bit2: upside-down
 //   layer  1..8 = height in eighths (snow layers)
 //   fluid  1..8 = level (eighths); full height when the same fluid is above
+//   torch  0 = standing on the block below, 1..4 = on a wall: the supporting block is at TORCH_WALL[state - 1]
+//          (boxes = the selection box; torches have no collision)
 import { SHAPE } from '../registry/BlockRegistry.js';
 import { LIQ_FULL } from './coords.js';
 
 export const STAIR_FACING = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // (dx,dz) of the tall half: +z, +x, -z, -x
 export const LEVELS = 8;
+export const TORCH_WALL = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];   // support offset of a wall torch (state 1..4)
+/** offset to the block a torch (state) hangs on */
+export const torchSupport = st => st ? TORCH_WALL[st - 1] : [0, -1, 0];
+/** face of the supporting block the torch touches (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z) */
+export const torchSupportFace = st => st ? [1, 0, 5, 4][st - 1] : 2;
 const OPP = [1, 0, 3, 2, 5, 4];
 // per face: axis, sign, the two in-plane axes (u, v)
 const FACE_AXIS = [0, 0, 1, 1, 2, 2], FACE_POS = [1, 0, 1, 0, 1, 0], FACE_UV = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]];
@@ -37,6 +44,12 @@ export function shapeBoxes(shape, state) {
       return bs;
     }
     case SHAPE.LAYER: { const n = Math.max(1, Math.min(LEVELS, state || 1)); return [[0, 0, 0, 1, n / LEVELS, 1]]; }
+    case SHAPE.TORCH: {   // Minecraft's torch hit boxes: 4/16 wide, 10/16 tall standing; on a wall raised and leaning out
+      if (!state) return [[6 / 16, 0, 6 / 16, 10 / 16, 10 / 16, 10 / 16]];
+      const [dx, , dz] = TORCH_WALL[(state - 1) & 3], b = [5.5 / 16, 3 / 16, 5.5 / 16, 10.5 / 16, 13 / 16, 10.5 / 16];
+      if (dx) { b[0] = dx > 0 ? 11 / 16 : 0; b[3] = dx > 0 ? 1 : 5 / 16; } else { b[2] = dz > 0 ? 11 / 16 : 0; b[5] = dz > 0 ? 1 : 5 / 16; }
+      return [b];
+    }
     default: throw new Error('shapeBoxes: fluids use fluidBoxes');
   }
 }

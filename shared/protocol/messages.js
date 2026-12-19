@@ -3,10 +3,10 @@
 // transport would encode them (see Transport.js). Add a message: give it a type here, document its fields, handle it
 // on the other side with net.on(TYPE, handler). Never reuse a number.
 //
-// Coordinates are world blocks (1 block = 1 m). Cells are packed as id | state << 16 | liquid << 24 (world/coords.js).
+// Coordinates are world blocks (1 block = 1 m). Cells are packed as id | state << 12 | liquid << 20 (world/coords.js).
 export const C2S = {
   HELLO: 1,          // {name, syncRadius}
-  PLAYER_STATE: 2,   // {x,y,z, yaw, vx,vy,vz, ground, anim}   own movement (client-predicted), ~20/s
+  PLAYER_STATE: 2,   // {x,y,z, yaw, vx,vy,vz, ground, anim, held}   own movement (client-predicted), ~20/s; held = item id in hand
   SYNC_RADIUS: 3,    // {r}                                  radius (blocks) to receive world changes in
   BREAK: 4,          // {x,y,z}
   PLACE: 5,          // {item, hit:{x,y,z,face,py,prev}, look:{x,z}}
@@ -26,7 +26,7 @@ export const S2C = {
   CHARGE: 109,       // {cells: Float32Array (x,y,z,delay)...}  shock wave
   INVENTORY: 110,    // {raw, baked, bucket}  bucket = eighths of water in the bucket (0..8)
   SAY: 111,          // {text}
-  PLAYERS: 112,      // {list:[{id, x,y,z, yaw, vx,vy,vz, ground, anim}]}  other players
+  PLAYERS: 112,      // {list:[{id, x,y,z, yaw, vx,vy,vz, ground, anim, held}]}  other players
   PLAYER_LEFT: 113,  // {id}
   EMOTE: 114,        // {player, id}
 };

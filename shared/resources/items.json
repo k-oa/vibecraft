@@ -1,6 +1,6 @@
 {
   "_doc": "Every placeable block (except air) is an item automatically (kind 'block'). Extra items are listed here. kind: tap (use on tap), charge (hold to draw, release), liquid (pours 8/8 of a liquid, infinite), bucket (scoop/pour up to 8/8). 'action' names a server action handler (server/actions). 'hotbar' is the default hotbar; everything else is in the inventory (•••).",
-  "hotbar": ["grass", "wood", "iron", "water", "leaves", "ice", "sand", "bow", "fire", "shock", "throw"],
+  "hotbar": ["grass", "wood", "iron", "water", "leaves", "ice", "sand", "torch_orange", "torch_pink", "torch_green", "bow", "fire", "shock", "throw"],
   "items": [
     {"name": "water", "label": "Water", "icon": "🟦", "tileIcon": "water", "kind": "liquid", "liquid": "water", "action": "pour"},
     {"name": "bucket", "label": "Bucket", "icon": "🪣", "image": "bucket", "kind": "bucket", "action": "bucket"},

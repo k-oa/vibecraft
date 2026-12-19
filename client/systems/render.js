@@ -1,6 +1,6 @@
 // Rendering at the end of the frame:
 //   terrain (90): mesh uploads, LOD, job queue (render/terrain/TerrainRenderer.js)
-//   render (100): culling, world, first-person arms on top, stats. With the "skip rendering when nothing changes" option,
+//   render (100): culling, terrain opaque, three.js scene, terrain transparent, first-person arms on top, stats. With the "skip rendering when nothing changes" option,
 //                 culling and drawing are skipped while the camera is still and nothing called renderer.bump().
 export const terrainSystem = {
   name: 'terrain', order: 90, deps: ['terrainRenderer', 'renderer'],
@@ -20,7 +20,11 @@ export const renderSystem = {
         lastVer = renderer.ver;
         terrainRenderer.cull(cam);
         const timing = debugPanel.gpuBegin();
-        R.render(scene, cam);
+        R.setRenderTarget(null); R.clear();
+        terrainRenderer.drawOpaque(cam);               // raw WebGL terrain (render/terrain/TerrainPass.js)
+        R.autoClear = false; R.render(scene, cam);     // characters, apples, effects, outlines
+        terrainRenderer.drawTransparent(cam);          // water (and future glass) last, blended
+        R.autoClear = true;
         viewmodel.render(R);
         debugPanel.gpuEnd(timing);
         debugPanel.frame(iv, performance.now() - t0, false);

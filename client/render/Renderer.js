@@ -16,7 +16,9 @@ export function createRenderer(options) {
   R.useLegacyLights = true;                         // Project 2's light intensities (tuned on r149)
   R.outputColorSpace = THREE.LinearSRGBColorSpace;  // colours as authored
   document.body.prepend(R.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(SKY);
+  // sky = clear colour, not scene.background: three.js would clear the screen again in render() and erase the terrain,
+  // which is drawn before the scene (systems/render.js)
+  const scene = new THREE.Scene(); R.setClearColor(SKY, 1);
   const cam = new THREE.PerspectiveCamera(70, 1, .15, 9000); cam.rotation.order = 'YXZ';
   addLights(scene);
   const r = {

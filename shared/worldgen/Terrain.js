@@ -65,6 +65,13 @@ export function createTerrain(cfg, reg, liquids) {
     const x = cx * TC.cell + 2 + (hash(cx, cz + 99) * 3 | 0), z = cz * TC.cell + 2 + (hash(cx + 57, cz) * 3 | 0), h = height(x, z);
     return surf(h, x, z) === B.GRASS ? [x, h, z] : null;
   }
+  /** tree canopy over the column (x,z) for far LOD: top leaf y, or -1. canopyBottom = lowest leaf y (trunk base + 4). */
+  function canopyTop(x, z) {
+    const t = tree(Math.floor(x / TC.cell), Math.floor(z / TC.cell)); if (!t) return -1;
+    const dx = Math.abs(x - t[0]), dz = Math.abs(z - t[2]);
+    return dx <= 1 && dz <= 1 ? t[1] + 7 : dx <= 2 && dz <= 2 ? t[1] + 5 : -1;
+  }
+  const canopyBottom = (x, z) => { const t = tree(Math.floor(x / TC.cell), Math.floor(z / TC.cell)); return t ? t[1] + 4 : -1; };
   // Apples: 0..max per tree, hanging under the lowest leaf layer (y = trunk base + 4), never under the trunk.
   const RING = []; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (dx || dz) RING.push([dx, dz]);
   function treeApples(cx, cz) {
@@ -171,5 +178,5 @@ export function createTerrain(cfg, reg, liquids) {
     forEachOre(x0, z0, x1, z1, maxY, (x, y, z) => { const i = (x - ox) * sx + (z - oz) * sz + y * sy; if (ids[i] === B.STONE) ids[i] = B.ORE; });
     return { minH, maxY };
   }
-  return { H, SEA, B, SEA_LIQ, genLiquid, genPacked, coldBelow: TEMP.coldBelow, treeCell: TC.cell, height, surf, cold, temperature, tree, treeApples, gen, genState, fill, oreAt, hash };
+  return { H, SEA, B, SEA_LIQ, genLiquid, genPacked, canopyTop, canopyBottom, coldBelow: TEMP.coldBelow, treeCell: TC.cell, height, surf, cold, temperature, tree, treeApples, gen, genState, fill, oreAt, hash };
 }

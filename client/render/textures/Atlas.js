@@ -5,6 +5,7 @@
 import { THREE } from '../../lib/three.js';
 import { paintTiles, oreOverlay } from './painters.js';
 import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
+import { buildTorch, torchIcon } from '../models/torch.js';
 
 export class Atlas {
   constructor({ registry, shapes, events }) {
@@ -49,6 +50,7 @@ export class Atlas {
   /** hotbar/inventory icon for a block: top texture for cubes, silhouettes for slabs, stairs and layers */
   blockIcon(id) {
     const shape = this.reg.shape[id], top = this.reg.tile(id, 2), side = this.reg.tile(id, 0);
+    if (shape === SHAPE.TORCH) return torchIcon(this.reg.def(id));
     if (shape === SHAPE.CUBE || shape === SHAPE.FLUID) return this.tileURL(top);
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
     const part = (t, sx, sy, w, h) => g.drawImage(this.canvas, t * 16 + sx, sy, w, h, sx, sy, w, h);
@@ -66,6 +68,7 @@ export class Atlas {
   /** textured model of a block (held items, first-person): its real shape, centred, `size` metres wide */
   blockModel(id, size, state = 0) {
     const reg = this.reg, g = new THREE.Group(), NT = this.NT;
+    if (reg.shape[id] === SHAPE.TORCH) { const t = buildTorch(reg.def(id), size * 1.2); t.position.y = -size * .4; g.add(t); return g; }
     const boxes = reg.shape[id] === SHAPE.FLUID ? [[0, 0, 0, 1, 1, 1]] : this.shapes.info(id, state).boxes;
     const mat = new THREE.MeshBasicMaterial({ map: this.canvasTex, transparent: reg.render[id] === RENDER.TRANSPARENT, opacity: reg.render[id] === RENDER.TRANSPARENT ? .8 : 1 });
     for (const b of boxes) {

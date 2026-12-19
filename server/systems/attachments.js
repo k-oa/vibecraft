@@ -1,0 +1,36 @@
+// Blocks that hang on a neighbour or fear liquids (torches): Minecraft's rules.
+//   - attached (blocks.json "attached"): when the block it hangs on is removed or no longer offers a full face, it breaks
+//   - breaksInLiquid: when a liquid flows into its cell, it breaks (water washes torches away)
+// Block changes are collected from the world's 'block' events and checked once per tick (never inside another system's
+// world write).
+import { torchSupport, torchSupportFace } from '../../shared/world/shapes.js';
+import { supports } from '../../shared/world/placement.js';
+import { SHAPE } from '../../shared/registry/BlockRegistry.js';
+
+const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+
+export default {
+  name: 'attachments', order: 46, deps: ['world', 'registry', 'shapes', 'events'],
+  create({ world, registry, shapes, events }) {
+    let todo = [];
+    events.on('block', (x, y, z) => { todo.push(x, y, z); });
+    function check(x, y, z) {
+      const id = world.id(x, y, z); if (!id) return;
+      if (registry.breaksInLiquid[id] && world.liquid(x, y, z)) return world.set(x, y, z, 0);
+      if (!registry.attached[id] || registry.shape[id] !== SHAPE.TORCH) return;
+      const st = world.state(x, y, z), d = torchSupport(st), sx = x + d[0], sy = y + d[1], sz = z + d[2];
+      if (!world.isLoaded(sx, sz)) return;
+      const sv = world.cell(sx, sy, sz);
+      if (!supports(registry, shapes, sv & 4095, (sv >>> 12) & 255, torchSupportFace(st))) world.set(x, y, z, 0);
+    }
+    return {
+      /** would a torch with this state at (x,y,z) be held? (placement already checks; exposed for tests) */
+      supported(x, y, z, st) { const d = torchSupport(st), v = world.cell(x + d[0], y + d[1], z + d[2]); return supports(registry, shapes, v & 4095, (v >>> 12) & 255, torchSupportFace(st)); },
+      update() {
+        if (!todo.length) return;
+        const t = todo; todo = [];
+        for (let i = 0; i < t.length; i += 3) { const x = t[i], y = t[i + 1], z = t[i + 2]; check(x, y, z); for (const n of N6) check(x + n[0], y + n[1], z + n[2]); }
+      },
+    };
+  },
+};

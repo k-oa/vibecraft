@@ -63,7 +63,7 @@ export function createActions(ctx) {
     [C2S.PLACE](s, m) {
       const it = items.get(m.item); if (!it || it.kind !== 'block' || !m.hit) return;
       if (!validator.canReach(s, m.hit.x, m.hit.y, m.hit.z) || !validator.canUse(s, it)) return;
-      const ch = resolvePlacement(registry, world, m.hit, it.block, m.look || { x: 0, z: 1 });
+      const ch = resolvePlacement(registry, world, m.hit, it.block, m.look || { x: 0, z: 1 }, shapes);
       if (!ch || ch.y < 0 || ch.y >= world.H || blocksPlayer(ch.x, ch.y, ch.z, ch.id, ch.state)) return;
       world.set(ch.x, ch.y, ch.z, ch.id, ch.state);
     },

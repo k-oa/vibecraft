@@ -5,8 +5,8 @@
 import { C2S } from '../../shared/protocol/messages.js';
 
 export default {
-  name: 'movement', order: 20, deps: ['ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'debug', 'physics', 'rules'],
-  create({ ecs, player, movement, 'system:climb': climb, net, serverConfig, debug, physics, rules }) {
+  name: 'movement', order: 20, deps: ['ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'debug', 'physics', 'rules', 'hotbar'],
+  create({ ecs, player, movement, 'system:climb': climb, net, serverConfig, debug, physics, rules, hotbar }) {
     const c = ecs.c, hooks = { tryClimb: p => climb.tryClimb(p) }, every = 1 / serverConfig.playerStateRate; let acc = 0;
     const P = rules.player, min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'];
     function fly(p, b, i, yaw, dt) {
@@ -26,7 +26,7 @@ export default {
         if (t.pos.y < -10 && !debug.isFlying) { const s = c.spawnPoint.get(player); t.pos.set(s[0], s[1] + 2, s[2]); b.vy = 0; }
         if ((acc += dt) >= every) {
           acc = 0; const em = c.emote.get(player);
-          net.send(C2S.PLAYER_STATE, { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1 });
+          net.send(C2S.PLAYER_STATE, { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1, held: hotbar.current()?.name || '' });
         }
       },
     };

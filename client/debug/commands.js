@@ -4,7 +4,7 @@
 // server/anticheat/Validator.js.
 import { COL } from '../../shared/world/coords.js';
 
-export function installCommands({ console: con, debug, ecs, player, options, debugPanel, welcome, renderer, terrainRenderer }) {
+export function installCommands({ console: con, debug, ecs, player, options, debugPanel, welcome, renderer, terrainRenderer, lighting }) {
   const c = ecs.c, pos = () => c.transform.get(player).pos;
   const flag = (name, label, after) => ({
     usage: '/' + name, help: label,
@@ -36,6 +36,33 @@ export function installCommands({ console: con, debug, ecs, player, options, deb
       },
     },
     seed: { usage: '/seed', help: 'world seed', run: () => 'Seed: ' + welcome.seed },
+    dark: {
+      usage: '/dark [on|off]', help: "switch the sun's light off/on (torches and held torches still light)",
+      run(a) { lighting.setDark(a[0] === 'on' ? true : a[0] === 'off' ? false : !lighting.dark); return 'Sun light: ' + (lighting.dark ? 'OFF' : 'ON'); },
+    },
+    cycle: {
+      usage: '/cycle [seconds]', help: 'day/night cycle: one full day in that many seconds (Minecraft: 1200); 0 = off (noon)',
+      run(a) {
+        if (a.length) { const v = Number(a[0]); if (Number.isNaN(v) || v < 0) throw new Error('give seconds (0 = off)'); lighting.setCycle(v); }
+        if (!lighting.cycle) return 'Day/night cycle: off (noon)';
+        const h = (lighting.angle * 24 + 12) % 24;
+        return `Day/night cycle: ${lighting.cycle} s per day, now ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}, sky light ${(lighting.dayLight * 100).toFixed(0)} %`;
+      },
+    },
+    sun: {
+      usage: '/sun [az el]', help: 'sun direction in degrees (azimuth from +z towards +x, elevation); used with "Directional sun"',
+      run(a) {
+        if (a.length === 2) { const v = a.map(Number); if (v.some(Number.isNaN)) throw new Error('not a number'); lighting.setSun(v[0], v[1]); }
+        const d = lighting.sunDir; return `Sun direction ${d.x.toFixed(2)} ${d.y.toFixed(2)} ${d.z.toFixed(2)}` + (options.values.dirSun ? '' : '  (turn on "Directional sun" in ⚙ to see it)');
+      },
+    },
+    light: {
+      usage: '/light', help: 'light levels where you stand (sky, block r g b) and the dynamic light job',
+      run() {
+        const p = pos(), l = lighting.levels(p.x, p.y + .5, p.z), s = terrainRenderer.stats();
+        return `sky ${l[3]}  block ${l.slice(0, 3).map(v => +v.toFixed(1)).join(' ')}\ndynamic light: ${s.dynJobs} jobs, last ${s.dynMs.toFixed(1)} ms`;
+      },
+    },
   };
   for (const [n, cmd] of Object.entries(cmds)) con.register(n, cmd);
 }

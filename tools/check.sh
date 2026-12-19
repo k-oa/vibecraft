@@ -8,4 +8,6 @@ echo "syntax ok"
 python3 tools/find_swallowed.py client; python3 tools/find_swallowed.py server; python3 tools/find_swallowed.py shared
 node tools/tests/server.test.mjs
 node tools/tests/mesher.test.mjs
+node tools/tests/light.test.mjs
+node tools/tests/shadow.test.mjs
 node tools/tests/stress.test.mjs

@@ -1,6 +1,7 @@
 // Debug tools from Project 1 behind the ⚙ button: performance menu (options saved in localStorage) and the Stats panel
 // (frame graph, GPU timer, CPU/RAM, LOD and culling counters). Stats is a checkbox in the menu.
 import { C2S } from '../../shared/protocol/messages.js';
+import { PRESETS } from '../config/Options.js';
 
 export class DebugPanel {
   constructor({ options, renderer, terrainRenderer, net, scheduler }) {
@@ -12,21 +13,34 @@ export class DebugPanel {
       i.type = range ? 'range' : 'checkbox';
       if (range) { i.min = min; i.max = max; i.step = step; i.value = O[key]; } else i.checked = key === 'chunk' ? O.chunk === 16 : O[key];
       const show = () => t.textContent = ' ' + text + (range ? ': ' + O[key] : ''); show(); range ? l.append(t, i) : l.append(i, t); M.append(l);
-      i.oninput = () => { O[key] = range ? +i.value : key === 'chunk' ? (i.checked ? 16 : 32) : i.checked; show(); };
+      i.oninput = () => { O[key] = range ? +i.value : key === 'chunk' ? (i.checked ? 16 : 32) : i.checked; show(); if (/^d\d+$/.test(key)) { O.lodPreset = 'custom'; this.showPresets(); } };
       i.onchange = () => {
         options.save();
         if (key === 'antialias') return location.reload();
         if (key === 'workers') { this.terrain.spawnWorkers(); this.terrain.reset(); }
-        if (['chunk', 'greedy', 'lod'].includes(key)) this.terrain.reset();
+        if (['chunk', 'greedy', 'lod', 'farTrees', 'smoothLight'].includes(key)) this.terrain.reset();
         if (['chunk', 'lod', 'radius', 'd2'].includes(key)) net.send(C2S.SYNC_RADIUS, { r: options.syncRadius() });
+        this.terrain.lodDirty = true;
         this.apply();
       };
     };
+    // LOD quality presets (client/config/Options.js explains the maths); moving a distance slider switches to Custom
+    const pre = document.createElement('div'); M.append(pre);
+    const showPresets = () => {
+      const d = sc => this.options.lodDistance(sc);
+      pre.innerHTML = '<b>LOD quality</b><br>' + [...Object.entries(PRESETS), ['custom', { label: 'Custom' }]].map(([k, p]) => `<button data-p="${k}" style="${O.lodPreset === k ? 'border-color:#ffe34d' : ''}">${p.label}</button>`).join(' ')
+        + `<div style="font-size:12px;margin-top:6px">${PRESETS[O.lodPreset] ? `max error ${PRESETS[O.lodPreset].errorPx} px; ` : ''}full detail to ${d(2)} m, then ${[4, 8, 16, 32, 64].map(sc => sc + 'x: ' + d(sc)).join(', ')} m</div>`;
+    };
+    pre.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; O.lodPreset = b.dataset.p; options.save(); showPresets(); this.terrain.lodDirty = true; net.send(C2S.SYNC_RADIUS, { r: options.syncRadius() }); };
+    showPresets(); this.showPresets = showPresets;
     row('stats', 'Show stats'); row('frustum', 'Frustum culling'); row('backface', 'Backface culling'); row('faceCull', 'Face-direction culling (per chunk)');
     row('occlusion', 'Occlusion culling'); row('lod', 'Levels of detail (off: radius capped at 480)'); row('greedy', 'Greedy meshing (1x chunks)');
-    row('smooth', 'Distance texture smoothing'); row('antialias', 'Antialiasing (restarts)'); row('idle', 'Skip rendering when nothing changes'); row('chunk', '16-block chunks (off: 32)');
+    row('smooth', 'Distance texture smoothing'); row('farTrees', 'Trees in far LOD'); row('antialias', 'Antialiasing (restarts)'); row('idle', 'Skip rendering when nothing changes'); row('chunk', '16-block chunks (off: 32)');
+    const lh = document.createElement('div'); lh.innerHTML = '<b>Lighting</b>'; M.append(lh);
+    row('smoothLight', 'Smooth lighting + AO (off: flat, faster meshing)'); row('dynLight', 'Dynamic light (held torches)'); row('dirSun', 'Directional sun (/sun to aim it)'); row('shadows', 'Sun shadows (with directional sun or /cycle)');
+    row('brightness', 'Brightness', 0, 1, .1); row('ao', 'Ambient occlusion strength', 0, 1, .25);
     row('workers', 'Worker threads', 1, 8, 1); row('res', 'Max pixel ratio', .5, 3, .25); row('radius', 'Draw distance', 250, 5000, 250);
-    [400, 800, 1600, 2500, 4000, 5000].forEach((max, i) => row('d' + (2 << i), (1 << i) + 'x detail up to', 50, max, 50));
+    [400, 800, 1600, 2500, 4000, 5000].forEach((max, i) => row('d' + (2 << i), 'Custom: ' + (1 << i) + 'x detail up to', 50, max, 50));
     const rs = document.createElement('button'); rs.textContent = 'Reset defaults'; rs.onclick = () => { options.reset(); location.reload(); }; M.append(rs);
     // profiler: bar = frame interval, green = main thread busy, yellow = GPU, red line = refresh budget
     const gl = this.gl = renderer.R.getContext(); this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
@@ -66,8 +80,8 @@ export class DebugPanel {
   report() {
     const O = this.options.values, s = this.terrain.stats(), R = this.renderer.R, p = this.renderer.cam.position, acc = this.acc, f = this.frames;
     const cpu = this.busy / f, worst = Math.max(cpu, this.gpu || 0), gpu = this.gpu;
-    let t = `FPS ${(f * 1000 / acc).toFixed(0)}\nFrame ${(acc / f).toFixed(1)} ms\nStatic frames reused ${(this.skipped / f * 100).toFixed(0)}%\nXYZ ${p.x.toFixed(0)} ${p.y.toFixed(0)} ${p.z.toFixed(0)}\nDraw calls ${R.info.render.calls}\nTriangles ${(R.info.render.triangles / 1000).toFixed(0)}k\nMeshes drawn ${s.drawn}/${s.total}\nOccluded ${s.hidden} (worker ${s.occMs.toFixed(0)} ms)\nLOD nodes ${Object.entries(s.lv).map(([k, v]) => k + 'x:' + v).join(' ')}\nQueue ${s.queue}, workers ${O.workers}, uploads waiting ${s.inbox}\nRadius ${O.lod ? O.radius : Math.min(O.radius, 480)}`;
-    t += `\n\nMain thread ${cpu.toFixed(1)} ms = ${(this.busy / acc * 100).toFixed(0)}% load\nWorkers ${(this.terrain.workMs / acc / O.workers * 100).toFixed(0)}% load\nGPU ${gpu == null ? 'timer not available' : gpu.toFixed(1) + ' ms'}\nBudget ${this.budget.toFixed(1)} ms, free ${gpu == null ? 'at most ' : ''}${Math.max(0, this.budget - worst).toFixed(1)} ms\nMesh buffers ${(s.bytes / 1048576).toFixed(0)} MB`;
+    let t = `FPS ${(f * 1000 / acc).toFixed(0)}\nFrame ${(acc / f).toFixed(1)} ms\nStatic frames reused ${(this.skipped / f * 100).toFixed(0)}%\nXYZ ${p.x.toFixed(0)} ${p.y.toFixed(0)} ${p.z.toFixed(0)}\nDraw calls ${R.info.render.calls + s.calls} (terrain ${s.calls})\nTriangles ${((R.info.render.triangles + s.quads * 2) / 1000).toFixed(0)}k\nMeshes drawn ${s.drawn}/${s.total}\nOccluded ${s.hidden} (worker ${s.occMs.toFixed(0)} ms)\nLOD nodes ${Object.entries(s.lv).map(([k, v]) => k + 'x:' + v).join(' ')}\nQueue ${s.queue}, workers ${O.workers}, uploads waiting ${s.inbox}\nRadius ${O.lod ? O.radius : Math.min(O.radius, 480)}`;
+    t += `\n\nMain thread ${cpu.toFixed(1)} ms = ${(this.busy / acc * 100).toFixed(0)}% load\nWorkers ${(this.terrain.workMs / acc / O.workers * 100).toFixed(0)}% load\nGPU ${gpu == null ? 'timer not available' : gpu.toFixed(1) + ' ms'}\nBudget ${this.budget.toFixed(1)} ms, free ${gpu == null ? 'at most ' : ''}${Math.max(0, this.budget - worst).toFixed(1)} ms\nMesh buffers ${(s.bytes / 1048576).toFixed(0)} MB, light probes ${(s.probeBytes / 1048576).toFixed(1)} MB\nDynamic light ${O.dynLight ? s.dynJobs + ' jobs, ' + s.dynMs.toFixed(1) + ' ms' : 'off'}`;
     if (performance.memory) t += `\nJS heap ${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB`;
     if (globalThis.Droid) { const now = performance.now(); if (now - this.memT > 3000) { this.memS = Droid.mem(); this.memT = now; } t += '\n' + this.memS; }
     const top = [...this.scheduler.timing].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, ms]) => `  ${n} ${ms.toFixed(2)} ms`).join('\n');

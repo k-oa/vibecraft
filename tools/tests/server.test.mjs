@@ -151,4 +151,31 @@ ok(m2, 'ice melts from a fire diagonally below it');
 let wc = null; for (let a = 0; a < 3 && !wc; a++) for (let b = 0; b < 3 && !wc; b++) if (wl(ix + a, gy, fz + b)) wc = [ix + a, gy, fz + b];
 cl.send(C2S.ACTION, { item: items.id('shock'), hit: { x: wc[0], y: wc[1], z: wc[2], face: 2, py: gy + 1, prev: [wc[0], gy + 1, wc[2]] } });
 const waves = cl.of(S2C.CHARGE).length; ticks(1); ok(cl.of(S2C.CHARGE).length > waves, 'shock wave through the melt water');
+// --- torches: placement on floors and walls, never on ceilings / partial faces / into water; break with their support
+{
+  const tx = base + 50, tz = bz0, T = id('torch_orange'); box(tx, gy, tz, 5, 5);
+  world.set(tx + 2, gy, tz + 2, id('stone'));
+  place('torch_orange', { x: tx + 2, y: gy, z: tz + 2, face: 2, py: gy + 1, prev: [tx + 2, gy + 1, tz + 2] });
+  ok(blk(tx + 2, gy + 1, tz + 2) === T && st(tx + 2, gy + 1, tz + 2) === 0, 'standing torch on top of a block');
+  place('torch_orange', { x: tx + 2, y: gy, z: tz + 2, face: 0, py: gy + .5, prev: [tx + 3, gy, tz + 2] });
+  ok(blk(tx + 3, gy, tz + 2) === T && st(tx + 3, gy, tz + 2) === 2, 'wall torch on the +x side (support at -x = state 2)');
+  place('torch_orange', { x: tx + 2, y: gy, z: tz + 2, face: 4, py: gy + .5, prev: [tx + 2, gy, tz + 3] });
+  ok(blk(tx + 2, gy, tz + 3) === T && st(tx + 2, gy, tz + 3) === 4, 'wall torch on the +z side (state 4)');
+  world.set(tx + 1, gy + 3, tz + 1, id('stone'));
+  place('torch_orange', { x: tx + 1, y: gy + 3, z: tz + 1, face: 3, py: gy + 3, prev: [tx + 1, gy + 2, tz + 1] });
+  ok(blk(tx + 1, gy + 2, tz + 1) === 0, 'no torch on a ceiling');
+  world.set(tx + 4, gy, tz + 4, id('stone_slab'), 0);
+  place('torch_orange', { x: tx + 4, y: gy, z: tz + 4, face: 2, py: gy + .5, prev: [tx + 4, gy + 1, tz + 4] });
+  ok(blk(tx + 4, gy + 1, tz + 4) === 0, 'no torch on a bottom slab (its top is not a full face)');
+  ok(!registry.hasCollision(T), 'torches have no collision');
+  world.set(tx + 2, gy, tz + 2, 0); ticks(2);
+  ok(blk(tx + 2, gy + 1, tz + 2) === 0 && blk(tx + 3, gy, tz + 2) === 0 && blk(tx + 2, gy, tz + 3) === 0, 'removing the support breaks all three torches');
+  world.set(tx + 1, gy, tz + 1, id('stone')); world.set(tx + 1, gy + 1, tz + 1, T, 0);
+  Object.assign(tr, { x: tx, y: gy + 1, z: tz });   // near the player: the fluid budget serves it first
+  world.setLiquid(tx + 1, gy + 2, tz + 1, makeLiq(W, LIQ_FULL));
+  ok(until(() => blk(tx + 1, gy + 1, tz + 1) === 0, 20) > 0, 'water flowing onto a torch washes it away');
+  world.setLiquid(tx + 3, gy, tz + 1, makeLiq(W, LIQ_FULL)); world.set(tx + 3, gy - 1, tz + 1, id('stone'));
+  place('torch_orange', { x: tx + 3, y: gy - 1, z: tz + 1, face: 2, py: gy, prev: [tx + 3, gy, tz + 1] });
+  ok(blk(tx + 3, gy, tz + 1) !== T, 'no torch placed into water');
+}
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

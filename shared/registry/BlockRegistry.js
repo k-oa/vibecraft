@@ -2,10 +2,13 @@
 // original definitions for everything else. Pure data, no browser APIs: used by the client, its workers and the server.
 //
 // Face order everywhere in the project: 0 +x, 1 -x, 2 +y (top), 3 -y (bottom), 4 +z, 5 -z.
-export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5 };
-export const RENDER = { NONE: 0, OPAQUE: 1, TRANSPARENT: 2 };
-const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5 };
-const RENDER_NAMES = { none: 0, opaque: 1, transparent: 2 };
+// RENDER.MODEL: not meshed with the terrain, drawn by its own client system (torches: client/systems/torches.js)
+export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5, TORCH: 6 };
+export const RENDER = { NONE: 0, OPAQUE: 1, TRANSPARENT: 2, MODEL: 3 };
+const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5, torch: 6 };
+const RENDER_NAMES = { none: 0, opaque: 1, transparent: 2, model: 3 };
+/** packed block light: r << 8 | g << 4 | b (4 bits each) */
+export const packRGB = (r, g, b) => (r & 15) << 8 | (g & 15) << 4 | (b & 15);
 export const MAX_BLOCKS = 256;
 
 export class BlockRegistry {
@@ -22,6 +25,11 @@ export class BlockRegistry {
     this.conducts = new Uint8Array(MAX_BLOCKS);
     this.replaceable = new Uint8Array(MAX_BLOCKS);
     this.hardness = new Float32Array(MAX_BLOCKS);
+    this.collision = new Uint8Array(MAX_BLOCKS);
+    // light (shared/lighting/LightEngine.js): opacity 15 = blocks light, 0..14 = extra loss when light enters (Minecraft rule:
+    // light drops by max(1, opacity) per block); emit = packed rgb (packRGB)
+    this.lightOpacity = new Uint8Array(MAX_BLOCKS); this.lightEmit = new Uint16Array(MAX_BLOCKS);
+    this.breaksInLiquid = new Uint8Array(MAX_BLOCKS); this.attached = new Uint8Array(MAX_BLOCKS);
     this.faceTile = new Uint16Array(MAX_BLOCKS * 6);
     for (const d of json.blocks) {
       if (d.id < 0 || d.id >= MAX_BLOCKS || this.defs[d.id]) throw new Error('Bad or duplicate block id ' + d.id);
@@ -38,6 +46,11 @@ export class BlockRegistry {
       this.flammable[d.id] = d.fire ? (d.fire.catches ? 2 : 1) : 0;
       this.replaceable[d.id] = d.replaceable ? 1 : 0;
       this.hardness[d.id] = d.hardness ?? 0.8;
+      this.collision[d.id] = def.shapeId !== SHAPE.NONE && d.collision !== false ? 1 : 0;
+      const L = d.light || {}, fullOpaque = def.shapeId === SHAPE.CUBE && def.renderId === RENDER.OPAQUE;
+      this.lightOpacity[d.id] = Math.max(0, Math.min(15, L.opacity ?? (fullOpaque ? 15 : 0)));
+      if (L.emit) this.lightEmit[d.id] = packRGB(L.emit[0], L.emit[1], L.emit[2]);
+      this.breaksInLiquid[d.id] = d.breaksInLiquid ? 1 : 0; this.attached[d.id] = d.attached ? 1 : 0;
       const t = d.textures || {};
       const pick = f => t[f] ?? (f === 'top' || f === 'bottom' ? t.all ?? t.side : t.all) ?? t.top;
       const names = [pick('side'), pick('side'), pick('top'), pick('bottom'), pick('side'), pick('side')];
@@ -56,7 +69,7 @@ export class BlockRegistry {
   def(id) { return this.defs[id]; }
   tile(id, face) { return this.faceTile[id * 6 + face]; }
   /** blocks that take part in collision (player, apples, arrows, camera) */
-  hasCollision(id) { return this.shape[id] !== SHAPE.NONE; }
+  hasCollision(id) { return this.collision[id] === 1; }
   isOpaqueCube(id) { return this.shape[id] === SHAPE.CUBE && this.render[id] === RENDER.OPAQUE; }
   /** every block except air can be held and placed */
   placeable() { return this.defs.filter(d => d && d.id !== 0); }
