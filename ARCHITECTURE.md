@@ -9,7 +9,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 ## 1. The big picture
 
 ```
- game/modules.js ── [core, player, entities, chemistry, fluids, fire, electricity, torches, apples, arrows, time, avatar, debug]
+ game/modules.js ── [core, player, entities, chemistry, structure, fluids, fire, electricity, torches, apples, arrows, time, avatar, debug]
         │  each game/<m>/module.js declares messages, replicated components, cell-state layers
         ▼
    GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
@@ -68,7 +68,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `client/systems/` | Engine client systems: `lighting` (sun, dynamic lights, model tint), `terrain`, `render` |
 | `client/render/` | Terrain renderer, mesher/occlusion/shadow workers, lighting, textures, models (unchanged by the module split) |
 | `platform/android/` | WebView host |
-| `tools/tests/` | `codec`, `server`, `multiplayer`, `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
+| `tools/tests/` | `codec`, `server`, `multiplayer`, `structure`, `movement`, `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
 
 ## 3. Patterns used everywhere
 
@@ -113,7 +113,7 @@ failures. The client shows the first error of each system in the red box, naming
 **UI is a separate layer.** Systems write `ui.set(key, value)` / `ui.say(text)` (`client/ui/UiState.js`); widgets in
 `client/ui/` render them. No game system touches the DOM, except the touch controls (`game/player/client/input.js`).
 
-**Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'columnLoaded'`, `'columnUnloading'`,
+**Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'blockChanged' (x,y,z,id,oldId)` when the block itself changed, `'columnLoaded'`, `'columnUnloading'`,
 `'join'`, `'leave'`, `'unanchored'`, `'pickedUp'`, `'cooked'`, `'entitySpawned'`. Client: `'tool'` (selection changed),
 `'use'` (swing), `'release'` (shot/throw), `'atlas'`, `'replica:spawn'`, `'replica:remove'`, `'replica:<component>'`.
 
@@ -143,19 +143,19 @@ failures. The client shows the first error of each system in the red box, naming
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
 time 3 → debugCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → chemistry 35 → fire 40 → attachments 46 → shock 50 → anchors 54 → bodies 55 → lifetimes 56 →
+liquidItems 31 → chemistry 35 → fire 40 → attachments 46 → structure 48 → shock 50 → anchors 54 → bodies 55 → lifetimes 56 →
 pickups 57 → apples 60 → bow 65 → **replication 900**.
 
 Client frame: input 1 → debugCommands 2 → sky 3 → creator 4 → climb 19 → movement 20 (predict + send state) → mining 25 →
-entityMotion 30 → entityPicker 31 → fireView 40 → chargeView 50 → appleView 60 → torches 62 → tools 64 →
+entityMotion 30 → entityPicker 31 → fireView 40 → chargeView 50 → appleView 60 → fallingBlockView 61 → torches 62 → tools 64 →
 arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → character 70 → faces 71 → secondary 72 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
 outline 88 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
-Protocol today (21 messages, 10 replicated components, 2 layers):
+Protocol today (21 messages, 11 replicated components, 2 layers):
 `hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
 `blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
 `correct` · time: `time` · avatar: `set_appearance`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
-`inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `appearance` (avatar). Layers: `fire`, `charge`.
+`inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `fallingBlock` (structure), `appearance` (avatar). Layers: `fire`, `charge`.
 
 ## 6. Simulation rules (server)
 
