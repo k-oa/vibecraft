@@ -1,0 +1,51 @@
+// Client console commands: they only change this client's view (debug overlays, rendering, lighting look) or print
+// what it knows. Commands that change the game (/tp, /fly, /noclip, /cycle...) run on the server (game/debug/server.js,
+// game/time/server.js): the console forwards every name it does not know.
+import { COL } from '../../../shared/world/coords.js';
+
+export default {
+  name: 'debugCommands', order: 2,
+  deps: ['console', 'debug', 'ecs', 'player', 'options', 'debugPanel', 'welcome', 'renderer', 'terrainRenderer', 'lighting', 'net'],
+  create({ console: con, debug, ecs, player, options, debugPanel, welcome, renderer, terrainRenderer, lighting, net }) {
+    const c = ecs.c, pos = () => c.transform.get(player).pos;
+    const flag = (name, label, after) => ({
+      usage: '/' + name, help: label,
+      run(args) { debug[name] = args[0] === 'on' ? true : args[0] === 'off' ? false : !debug[name]; if (after) after(debug[name]); return label + ': ' + (debug[name] ? 'ON' : 'OFF'); },
+    });
+    const cmds = {
+      freeze: flag('freeze', 'Freeze culling + LOD at the current camera', on => { if (on) terrainRenderer.freeze(renderer.cam); else terrainRenderer.freeze(null); }),
+      hitbox: flag('hitbox', 'Show entity hitboxes'),
+      chunk: flag('chunk', 'Show chunk borders (yellow = 16x16 server column, red = neighbours, blue = render chunk)'),
+      stats: { usage: '/stats', help: 'toggle the stats panel', run() { options.values.stats = !options.values.stats; options.save(); debugPanel.apply(); return 'Stats: ' + (options.values.stats ? 'ON' : 'OFF'); } },
+      pos: {
+        usage: '/pos', help: 'position, column, section, facing',
+        run() {
+          const p = pos(), v = c.view.get(player), deg = ((-v.yaw * 180 / Math.PI) % 360 + 360) % 360, dir = ['north (-z)', 'east (+x)', 'south (+z)', 'west (-x)'][Math.round(deg / 90) % 4];
+          return `x ${p.x.toFixed(2)}  y ${p.y.toFixed(2)}  z ${p.z.toFixed(2)}\ncolumn ${Math.floor(p.x / COL)}, ${Math.floor(p.z / COL)}  section ${Math.floor(p.y / 16)}  render chunk ${Math.floor(p.x / options.values.chunk)}, ${Math.floor(p.z / options.values.chunk)}\nfacing ${dir}`;
+        },
+      },
+      seed: { usage: '/seed', help: 'world seed', run: () => 'Seed: ' + welcome.seed },
+      net: { usage: '/net', help: 'bytes received / sent by this client', run: () => `received ${(net.bytesIn / 1024).toFixed(0)} KB, sent ${(net.bytesOut / 1024).toFixed(0)} KB in ${net.sent} messages` },
+      dark: {
+        usage: '/dark [on|off]', help: "switch the sun's light off/on here (torches and held torches still light)",
+        run(a) { lighting.setDark(a[0] === 'on' ? true : a[0] === 'off' ? false : !lighting.dark); return 'Sun light: ' + (lighting.dark ? 'OFF' : 'ON'); },
+      },
+      sun: {
+        usage: '/sun [az el]', help: 'sun direction in degrees (azimuth from +z towards +x, elevation); used with "Directional sun"',
+        run(a) {
+          if (a.length === 2) { const v = a.map(Number); if (v.some(Number.isNaN)) throw new Error('not a number'); lighting.setSun(v[0], v[1]); }
+          const d = lighting.sunDir; return `Sun direction ${d.x.toFixed(2)} ${d.y.toFixed(2)} ${d.z.toFixed(2)}` + (options.values.dirSun ? '' : '  (turn on "Directional sun" in ⚙ to see it)');
+        },
+      },
+      light: {
+        usage: '/light', help: 'light levels where you stand (sky, block r g b) and the dynamic light job',
+        run() {
+          const p = pos(), l = lighting.levels(p.x, p.y + .5, p.z), s = terrainRenderer.stats();
+          return `sky ${l[3]}  block ${l.slice(0, 3).map(v => +v.toFixed(1)).join(' ')}\ndynamic light: ${s.dynJobs} jobs, last ${s.dynMs.toFixed(1)} ms`;
+        },
+      },
+    };
+    for (const [n, cmd] of Object.entries(cmds)) con.register(n, cmd);
+    return {};
+  },
+};

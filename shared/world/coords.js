@@ -2,6 +2,9 @@
 // x and z must stay within +-2^20 (about a million blocks), y within 0..255.
 const OFF = 1 << 20, SPAN = 1 << 21;
 export const COL = 16;                         // server column width (x and z); sections are 16x16x16
+/** players and requests must stay inside this (keys above are exact up to 2^20); y has room for flying above the world */
+export const WORLD_XZ = OFF - 1024;
+export const inWorld = (x, y, z) => Math.abs(x) < WORLD_XZ && Math.abs(z) < WORLD_XZ && y > -512 && y < 2048;
 export const cellKey = (x, y, z) => ((x + OFF) * SPAN + (z + OFF)) * 256 + y;
 export function cellFromKey(k, out = [0, 0, 0]) {
   const y = k % 256, r = (k - y) / 256, z = r % SPAN, x = (r - z) / SPAN;

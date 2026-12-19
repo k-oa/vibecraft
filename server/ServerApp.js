@@ -1,89 +1,91 @@
-// Server composition root: builds every service once, wires systems, runs the fixed-rate tick, accepts clients.
-// The server never touches the DOM or three.js, so it runs in a Web Worker today (local single player) and can run in
-// Node later (dedicated multiplayer server) with a different transport.
+// Server composition root: builds the engine services, installs the engine systems and every module's server systems
+// (game/modules.js), runs the fixed-rate tick and accepts clients. It names no gameplay feature: a module adds itself.
+// The server never touches the DOM or three.js, so it runs in a Web Worker (single player) and in Node (dedicated
+// server, server/node/main.mjs) with the same code; only the transport differs.
 import { Container, Ecs, EventBus, Scheduler, installSystems } from '../shared/ecs/index.js';
-import { BlockRegistry } from '../shared/registry/BlockRegistry.js';
-import { LiquidRegistry } from '../shared/registry/LiquidRegistry.js';
-import { ItemRegistry } from '../shared/registry/ItemRegistry.js';
-import { Shapes } from '../shared/world/shapes.js';
+import { registerContent } from '../shared/registry/content.js';
 import { createTerrain } from '../shared/worldgen/Terrain.js';
 import { VoxelPhysics } from '../shared/physics/VoxelPhysics.js';
 import { createMovement } from '../shared/physics/movement.js';
-import { Endpoint } from '../shared/protocol/Transport.js';
-import { C2S, S2C, PROTOCOL_VERSION } from '../shared/protocol/messages.js';
+import { loadModules, systemsOf } from '../shared/modules.js';
 import { ServerWorld } from './world/ServerWorld.js';
+import { CellStates } from './world/CellStates.js';
+import { Entities } from './world/Entities.js';
 import { findSpawn } from './world/spawn.js';
-import { EntityTracker } from './entities/EntityTracker.js';
-import { Sessions } from './net/Sessions.js';
+import { Session, Sessions } from './net/Sessions.js';
+import { Commands } from './services/Commands.js';
+import { Actions } from './services/Actions.js';
 import { Validator } from './anticheat/Validator.js';
-import { createActions } from './actions/index.js';
 import chunkLoader from './systems/chunkLoader.js';
 import randomTick from './systems/randomTick.js';
 import scheduler from './systems/scheduler.js';
-import fluids from './systems/fluids.js';
-import fire from './systems/fire.js';
-import melt from './systems/melt.js';
-import attachments from './systems/attachments.js';
-import shock from './systems/shock.js';
-import apples from './systems/apples.js';
-import arrows from './systems/arrows.js';
-import net from './net/NetSystem.js';
+import replication from './net/Replication.js';
 
-/** Systems in install order (a system can depend on 'system:<name>' of an earlier one). Tick order is `order`. */
-export const SERVER_SYSTEMS = [chunkLoader, randomTick, scheduler, fluids, fire, melt, attachments, shock, apples, arrows, net];
+/** engine systems, always installed; modules add theirs */
+export const ENGINE_SYSTEMS = [chunkLoader, randomTick, scheduler, replication];
 
-export function createServer(resources, { seed } = {}) {
-  const k = new Container();
+/**
+ * resources: loadResources() result. options.game: loadModules('server') result (loaded here when absent),
+ * options.seed, options.onError(where, err): where errors go (default: console; tests rethrow).
+ */
+export async function createServer(resources, { seed, game, onError } = {}) {
+  game ||= await loadModules('server');
+  const report = onError || ((where, err) => console.error(where + ':', err));
+  const k = new Container(), schema = game.schema;
   const worldgenCfg = { ...resources.worldgen, seed: seed ?? resources.worldgen.seed };
-  k.value('resources', resources)
-    .value('rules', resources.rules)
-    .value('serverConfig', resources.server)
-    .register('registry', () => new BlockRegistry(resources.blocks))
-    .register('liquids', k => new LiquidRegistry(resources.liquids, k.get('registry')))
-    .register('items', k => new ItemRegistry(resources.items, k.get('registry')))
-    .register('shapes', k => new Shapes(k.get('registry')))
+  registerContent(k, resources);
+  k.value('schema', schema).value('game', game)
     .register('terrain', k => createTerrain(worldgenCfg, k.get('registry'), k.get('liquids')))
     .register('events', () => new EventBus())
     .register('ecs', () => new Ecs(1))
     .register('world', k => new ServerWorld(k.pick(['terrain', 'events'])))
+    .register('cellStates', k => new CellStates(k.pick(['schema', 'events'])))
+    .register('entities', k => new Entities(k.pick(['ecs', 'prefabs', 'schema', 'events'])))
     .register('physics', k => new VoxelPhysics(k.get('registry'), k.get('shapes'), k.get('world')))
     .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules'])))
-    .register('tracker', k => new EntityTracker(k.get('ecs')))
-    .register('sessions', k => new Sessions(k.get('ecs')))
+    .register('sessions', k => new Sessions({ ...k.pick(['ecs', 'schema', 'events']), onError: (err, m) => report('message ' + (m ? m.$type : '(undecodable)'), err) }))
+    .register('commands', () => new Commands())
+    .register('actions', () => new Actions())
     .register('validator', k => new Validator(k.pick(['rules'])));
-  const scheduler = new Scheduler();
-  installSystems(k, scheduler, SERVER_SYSTEMS);
-  const actions = createActions(k.pick(['world', 'registry', 'liquids', 'items', 'shapes', 'sessions', 'validator', 'rules', 'ecs', 'movement',
-    'system:fire', 'system:shock', 'system:arrows', 'system:apples']));
-  const terrain = k.get('terrain'), ecs = k.get('ecs'), sessions = k.get('sessions'), validator = k.get('validator');
+  const terrain = k.get('terrain'), ecs = k.get('ecs'), sessions = k.get('sessions'), events = k.get('events'), cfg = resources.server;
   const spawn = findSpawn(terrain);
+  k.value('spawn', spawn);
+  for (const s of ['cellStates', 'entities']) k.get(s);   // listen to column events before any system does
+  const tickScheduler = new Scheduler({ onError: (sys, err) => report('system ' + sys.name, err) });
+  installSystems(k, tickScheduler, [...ENGINE_SYSTEMS, ...systemsOf(game.parts)]);
   k.get('system:chunkLoader').loadAround(spawn[0], spawn[2], 2);
 
-  function addClient(transport) {
-    const ep = new Endpoint(transport);
-    let session = null;
-    ep.on(C2S.HELLO, m => {
-      const e = ecs.spawn();
-      ecs.c.transform.set(e, { x: spawn[0], y: spawn[1], z: spawn[2], yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: 0 });
-      ecs.c.inventory.set(e, { raw: 0, baked: 0, bucket: 0 });
-      session = sessions.add(ep, e);
-      if (m.syncRadius) session.syncRadius = m.syncRadius;
-      ep.send(S2C.WELCOME, { protocol: PROTOCOL_VERSION, playerId: session.id, seed: worldgenCfg.seed, spawn, inventory: { raw: 0, baked: 0, bucket: 0 } });
-    });
-    ep.on(C2S.PLAYER_STATE, m => { if (session && validator.acceptMove(session, m)) Object.assign(ecs.c.transform.get(session.e), { x: m.x, y: m.y, z: m.z, yaw: m.yaw, vx: m.vx, vy: m.vy, vz: m.vz, ground: m.ground, anim: m.anim, held: typeof m.held === 'string' ? m.held.slice(0, 32) : '' }); });
-    ep.on(C2S.SYNC_RADIUS, m => { if (session) session.syncRadius = Math.max(32, Math.min(2048, +m.r || 160)); });
-    ep.on(C2S.EMOTE, m => { if (session) for (const o of sessions) if (o !== session) o.send(S2C.EMOTE, { player: session.id, id: m.id }); });
-    for (const type of [C2S.BREAK, C2S.PLACE, C2S.ACTION, C2S.PICK_ENTITY]) ep.on(type, m => { if (session) actions[type](session, m); });
-    return {
-      close() { if (!session) return; for (const o of sessions) if (o !== session) o.send(S2C.PLAYER_LEFT, { id: session.id }); ecs.destroy(session.e); sessions.remove(session); },
-    };
+  // engine messages: sync radius, console commands
+  sessions.on('sync_radius', (s, m) => { s.syncRadius = Math.max(32, Math.min(2048, m.r || 160)); });
+  const commands = k.get('commands');
+  commands.register('help', { usage: '/help', help: 'list commands', run: s => commands.list(s).map(c => (c.usage || '/' + c.name).padEnd(16) + ' ' + (c.help || '')).join('\n') });
+  sessions.on('command', (s, m) => { const r = commands.run(s, m.line); s.send('command_result', r); });
+
+  let nextSession = 1;
+  function onHello(ep, m) {
+    if (m.fingerprint !== schema.fingerprint) {
+      ep.send('kick', { reason: `Client and server differ (protocol ${m.fingerprint} vs ${schema.fingerprint}): update the game or check game/modules.js.` });
+      return null;
+    }
+    const id = nextSession++, e = ecs.spawn(), c = ecs.c;
+    c.pos.set(e, { x: spawn[0], y: spawn[1], z: spawn[2] }); c.vel.set(e, { x: 0, y: 0, z: 0 });
+    c.owner.set(e, { session: id, predicts: [] });
+    const s = new Session(id, ep, e, String(m.name || 'player').slice(0, 24));
+    s.syncRadius = Math.max(32, Math.min(2048, m.syncRadius || cfg.syncRadius));
+    s.op = !!cfg.opsByDefault || id === 1 && !!cfg.firstPlayerIsOp;
+    ep.send('welcome', { session: id, entity: e, seed: worldgenCfg.seed, spawn: { x: spawn[0], y: spawn[1], z: spawn[2] } });
+    return s;
   }
-  let timer = null, last = 0;
-  const dt = 1 / resources.server.tickRate;
+  function addClient(transport) {
+    const conn = sessions.accept(transport, onHello);
+    return { close: () => conn.close(), get session() { return conn.session; } };
+  }
+  let timer = null;
+  const dt = 1 / cfg.tickRate;
   return {
-    container: k, scheduler, addClient, spawn,
-    tick: (d = dt) => scheduler.update(d),
-    start() { last = performance.now(); timer = setInterval(() => { scheduler.update(dt); }, dt * 1000); },
+    container: k, scheduler: tickScheduler, addClient, spawn, schema,
+    tick: (d = dt) => tickScheduler.update(d),
+    start() { timer = setInterval(() => tickScheduler.update(dt), dt * 1000); },
     stop() { clearInterval(timer); },
   };
 }

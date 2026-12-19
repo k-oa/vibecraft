@@ -1,0 +1,8 @@
+{
+  "_doc": "Reactions: when <on> happens, for every target <around> it whose material has the property <if>, run the effect <do> (after <after> seconds: a number or a property path of the target, e.g. melts.after). <require> is checked again when the effect runs (the fire may be out by then): {layer, around} = that cell-state layer is set around the target; {not: [components]} = the entity has none of them (a hanging apple does not cook). on: an event emitted by an element system at a cell ('fire' = a fire tick of a burning cell), 'randomTick' (slow checks of every loaded cell whose material matches), or 'touch:<layer>' (an entity overlaps a cell where that cell-state layer is set, e.g. touch:fire). around: self | faces (6 neighbours) | cube (26 neighbours). Effects are code, registered by modules: melt (chemistry), cook (chemistry). See docs/CHEMISTRY.md.",
+  "reactions": [
+    { "name": "fire melts ice around it", "on": "fire", "around": "cube", "if": "melts", "after": "melts.after", "require": { "layer": "fire", "around": "cube" }, "do": "melt" },
+    { "name": "ice that was placed next to a fire melts later", "on": "randomTick", "if": "melts", "require": { "layer": "fire", "around": "cube" }, "do": "melt" },
+    { "name": "fire cooks food that touches it", "on": "touch:fire", "if": "cooks", "require": { "not": ["cooked", "anchor"] }, "do": "cook" }
+  ]
+}

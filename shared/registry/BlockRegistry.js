@@ -10,9 +10,11 @@ const RENDER_NAMES = { none: 0, opaque: 1, transparent: 2, model: 3 };
 /** packed block light: r << 8 | g << 4 | b (4 bits each) */
 export const packRGB = (r, g, b) => (r & 15) << 8 | (g & 15) << 4 | (b & 15);
 export const MAX_BLOCKS = 256;
+const EMPTY = Object.freeze({});
 
 export class BlockRegistry {
-  constructor(json) {
+  /** materials: MaterialRegistry (optional: render workers do not need chemistry) */
+  constructor(json, materials = null) {
     this.json = json;
     this.tiles = json.tiles.slice();
     const tileIndex = new Map(this.tiles.map((t, i) => [t, i]));
@@ -21,7 +23,7 @@ export class BlockRegistry {
     this.shape = new Uint8Array(MAX_BLOCKS);
     this.render = new Uint8Array(MAX_BLOCKS);
     this.flows = new Uint8Array(MAX_BLOCKS);
-    this.flammable = new Uint8Array(MAX_BLOCKS);   // 1 = can burn (blocks.json fire), 2 = fire also spreads onto it (fire.catches)
+    this.flammable = new Uint8Array(MAX_BLOCKS);   // 1 = can burn (material flammable), 2 = fire also spreads onto it (flammable.catches)
     this.conducts = new Uint8Array(MAX_BLOCKS);
     this.replaceable = new Uint8Array(MAX_BLOCKS);
     this.hardness = new Float32Array(MAX_BLOCKS);
@@ -37,13 +39,14 @@ export class BlockRegistry {
       def.shapeId = SHAPE_NAMES[d.shape || 'cube'];
       def.renderId = RENDER_NAMES[d.render || 'opaque'];
       if (def.shapeId === undefined || def.renderId === undefined) throw new Error('Unknown shape/render in block ' + d.name);
+      def.props = materials ? materials.props(d) : {};   // chemistry properties (materials.json + block props)
       this.defs[d.id] = def;
       this.byName.set(d.name, def);
       this.shape[d.id] = def.shapeId;
       this.render[d.id] = def.renderId;
       this.flows[d.id] = d.flows ? 1 : 0;
-      this.conducts[d.id] = d.conducts ? 1 : 0;
-      this.flammable[d.id] = d.fire ? (d.fire.catches ? 2 : 1) : 0;
+      this.conducts[d.id] = def.props.conducts ? 1 : 0;
+      this.flammable[d.id] = def.props.flammable ? (def.props.flammable.catches ? 2 : 1) : 0;
       this.replaceable[d.id] = d.replaceable ? 1 : 0;
       this.hardness[d.id] = d.hardness ?? 0.8;
       this.collision[d.id] = def.shapeId !== SHAPE.NONE && d.collision !== false ? 1 : 0;
@@ -67,6 +70,8 @@ export class BlockRegistry {
   id(name) { const d = this.byName.get(name); if (!d) throw new Error('Unknown block ' + name); return d.id; }
   idOr(name, fallback) { const d = this.byName.get(name); return d ? d.id : fallback; }
   def(id) { return this.defs[id]; }
+  /** resolved chemistry properties of a block id (materials.json merged with the block's props) */
+  props(id) { const d = this.defs[id]; return d ? d.props : EMPTY; }
   tile(id, face) { return this.faceTile[id * 6 + face]; }
   /** blocks that take part in collision (player, apples, arrows, camera) */
   hasCollision(id) { return this.collision[id] === 1; }

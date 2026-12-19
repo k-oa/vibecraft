@@ -1,6 +1,5 @@
 // Debug tools from Project 1 behind the ⚙ button: performance menu (options saved in localStorage) and the Stats panel
 // (frame graph, GPU timer, CPU/RAM, LOD and culling counters). Stats is a checkbox in the menu.
-import { C2S } from '../../shared/protocol/messages.js';
 import { PRESETS } from '../config/Options.js';
 
 export class DebugPanel {
@@ -19,7 +18,7 @@ export class DebugPanel {
         if (key === 'antialias') return location.reload();
         if (key === 'workers') { this.terrain.spawnWorkers(); this.terrain.reset(); }
         if (['chunk', 'greedy', 'lod', 'farTrees', 'smoothLight'].includes(key)) this.terrain.reset();
-        if (['chunk', 'lod', 'radius', 'd2'].includes(key)) net.send(C2S.SYNC_RADIUS, { r: options.syncRadius() });
+        if (['chunk', 'lod', 'radius', 'd2'].includes(key)) net.send('sync_radius', { r: options.syncRadius() });
         this.terrain.lodDirty = true;
         this.apply();
       };
@@ -31,7 +30,7 @@ export class DebugPanel {
       pre.innerHTML = '<b>LOD quality</b><br>' + [...Object.entries(PRESETS), ['custom', { label: 'Custom' }]].map(([k, p]) => `<button data-p="${k}" style="${O.lodPreset === k ? 'border-color:#ffe34d' : ''}">${p.label}</button>`).join(' ')
         + `<div style="font-size:12px;margin-top:6px">${PRESETS[O.lodPreset] ? `max error ${PRESETS[O.lodPreset].errorPx} px; ` : ''}full detail to ${d(2)} m, then ${[4, 8, 16, 32, 64].map(sc => sc + 'x: ' + d(sc)).join(', ')} m</div>`;
     };
-    pre.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; O.lodPreset = b.dataset.p; options.save(); showPresets(); this.terrain.lodDirty = true; net.send(C2S.SYNC_RADIUS, { r: options.syncRadius() }); };
+    pre.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; O.lodPreset = b.dataset.p; options.save(); showPresets(); this.terrain.lodDirty = true; net.send('sync_radius', { r: options.syncRadius() }); };
     showPresets(); this.showPresets = showPresets;
     row('stats', 'Show stats'); row('frustum', 'Frustum culling'); row('backface', 'Backface culling'); row('faceCull', 'Face-direction culling (per chunk)');
     row('occlusion', 'Occlusion culling'); row('lod', 'Levels of detail (off: radius capped at 480)'); row('greedy', 'Greedy meshing (1x chunks)');

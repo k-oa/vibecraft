@@ -1,0 +1,34 @@
+// Using items (Project 2's tools.js). Tap = use(): tap an entity (picks up an apple), place a block, pour water,
+// scoop/pour with the bucket, or use a tap item (fire lights the tapped face, shock).
+// Charge items (bow, throw) act on release(power) after a hold, aimed at the screen centre. Every world change is a
+// request to the server; item behaviour on the server is looked up by the item's "action" (items.json).
+import { count } from '../inventory.js';
+
+export default {
+  name: 'tools', order: 64, deps: ['hotbar', 'net', 'events', 'ui', 'system:outline', 'system:entityPicker', 'ecs', 'player', 'items'],
+  create({ hotbar, net, events, ui, 'system:outline': sel, 'system:entityPicker': picker, ecs, player, items }) {
+    const hitMsg = h => h && { x: h.x, y: h.y, z: h.z, face: h.face, py: h.py, prev: h.prev };
+    return {
+      use(sx, sy) {
+        const h = sel.pick(sx, sy), it = hotbar.current(), a = picker.pick(sel.ray.ray, h ? h.t : 10);
+        if (a) return net.send('interact', { id: a });
+        if (it.kind === 'charge') return;
+        if (it.kind === 'bucket') {
+          // the first liquid along the ray counts only if it is in front of the block that was hit
+          const lh = sel.pickLiquid(sx, sy), liquidHit = lh && (!h || lh.t < h.t) ? { x: lh.x, y: lh.y, z: lh.z } : null;
+          net.send('action', { item: it.id, hit: hitMsg(h), liquidHit });
+        } else if (it.kind === 'block') {
+          if (h) { const d = sel.ray.ray.direction; net.send('place', { item: it.id, hit: hitMsg(h), look: { x: d.x, z: d.z } }); }
+        } else net.send('action', { item: it.id, hit: hitMsg(h) });
+        events.emit('use');
+      },
+      release(power) {
+        const h = sel.pick(0, 0), it = hotbar.current(), o = sel.ray.ray.origin, d = sel.ray.ray.direction, t = h ? h.t : 40;
+        if (it.consumes && !count(ecs.c.inventory.get(player), it.consumes)) ui.say(`You have no ${items.byName.get(it.consumes)?.label || it.consumes}: tap one to pick it up`);
+        else net.send('action', { item: it.id, target: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], dir: [d.x, d.y, d.z], power });
+        events.emit('release', it, power);   // drives the shot/throw animations
+      },
+      update() {},
+    };
+  },
+};

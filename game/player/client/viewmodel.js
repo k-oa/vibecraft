@@ -1,0 +1,151 @@
+// First-person arms ("viewmodel"). Drawn in their own scene after the world with a cleared depth buffer, so they never clip into
+// blocks and keep a fixed FOV while the world camera zooms. Shown whenever the third-person model is hidden (first person / aiming).
+// Camera space: x right, y up, -z forward. Each arm is a Steve arm hanging from a fixed shoulder point off-screen; the pose only
+// says where the HAND is, the arm points from its shoulder to it. Poses blend with damped springs (slight overshoot = feels alive).
+// Layers: tool pose (hand / bow / throw) -> one-shot clips (use swing, release, equip) -> walk bob, look sway, breathing, landing.
+// Hooks: emit('release',tool,power) from tools.js, 'use' (swing), 'tool' (equip). Add a tool look by extending vmPose().
+// The arms scene is drawn after the world through renderer.overlays (client/systems/render.js).
+import { THREE } from '../../../client/lib/three.js';
+import { addLights } from '../../../client/render/Renderer.js';
+import { mat } from '../../../client/render/models/character.js';
+import { buildBow, buildArrow, buildApple, BOW } from '../../../client/render/models/items.js';
+import { SHAPE } from '../../../shared/registry/BlockRegistry.js';
+import { smooth, wrapAngle as wrap } from '../../../shared/util/math.js';
+import { count } from '../inventory.js';
+
+export default {
+  name: 'viewmodel', order: 87, deps: ['ecs', 'player', 'events', 'hotbar', 'atlas', 'registry', 'renderer', 'itemViews'],
+  create({ ecs, player, events, hotbar, atlas, registry, renderer, itemViews }) {
+    const c = ecs.c, cam = renderer.cam;
+const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);addLights(vmScene);
+    // vmRoot holds arms + items. For the bow it is mirrored (scale.x=-1): poses are authored once, and the bow ends up on the right
+    // side of the screen in the right hand while the left hand draws (three.js flips face winding for mirrored matrices).
+    const vmRoot=new THREE.Group();vmScene.add(vmRoot);
+    const V3=(x,y,z)=>new THREE.Vector3(x,y,z),ARM=.46;                // visible arm length (forearm + cuff), metres
+    const SH={r:V3(.4,-.5,-.1),l:V3(-.4,-.5,-.1)};                  // shoulders, just below the bottom corners of the view
+    const IDLE_R=V3(.27,-.21,-.5),HIDE_L=V3(-.3,-.8,-.45),BOW_S=.85;   // resting right hand, left hand parked below the view, bow scale
+    function vmArm(){
+      const g=new THREE.Group(),skin=new THREE.Mesh(new THREE.BoxGeometry(.11,.11,ARM),mat(0xc68e6b));
+      skin.position.z=ARM/2;g.add(skin);vmRoot.add(g);return g;                            // forearm along +z, hand at z=ARM
+    }
+    const vm={r:vmArm(),l:vmArm(),item:new THREE.Group(),bowHolder:new THREE.Group(),apple:null,block:null,kind:'',
+      t:0,swing:0,rel:null,eq:0,lastYaw:0,lastPitch:0};
+    vmRoot.add(vm.item,vm.bowHolder);
+    // bow + arrow (bow-local: limbs along y, belly +z; rotated so the belly faces forward)
+    vm.bow=buildBow();vm.bow.rotation.set(0,Math.PI,0);vm.bowHolder.add(vm.bow);vm.bowHolder.scale.setScalar(BOW_S);
+    vm.arrow=buildArrow();vm.bow.add(vm.arrow);
+    // springs: x chases target; k = stiffness, z = damping ratio (<1 overshoots a little)
+    const spring=(x,y,z)=>({x:V3(x,y,z),v:V3(0,0,0)});
+    function springTo(s,target,dt,k=170,z=.72){
+      const c=2*Math.sqrt(k)*z,n=Math.max(1,Math.ceil(dt/.008)),h=dt/n,a=V3(0,0,0);
+      for(let i=0;i<n;i++){a.copy(target).sub(s.x).multiplyScalar(k).addScaledVector(s.v,-c);s.v.addScaledVector(a,h);s.x.addScaledVector(s.v,h)}
+    }
+    const S_={rh:spring(.32,-.32,-.5),lh:spring(-.32,-.7,-.4),bowRot:spring(0,0,0),itemRot:spring(0,0,0),sway:spring(0,0,0),eq:spring(0,0,0)};
+    const ease=k=>1-(1-k)*(1-k),noise=t=>Math.sin(13.1*t)+.6*Math.sin(17.7*t+1)+.4*Math.sin(23.3*t+2);
+    function setHeldItem(){
+      const t=hotbar.current();vm.item.clear();vm.kind=t.viewmodel==='bow'?'bow':t.viewmodel==='throw'?'throw':'hand';
+      if(t.kind==='liquid'||t.kind==='bucket'){const m=itemViews.held(t);m.position.set(0,0,0);m.rotation.set(.35,.75,.12);m.scale.setScalar(.75);vm.bucket=t.kind==='bucket'?m:null;vm.item.add(m)}
+  if(t.kind==='block'){const c=atlas.blockModel(t.block,.2,registry.shape[t.block]===SHAPE.LAYER?4:0);c.rotation.set(.35,.75,.12);vm.item.add(c)}
+      if(vm.kind=='throw'){vm.apple=buildApple();vm.apple.scale.setScalar(.42);vm.apple.rotation.y=.6;vm.item.add(vm.apple)}
+      vm.bowHolder.visible=vm.kind=='bow';vmRoot.scale.x=vm.kind=='bow'?-1:1;
+    }
+    events.on('tool',()=>{setHeldItem();S_.eq.x.set(0,-.38,.05);S_.eq.v.set(0,0,0)});   // equip: dip out and come back up
+    events.on('use',()=>{if(vm.kind=='hand')vm.swing=1e-4});
+    events.on('release',(t,power)=>{vm.rel={t:0,power,kind:vm.kind,from:S_.rh.x.clone()}});
+    // target pose for the current tool. Returns {rh, lh, lhShow, bowPos, bowRot, nock, arrow}
+    function vmPose(d){
+      const p=d?Math.min(1,.25+d.t*.75):0,dt0=d?d.t:0;
+      if(vm.kind=='bow'){
+        if(!d)return {rh:IDLE_R.clone(),lh:V3(-.26,-.23,-.6),bowRot:V3(-.15,1.0,.4),nock:0,arrow:false};
+        const pull=ease(Math.max(0,Math.min(1,(dt0-.1)/.9)));
+        return {rh:IDLE_R.clone(),lh:V3(-.25,-.19,-.8),bowRot:V3(0,.2,.3),nock:-(.04+.27*pull)*Math.min(1,dt0/.15),arrow:dt0>.12,pull,
+          shake:.0015+.006*Math.min(1,Math.max(0,(dt0-1)/1.2))};
+      }
+      if(vm.kind=='throw'){
+        if(!d)return {rh:V3(.27,-.22,-.5),lh:HIDE_L.clone()};
+        const w=ease(Math.min(1,dt0/.6));                                      // wind-up: hand back over the shoulder, left arm points at the target
+        return {rh:V3(.27+.08*w,-.22+.2*w,-.5+.14*w),lh:HIDE_L.clone().lerp(V3(-.2,-.15,-.58),w),wind:w,
+          shake:.001+.005*Math.min(1,Math.max(0,(dt0-.8)/1.2))};
+      }
+      return {rh:IDLE_R.clone(),lh:HIDE_L.clone()};
+    }
+    // release clips (one-shot, time in s). Return hand position override or null when done.
+    function relClip(r,dt){
+      r.t+=dt;const t=r.t,pw=r.power;
+      if(r.kind=='bow'){
+        const k=Math.min(1,t/.08),out=V3(.21,-.13,-.4);                       // drawing hand flies back and out past the cheek
+        if(t<.08)return r.from.clone().lerp(out,ease(k));
+        return t<.5?null:(vm.rel=null,null);
+      }
+      if(r.kind=='throw'){                                                     // whip forward, follow through down and across
+        const K=[[0,r.from],[.09,V3(.04,-.1,-.72)],[.24,V3(-.15,-.52,-.46)],[.3,V3(-.15,-.6,-.46)]];
+        if(t>=K[K.length-1][0]){vm.rel=null;return null}
+        let i=0;while(t>K[i+1][0])i++;const s=(t-K[i][0])/(K[i+1][0]-K[i][0]),e=i==0?s*s:s*(2-s);
+        return K[i][1].clone().lerp(K[i+1][1],e);
+      }
+      vm.rel=null;return null;
+    }
+    const ZAX=V3(0,0,1);   // arm orientation in vmRoot space (lookAt would work in world space and break under the mirror)
+    function placeArm(arm,sh,hand){const d=hand.clone().sub(sh).normalize();arm.position.copy(hand).addScaledVector(d,-ARM);arm.quaternion.setFromUnitVectors(ZAX,d)}
+    
+    events.on('atlas',()=>{if(vm.kind)setHeldItem()});
+    function render(R){
+      if(!vmScene.visible)return;
+      vmCam.aspect=cam.aspect;vmCam.updateProjectionMatrix();
+      R.autoClear=false;R.clearDepth();R.render(vmScene,vmCam);R.autoClear=true;
+    }
+    renderer.overlays.push(render);
+    return {
+      root:vmRoot, render,
+      update(dt){
+        const v=c.view.get(player),m=c.model.get(player),d=c.drawing.get(player),show=v.cur<.8&&!c.climb.has(player)&&!c.emote.has(player);
+        vmScene.visible=show;vm.t+=dt;
+        if(!vm.kind)setHeldItem();
+        // camera FOV narrows while drawing the bow (and eases back)
+        const want=70-(vm.kind=='bow'&&d?10*ease(Math.min(1,Math.max(0,(d.t-.1)/.9))):0);
+        if(Math.abs(cam.fov-want)>.01){cam.fov+=(want-cam.fov)*Math.min(1,dt*(want<cam.fov?6:4));cam.updateProjectionMatrix()}
+        if(!show)return;
+        const holdAim=!d&&vm.rel&&vm.rel.kind=='bow'&&vm.rel.t<.45,P=holdAim?{...vmPose({t:.2}),arrow:false,nock:0}:vmPose(d);   // keep the bow up right after a shot
+        // layers: look sway (hands lag behind camera turns), walk bob, breathing, landing, equip
+        const dy=wrap(v.yaw-vm.lastYaw),dp=v.pitch-vm.lastPitch;vm.lastYaw=v.yaw;vm.lastPitch=v.pitch;
+        const lim=(x,a)=>Math.max(-a,Math.min(a,x)),inv=1/Math.max(dt,1e-3);
+        springTo(S_.sway,V3(lim(dy*inv*.007,.04),lim(-dp*inv*.007,.035),0),dt,90,.7);
+        springTo(S_.eq,V3(0,0,0),dt,70,.8);
+        const move=smooth(.1,.9,m.sp),run=smooth(2.6,4.4,m.sp),f=m.phase,amp=move*(1+.3*run)*(d?.3:1);   // walk/run bob, kept small
+        const off=V3(.006*Math.sin(f)*amp,(.005*Math.cos(2*f)-.003)*amp+.004*Math.sin(vm.t*2)-.06*m.land+.02*m.air,0)
+          .add(S_.sway.x).add(S_.eq.x);off.x*=vmRoot.scale.x;   // sway/bob keep their screen direction when mirrored
+        // right hand
+        let rh=vm.rel?relClip(vm.rel,dt):null;
+        if(vm.kind=='bow'&&(d||holdAim)){                                                   // fingers on the string: follow the nock
+          springTo(S_.lh,P.lh,dt,220,.8);springTo(S_.bowRot,P.bowRot,dt,200,.75);
+        }else if(vm.kind=='bow'){springTo(S_.lh,P.lh,dt,120,.75);springTo(S_.bowRot,P.bowRot,dt,120,.75)}
+        else springTo(S_.lh,P.lh,dt,120,.75);
+        // bow: place so the grip sits in the left hand, add recoil after a shot and tremble at full draw
+        let nock=P.nock||0;
+        if(vm.kind=='bow'){
+          const r=vm.rel&&vm.rel.kind=='bow'?vm.rel:null,rt=r?r.t:9,pw=r?r.power:0;
+          const rec=Math.exp(-rt*9)*pw,sh=(P.shake||0)*noise(vm.t);
+          vm.bowHolder.rotation.set(S_.bowRot.x.x+.24*rec+sh*2,S_.bowRot.x.y+sh*1.5,S_.bowRot.x.z+.08*rec*Math.sin(rt*40));
+          const lh=S_.lh.x.clone().add(off).add(V3(sh,sh*.7,-.05*rec));
+          vm.bowHolder.position.copy(lh).sub(V3(0,0,-BOW.grip*BOW_S).applyEuler(vm.bowHolder.rotation));   // grip in the left hand
+          if(r&&rt<.5)nock=rt<.03?0:-.025*Math.exp(-rt*16)*Math.sin(rt*75);   // string snaps and vibrates
+          vm.bow.userData.setNock(nock);vm.arrow.visible=!!P.arrow;vm.arrow.position.z=nock;
+          placeArm(vm.l,SH.l,lh);vm.l.visible=true;
+          vm.bowHolder.updateMatrixWorld(true);
+          if(d&&!rh){vmRoot.updateMatrixWorld(true);const n=vmRoot.worldToLocal(vm.bow.localToWorld(V3(0,0,nock))),idle=IDLE_R.clone().add(off);
+            const reach=Math.min(1,d.t/.14);rh=idle.lerp(n,reach*reach*(3-2*reach));}
+        }else{const lh=S_.lh.x.clone().add(off);placeArm(vm.l,SH.l,lh);vm.l.visible=lh.y>-.6}
+        // right hand: clip/string override, else spring to the pose; swing on use
+        if(rh){S_.rh.x.copy(rh);S_.rh.v.set(0,0,0)}else springTo(S_.rh,P.rh,dt,vm.kind=='throw'&&d?140:170,.7);
+        const hand=S_.rh.x.clone();if(!rh)hand.add(off);
+        if(P.shake&&vm.kind=='throw')hand.addScaledVector(V3(1,.7,.4),P.shake*noise(vm.t+3));
+        let swingRot=0;
+        if(vm.swing>0){vm.swing+=dt/.3;const s=Math.sin(Math.PI*Math.min(1,Math.pow(vm.swing,.7)));
+          hand.add(V3(-.1*s,-.06*s+.05*Math.sin(Math.PI*2*Math.min(1,vm.swing)),-.12*s));swingRot=s;if(vm.swing>=1)vm.swing=0}
+        placeArm(vm.r,SH.r,hand);
+        vm.item.position.copy(hand);vm.item.rotation.set(-.9*swingRot,0,0);
+        if(vm.apple)vm.apple.visible=count(c.inventory.get(player),'apple')>0;if(vm.bucket)vm.bucket.userData.setLevel((c.inventory.get(player).bucket||0)/30)&&!(vm.rel&&vm.rel.kind=='throw');
+      },
+    };
+  },
+};

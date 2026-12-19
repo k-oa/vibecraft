@@ -1,0 +1,20 @@
+{
+  "_doc": "Entity prefabs: spawn('apple', ...) creates an entity with these components (server side). material: materials.json (chemistry: an apple cooks in fire). phys: physics body (game/entities: radius = collision probe distance from the centre, gravity, bounce = velocity kept after hitting something (sign flipped), friction = horizontal velocity kept on landing, sticks = stops at the first solid point (arrows), substeps). lifetime: removed after seconds (stuckSeconds once stuck). pickup: walk close or tap to take; gives item (cookedItem when cooked) after delay seconds. persist: saved with its column when the column unloads.",
+  "prefabs": {
+    "apple": {
+      "material": "fruit",
+      "persist": true,
+      "components": {
+        "phys": { "radius": 0.16, "gravity": 14, "bounce": 0.25, "friction": 0.7 },
+        "pickup": { "item": "apple", "cookedItem": "baked_apple", "delay": 1.2, "distance": 1.4, "tapReach": 10 }
+      }
+    },
+    "arrow": {
+      "material": "wood",
+      "components": {
+        "phys": { "radius": 0, "gravity": 7, "sticks": true, "substeps": 4 },
+        "lifetime": { "seconds": 10, "stuckSeconds": 8 }
+      }
+    }
+  }
+}

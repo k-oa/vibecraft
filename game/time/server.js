@@ -1,0 +1,35 @@
+// Time of day (server). Minecraft's day is 1200 s; the default is a stopped clock at noon (like before /cycle).
+const time = {
+  name: 'time', order: 3, deps: ['sessions', 'events', 'commands'],
+  create({ sessions, events, commands }) {
+    let t = 0, cycle = 0, sinceSync = 0;
+    const msg = () => ({ t, cycle });
+    const sync = () => { sinceSync = 0; sessions.broadcast('time', msg()); };
+    events.on('join', s => s.send('time', msg()));
+    const clock = () => { const h = ((cycle ? t / cycle : 0) * 24 + 12) % 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0'); };
+    commands.register('cycle', {
+      usage: '/cycle [seconds]', help: 'day/night cycle: one full day in that many seconds (Minecraft: 1200); 0 = off (noon)', op: true,
+      run(s, a) {
+        if (a.length) { const v = Number(a[0]); if (Number.isNaN(v) || v < 0) throw new Error('give seconds (0 = off)'); if (cycle && v) t = t / cycle * v; cycle = v; if (!v) t = 0; sync(); }
+        return cycle ? `Day/night cycle: ${cycle} s per day, now ${clock()}` : 'Day/night cycle: off (noon)';
+      },
+    });
+    commands.register('time', {
+      usage: '/time [hh:mm]', help: 'show or set the time of day (needs /cycle running)', op: true,
+      run(s, a) {
+        if (a.length) {
+          if (!cycle) throw new Error('the clock is stopped: start it with /cycle 1200');
+          const [h, mi] = a[0].split(':').map(Number); if (Number.isNaN(h)) throw new Error('use hh:mm');
+          t = (((h + (mi || 0) / 60 - 12) / 24 % 1 + 1) % 1) * cycle; sync();
+        }
+        return 'Time: ' + clock();
+      },
+    });
+    return {
+      get t() { return t; }, get cycle() { return cycle; },
+      update(dt) { if (cycle) t = (t + dt) % cycle; if ((sinceSync += dt) > 10) sync(); },
+    };
+  },
+};
+
+export default { systems: [time] };

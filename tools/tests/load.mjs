@@ -1,13 +1,40 @@
-// Test helper: loads resources from disk (Node) and builds the shared services.
+// Test helpers: load resources and modules from disk (Node), build the shared services, start a server, fake clients.
 import fs from 'node:fs';
 import { loadResources } from '../../shared/resources/index.js';
-import { BlockRegistry } from '../../shared/registry/BlockRegistry.js';
-import { LiquidRegistry } from '../../shared/registry/LiquidRegistry.js';
-import { Shapes } from '../../shared/world/shapes.js';
+import { loadModules } from '../../shared/modules.js';
+import { Container } from '../../shared/ecs/index.js';
+import { registerContent } from '../../shared/registry/content.js';
 import { createTerrain } from '../../shared/worldgen/Terrain.js';
+import { createServer } from '../../server/ServerApp.js';
+import { loopbackPair, Endpoint } from '../../shared/net/Transport.js';
 const dir = new URL('../../shared/resources/', import.meta.url);
-export async function shared() {
-  const res = await loadResources(n => JSON.parse(fs.readFileSync(new URL(n + '.json', dir), 'utf8')));
-  const registry = new BlockRegistry(res.blocks), liquids = new LiquidRegistry(res.liquids, registry), shapes = new Shapes(registry), terrain = createTerrain(res.worldgen, registry, liquids);
-  return { res, registry, liquids, shapes, terrain };
+export const nodeReader = n => JSON.parse(fs.readFileSync(new URL(n + '.json', dir), 'utf8'));
+
+export async function shared(side = null) {
+  const game = await loadModules(side);
+  const res = await loadResources(game.resources, nodeReader);
+  const k = registerContent(new Container(), res);
+  const registry = k.get('registry'), liquids = k.get('liquids'), shapes = k.get('shapes'), terrain = createTerrain(res.worldgen, registry, liquids);
+  return { res, game, registry, liquids, shapes, terrain, materials: k.get('materials') };
+}
+
+/** a real server whose errors fail the test (they are thrown out of tick()) */
+export async function testServer(opts = {}) {
+  const game = await loadModules('server'), res = await loadResources(game.resources, nodeReader);
+  if (opts.patch) opts.patch(res);
+  const server = await createServer(res, { game, onError: (where, err) => { err.message = where + ': ' + err.message; throw err; }, ...opts });
+  return { server, res, game };
+}
+
+/**
+ * A fake client over the real codec (loopback transport): records every decoded message.
+ * cl.send(name, fields), cl.of(name) -> messages received, cl.last(name).
+ */
+export function fakeClient(server, name = 't', syncRadius = 160) {
+  const [a, b] = loopbackPair();
+  const ep = new Endpoint(a, server.schema, 's2c', { onError: e => { throw e; } });
+  const inbox = []; ep.unhandled = m => inbox.push(m);
+  server.addClient(b);
+  ep.send('hello', { fingerprint: server.schema.fingerprint, name, syncRadius });
+  return { ep, inbox, send: (t, f = {}) => ep.send(t, f), of: t => inbox.filter(m => m.$type === t), last: t => inbox.filter(m => m.$type === t).pop(), close: () => a.close() };
 }

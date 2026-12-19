@@ -1,0 +1,73 @@
+// Server side of the player module (see module.js).
+import { resolvePlacement } from '../../shared/world/placement.js';
+import * as Inv from './inventory.js';
+import { inWorld } from '../../shared/world/coords.js';
+
+const players = {
+  name: 'players', order: 5,
+  deps: ['ecs', 'events', 'sessions', 'validator', 'world', 'registry', 'items', 'shapes', 'rules', 'actions'],
+  create({ ecs, events, sessions, validator, world, registry, items, shapes, rules, actions }) {
+    const c = ecs.c, P = rules.player;
+    events.on('join', s => {
+      c.player.set(s.e, { name: s.name });
+      c.avatar.set(s.e, { yaw: 0, ground: true, anim: -1, held: '' });
+      c.inventory.set(s.e, { items: [], bucket: 0 });
+      c.abilities.set(s.e, { fly: false, noclip: false });
+      c.owner.get(s.e).predicts.push('pos', 'vel', 'avatar');
+    });
+    sessions.on('player_state', (s, m) => {
+      if (!validator.acceptMove(s, m)) return;
+      const p = c.pos.get(s.e), v = c.vel.get(s.e), a = c.avatar.get(s.e);
+      p.x = m.x; p.y = m.y; p.z = m.z; v.x = m.vx; v.y = m.vy; v.z = m.vz;
+      a.yaw = m.yaw; a.ground = m.ground; a.anim = m.anim; a.held = m.held.slice(0, 32);
+    });
+    // would a block with this shape at (x,y,z) overlap any player?
+    function blocksPlayer(x, y, z, id, state) {
+      if (!registry.hasCollision(id)) return false;
+      const boxes = shapes.info(id, state).boxes;
+      for (const s of sessions) {
+        const p = sessions.pos(s);
+        for (const b of boxes) if (p.x + P.halfWidth > x + b[0] && p.x - P.halfWidth < x + b[3] && p.y + P.height > y + b[1] && p.y < y + b[4] && p.z + P.halfWidth > z + b[2] && p.z - P.halfWidth < z + b[5]) return true;
+      }
+      return false;
+    }
+    sessions.on('break', (s, { x, y, z }) => {
+      if (y <= rules.bedrockY || !validator.canReach(s, x, y, z) || !validator.canBreak(s, x, y, z)) return;
+      world.set(x, y, z, 0);
+    });
+    sessions.on('place', (s, m) => {
+      const it = items.get(m.item); if (!it || it.kind !== 'block') return;
+      if (!validator.canReach(s, m.hit.x, m.hit.y, m.hit.z) || !validator.canUse(s, it)) return;
+      const ch = resolvePlacement(registry, world, m.hit, it.block, m.look, shapes);
+      if (!ch || ch.y < 0 || ch.y >= world.H || blocksPlayer(ch.x, ch.y, ch.z, ch.id, ch.state)) return;
+      world.set(ch.x, ch.y, ch.z, ch.id, ch.state);
+    });
+    sessions.on('action', (s, m) => {
+      const it = items.get(m.item); if (!it || !it.action || !validator.canUse(s, it)) return;
+      if (m.hit && !validator.canReach(s, m.hit.x, m.hit.y, m.hit.z)) return;
+      if (m.liquidHit && !validator.canReach(s, m.liquidHit.x, m.liquidHit.y, m.liquidHit.z)) return;
+      const fn = actions.get(it.action); if (!fn) return s.say(`Nothing handles "${it.action}" (module missing?)`);
+      if (it.consumes && !Inv.count(c.inventory.get(s.e), it.consumes)) return s.say(`You have no ${items.byName.get(it.consumes)?.label || it.consumes}`);
+      fn(s, m, it);
+    });
+    // tapping an entity: the first handler that takes it wins (events 'interact' -> modules)
+    const interactors = [];
+    sessions.on('interact', (s, m) => {
+      if (!ecs.alive.has(m.id)) return;
+      for (const f of interactors) if (f(s, m.id)) return;
+    });
+    sessions.on('emote', (s, m) => sessions.broadcast('emote_play', { entity: s.e, id: m.id }, s));
+    return {
+      /** register (session, entity) => handled for taps on entities */
+      onInteract(fn) { interactors.push(fn); },
+      inventory: s => c.inventory.get(s.e),
+      give(s, name, n = 1) { Inv.add(c.inventory.get(s.e), name, n); },
+      take(s, name, n = 1) { return Inv.take(c.inventory.get(s.e), name, n); },
+      /** move a player from the server: teleport (set) or push (add velocity) */
+      teleport(s, x, y, z) { if (!inWorld(x, y, z)) return false; const p = c.pos.get(s.e); p.x = x; p.y = y; p.z = z; s.send('correct', { set: true, x, y, z, vx: 0, vy: 0, vz: 0 }); },
+      push(s, vx, vy, vz) { s.send('correct', { set: false, x: 0, y: 0, z: 0, vx, vy, vz }); },
+    };
+  },
+};
+
+export default { systems: [players] };

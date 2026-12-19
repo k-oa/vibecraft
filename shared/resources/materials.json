@@ -1,0 +1,18 @@
+{
+  "_doc": "What things are made of. Blocks (blocks.json), liquids (liquids.json) and entities (entities.json) name a material; their chemistry comes from it. A block can override single properties with \"props\" (merged over the material). Properties read by the engine: flammable {time = burn progress until it burns out (rules.json fire.progress), consumed (block destroyed when burned out, else the fire just goes out), catches (fire spreads onto it; without it only the fire item lights it)}; conducts (electricity passes through); extinguishes (puts fire out where it touches it); melts {liquid, level (eighths of a cell), after (s)}; cooks {} (food: fire cooks it). Reactions between elements and materials are in reactions.json. See docs/CHEMISTRY.md.",
+  "materials": {
+    "none": {},
+    "earth": {},
+    "stone": {},
+    "sand": {},
+    "snow": {},
+    "fixture": {},
+    "grass": { "flammable": { "time": 4, "consumed": false, "catches": false } },
+    "wood": { "flammable": { "time": 6, "consumed": true, "catches": true } },
+    "foliage": { "flammable": { "time": 2.5, "consumed": true, "catches": true } },
+    "metal": { "conducts": true },
+    "ice": { "melts": { "liquid": "water", "level": 8, "after": 1.5 } },
+    "water": { "conducts": true, "extinguishes": true },
+    "fruit": { "cooks": {} }
+  }
+}

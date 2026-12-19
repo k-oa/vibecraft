@@ -1,6 +1,14 @@
 {
-  "_doc": "Liquids live in their own layer (one byte per cell: level 0..8 | type << 4), separate from blocks. Type ids are stable, 0 = none, max 7. tile = texture from blocks.json tiles. opacity = how see-through it is drawn; lightOpacity = light lost per cell of this liquid (Minecraft water: 1, so the sea floor darkens with depth).",
+  "_doc": "Liquids live in their own layer (one byte per cell: level 0..8 | type << 4), separate from blocks. Type ids are stable, 0 = none, max 7. tile = texture from blocks.json tiles. opacity = how see-through it is drawn; lightOpacity = light lost per cell of this liquid (Minecraft water: 1, so the sea floor darkens with depth). material: materials.json (water conducts and puts fire out).",
   "liquids": [
-    { "id": 1, "name": "water", "label": "Water", "tile": "water", "opacity": 0.65, "lightOpacity": 1, "conducts": true, "extinguishes": true }
+    {
+      "id": 1,
+      "name": "water",
+      "label": "Water",
+      "tile": "water",
+      "opacity": 0.65,
+      "lightOpacity": 1,
+      "material": "water"
+    }
   ]
 }

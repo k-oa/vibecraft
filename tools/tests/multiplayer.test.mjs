@@ -1,0 +1,152 @@
+// Multiplayer tests (node tools/tests/multiplayer.test.mjs): one real server, several clients built from the real
+// client classes (Replica, CellStateMirror, ClientWorld) over the real codec. Every module's replicated state must
+// reach the right clients, owner-only data must stay private, late joiners must see the current state, and hostile
+// or broken input must never break the server.
+import { testServer } from './load.mjs';
+import { loopbackPair, Endpoint } from '../../shared/net/Transport.js';
+import { Writer } from '../../shared/net/codec.js';
+import { Ecs, EventBus } from '../../shared/ecs/index.js';
+import { Replica } from '../../client/world/Replica.js';
+import { CellStateMirror } from '../../client/world/CellStateMirror.js';
+import { ClientWorld } from '../../client/world/ClientWorld.js';
+import { count } from '../../game/player/inventory.js';
+
+let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
+const serverErrors = [];
+const { server } = await testServer({ onError: (where, err) => serverErrors.push(where + ': ' + err.message) });
+const k = server.container, world = k.get('world'), registry = k.get('registry'), items = k.get('items'), sessions = k.get('sessions'), sEcs = k.get('ecs');
+const ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
+
+/** a headless client: the client's own mirrors of the world, entities and cell states */
+function bot(name) {
+  const [a, b] = loopbackPair(), ecs = new Ecs(1), events = new EventBus();
+  const ep = new Endpoint(a, server.schema, 's2c', { onError: e => { throw e; } });
+  const inbox = []; ep.unhandled = m => inbox.push(m);
+  const me = { name, ep, ecs, events, inbox, replica: new Replica({ net: ep, ecs, schema: server.schema, events }), cells: new CellStateMirror({ net: ep, schema: server.schema }), world: new ClientWorld({ terrain: k.get('terrain'), net: ep }) };
+  ep.on('welcome', w => { me.welcome = w; me.player = ecs.spawn(); ecs.c.inventory.set(me.player, { items: [], bucket: 0 }); me.replica.bind(w.entity, me.player); });
+  ep.on('command_result', r => inbox.push(r));
+  me.conn = server.addClient(b);
+  ep.send('hello', { fingerprint: server.schema.fingerprint, name, syncRadius: 160 });
+  me.send = (t, f = {}) => ep.send(t, f);
+  me.of = t => inbox.filter(m => m.$type === t);
+  me.cmd = line => { me.send('command', { line }); ticks(1); return inbox.filter(m => m.$type === 'command_result').pop(); };
+  /** the local entity standing for another player's server entity */
+  me.see = other => me.replica.local(other.welcome.entity);
+  me.close = () => a.close();
+  return me;
+}
+
+// ---- joining
+const A = bot('alice'); ticks(40);
+const B = bot('bob'); ticks(40);
+ok(A.welcome && B.welcome && A.welcome.entity !== B.welcome.entity, 'two players joined with their own entities');
+const ea = A.see(B), eb = B.see(A);
+ok(ea !== undefined && A.ecs.has(ea, 'player') && A.ecs.c.player.get(ea).name === 'bob', 'alice sees bob as a player entity');
+ok(eb !== undefined && B.ecs.c.player.get(eb).name === 'alice', 'bob sees alice');
+ok(A.ecs.has(ea, 'pos') && A.ecs.has(ea, 'avatar'), "alice receives bob's position and avatar");
+ok(!A.ecs.has(ea, 'inventory') && !A.ecs.has(ea, 'abilities'), "alice does NOT receive bob's inventory or abilities (owner only)");
+ok(A.ecs.has(A.player, 'inventory') && !A.ecs.has(A.player, 'pos') && !A.ecs.has(A.player, 'avatar'), 'alice receives her own inventory but not the position she predicts herself');
+ok([...A.ecs.query('player')].length === 2 && [...A.ecs.query('net')].filter(([e]) => A.ecs.has(e, 'player')).length === 2, 'no duplicate entity for her own player');
+
+// ---- movement reaches the other player
+const sp = A.welcome.spawn;
+A.send('player_state', { x: sp.x + 3, y: sp.y, z: sp.z + 1, yaw: 1, vx: 1, vy: 0, vz: 0, ground: true, anim: -1, held: 'torch_orange' }); ticks(2);
+const bp = B.ecs.c.pos.get(eb), ba = B.ecs.c.avatar.get(eb);
+ok(Math.abs(bp.x - (sp.x + 3)) < 1e-6 && ba.held === 'torch_orange' && Math.abs(ba.yaw - 1) < 1e-6, "bob sees alice move and hold a torch");
+
+// ---- emotes
+A.send('emote', { id: 0 }); ticks(1);
+const em = B.of('emote_play').pop();
+ok(em && B.replica.local(em.entity) === eb, "bob gets alice's emote for her entity");
+ok(!A.of('emote_play').length, 'alice does not get her own emote back');
+
+// ---- fire: a burning log is replicated to everyone in range, and to a late joiner
+const id = n => registry.id(n), gx = Math.round(sp.x) + 4, gy = Math.round(sp.y) + 30, gz = Math.round(sp.z) + 4;
+world.set(gx, gy - 1, gz, id('stone')); for (let y = gy; y < gy + 3; y++) world.set(gx, y, gz, id('wood'));
+A.send('action', { item: items.id('fire'), hit: { x: gx, y: gy + 1, z: gz, face: 0, py: gy + 1.5, prev: [gx + 1, gy + 1, gz] } }); ticks(2);
+ok(A.cells.layer('fire').get(gx, gy + 1, gz) === 1 && B.cells.layer('fire').get(gx, gy + 1, gz) === 1, 'both clients see the face alice lit');
+ticks(20);
+const C = bot('carol'); ticks(12);
+const srvFire = k.get('cellStates').layer('fire');
+let same = srvFire.size > 0; for (const [key, v] of srvFire) { const cc = [0, 0, 0]; cc[1] = key % 256; same &&= C.cells.layer('fire').cells.get(key) === v; }
+ok(same && C.cells.layer('fire').size === srvFire.size, `late joiner carol sees the fire as it is now (${C.cells.layer('fire').size} burning cells)`);
+ok(C.world.id(gx, gy - 1, gz) === id('stone'), 'late joiner gets the edited blocks (column_edits)');
+
+// ---- items: an apple picked by alice disappears for bob, the count is only in alice's inventory
+const apples = [...sEcs.query('prefab', 'pos')].filter(([e, p]) => p.name === 'apple');
+ok(apples.length > 10, 'apples were generated on the server: ' + apples.length);
+const [ae, , ap] = apples.sort((a, b) => Math.hypot(a[2].x - sp.x, a[2].z - sp.z) - Math.hypot(b[2].x - sp.x, b[2].z - sp.z))[0];
+const bApple = B.replica.local(ae);
+ok(bApple !== undefined && B.ecs.c.prefab.get(bApple).name === 'apple', 'bob sees that apple');
+A.send('player_state', { x: ap.x, y: ap.y - 1.6, z: ap.z + 1, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '' }); ticks(1);
+A.send('interact', { id: ae }); ticks(2);
+ok(count(A.ecs.c.inventory.get(A.player), 'apple') === 1, "alice's replicated inventory: 1 apple");
+ok(!B.ecs.alive.has(bApple), 'the apple disappeared for bob');
+ok(count(B.ecs.c.inventory.get(B.player), 'apple') === 0, 'bob has no apple');
+
+// ---- throw it: a new entity everyone sees, with physics on the server
+const before = [...B.ecs.query('prefab')].length;
+A.send('action', { item: items.id('throw'), dir: [0, .5, 1], power: .5 }); ticks(2);
+ok([...B.ecs.query('prefab')].length === before + 1 && count(A.ecs.c.inventory.get(A.player), 'apple') === 0, 'alice threw her apple: bob sees a new apple, her inventory is empty');
+A.send('action', { item: items.id('throw'), dir: [0, .5, 1], power: .5 }); ticks(1);
+ok(/no Apple/i.test(A.of('say').pop()?.text || ''), 'throwing without an apple is refused by the server');
+
+// ---- arrows: shot by bob, stuck state replicated
+B.send('action', { item: items.id('bow'), target: [gx + .5, gy + 1.5, gz + .5], power: 1 }); ticks(1);
+const arrow = [...A.ecs.query('prefab')].find(([e, p]) => p.name === 'arrow');
+ok(!!arrow, "alice sees bob's arrow");
+ticks(40);
+ok(arrow && A.ecs.has(arrow[0], 'stuck'), 'and sees it stuck in the log');
+
+// ---- commands: permissions on the server
+ok(B.cmd('/fly').ok === false, 'bob (not an operator) may not use /fly');
+ok(A.cmd('/fly').ok && A.ecs.c.abilities.get(A.player).fly === true, 'alice (operator) gets flight; her client receives the ability');
+ticks(1); ok(!B.ecs.has(eb, 'abilities'), "bob never sees alice's abilities");
+const tp = A.cmd(`/tp ${sp.x} ${sp.y + 10} ${sp.z}`), cor = A.of('correct').pop();
+ok(tp.ok && cor && cor.set && Math.abs(cor.y - (sp.y + 10)) < 1e-6, '/tp moves alice through a correction message');
+ok(A.cmd('/cycle 600').ok && B.of('time').pop()?.cycle === 600, '/cycle changes the time of day for everyone');
+
+// ---- leaving
+A.close(); ticks(2);
+ok(!B.ecs.alive.has(eb) && !C.ecs.alive.has(C.see(A) ?? -1), 'when alice leaves, her entity disappears for bob and carol');
+ok(sessions.size === 2, 'the server has 2 sessions left');
+
+// ---- a client built from other modules is refused with a clear message
+{
+  const [a, b] = loopbackPair(), inbox = [], ep = new Endpoint(a, server.schema, 's2c'); ep.unhandled = m => inbox.push(m);
+  server.addClient(b); ep.send('hello', { fingerprint: 'deadbeef', name: 'old', syncRadius: 160 });
+  ok(inbox[0] && inbox[0].$type === 'kick' && /differ/.test(inbox[0].reason), 'a client with another protocol is kicked: ' + (inbox[0] && inbox[0].reason.slice(0, 50)));
+}
+
+// ---- hostile input: garbage, truncated and out-of-range messages never break the server
+{
+  const [a, b] = loopbackPair(), ep = new Endpoint(a, server.schema, 's2c', { onError() {} }); ep.unhandled = () => {};
+  server.addClient(b); ep.send('hello', { fingerprint: server.schema.fingerprint, name: 'x'.repeat(500), syncRadius: 65535 });
+  let seed = 7; const rnd = () => (seed = Math.imul(seed, 1103515245) + 12345 >>> 0) / 4294967296;
+  const ids = [...server.schema.messages.values()].filter(m => m.dir === 'c2s').map(m => m.id);
+  for (let i = 0; i < 3000; i++) {
+    const w = new Writer(); w.u16v(rnd() < .9 ? ids[rnd() * ids.length | 0] : rnd() * 65535 | 0);
+    const n = rnd() * 80 | 0; for (let j = 0; j < n; j++) w.u8v(rnd() * 256 | 0);
+    a.send(w.finish());
+    if (i % 100 === 0) ticks(1);
+  }
+  // valid encodings with hostile values
+  const hostile = [
+    ['place', { item: 65535, hit: { x: 1e9, y: -5, z: 3, face: 200, py: 0, prev: [] }, look: { x: 0, z: 0 } }],
+    ['place', { item: 0, hit: { x: 0, y: 0, z: 0, face: 0, py: 0, prev: [1, 2] }, look: { x: 0, z: 0 } }],
+    ['action', { item: items.id('bucket'), hit: { x: 0, y: 0, z: 0, face: 0, py: 0, prev: [] }, liquidHit: null }],
+    ['action', { item: items.id('bow'), target: [1], power: 1e30 }],
+    ['action', { item: items.id('throw'), dir: [], power: -1 }],
+    ['interact', { id: 0 }], ['interact', { id: 4294967295 }],
+    ['break', { x: 2147483647, y: 2147483647, z: -2147483648 }],
+    ['player_state', { x: 1e308, y: -1e308, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: 0, held: '' }],
+    ['command', { line: '/tp nan nan nan' }], ['command', { line: '' }], ['emote', { id: 255 }],
+  ];
+  for (const [t, f] of hostile) ep.send(t, f);
+  ticks(40);
+  ok(sessions.size === 3, 'the server survived 3000 garbage messages and hostile values (sessions still connected)');
+  ep.send('player_state', { x: sp.x, y: sp.y, z: sp.z, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '' }); ticks(4);
+}
+ok(!serverErrors.some(e => !/^message/.test(e)), 'no system threw during the whole test' + (serverErrors.length ? ` (${serverErrors.length} bad messages dropped)` : ''));
+if (serverErrors.some(e => !/^message/.test(e))) console.log(serverErrors.filter(e => !/^message/.test(e)).slice(0, 5));
+console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
