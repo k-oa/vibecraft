@@ -7,6 +7,7 @@ export const MODULES = [
   'player',        // players: movement, avatar, inventory, breaking/placing, item use, emotes
   'entities',      // physical entities: bodies, pickups, lifetimes, anchors
   'chemistry',     // materials x reactions engine (melting, cooking...)
+  'structure',     // structural integrity: unsupported blocks fall (7 Days to Die)
   'fluids',        // water and sand automaton, bucket
   'fire',          // fire on block faces
   'electricity',   // shock waves through conductors

@@ -10,7 +10,7 @@ export default {
         const p = c.transform.get(player).pos, v = c.view.get(player), cp = Math.cos(v.pitch);
         fwd.set(-Math.sin(v.yaw) * cp, Math.sin(v.pitch), -Math.cos(v.yaw) * cp);
         const d = c.model.get(player)?.dims, eh = d ? d.eye : 1.62;   // eye height follows the character's size
-        eye.set(p.x, p.y + (v.first || v.aim ? eh : eh - .07), p.z);
+        eye.set(p.x, p.y + (c.transform.get(player).stepOffset || 0) + (v.first || v.aim ? eh : eh - .07), p.z);   // eased over stair steps (movement.js)
         let dist = v.dist;
         for (let d = 0; d < dist; d += .1) { q.copy(eye).addScaledVector(fwd, -d - .1); if (physics.pointSolid(q.x, q.y, q.z)) { dist = Math.max(0, d - .15); break; } }
         const want = v.first || v.aim ? 0 : v.dist; v.cur += (want - v.cur) * Math.min(1, dt * (want < v.cur ? 8 : 3)); v.cur = Math.min(v.cur, dist);

@@ -1,7 +1,9 @@
 // Player movement (Project 2's feel: walk/run by stick tilt, eased velocity, swim, auto-jump onto 1-block steps, double
 // press to climb) on top of shape-aware collision. Shared so the server can re-run it later for anticheat checks.
 // Bodies stand on the real top of slabs, stairs, snow layers and partial sand; steps up to rules.player.stepHeight
-// (slabs, stair steps) are walked up smoothly, taller ones trigger Project 2's auto-jump.
+// (slabs, stair steps) are walked up, and walking down them keeps the feet on the ground (step-down snap) instead of
+// a tiny fall per step; taller ones trigger Project 2's auto-jump. Both snaps move the body at once (collision stays
+// exact) and add the distance to b.stepped, so the client can ease the camera and model over it (no visible jerk).
 import { cellId, cellState, cellLiquid, liqAmount } from '../world/coords.js';
 
 export function createMovement({ physics, shapes, rules }) {
@@ -20,7 +22,7 @@ export function createMovement({ physics, shapes, rules }) {
   function move(p, axis, d) { setBox(p); const m = physics.sweep(min, max, axis, d); p[AX[axis]] += m; return m; }
 
   /**
-   * One movement step. p: position {x,y,z} (feet), b: body {vx,vy,vz,ground,wet,jumps,baseY,jumpPrev},
+   * One movement step. p: position {x,y,z} (feet), b: body {vx,vy,vz,ground,wet,jumps,baseY,jumpPrev,stepped},
    * i: intent {mx,mz,jump}, yaw: camera yaw, hooks.tryClimb(p) -> bool starts a ledge climb.
    */
   function step(p, b, i, yaw, dt, hooks = {}) {
@@ -40,11 +42,17 @@ export function createMovement({ physics, shapes, rules }) {
       if (b.ground && P.stepHeight > 0) {
         const save = { x: p.x, y: p.y, z: p.z }, up = move(p, 1, P.stepHeight);
         const m2 = move(p, axis, d - moved);
-        if (Math.abs(m2) > 1e-4) { move(p, 1, -up); continue; }
+        if (Math.abs(m2) > 1e-4) { const back = move(p, 1, -up); b.stepped = (b.stepped || 0) + up + back; continue; }
         p.x = save.x; p.y = save.y; p.z = save.z;
       }
       // Project 2 auto-jump: a 1-block step with free headroom
       if (Math.abs(d) > 1e-4) { const q = { x: p.x, y: p.y + 1.05, z: p.z }; q[AX[axis]] += Math.sign(d) * .35; if (!hits(q)) autoJump = true; }
+    }
+    // walking down stairs and slabs: stay on the ground when it is at most a step below (no fall, no bounce)
+    if (b.ground && !wet && !i.jump && !autoJump && b.vy <= 0 && P.stepHeight > 0 && (b.vx || b.vz)) {
+      const dn = move(p, 1, -P.stepHeight - 1e-3);
+      if (-dn > P.stepHeight) p.y -= dn;                       // nothing within a step: walk off the edge and fall
+      else if (dn < -1e-4) b.stepped = (b.stepped || 0) + dn;
     }
     const edge = i.jump && !b.jumpPrev; b.jumpPrev = i.jump;
     if (b.ground) { b.jumps = 0; b.baseY = p.y; }

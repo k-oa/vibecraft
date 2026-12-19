@@ -174,7 +174,13 @@ Protocol today (21 messages, 10 replicated components, 2 layers):
   displaces the water upwards, so it sinks.
 - **Liquids** (water): fall into the free room below, then *communicating vessels*: water connected in a layer (up to
   1024 cells) gets one common surface at once, so ponds level instantly; bigger bodies (the sea) use a local rule
-  (give a neighbour half the difference). A film of 1/8 or less does not spread (puddles stay). Volume is conserved:
+  (give a neighbour half the difference). A film of 1/8 or less does not spread (puddles stay) unless there is a way
+  down within `DRAIN_R` (5) cells along the floor: then it runs towards it, so slopes and stairs drain completely
+  instead of keeping a film on every terrace. **Shape-aware openings**: each block shape has a per-face mask of which
+  1/8-height rows are open (`shapes.info().open`); water only passes a side face through rows open on both sides,
+  and only once its surface is above the lowest shared open row (the sill). So a bottom slab is a dam with a 1/2-block
+  sill, a top slab lets water pass underneath, stairs block their tall side and spill over their low side, and water
+  pours off a slab's edge instead of leaking through it. Volume is conserved:
   no infinite sources, oceans drain. A block placed into water pushes it up/sideways; what has no room is deleted.
 - **Fire** (`game/fire`; scheduled tick per burning cell, every ~0.75 s; the face mask is the `fire` cell-state layer): a face can burn if its block is flammable, no water is in
   front, and it is not fully covered. It spreads (chances in `rules.fire.spread`) to the same block's other faces, coplanar
@@ -190,6 +196,15 @@ Protocol today (21 messages, 10 replicated components, 2 layers):
   capped at `rules.shock.maxCells`. Each cell is set in the `charge` layer `stepDelay × distance` after the shock and
   cleared `glowSeconds` later, so the server knows what is live (clients draw the glow from the same layer).
 - **Bodies** (`game/entities`): apples bounce, arrows stick; parameters per prefab in `entities.json`.
+- **Structural integrity** (`game/structure`, after 7 Days to Die's overhangs): blocks must be held. Natural ground
+  (generated cells of a `ground` material: earth, stone, snow, sand, ice) is fixed to the world; everything built (and
+  generated trees) is held by resting on something held (stability = the material's `support` + 1) or by a held
+  neighbour beside or above it (stability − 1, at most its own `support`). Blocks left with no stability become
+  `fallingBlock` entities that land as blocks again (`brittle` materials, leaves, break, and a falling block crashes
+  through leaves). `weak` materials (leaves) only hold their own material, so a log can't hang from a canopy and a cut
+  tree comes down whole. The check runs after each block change on the connected structure around it (at most 4096
+  cells, then it is assumed held; 6 checks per tick); spans: stone 8, wood 6, foliage 5, metal 12, earth 2, snow 1.
+  Contraptions (flying machines) will be their own grids, not part of the world's structures.
 
 ## 7. Rendering (client)
 
@@ -335,6 +350,8 @@ needs a design decision).
 | A console command that only changes this client's view | `console.register(...)` in a client system (`game/debug/client/commands.js`) |
 | Something that changes slowly by itself | `randomTick.onBlock(id, fn)` in a server system, or a `randomTick` reaction |
 | Gameplay numbers | `rules.json`; per entity kind: `entities.json`; per material: `materials.json` |
+| How far a material can overhang / whether it is ground | `support`, `ground`, `brittle`, `weak` in `materials.json` (`game/structure`) |
+| How water passes a block shape | `open` masks in `shared/world/shapes.js` (computed from the shape's boxes; nothing to set by hand) |
 | HUD / widgets | `client/ui/` (read `UiState` keys; systems never touch the DOM) |
 | Move the player from the server | `system:players`.`teleport(session, x, y, z)` / `push(session, vx, vy, vz)` |
 | Anticheat | `server/anticheat/Validator.js` |
@@ -350,7 +367,7 @@ needs a design decision).
 fly around to inspect), `/hitbox`, `/chunk`, `/stats`, `/pos`, `/seed`, `/net` (bytes in/out), `/dark`, `/sun az el`,
 `/light`. Server commands (forwarded; operators only where marked): `/fly`*, `/noclip`* (flight is an ability the
 server grants; double-tap jump switches flying/walking), `/tp x y z`* (`~` = relative), `/cycle s`*, `/time hh:mm`*,
-`/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
+`/fill x1 y1 z1 x2 y2 z2 block [state]`* (up to 32768 cells, `~` relative), `/water x y z [x2 y2 z2] [eighths]`*, `/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
 Errors show in a red box naming the system and module. `globalThis.vibecraft` = `{container, scheduler, net}`.
 
 Multiplayer locally: `node server/node/main.mjs` (add `--ops` to make everyone an operator), then open
@@ -394,6 +411,14 @@ with the existing mesher worker. Kinetic blocks (shafts, propellers) will want b
 `client/ui/` (and the touch controls in `game/player/client/input.js`).
 
 **Player model.** Done: see §12.
+
+## 11b. Movement on steps
+
+Walking up a slab or stair step moves the body up at once and walking down keeps the feet on the ground (step-down
+snap, so there is no tiny fall per step); collision stays exact (`shared/physics/movement.js`). Each snap is added to
+`body.stepped`; the client turns it into `transform.stepOffset`, which the camera and the character model add to the
+position and which eases back to 0 in about a tenth of a second (`game/player/client/movement.js`). Remote players are
+already smoothed by their position lerp. Covered by `tools/tests/movement.test.mjs`.
 
 ## 12. Characters
 

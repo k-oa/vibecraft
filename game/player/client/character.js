@@ -103,7 +103,7 @@ export default {
       for(const a of [m.P.armL,m.P.armR,m.P.legL,m.P.legR])a.rotation.z=0;climbPose(m,cl)}
     else if(em)emotes.list[em.id].pose(m,em.t,em.dur);
     for(const k of ['armL','armR','legL','legR'])updateJoint(m.P[k]);
-    m.root.position.copy(t.pos);m.root.rotation.y=t.yaw;m.root.visible=v?v.cur>.8:true;
+    m.root.position.copy(t.pos);m.root.position.y+=t.stepOffset||0;m.root.rotation.y=t.yaw;m.root.visible=v?v.cur>.8:true;
         }
         renderer.bump();
       },

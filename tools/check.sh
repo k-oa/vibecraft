@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks before every build: syntax of every module, swallowed-code comments, Node tests (codec, server, multiplayer,
-# mesher, light, shadows, stress).
+# structure, mesher, light, shadows, stress).
 # Browser test: python3 -m http.server 8123 in the repo root, open http://127.0.0.1:8123/client/index.html
 set -e
 cd "$(dirname "$0")/.."
@@ -10,6 +10,8 @@ python3 tools/find_swallowed.py client; python3 tools/find_swallowed.py server; 
 node tools/tests/codec.test.mjs
 node tools/tests/server.test.mjs
 node tools/tests/multiplayer.test.mjs
+node tools/tests/structure.test.mjs
+node tools/tests/movement.test.mjs
 node tools/tests/mesher.test.mjs
 node tools/tests/light.test.mjs
 node tools/tests/shadow.test.mjs

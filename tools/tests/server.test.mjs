@@ -7,6 +7,7 @@ const cl = fakeClient(server);
 const w = cl.of('welcome')[0]; ok(!!w, 'welcome, spawn ' + [w.spawn.x, w.spawn.y, w.spawn.z].map(v => v.toFixed(1)));
 w.spawn = [w.spawn.x, w.spawn.y, w.spawn.z];
 const k = server.container, world = k.get('world'), terrain = k.get('terrain'), registry = k.get('registry'), liquids = k.get('liquids'), id = n => registry.id(n), items = k.get('items');
+k.get('system:structure').enabled = false;   // test rigs are built in the air (structure.test.mjs covers collapsing)
 const W = liquids.WATER, ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
 // tick until cond() holds (max `sec` seconds); returns the seconds it took, or -1
 const until = (cond, sec = 20) => { for (let i = 0; i < sec * 20; i++) { server.tick(); if (cond()) return (i + 1) / 20; } return -1; };
@@ -90,6 +91,51 @@ box(base + 12, gy, bz0, 1, 6);
 world.setLiquid(base + 12, gy, bz0, makeLiq(W, LIQ_FULL)); world.setLiquid(base + 12, gy + 1, bz0, makeLiq(W, LIQ_FULL)); world.set(base + 12, gy + 2, bz0, id('sand'), 8);
 const tSink = until(() => blk(base + 12, gy, bz0) === id('sand') && Math.abs(wl(base + 12, gy + 2, bz0) - 8) < 1e-6);
 ok(tSink >= 0, 'sand sank to the bottom of the water, water moved up (' + tSink + ' s); now: ' + [0, 1, 2].map(d => registry.def(blk(base + 12, gy + d, bz0)).name + '+' + wl(base + 12, gy + d, bz0).toFixed(2)).join(' '));
+// --- water respects the shape of slabs and stairs: it only passes a side above the solid part
+{
+  Object.assign(tr, { x: base + 74, y: gy, z: bz0 }); ticks(40);   // load the columns around the troughs
+  const pair = (dx, blockName, state, eighths) => {   // a sealed 2-cell trough: water in cell A, the block in cell B (at +x)
+    const ax = base + 60 + dx, z = bz0; box(ax, gy, z, 2, 2);
+    for (let a = 0; a < 2; a++) { world.setCell(ax + a, gy + 1, z, id('stone'), 0, 0); world.setCell(ax + a, gy, z + 1, id('stone'), 0, 0); }   // 2x1 room with a lid
+    world.set(ax + 1, gy, z, id(blockName), state); world.setLiquid(ax, gy, z, makeLiq(W, eighths * LIQ_EIGHTH));
+    ticks(40); return [wl(ax, gy, z), wl(ax + 1, gy, z)];
+  };
+  let r = pair(0, 'stone_slab', 0, 3);
+  ok(r[1] === 0 && r[0] === 3, 'water lower than a bottom slab stays out of it: ' + r.join(' / '));
+  r = pair(4, 'stone_slab', 0, 8);
+  ok(r[1] > 0 && Math.abs(r[0] + r[1] - 8) < 1e-6 && r[0] >= 4 - 1e-6, 'water above the slab flows over it, only the part above the half moves: ' + r.map(v => v.toFixed(2)).join(' / '));
+  r = pair(8, 'stone_slab', 1, 3);
+  ok(r[1] > 0 && Math.abs(r[0] + r[1] - 3) < 1e-6, 'water flows under a top slab: ' + r.map(v => v.toFixed(2)).join(' / '));
+  r = pair(12, 'stone_stairs', 3, 3);   // tall half towards -x = facing the water: a full wall
+  ok(r[1] === 0, 'the tall back of a stair is a wall even for a full cell next to it: ' + r.join(' / '));
+  r = pair(16, 'stone_stairs', 3, 8);
+  ok(r[1] === 0, '...and stays a wall when the water is 8/8 high: ' + r.join(' / '));
+  r = pair(20, 'stone_stairs', 1, 3);   // tall half at +x: the low step faces the water
+  ok(r[1] === 0, 'low water stays out of a stair\'s step: ' + r.join(' / '));
+  r = pair(24, 'stone_stairs', 1, 8);
+  ok(r[1] > 0, 'water above the step flows onto it: ' + r.map(v => v.toFixed(2)).join(' / '));
+  r = pair(28, 'snow_layer', 4, 3);
+  ok(r[1] === 0, 'water lower than a 4/8 snow layer stays out of it: ' + r.join(' / '));
+  // a dam of bottom slabs: water behind it settles at the slab's top, the rest pours over and nothing stays on top of it
+  {
+    const dx = base + 96, z = bz0; box(dx, gy, z, 8, 3);
+    for (let b = 0; b < 8; b++) { world.set(dx + 1, gy, z + b, id('stone_slab'), 0); world.setLiquid(dx, gy, z + b, makeLiq(W, 6 * LIQ_EIGHTH)); }
+    ticks(20 * 6);
+    let onSlab = 0, beyond = 0, behind = 0; for (let b = 0; b < 8; b++) { behind += wl(dx, gy, z + b); onSlab += wl(dx + 1, gy, z + b); for (let a = 2; a < 8; a++) beyond += wl(dx + a, gy, z + b); }
+    ok(Math.abs(behind / 8 - 4) < .05 && onSlab < .01 && Math.abs(behind + beyond - 48) < 1e-6, `water behind a slab dam stays at its top (${(behind / 8).toFixed(2)}/8), the rest poured over (${beyond.toFixed(1)}/8), none left on the slabs (${onSlab.toFixed(2)})`);
+  }
+  // a terraced slope: water poured at the top runs down to the bottom instead of wetting every step
+  {
+    const hx = base + 110, z = bz0, n = 10; box(hx, gy, z, n, 9);
+    for (let a = 0; a < n - 2; a++) for (let b = 0; b < 3; b++) for (let y = gy; y < gy + (n - 2 - a) / 2 | 0; y++) world.set(hx + a, y, z + b, id('stone'));
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) if (b >= 3) for (let y = gy; y < gy + 8; y++) world.set(hx + a, y, z + b, id('stone'));   // a 3-wide channel
+    for (let b = 0; b < 3; b++) world.setLiquid(hx, gy + 4, z + b, makeLiq(W, LIQ_FULL));
+    ticks(20 * 15);
+    let low = 0, total = 0; for (let a = 0; a < n; a++) for (let b = 0; b < 3; b++) for (let y = gy; y < gy + 8; y++) { const v = wl(hx + a, y, z + b); total += v; if (a >= n - 2) low += v; }
+    ok(Math.abs(total - 24) < 1e-6 && low / total > .9, `water ran down the steps: ${(low / total * 100).toFixed(0)}% at the bottom, volume ${total.toFixed(2)}/24`);
+  }
+}
+Object.assign(tr, { x: sx, y: 80, z: sz }); ticks(40);
 // --- placement rules
 const place = (item, hit, look = { x: 0, z: 1 }) => cl.send('place', { item: items.id(item), hit, look });
 const gx = base + 20, gz = bz0, gh = gy;

@@ -83,9 +83,12 @@ export function rectCovered(r, rects) {
  * the shape (matched by an opposite face of another box at the same plane).
  */
 export function analyse(boxes) {
-  const cover = [[], [], [], [], [], []], full = new Uint8Array(6), faces = [];
+  const cover = [[], [], [], [], [], []], full = new Uint8Array(6), faces = [], open = new Uint8Array(6);
   for (const b of boxes) for (let f = 0; f < 6; f++) if (onBoundary(b, f)) cover[f].push(faceRect(b, f));
   for (let f = 0; f < 6; f++) full[f] = rectCovered([0, 0, 1, 1], cover[f]) ? 1 : 0;
+  // open[f]: bit k set = the side face lets things through somewhere at heights k/8..(k+1)/8 (liquids use it: water
+  // only passes a bottom slab's side above its half, a stair's sides above the step, a snow layer above its top)
+  for (let f = 0; f < 6; f++) { let m = 0; if (f !== 2 && f !== 3) { for (let k = 0; k < 8; k++) if (!rectCovered([0, k / 8, 1, (k + 1) / 8], cover[f])) m |= 1 << k; } else m = full[f] ? 0 : 255; open[f] = m; }
   for (const b of boxes) for (let f = 0; f < 6; f++) {
     const r = faceRect(b, f), boundary = onBoundary(b, f);
     if (!boundary) {
@@ -97,7 +100,7 @@ export function analyse(boxes) {
     faces.push({ f, box: b, rect: r, boundary });
   }
   let top = 0; for (const b of boxes) top = Math.max(top, b[4]);
-  return { boxes, cover, full, faces, top };
+  return { boxes, cover, full, faces, top, open };
 }
 
 /**
@@ -136,7 +139,7 @@ export function liquidFit(boxes) {
 
 /** Cached shape info per (block id, state, fluid-above flag). */
 export class Shapes {
-  constructor(registry) { this.reg = registry; this.cache = new Map(); this.AIR = { boxes: [], cover: [[], [], [], [], [], []], full: new Uint8Array(6), faces: [], top: 0, collides: false, liquid: liquidFit([]) }; }
+  constructor(registry) { this.reg = registry; this.cache = new Map(); this.AIR = { boxes: [], cover: [[], [], [], [], [], []], full: new Uint8Array(6), faces: [], top: 0, open: new Uint8Array(6).fill(255), collides: false, liquid: liquidFit([]) }; }
   /** room for liquid in a cell holding block (id, state): {cap, height(amount), areaAt(h)} */
   liquidFit(id, state) { return id ? this.info(id, state).liquid : this.AIR.liquid; }
   info(id, state, aboveSame = false) {

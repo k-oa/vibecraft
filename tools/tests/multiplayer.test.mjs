@@ -15,6 +15,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
 const serverErrors = [];
 const { server } = await testServer({ onError: (where, err) => serverErrors.push(where + ': ' + err.message) });
 const k = server.container, world = k.get('world'), registry = k.get('registry'), items = k.get('items'), sessions = k.get('sessions'), sEcs = k.get('ecs');
+k.get('system:structure').enabled = false;   // the fire rig below is built in the air; switched on again for the falling-block test
 const ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
 
 /** a headless client: the client's own mirrors of the world, entities and cell states */
@@ -113,6 +114,23 @@ ok(arrow && A.ecs.has(arrow[0], 'stuck'), 'and sees it stuck in the log');
     'out-of-range choices fall back to the defaults, sliders are clamped (validated on the server)');
   A.send('player_state', { x: sp.x, y: sp.y, z: sp.z, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '', face: 3 }); ticks(2);
   ok(B.ecs.c.avatar.get(eb).face === 3, "bob sees alice's facial expression");
+}
+
+// ---- structure: a block left hanging falls; everyone sees the falling block, then the block where it landed
+{
+  const st = k.get('system:structure'); st.enabled = true;
+  const fx = gx + 3, fz = gz, top = gy + 6;
+  world.set(fx, top, fz, id('stone')); ticks(1);
+  const fb = [...sEcs.query('fallingBlock', 'pos')][0];
+  ok(fb && world.id(fx, top, fz) === 0 && fb[1].id === id('stone'), 'a stone block placed in the air starts falling (server entity)');
+  ticks(2);
+  const bf = fb && B.replica.local(fb[0]);
+  ok(bf !== undefined && B.ecs.c.fallingBlock.get(bf)?.id === id('stone') && C.ecs.c.fallingBlock.get(C.replica.local(fb[0]))?.id === id('stone'), 'bob and carol see the falling block');
+  let y0 = -1; for (let i = 0; i < 20 * 10 && sEcs.c.fallingBlock.has(fb[0]); i++) server.tick();
+  for (let y = top; y > 0; y--) if (world.id(fx, y, fz) === id('stone')) { y0 = y; break; }
+  ticks(2);
+  ok(y0 > 0 && !sEcs.c.fallingBlock.has(fb[0]) && B.world.id(fx, y0, fz) === id('stone') && C.world.id(fx, y0, fz) === id('stone') && !B.ecs.c.fallingBlock.has(bf),
+    `it landed on the ground (y ${y0}); the block is there for everyone, the falling entity is gone`);
 }
 
 // ---- commands: permissions on the server
