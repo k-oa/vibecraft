@@ -10,7 +10,8 @@ const players = {
     const c = ecs.c, P = rules.player;
     events.on('join', s => {
       c.player.set(s.e, { name: s.name });
-      c.avatar.set(s.e, { yaw: 0, ground: true, anim: -1, held: '', face: 0 });
+      c.avatar.set(s.e, { yaw: 0, ground: true, anim: -1, held: '', face: 0, glide: false });
+      s.stamina = 1; s.cheatT = 0;
       c.inventory.set(s.e, { items: [], bucket: 0 });
       c.abilities.set(s.e, { fly: false, noclip: false });
       c.owner.get(s.e).predicts.push('pos', 'vel', 'avatar');
@@ -20,6 +21,10 @@ const players = {
       const p = c.pos.get(s.e), v = c.vel.get(s.e), a = c.avatar.get(s.e);
       p.x = m.x; p.y = m.y; p.z = m.z; v.x = m.vx; v.y = m.vy; v.z = m.vz;
       a.yaw = m.yaw; a.ground = m.ground; a.anim = m.anim; a.held = m.held.slice(0, 32); a.face = m.face;
+      // the glider: the server keeps its own stamina count (update below); gliding without stamina is not shown and the
+      // player is pulled down
+      a.glide = m.glide && validator.acceptGlide(s, s.stamina);
+      if (m.glide && !a.glide && s.cheatT <= 0) { s.cheatT = 1; s.send('correct', { set: false, x: 0, y: 0, z: 0, vx: 0, vy: -10, vz: 0 }); }
     });
     // would a block with this shape at (x,y,z) overlap any player?
     function blocksPlayer(x, y, z, id, state) {
@@ -57,7 +62,17 @@ const players = {
       for (const f of interactors) if (f(s, m.id)) return;
     });
     sessions.on('emote', (s, m) => sessions.broadcast('emote_play', { entity: s.e, id: m.id }, s));
+    const G = rules.glider;
     return {
+      update(dt) {   // glider stamina, counted like the client does (a little slack for latency)
+        if (!G) return;
+        for (const s of sessions) {
+          const a = c.avatar.get(s.e); if (!a) continue;
+          if (a.glide) s.stamina -= dt / (G.staminaSeconds * 1.1);
+          else if (a.ground) s.stamina = Math.min(1, s.stamina + dt / G.regenSeconds);
+          s.cheatT -= dt;
+        }
+      },
       /** register (session, entity) => handled for taps on entities */
       onInteract(fn) { interactors.push(fn); },
       inventory: s => c.inventory.get(s.e),

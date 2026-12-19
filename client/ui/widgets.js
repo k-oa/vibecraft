@@ -5,6 +5,13 @@ export function installWidgets(ui) {
   ui.on('crosshair', on => { cross.style.display = on ? 'block' : 'none'; });
   ui.on('power', p => { power.style.display = p == null ? 'none' : 'block'; if (p != null) power.firstChild.style.width = Math.min(100, p * 100) + '%'; });
   ui.on('flying', on => { down.style.display = on ? 'flex' : 'none'; });
+  // stamina wheel (Breath of the Wild): {value 0..1, glide} while gliding or refilling, null when full
+  const stamina = $('stamina'), ring = stamina.querySelector('.fg');
+  ui.on('stamina', st => {
+    stamina.style.display = st ? 'block' : 'none'; if (!st) return;
+    ring.style.strokeDasharray = `${Math.max(0, st.value * 100)} 100`;
+    stamina.classList.toggle('low', st.value < .25); stamina.classList.toggle('idle', !st.glide);
+  });
   let built = null, builtN = 0;
   ui.on('radial', r => {
     if (!r) { radial.style.display = 'none'; return; }

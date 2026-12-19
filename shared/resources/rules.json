@@ -37,6 +37,14 @@
    "coplanar": 0.3,
    "corner": 0.25,
    "touching": 0.35
+  },
+  "updraft": {
+   "_doc": "Hot air above burning cells (game/fire/updraft.js): rises at speed (blocks/s) right above the fire, fading to 0 at height blocks, in a column radius cells around each burning cell; strength x min(1, base + perCell x burning cells in that square).",
+   "speed": 9,
+   "height": 18,
+   "base": 0.55,
+   "perCell": 0.15,
+   "radius": 2
   }
  },
  "shock": {
@@ -59,5 +67,17 @@
  "randomTick": {
   "perSection": 8,
   "_doc": "cells picked at random per loaded 16x16x16 section per server tick (Minecraft uses 3). A cell is ticked every 4096/perSection/20 s on average (~26 s)."
+ },
+ "glider": {
+  "_doc": "Paraglider (shared/physics/movement.js): press jump in the air to open, again to close. speed = top horizontal speed (blocks/s) with the stick, idleSpeed = forward drift without it, accel = how fast it turns (1/s), sink = fall speed in still air, vAccel = how fast the vertical speed follows (1/s), maxRise = cap on the climb in an updraft. Stamina lasts staminaSeconds of gliding and refills in regenSeconds on the ground. minOpenHeight = the ground must be at least this far below to open.",
+  "speed": 7,
+  "idleSpeed": 2.5,
+  "accel": 2.6,
+  "sink": 2,
+  "vAccel": 3.5,
+  "maxRise": 7,
+  "staminaSeconds": 30,
+  "regenSeconds": 5,
+  "minOpenHeight": 1.5
  }
 }

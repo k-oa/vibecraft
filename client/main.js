@@ -9,6 +9,7 @@ import { registerContent } from '../shared/registry/content.js';
 import { createTerrain } from '../shared/worldgen/Terrain.js';
 import { VoxelPhysics } from '../shared/physics/VoxelPhysics.js';
 import { createMovement } from '../shared/physics/movement.js';
+import { Wind } from '../shared/physics/Wind.js';
 import { connect, showError } from './net/connect.js';
 import { Options } from './config/Options.js';
 import { ClientWorld } from './world/ClientWorld.js';
@@ -56,7 +57,8 @@ async function start() {
     .register('replica', k => new Replica({ net, ...k.pick(['ecs', 'schema', 'events']) }))
     .register('cellStates', k => new CellStateMirror({ net, schema: game.schema }))
     .register('physics', k => new VoxelPhysics(k.get('registry'), k.get('shapes'), k.get('world')))
-    .register('movement', k => createMovement(k.pick(['physics', 'shapes', 'rules'])))
+    .register('wind', () => new Wind())
+    .register('movement', k => createMovement(k.pick(['physics', 'shapes', 'rules', 'wind'])))
     .register('renderer', () => createRenderer(options))
     .register('atlas', k => new Atlas(k.pick(['registry', 'shapes', 'events'])))
     .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world'), registry: k.get('registry') }))

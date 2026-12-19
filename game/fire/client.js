@@ -6,6 +6,7 @@
 //   bottom face: a short sheet of flames hanging under the block
 import { THREE } from '../../client/lib/three.js';
 import { cellKey } from '../../shared/world/coords.js';
+import { updraftSystem } from './updraft.js';
 
 function fireStrip() {                       // procedural fallback: 16x512, 32 frames of flickering flame tongues
   const c = document.createElement('canvas'); c.width = 16; c.height = 512; const g = c.getContext('2d');
@@ -69,4 +70,4 @@ const fireView = {
   },
 };
 
-export default { systems: [fireView] };
+export default { systems: [fireView, updraftSystem] };

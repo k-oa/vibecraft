@@ -19,7 +19,7 @@ generated trees, water and sand simulated everywhere (no infinite sources: ocean
 real block shapes, Minecraft lighting with RGB colours (sky + block light, smooth lighting, ambient occlusion,
 coloured torches, held torches light the world dynamically), structural integrity (built blocks reach out only as far
 as their material allows; cut a tree and it falls), water that respects slab and stair shapes and drains down slopes,
-and smooth walking up and down stairs.
+and smooth walking up and down stairs, and a paraglider (jump in the air to open it; hot air over fire lifts you).
 
 ## Characters
 
@@ -50,7 +50,7 @@ To use it locally, generate it from your own copy of the pack with `tools/bake_a
 (oceans draining, sand collapsing, water against slabs and stairs, slopes draining, slabs/stairs/layers placement,
 shape collision, fire, melting, shock, torches), multiplayer tests (three clients: replication, privacy, late joiners,
 permissions, garbage input, falling blocks), structure tests (terrain stays, trees fall, bridge spans), movement tests
-(stairs up and down without leaving the ground), mesher, light, shadow and stress tests.
+(stairs up and down without leaving the ground, paraglider, updrafts over fire), mesher, light, shadow and stress tests.
 
 ## Where things are
 

@@ -6,12 +6,15 @@
 // Steps: walking up or down a slab or stair moves the body at once (shared/physics/movement.js); the camera and the
 // model follow through t.stepOffset, which starts at minus that distance and eases back to 0 (about a tenth of a
 // second), so stairs feel like a ramp instead of a jolt.
+// Paraglider (physics in shared/physics/movement.js): while it is open the camera goes to third person (like an emote or
+// the bow) and comes back to first person when it closes; the stamina wheel shows while gliding or refilling.
 
 const STEP_EASE = 18;   // 1/s: how fast the camera catches up after a step (Minecraft eases its camera similarly)
 
 export default {
-  name: 'movement', order: 20, deps: ['ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'flight', 'physics', 'rules', 'hotbar'],
-  create({ ecs, player, movement, 'system:climb': climb, net, serverConfig, flight, physics, rules, hotbar }) {
+  name: 'movement', order: 20, deps: ['ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'flight', 'physics', 'rules', 'hotbar', 'ui'],
+  create({ ecs, player, movement, 'system:climb': climb, net, serverConfig, flight, physics, rules, hotbar, ui }) {
+    let wasGlide = false, firstBefore = false, lastStamina = -1;
     const c = ecs.c, hooks = { tryClimb: p => climb.tryClimb(p) }, every = 1 / serverConfig.playerStateRate; let acc = 0;
     const P = rules.player, min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'];
     function fly(p, b, i, yaw, dt) {
@@ -33,12 +36,19 @@ export default {
         const t = c.transform.get(player), b = c.body.get(player), i = c.intent.get(player), v = c.view.get(player);
         if (flight.isFlying) fly(t.pos, b, i, v.yaw, dt);
         else if (!c.climb.has(player)) movement.step(t.pos, b, i, v.yaw, dt, hooks);   // climb.js drives the position while climbing
+        if (flight.isFlying || c.climb.has(player)) b.glide = false;
+        if (!!b.glide !== wasGlide) {   // third person while gliding, back to first person afterwards if that is where we were
+          wasGlide = !!b.glide;
+          if (wasGlide) { firstBefore = v.first; v.first = false; } else if (firstBefore) { v.first = true; firstBefore = false; }
+        }
+        const st = b.glide || b.stamina < 1 ? Math.round(b.stamina * 100) / 100 : -1;
+        if (st !== lastStamina) { lastStamina = st; ui.set('stamina', st < 0 ? null : { value: st, glide: !!b.glide }); }
         if (b.stepped) { t.stepOffset = Math.max(-1, Math.min(1, (t.stepOffset || 0) - b.stepped)); b.stepped = 0; }
         if (t.stepOffset) { t.stepOffset *= Math.exp(-dt * STEP_EASE); if (Math.abs(t.stepOffset) < 1e-3 || flight.isFlying || c.climb.has(player)) t.stepOffset = 0; }
         if (t.pos.y < -10 && !flight.isFlying) { const s = c.spawnPoint.get(player); t.pos.set(s[0], s[1] + 2, s[2]); b.vy = 0; }
         if ((acc += dt) >= every) {
           acc = 0; const em = c.emote.get(player);
-          net.send('player_state', { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1, held: hotbar.current()?.name || '', face: c.expression.get(player)?.id || 0 });
+          net.send('player_state', { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1, held: hotbar.current()?.name || '', face: c.expression.get(player)?.id || 0, glide: !!b.glide });
         }
       },
     };

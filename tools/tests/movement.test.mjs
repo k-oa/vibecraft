@@ -40,4 +40,40 @@ ok(Math.abs(down.stepped + N) < .01 && down.steps >= N, `the snaps are reported 
 for (let x = X - 1; x <= X + 1; x++) for (let z = Z - N - 8; z <= Z - N; z++) world.set(x, Y + N - 1, z, id('stone'));
 const ledge = walk({ x: X + .5, y: Y + N, z: Z - N - 6 }, -1, 1.5);
 ok(ledge.airborne > 5, `walking off a ledge still falls (${ledge.airborne} frames in the air)`);
+
+// ---- paraglider: opens in the air with a jump press, sinks slowly, steers, rides updrafts over fire, needs stamina
+{
+  const G = rules.glider, wind = k.get('wind'), fire = k.get('cellStates').layer('fire');
+  const sky = { x: X + .5, y: 200, z: Z + .5 }, body = () => ({ vx: 0, vy: 0, vz: 0, ground: false, wet: false, jumps: 0, baseY: 200, jumpPrev: false, stamina: 1 });
+  const run = (p, b, seconds, intent = () => ({ mx: 0, mz: 0, jump: false })) => { const dt = 1 / 60; for (let t = 0; t < seconds; t += dt) movement.step(p, b, intent(t), 0, dt); };
+  const pressAt = t0 => t => ({ mx: 0, mz: 0, jump: t >= t0 && t < t0 + .05 });
+  // falling, then a jump press opens it
+  let p = { ...sky }, b = body(); run(p, b, .5); const fallV = b.vy;
+  run(p, b, 2, pressAt(0));
+  ok(b.glide && Math.abs(b.vy + G.sink) < .2 && fallV < -8, `a jump press in the air opens the glider: falling at ${fallV.toFixed(1)} -> sinking at ${(-b.vy).toFixed(2)} blocks/s`);
+  const y0 = p.y; run(p, b, 3, () => ({ mx: 0, mz: -1, jump: false }));
+  ok(Math.abs(-b.vz - G.speed) < .3 && y0 - p.y < 3 * G.sink + .5, `stick forward: ${(-b.vz).toFixed(1)} blocks/s forward, ${(y0 - p.y).toFixed(1)} blocks lost in 3 s`);
+  const st = b.stamina; ok(st < 1 && st > .7, `stamina drains while gliding (${st.toFixed(2)} left after ~5 s)`);
+  run(p, b, .2, pressAt(0)); ok(!b.glide, 'another jump press closes it');
+  // no opening right above the ground
+  const g0 = { x: X + .5, y: Y + N + .6, z: Z - N - 4 }, gb = body(); gb.vy = -1;
+  ok(!movement.canOpen(g0, gb), 'it does not open less than ' + G.minOpenHeight + ' blocks above the ground');
+  // updraft: a burning block below lifts the glider; a roof in between stops it
+  const fx = X + 30, fz = Z + 30, fy = 150; fire.set(fx, fy, fz, 4);
+  const w = wind.at(fx + .5, fy + 4, fz + .5), wf = wind.at(fx + .5, fy + 30, fz + .5), wo = wind.at(fx + 3.5, fy + 4, fz + .5);   // three blocks to the side: outside the 5x5 column
+  ok(w.y > 4 && wf.y === 0 && wo.y === 0, `hot air rises over a fire: ${w.y.toFixed(1)} blocks/s 4 above it, 0 far above and 0 three blocks to the side`);
+  p = { x: fx + .5, y: fy + 3, z: fz + .5 }; b = body(); b.glide = true;
+  run(p, b, 3, () => { const dx = fx + .5 - p.x, dz = fz + .5 - p.z, l = Math.hypot(dx, dz) || 1; return { mx: dx / l * .3, mz: dz / l * .3, jump: false }; });   // circle over it
+  ok(p.y > fy + 8, `the glider rides the updraft up: ${(p.y - fy).toFixed(1)} blocks above the fire after 3 s (started at 3)`);
+  world.set(fx, fy + 6, fz, id('stone'));
+  const roofed = wind.at(fx + .5, fy + 8, fz + .5);
+  ok(roofed.y === 0, 'a block over the fire stops the hot air above it');
+  fire.set(fx, fy, fz, 0); world.set(fx, fy + 6, fz, 0);
+  // stamina runs out: the glider closes and the body falls; on the ground stamina refills
+  p = { ...sky }; b = body(); b.glide = true; b.stamina = .01; run(p, b, 1);
+  ok(!b.glide && b.vy < -5, 'out of stamina, the glider closes and you fall');
+  const lp = { x: X + .5, y: Y + N, z: Z - N - 4 }, lb = body(); lb.ground = true; lb.stamina = 0; run(lp, lb, G.regenSeconds + .2);
+  ok(lb.stamina === 1, `stamina refills on the ground in ${G.regenSeconds} s`);
+}
+
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
