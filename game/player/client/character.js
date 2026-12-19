@@ -1,5 +1,6 @@
 // Character animation (Project 2): Minecraft "Steve" rig (render/models/character.js) animated in layers every frame:
-// locomotion (idle/walk/run/air/land) -> held item -> use swing -> emote or climb override.
+// locomotion (idle/walk/run/air/land) -> held item -> use swing -> emote or climb override -> registered poses
+// (addPose(fn(e, m, t, b, dt)): other systems blend their own pose in, e.g. the paraglider).
 // Style follows Actions & Stuff: mostly rigid limbs, legs lift by moving up rather than folding the knee, moderate angles.
 // Runs for every entity with a `model` component (local player and remote players).
 // Held item: item views build an Object3D for the right hand; item.pose = arm angle (default -.55 when holding).
@@ -66,7 +67,7 @@ function headLook(m,t,v){
 export default {
   name: 'character', order: 70, deps: ['ecs', 'events', 'player', 'hotbar', 'itemViews', 'system:emote', 'system:climb', 'renderer'],
   create({ ecs, events, player, hotbar, itemViews, 'system:emote': emotes, 'system:climb': climb, renderer }) {
-    const c = ecs.c, climbPose = climb.climbPose;
+    const c = ecs.c, climbPose = climb.climbPose, poses = [];
     events.on('use', () => { const m = c.model.get(player); if (m) m.swing = 1; });
     function equip() {
       const m = c.model.get(player), it = hotbar.current();
@@ -80,6 +81,7 @@ export default {
     events.on('replica:inventory', e => { if (e === player) equip(); });
     return {
       equip,
+      addPose(fn) { poses.push(fn); },
       update(dt) {
         for (const [e, m] of c.model) {
     const t=c.transform.get(e),b=c.body.get(e),v=c.view.get(e),sp=Math.hypot(b.vx,b.vz),k=Math.min(1,dt*12);
@@ -102,6 +104,7 @@ export default {
     if(cl){m.hips.position.y=0;m.hips.rotation.z=0;m.root.scale.set(1,1,1);for(const g of [m.P.legL,m.P.legR])g.position.y=g.userData.y;m.upper.rotation.set(0,0,0);m.P.head.rotation.set(0,0,0);
       for(const a of [m.P.armL,m.P.armR,m.P.legL,m.P.legR])a.rotation.z=0;climbPose(m,cl)}
     else if(em)emotes.list[em.id].pose(m,em.t,em.dur);
+    for(const f of poses)f(e,m,t,b,dt);
     for(const k of ['armL','armR','legL','legR'])updateJoint(m.P[k]);
     m.root.position.copy(t.pos);m.root.position.y+=t.stepOffset||0;m.root.rotation.y=t.yaw;m.root.visible=v?v.cur>.8:true;
         }

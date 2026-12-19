@@ -16,6 +16,7 @@
 //   - chemistry.emit('fire', x, y, z): reactions with "on": "fire" run around the cell (melting ice...)
 import { cellKey, cellId, cellState, cellLiquid, liqType } from '../../shared/world/coords.js';
 import { RENDER } from '../../shared/registry/BlockRegistry.js';
+import { updraftSystem } from './updraft.js';
 
 const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], OPP = [1, 0, 3, 2, 5, 4];
 const bits = m => (m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1) + (m >> 4 & 1) + (m >> 5 & 1);
@@ -99,4 +100,4 @@ const fire = {
   },
 };
 
-export default { systems: [fire] };
+export default { systems: [fire, updraftSystem] };

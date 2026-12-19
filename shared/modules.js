@@ -1,7 +1,7 @@
 // Game modules. A module is one folder in game/ that owns a feature end to end:
 //   game/<name>/module.js   shared declarations (safe to load on both sides): messages, replicated components,
 //                           cell-state layers, extra resources, required modules
-//   game/<name>/server.js   { systems: [...] }  server systems (simulation, request handlers, commands)
+//   game/<name>/server.js   { systems: [...], services: {...} }  server systems (simulation, request handlers, commands)
 //   game/<name>/client.js   { systems: [...], services: {name: container => value} }  client systems (views, input,
 //                           prediction) and services other modules may use (the player module provides 'player')
 // The client and the server load the same list (game/modules.js), so they always agree on the protocol. The server

@@ -52,7 +52,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `shared/net/` | `codec.js` (schema-driven binary encoding), `Schema.js` (GameSchema from the modules), `Transport.js` (transports, `Endpoint`) |
 | `shared/modules.js` | `loadModules(side)`: imports the manifests and one side's files, builds the GameSchema |
 | `shared/world/` | `coords` (cell/column keys, packed cells, world bounds), `shapes`, `placement` |
-| `shared/worldgen/`, `shared/lighting/`, `shared/physics/` | Terrain generator, light engine, `VoxelPhysics` + player `movement` |
+| `shared/worldgen/`, `shared/lighting/`, `shared/physics/` | Terrain generator, light engine, `VoxelPhysics` + player `movement` (walking, swimming, gliding) + `Wind` |
 | `server/ServerApp.js` | Server composition root: engine services + engine systems + every module's server systems |
 | `server/world/` | `Column`, `ServerWorld` (load/unload, edits, events), `CellStates` (sparse element layers), `Entities` (prefab spawning, persistence), spawn |
 | `server/net/` | `Sessions` (connections, `sessions.on(msg, (session, m) => …)`, join/leave), `Replication` |
@@ -68,7 +68,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `client/systems/` | Engine client systems: `lighting` (sun, dynamic lights, model tint), `terrain`, `render` |
 | `client/render/` | Terrain renderer, mesher/occlusion/shadow workers, lighting, textures, models (unchanged by the module split) |
 | `platform/android/` | WebView host |
-| `tools/tests/` | `codec`, `server`, `multiplayer`, `structure`, `movement`, `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
+| `tools/tests/` | `codec`, `server`, `multiplayer` (incl. glider replication and stamina), `structure`, `movement` (stairs, glider, updrafts), `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
 
 ## 3. Patterns used everywhere
 
@@ -113,6 +113,9 @@ failures. The client shows the first error of each system in the red box, naming
 **UI is a separate layer.** Systems write `ui.set(key, value)` / `ui.say(text)` (`client/ui/UiState.js`); widgets in
 `client/ui/` render them. No game system touches the DOM, except the touch controls (`game/player/client/input.js`).
 
+**Character poses.** `system:character`.`addPose(fn(e, m, t, b, dt))` blends a pose over the animation every frame
+(the paraglider's hanging pose, `game/player/client/glider.js`).
+
 **Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'blockChanged' (x,y,z,id,oldId)` when the block itself changed, `'columnLoaded'`, `'columnUnloading'`,
 `'join'`, `'leave'`, `'unanchored'`, `'pickedUp'`, `'cooked'`, `'entitySpawned'`. Client: `'tool'` (selection changed),
 `'use'` (swing), `'release'` (shot/throw), `'atlas'`, `'replica:spawn'`, `'replica:remove'`, `'replica:<component>'`.
@@ -143,12 +146,12 @@ failures. The client shows the first error of each system in the red box, naming
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
 time 3 → debugCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → chemistry 35 → fire 40 → attachments 46 → structure 48 → shock 50 → anchors 54 → bodies 55 → lifetimes 56 →
+liquidItems 31 → chemistry 35 → fire 40 → updraft 41 → attachments 46 → structure 48 → shock 50 → anchors 54 → bodies 55 → lifetimes 56 →
 pickups 57 → apples 60 → bow 65 → **replication 900**.
 
 Client frame: input 1 → debugCommands 2 → sky 3 → creator 4 → climb 19 → movement 20 (predict + send state) → mining 25 →
-entityMotion 30 → entityPicker 31 → fireView 40 → chargeView 50 → appleView 60 → fallingBlockView 61 → torches 62 → tools 64 →
-arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → character 70 → faces 71 → secondary 72 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
+entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → torches 62 → tools 64 →
+arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → character 70 → faces 71 → secondary 72 → glider 72 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
 outline 88 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
 Protocol today (21 messages, 11 replicated components, 2 layers):
@@ -196,6 +199,17 @@ Protocol today (21 messages, 11 replicated components, 2 layers):
   capped at `rules.shock.maxCells`. Each cell is set in the `charge` layer `stepDelay × distance` after the shock and
   cleared `glowSeconds` later, so the server knows what is live (clients draw the glow from the same layer).
 - **Bodies** (`game/entities`): apples bounce, arrows stick; parameters per prefab in `entities.json`.
+- **Wind** (`shared/physics/Wind.js`, service `wind` on both sides): the air's velocity at a point, summed from sources
+  modules register (`wind.addSource((x, y, z, out) => …)`). It is computed on demand from replicated state, so client
+  prediction and the server agree. Today's source: **updrafts** (`game/fire/updraft.js`): hot air rises above every
+  burning cell, `rules.fire.updraft.speed` right above it, fading to 0 at `height` blocks, in a 5×5 column; a solid
+  block in between (a roof) stops it; more burning cells around make it stronger.
+- **Paraglider** (`shared/physics/movement.js`, numbers in `rules.glider`): in the air a jump press opens it (after the
+  ledge-climb try; not within `minOpenHeight` of the ground), another closes it; landing, water or empty stamina close
+  it. Gliding sinks at `sink` blocks/s, the stick steers at up to `speed` (no stick: a slow drift forward), and the
+  wind carries the body (it climbs in an updraft, up to `maxRise`). Stamina (`body.stamina`) lasts `staminaSeconds` of
+  gliding and refills in `regenSeconds` on the ground. The client predicts it; the server counts stamina from the
+  replicated `avatar.glide` flag (`Validator.acceptGlide`) and pulls down a player who glides longer than that.
 - **Structural integrity** (`game/structure`, after 7 Days to Die's overhangs): blocks must be held. Natural ground
   (generated cells of a `ground` material: earth, stone, snow, sand, ice) is fixed to the world; everything built (and
   generated trees) is held by resting on something held (stability = the material's `support` + 1) or by a held
@@ -351,6 +365,8 @@ needs a design decision).
 | Something that changes slowly by itself | `randomTick.onBlock(id, fn)` in a server system, or a `randomTick` reaction |
 | Gameplay numbers | `rules.json`; per entity kind: `entities.json`; per material: `materials.json` |
 | How far a material can overhang / whether it is ground | `support`, `ground`, `brittle`, `weak` in `materials.json` (`game/structure`) |
+| Glider feel, updraft strength | `rules.glider`, `rules.fire.updraft` |
+| Something that pushes or lifts things in the air | a wind source: `wind.addSource(fn)` in a system on both sides (like `game/fire/updraft.js`) |
 | How water passes a block shape | `open` masks in `shared/world/shapes.js` (computed from the shape's boxes; nothing to set by hand) |
 | HUD / widgets | `client/ui/` (read `UiState` keys; systems never touch the DOM) |
 | Move the player from the server | `system:players`.`teleport(session, x, y, z)` / `push(session, vx, vy, vz)` |
@@ -419,6 +435,15 @@ snap, so there is no tiny fall per step); collision stays exact (`shared/physics
 `body.stepped`; the client turns it into `transform.stepOffset`, which the camera and the character model add to the
 position and which eases back to 0 in about a tenth of a second (`game/player/client/movement.js`). Remote players are
 already smoothed by their position lerp. Covered by `tools/tests/movement.test.mjs`.
+
+## 11c. Paraglider look
+
+`game/player/client/glider.js`: for every character whose body glides (the local player, or a remote player whose
+`avatar.glide` is set) a hanging pose (arms up on the bar, legs dangling) and the glider: a curved wing of cream and
+rust panels on cords above the hands, unfolding as it opens, tilting with turns and rocking more in an updraft. While
+the glider is open the camera goes to third person, like an emote or the bow, and returns to first person when it
+closes (`game/player/client/movement.js`). The stamina wheel (UiState key `stamina`) shows beside the player while
+gliding and while it refills.
 
 ## 12. Characters
 

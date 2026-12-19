@@ -7,6 +7,7 @@ import { registerContent } from '../shared/registry/content.js';
 import { createTerrain } from '../shared/worldgen/Terrain.js';
 import { VoxelPhysics } from '../shared/physics/VoxelPhysics.js';
 import { createMovement } from '../shared/physics/movement.js';
+import { Wind } from '../shared/physics/Wind.js';
 import { loadModules, systemsOf } from '../shared/modules.js';
 import { ServerWorld } from './world/ServerWorld.js';
 import { CellStates } from './world/CellStates.js';
@@ -42,11 +43,13 @@ export async function createServer(resources, { seed, game, onError } = {}) {
     .register('cellStates', k => new CellStates(k.pick(['schema', 'events'])))
     .register('entities', k => new Entities(k.pick(['ecs', 'prefabs', 'schema', 'events'])))
     .register('physics', k => new VoxelPhysics(k.get('registry'), k.get('shapes'), k.get('world')))
-    .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules'])))
+    .register('wind', () => new Wind())
+    .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind'])))
     .register('sessions', k => new Sessions({ ...k.pick(['ecs', 'schema', 'events']), onError: (err, m) => report('message ' + (m ? m.$type : '(undecodable)'), err) }))
     .register('commands', () => new Commands())
     .register('actions', () => new Actions())
     .register('validator', k => new Validator(k.pick(['rules'])));
+  for (const p of game.parts) for (const [name, factory] of Object.entries(p.services)) k.register(name, factory);
   const terrain = k.get('terrain'), ecs = k.get('ecs'), sessions = k.get('sessions'), events = k.get('events'), cfg = resources.server;
   const spawn = findSpawn(terrain);
   k.value('spawn', spawn);

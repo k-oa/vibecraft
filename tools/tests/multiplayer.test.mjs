@@ -116,6 +116,23 @@ ok(arrow && A.ecs.has(arrow[0], 'stuck'), 'and sees it stuck in the log');
   ok(B.ecs.c.avatar.get(eb).face === 3, "bob sees alice's facial expression");
 }
 
+// ---- paraglider: everyone sees alice glide; the server counts her stamina and stops a glide that outlasts it
+{
+  // (sp: the spawn point from the welcome message, above)
+  const st = (glide, y = 140) => A.send('player_state', { x: sp.x, y, z: sp.z, yaw: 0, vx: 0, vy: -2, vz: 0, ground: false, anim: -1, held: '', face: 0, glide });
+  st(true); ticks(2);
+  ok(B.ecs.c.avatar.get(eb).glide === true && C.ecs.c.avatar.get(C.see(A)).glide === true, 'bob and carol see alice gliding');
+  const n0 = A.of('correct').length, G = k.get('rules').glider;
+  for (let i = 0; i < 20 * (G.staminaSeconds * 1.1 + 2); i++) { if (i % 2 === 0) st(true); server.tick(); }
+  ticks(1);
+  ok(B.ecs.c.avatar.get(eb).glide === false && A.of('correct').length > n0, `after ${Math.round(G.staminaSeconds * 1.1)} s of gliding her stamina is gone on the server: the glide is not shown and she is pulled down`);
+  A.send('player_state', { x: sp.x, y: sp.y, z: sp.z, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '', face: 0, glide: false });
+  for (let i = 0; i < 20 * (G.regenSeconds + 1); i++) server.tick();
+  st(true); ticks(2);
+  ok(B.ecs.c.avatar.get(eb).glide === true, 'after resting on the ground she can glide again');
+  A.send('player_state', { x: sp.x, y: sp.y, z: sp.z, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '', face: 0, glide: false }); ticks(2);
+}
+
 // ---- structure: a block left hanging falls; everyone sees the falling block, then the block where it landed
 {
   const st = k.get('system:structure'); st.enabled = true;
