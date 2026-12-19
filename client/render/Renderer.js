@@ -2,6 +2,7 @@
 // plane wastes its precision); far 9000 for Project 1's draw distance. First-person arms have their own scene
 // (systems/viewmodel.js). Lights only affect Lambert materials (characters, items); terrain uses its own shader.
 // bump(): something in the scene changed (Project 1's "skip rendering when nothing changes" option relies on it).
+// overlays: functions (R) drawn after the world, in order (the first-person arms: game/player/client/viewmodel.js).
 import { THREE } from '../lib/three.js';
 import { SKY } from './terrain/TerrainMaterial.js';
 
@@ -22,7 +23,7 @@ export function createRenderer(options) {
   const cam = new THREE.PerspectiveCamera(70, 1, .15, 9000); cam.rotation.order = 'YXZ';
   addLights(scene);
   const r = {
-    R, scene, cam, ver: 0,
+    R, scene, cam, ver: 0, overlays: [],
     bump() { r.ver++; },
     resize() { R.setPixelRatio(Math.min(devicePixelRatio, O.res)); R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.bump(); },
   };

@@ -1,0 +1,18 @@
+// The game = this list of modules (folders of game/). The server and every client load the same list, so they agree
+// on the protocol. Order does not matter: a module's "requires" are loaded first. Removing a module removes the
+// feature everywhere (its systems, messages, components and cell states); nothing else has to change.
+// How to write a module: docs/MODULES.md.
+export const MODULES = [
+  'core',          // engine protocol: world sync, entities, cell states, console
+  'player',        // players: movement, avatar, inventory, breaking/placing, item use, emotes
+  'entities',      // physical entities: bodies, pickups, lifetimes, anchors
+  'chemistry',     // materials x reactions engine (melting, cooking...)
+  'fluids',        // water and sand automaton, bucket
+  'fire',          // fire on block faces
+  'electricity',   // shock waves through conductors
+  'torches',       // attached blocks, torch models
+  'apples',        // apples on trees, throwing
+  'arrows',        // bow and arrows
+  'time',          // server-owned time of day
+  'debug',         // operator commands (/tp, /fly, /noclip) and client debug overlays
+];

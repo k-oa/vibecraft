@@ -1,22 +1,19 @@
 // Server tests (node tools/tests/server.test.mjs): the real server with a fake client connection.
-import { shared } from './load.mjs';
-import { createServer } from '../../server/ServerApp.js';
-import { C2S, S2C } from '../../shared/protocol/messages.js';
+import { testServer, fakeClient } from './load.mjs';
 import { cellId, cellState, cellLiquid, liqAmount, makeLiq, LIQ_FULL, LIQ_EIGHTH } from '../../shared/world/coords.js';
-const { res, registry, liquids } = await shared();
 let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
-function fakeClient() { const inbox = []; let h; return { inbox, t: { send: m => inbox.push(m), onMessage: f => h = f, close() {} }, send: (type, f = {}) => h({ ...f, t: type }), of: t => inbox.filter(m => m.t === t) }; }
-const server = createServer(res);
-const cl = fakeClient(); server.addClient(cl.t); cl.send(C2S.HELLO, { name: 't', syncRadius: 160 });
-const w = cl.of(S2C.WELCOME)[0]; ok(!!w, 'welcome, spawn ' + w.spawn.map(v => v.toFixed(1)));
-const k = server.container, world = k.get('world'), terrain = k.get('terrain'), id = n => registry.id(n), items = k.get('items');
+const { server } = await testServer();
+const cl = fakeClient(server);
+const w = cl.of('welcome')[0]; ok(!!w, 'welcome, spawn ' + [w.spawn.x, w.spawn.y, w.spawn.z].map(v => v.toFixed(1)));
+w.spawn = [w.spawn.x, w.spawn.y, w.spawn.z];
+const k = server.container, world = k.get('world'), terrain = k.get('terrain'), registry = k.get('registry'), liquids = k.get('liquids'), id = n => registry.id(n), items = k.get('items');
 const W = liquids.WATER, ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
 // tick until cond() holds (max `sec` seconds); returns the seconds it took, or -1
 const until = (cond, sec = 20) => { for (let i = 0; i < sec * 20; i++) { server.tick(); if (cond()) return (i + 1) / 20; } return -1; };
 const blk = (x, y, z) => cellId(world.cell(x, y, z)), st = (x, y, z) => cellState(world.cell(x, y, z)), wl = (x, y, z) => liqAmount(cellLiquid(world.cell(x, y, z))) / LIQ_EIGHTH;   // in eighths
 ticks(60);
 ok(world.columns.size > 50, 'columns loaded around player: ' + world.columns.size);
-const session = k.get('sessions').map.values().next().value, tr = k.get('ecs').c.transform.get(session.e);
+const session = k.get('sessions').map.values().next().value, tr = k.get('ecs').c.pos.get(session.e);
 // a sealed test box: stone floor and walls around [x0..x0+n] x [z0..z0+n], cleared from y0 to y0+h
 function box(x0, y0, z0, n, h = 6) {
   for (let a = -1; a <= n; a++) for (let b = -1; b <= n; b++) {
@@ -68,7 +65,7 @@ ok(wet > 3 && wet <= 12 && thinnest >= .5, 'a full cell spilled on flat ground s
 box(base + 6, gy, bz0, 3);
 for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) world.setLiquid(base + 6 + a, gy, bz0 + b, makeLiq(W, 4 * LIQ_EIGHTH));
 ticks(20);
-cl.send(C2S.PLACE, { item: items.id('stone'), hit: { x: base + 7, y: gy - 1, z: bz0 + 1, face: 2, py: gy, prev: [base + 7, gy, bz0 + 1] }, look: { x: 0, z: 1 } });
+cl.send('place', { item: items.id('stone'), hit: { x: base + 7, y: gy - 1, z: bz0 + 1, face: 2, py: gy, prev: [base + 7, gy, bz0 + 1] }, look: { x: 0, z: 1 } });
 ok(blk(base + 7, gy, bz0 + 1) === id('stone'), 'block placed into water');
 ticks(60);
 ok(Math.abs(sumWater(base + 6, gy, bz0, 3, 3) - 36) < 1e-6, 'its water was displaced, not lost: ' + sumWater(base + 6, gy, bz0, 3, 3) + '/36');
@@ -78,9 +75,9 @@ ok(ray && ray.y === gy - 1, 'raycast passes through water to the floor (y ' + (r
 // --- bucket: scoop 8 from a pool, pour it elsewhere
 const bucket = items.id('bucket'), inv = k.get('ecs').c.inventory.get(session.e);
 world.setLiquid(base + 6, gy, bz0, makeLiq(W, LIQ_FULL));
-cl.send(C2S.ACTION, { item: bucket, liquidHit: { x: base + 6, y: gy, z: bz0 }, hit: null });
+cl.send('action', { item: bucket, liquidHit: { x: base + 6, y: gy, z: bz0 }, hit: null });
 ok(inv.bucket === LIQ_FULL && wl(base + 6, gy, bz0) === 0, 'bucket scooped a full cell: bucket ' + inv.bucket);
-cl.send(C2S.ACTION, { item: bucket, hit: { x: base + 10, y: gy - 1, z: bz0, face: 2, py: gy, prev: [base + 10, gy + 5, bz0] } });
+cl.send('action', { item: bucket, hit: { x: base + 10, y: gy - 1, z: bz0, face: 2, py: gy, prev: [base + 10, gy + 5, bz0] } });
 ok(inv.bucket === 0 && wl(base + 10, gy + 5, bz0) === 8, 'bucket poured 8/8 into the cell in front of the tapped face');
 // --- sand: a tower collapses and keeps its volume; sand sinks through water
 box(base, gy, bz0 + 8, 9, 8);
@@ -94,7 +91,7 @@ world.setLiquid(base + 12, gy, bz0, makeLiq(W, LIQ_FULL)); world.setLiquid(base 
 const tSink = until(() => blk(base + 12, gy, bz0) === id('sand') && Math.abs(wl(base + 12, gy + 2, bz0) - 8) < 1e-6);
 ok(tSink >= 0, 'sand sank to the bottom of the water, water moved up (' + tSink + ' s); now: ' + [0, 1, 2].map(d => registry.def(blk(base + 12, gy + d, bz0)).name + '+' + wl(base + 12, gy + d, bz0).toFixed(2)).join(' '));
 // --- placement rules
-const place = (item, hit, look = { x: 0, z: 1 }) => cl.send(C2S.PLACE, { item: items.id(item), hit, look });
+const place = (item, hit, look = { x: 0, z: 1 }) => cl.send('place', { item: items.id(item), hit, look });
 const gx = base + 20, gz = bz0, gh = gy;
 box(gx, gh + 1, gz, 6); world.set(gx, gh, gz, id('stone'));
 place('stone_slab', { x: gx, y: gh, z: gz, face: 2, py: gh + 1, prev: [gx, gh + 1, gz] });
@@ -114,9 +111,10 @@ const rt = k.get('system:randomTick'), fire = k.get('system:fire');
 const fx = base + 30, fz = bz0; box(fx, gy, fz, 5, 6);
 for (let y = gy; y < gy + 3; y++) world.set(fx + 2, y, fz + 2, id('wood'));   // a 3-high log pillar
 world.set(fx + 3, gy, fz + 2, id('wood'));                                      // and one log beside its base
-cl.send(C2S.ACTION, { item: items.id('fire'), hit: { x: fx + 2, y: gy + 1, z: fz + 2, face: 5, py: gy + 1.5, prev: [fx + 2, gy + 1, fz + 1] } });
+cl.send('action', { item: items.id('fire'), hit: { x: fx + 2, y: gy + 1, z: fz + 2, face: 5, py: gy + 1.5, prev: [fx + 2, gy + 1, fz + 1] } });
 ok(fire.maskAt(fx + 2, gy + 1, fz + 2) === 1 << 5, 'fire item lights only the tapped face (-z)');
-server.tick(); ok(cl.of(S2C.FIRE).some(m => m.cells.length), 'FIRE update sent');
+const FIRE_L = server.schema.layer('fire').id, CHARGE_L = server.schema.layer('charge').id, layerMsgs = L => cl.of('cell_states').flatMap(m => m.layers).filter(r => r.layer === L);
+server.tick(); ok(layerMsgs(FIRE_L).some(r => r.values.some(v => v === 1 << 5)), 'fire layer change sent to the client (cell_states)');
 let spreadSeen = false, wrapSeen = false;
 for (let i = 0; i < 100 && !(spreadSeen && wrapSeen); i++) {
   server.tick();
@@ -149,8 +147,10 @@ let m2 = false; for (let i = 0; i < 20 * 5 && !m2; i++) { server.tick(); m2 = bl
 ok(m2, 'ice melts from a fire diagonally below it');
 // --- shock: through water and iron
 let wc = null; for (let a = 0; a < 3 && !wc; a++) for (let b = 0; b < 3 && !wc; b++) if (wl(ix + a, gy, fz + b)) wc = [ix + a, gy, fz + b];
-cl.send(C2S.ACTION, { item: items.id('shock'), hit: { x: wc[0], y: wc[1], z: wc[2], face: 2, py: gy + 1, prev: [wc[0], gy + 1, wc[2]] } });
-const waves = cl.of(S2C.CHARGE).length; ticks(1); ok(cl.of(S2C.CHARGE).length > waves, 'shock wave through the melt water');
+cl.send('action', { item: items.id('shock'), hit: { x: wc[0], y: wc[1], z: wc[2], face: 2, py: gy + 1, prev: [wc[0], gy + 1, wc[2]] } });
+ticks(8); ok(layerMsgs(CHARGE_L).some(r => r.values.some(v => v > 0)), 'shock wave through the melt water: charged cells sent');
+ok(k.get('system:shock').isCharged(...wc), 'the shocked water cell is charged on the server');
+ticks(20 * 4); ok(!k.get('system:shock').isCharged(...wc), 'and discharged after the glow time');
 // --- torches: placement on floors and walls, never on ceilings / partial faces / into water; break with their support
 {
   const tx = base + 50, tz = bz0, T = id('torch_orange'); box(tx, gy, tz, 5, 5);

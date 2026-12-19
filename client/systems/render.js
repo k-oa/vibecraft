@@ -1,6 +1,6 @@
 // Rendering at the end of the frame:
 //   terrain (90): mesh uploads, LOD, job queue (render/terrain/TerrainRenderer.js)
-//   render (100): culling, terrain opaque, three.js scene, terrain transparent, first-person arms on top, stats. With the "skip rendering when nothing changes" option,
+//   render (100): culling, terrain opaque, three.js scene, terrain transparent, renderer.overlays (first-person arms), stats. With the "skip rendering when nothing changes" option,
 //                 culling and drawing are skipped while the camera is still and nothing called renderer.bump().
 export const terrainSystem = {
   name: 'terrain', order: 90, deps: ['terrainRenderer', 'renderer'],
@@ -8,8 +8,8 @@ export const terrainSystem = {
 };
 
 export const renderSystem = {
-  name: 'render', order: 100, deps: ['terrainRenderer', 'renderer', 'options', 'debugPanel', 'system:viewmodel'],
-  create({ terrainRenderer, renderer, options, debugPanel, 'system:viewmodel': viewmodel }) {
+  name: 'render', order: 100, deps: ['terrainRenderer', 'renderer', 'options', 'debugPanel'],
+  create({ terrainRenderer, renderer, options, debugPanel }) {
     const { R, scene, cam } = renderer, lastMat = new Float64Array(16); let lastVer = -1, last = performance.now();
     const camChanged = () => { const a = cam.matrixWorld.elements; let ch = false; for (let i = 0; i < 16; i++) if (lastMat[i] !== a[i]) { lastMat[i] = a[i]; ch = true; } return ch; };
     return {
@@ -25,7 +25,7 @@ export const renderSystem = {
         R.autoClear = false; R.render(scene, cam);     // characters, apples, effects, outlines
         terrainRenderer.drawTransparent(cam);          // water (and future glass) last, blended
         R.autoClear = true;
-        viewmodel.render(R);
+        for (const draw of renderer.overlays) draw(R);   // first-person arms and other screen-space layers
         debugPanel.gpuEnd(timing);
         debugPanel.frame(iv, performance.now() - t0, false);
       },

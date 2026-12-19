@@ -44,24 +44,16 @@
   "glowSeconds": 2.5,
   "maxCells": 600
  },
- "apples": {
-  "pickupDistance": 1.4,
-  "pickupDelay": 1.2,
-  "tapReach": 10,
-  "radius": 0.16,
-  "gravity": 14
- },
  "arrows": {
-  "gravity": 7,
   "speedMin": 14,
   "speedMax": 36,
-  "stuckSeconds": 8,
-  "flySeconds": 10
+  "_doc": "Bow launch speed by draw power. The arrow body (gravity, sticking, lifetime) is the arrow prefab in entities.json."
  },
  "throw": {
   "speedMin": 4,
   "speedMax": 15,
-  "lift": 1.5
+  "lift": 1.5,
+  "_doc": "Throw launch speed by draw power; the apple body is the apple prefab in entities.json."
  },
  "bedrockY": 0,
  "randomTick": {

@@ -5,7 +5,7 @@
 //   brightness(l) = f / (4 - 3f), f = l / 15          (Minecraft's lightmap curve)
 //   light = brightness(sky) * sun * skyColour + brightness(block r,g,b)   (sky and block light add up, like Minecraft)
 //   then the brightness setting (gamma: mix towards 1 - (1 - x)^4) and Minecraft's 4% ambient floor.
-// Day/night cycle (/cycle seconds), Minecraft's numbers (ClientLevel.getSkyDarken + LightTexture):
+// Day/night cycle (server time: game/time, /cycle seconds), Minecraft's numbers (ClientLevel.getSkyDarken + LightTexture):
 //   a = celestial angle (0 = noon, 0.5 = midnight), d = 1 - clamp(1 - (cos(2 pi a) * 2 + 0.2)) -> d * 0.8 + 0.2
 //   sun = d * 0.95 + 0.05 (night sky light is ~24 % of noon), sky light colour = (sun, sun, 1) mixed 35 % towards white
 //   (moonlight is bluish). The sun turns a full circle east -> west; below the horizon the moon lights from the
@@ -35,8 +35,8 @@ export class Lighting {
   setDark(on) { this.dark = on; this.r.bump(); }
   /** /sun: direction from azimuth and elevation (degrees) */
   setSun(az, el) { const a = az * Math.PI / 180, e = el * Math.PI / 180; this.sunDir.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); this.apply(); this.r.bump(); }
-  /** /cycle: a full day in `seconds` (0 = off: back to noon) */
-  setCycle(seconds) { this.cycle = Math.max(0, seconds); if (!this.cycle) this.time = 0; this.r.bump(); }
+  /** the server's time of day (game/time): t seconds into a day of `cycle` seconds (cycle 0 = stopped at noon) */
+  setTime(t, cycle) { this.cycle = Math.max(0, cycle); this.time = this.cycle ? t : 0; this.r.bump(); }
   /** time of day, 0 = noon, 0.25 = sunset, 0.5 = midnight, 0.75 = sunrise */
   get angle() { return this.cycle ? (this.time / this.cycle) % 1 : 0; }
   apply() {

@@ -1,83 +1,121 @@
 # VibeCraft architecture
 
+The game is an **engine** (`shared/`, `server/`, `client/`) plus **game modules** (`game/<feature>/`). The engine
+knows voxels, entities, networking and rendering, but no gameplay: fire, water, apples, the player, the time of day
+are modules. A module declares what it replicates and the engine syncs it, so **single player is multiplayer with
+one client**: the server runs in a Web Worker and talks to the client through the same binary protocol a dedicated
+server uses (`server/node/main.mjs`). Anything that would break online breaks in single player first.
+
 ## 1. The big picture
 
 ```
-            client/  (browser main thread + mesher/occlusion workers)          server/  (Web Worker today, Node later)
- touch ──► input ──► components ──► systems ──► render                ┌──────────────────────────────────────────┐
-                          │  predicted movement                       │ ServerWorld (columns, edits)              │
-                          ▼                                           │ systems: chunkLoader, fluids, fire, melt, │
-                     net Endpoint  ◄──── protocol messages ────►      │ shock, apples, arrows, net (sync)         │
-                          ▲                                           │ actions (break/place/items) ─ Validator   │
-                 ClientWorld = generator(seed) + edits                └──────────────────────────────────────────┘
-                                         shared/  (used by both, never touches DOM or three.js)
-          resources/*.json · registries · ECS + Container · Terrain generator · shapes · physics · placement · protocol
+ game/modules.js ── [core, player, entities, chemistry, fluids, fire, electricity, torches, apples, arrows, time, debug]
+        │  each game/<m>/module.js declares messages, replicated components, cell-state layers
+        ▼
+   GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
+
+  client/  (browser main thread + workers)                          server/  (Web Worker in single player, Node online)
+ ┌─────────────────────────────────────────────┐   binary codec    ┌────────────────────────────────────────────────┐
+ │ engine: renderer, terrain, lighting, UI      │ ◄──────────────► │ engine: ServerWorld, CellStates, Entities,       │
+ │ mirrors: ClientWorld (blocks), Replica       │  same bytes in    │ Sessions, Replication (diffs every tick),        │
+ │ (entities → client ECS), CellStateMirror     │  single player    │ chunkLoader, randomTick, scheduler, commands     │
+ │ module client systems: input, prediction,    │  and online       │ module server systems: players, fluids, fire,    │
+ │ views (flames, apples, arrows, players)      │                   │ chemistry, bodies, pickups, time...              │
+ └─────────────────────────────────────────────┘                   └────────────────────────────────────────────────┘
+                 shared/: ECS + DI, codec, registries (blocks, liquids, items, materials, prefabs), worldgen,
+                          shapes, physics, lighting rules — never touches the DOM or three.js
 ```
 
 - **The server is the authority** for the world and everything simulated in it. The client never changes the world
-  itself; it sends requests (`BREAK`, `PLACE`, `ACTION`...) and applies what the server sends back.
-- **The client predicts its own player's movement** with the shared movement code and reports it (`PLAYER_STATE`).
-  The server will check it later in `server/anticheat/Validator.js` (all checks pass today).
-- **Terrain is never sent.** Both sides run the same deterministic generator with the same seed (`WELCOME.seed`); the
-  server only sends *edits*: cells that differ from generation (`COLUMN_EDITS` when a column comes into range, `BLOCKS`
-  for live changes). This is Project 1's design, and it keeps multiplayer bandwidth tiny.
-- Single player today: `client/net/LocalServer.js` starts `server/main.worker.js` in a module Web Worker and talks to
-  it through `postMessage`. A dedicated server = run `createServer()` in Node and give each socket a transport.
+  itself; it sends requests (`break`, `place`, `action`, `interact`...) and draws what the server replicates.
+- **The client predicts its own player's movement** with the shared movement code and reports it (`player_state`).
+  The server checks it in `server/anticheat/Validator.js` (world bounds today) and can move the player itself
+  (`correct`: `/tp` today; knockback, wind and moving platforms later).
+- **Terrain is never sent.** Both sides run the same deterministic generator with the same seed (`welcome.seed`); the
+  server only sends *edits*: `column_edits` when a column comes into range, `blocks` for live changes.
+- **Replication is declarative.** Modules declare which ECS components and cell-state layers are replicated
+  (`module.js`). `server/net/Replication.js` compares them with the last tick and sends what changed near each
+  client; nothing has to be marked dirty and no feature writes its own sync message.
+- Transports (`shared/net/Transport.js`): `PortTransport` (Web Worker, single player), `WebSocketTransport` (browser ↔
+  `server/node/main.mjs`), `loopbackPair()` (tests). All carry the same encoded `ArrayBuffer`s.
 
 ## 2. Folders
 
 | Path | Role |
 |---|---|
-| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `worldgen.json`, `rules.json` (gameplay numbers), `server.json` |
-| `shared/registry/` | `BlockRegistry` (blocks.json → typed arrays for hot loops), `LiquidRegistry`, `ItemRegistry` (blocks + items.json) |
-| `shared/ecs/` | `Ecs` (entities + component maps), `EventBus`, `Scheduler`, `Container` (DI), `installSystems` |
-| `shared/world/` | `coords` (cell/column keys, packed cells), `shapes` (slab/stairs/layer/fluid boxes, face coverage, room for liquid), `placement` |
-| `shared/worldgen/Terrain.js` | Project 1 terrain + temperature, ice, iron ore, tree apples. Deterministic. |
-| `shared/lighting/LightEngine.js` | Minecraft light (sky + RGB block light) as a whole-region flood fill, and dynamic light boxes |
-| `shared/physics/` | `VoxelPhysics` (shape-aware overlap, sweep, point test, DDA raycast), `movement` (player physics) |
-| `shared/protocol/` | `messages.js` (every message type and its fields), `Transport.js` (transport interface + typed `Endpoint`) |
-| `server/ServerApp.js` | Server composition root: services, systems, tick loop, `addClient(transport)` |
-| `server/world/` | `Column` (16×256×16, lazily allocated 16³ sections), `ServerWorld` (load/unload, edits, events), spawn |
-| `server/systems/` | `chunkLoader`, `randomTick`, `scheduler`, `fluids`, `fire`, `melt`, `attachments` (torches), `shock`, `apples`, `arrows` |
-| `server/net/` | `Sessions`, `NetSystem` (per-client sync of edits, fire, shocks, entities, other players) |
-| `server/actions/` | Break, place (with `placement.js`), item actions by name (`ignite`, `shock`, `shoot`, `throw`, `pour`, `bucket`), tap-pick |
-| `server/anticheat/` | `Validator`: the hook every request passes through (stubs today) |
-| `client/main.js` | Client composition root: the only file that knows every module |
-| `client/render/terrain/` | `TerrainRenderer` (Project 1 LOD, worker pool, upload budget, culling), `TerrainPass` (raw WebGL2 draw, shaders) |
-| `client/render/workers/` | `mesher.worker.js` (+ `lib/greedy.js`, `lib/shapeMesher.js`, `lib/liquidMesher.js`, `lib/lighting.js`, `lib/buffers.js`), `occlusion.worker.js` |
-| `client/render/lighting/` | `Lighting` (sun, settings, light at a point, entity tint), `LightField` (chunk light for entities), `DynamicLight` (held torches) |
-| `client/render/textures/` | `painters.js` (Project 2 procedural tiles), `Atlas` (canvas strip + texture array, icons, block models) |
-| `client/render/models/` | Steve rig, item models, torch model, `ItemViews` (icons + held models) |
-| `client/systems/` | One file per system (see §5) |
-| `client/input/`, `client/ui/` | Touch input, HUD, hotbar, debug panel (Project 1 stats + perf menu) |
-| `client/debug/` | Console (⌨) and its commands |
-| `client/world/` | `ClientWorld` (generator + edits), `EntityMirror` (server entities), `player.js` |
-| `platform/android/` | WebView host: serves assets at `https://app.local/`, gyro bridge, RAM stats |
+| `game/modules.js` | **The list of modules = the game.** Server and clients load the same list. |
+| `game/<m>/module.js` | Shared declarations: `requires`, `sides`, `messages`, `components`, `cellStates`, `resources` |
+| `game/<m>/server.js`, `client.js` | `{ systems: [...] }` (+ `services` on the client). Bigger modules keep files in a folder (`game/player/client/`) |
+| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `materials.json`, `reactions.json`, `entities.json` (prefabs), `worldgen.json`, `rules.json`, `server.json` |
+| `shared/registry/` | `BlockRegistry` (typed arrays for hot loops + resolved material props), `LiquidRegistry`, `ItemRegistry`, `MaterialRegistry`, `PrefabRegistry`, `content.js` (registers all of them) |
+| `shared/ecs/` | `Ecs` (component stores with add/remove hooks, `query`), `EventBus`, `Scheduler` (errors isolated per system), `Container` (DI), `installSystems` (dependency-sorted) |
+| `shared/net/` | `codec.js` (schema-driven binary encoding), `Schema.js` (GameSchema from the modules), `Transport.js` (transports, `Endpoint`) |
+| `shared/modules.js` | `loadModules(side)`: imports the manifests and one side's files, builds the GameSchema |
+| `shared/world/` | `coords` (cell/column keys, packed cells, world bounds), `shapes`, `placement` |
+| `shared/worldgen/`, `shared/lighting/`, `shared/physics/` | Terrain generator, light engine, `VoxelPhysics` + player `movement` |
+| `server/ServerApp.js` | Server composition root: engine services + engine systems + every module's server systems |
+| `server/world/` | `Column`, `ServerWorld` (load/unload, edits, events), `CellStates` (sparse element layers), `Entities` (prefab spawning, persistence), spawn |
+| `server/net/` | `Sessions` (connections, `sessions.on(msg, (session, m) => …)`, join/leave), `Replication` |
+| `server/services/` | `Commands` (console commands with permissions), `Actions` (item action handlers by name) |
+| `server/systems/` | Engine systems: `chunkLoader`, `randomTick`, `scheduler` |
+| `server/anticheat/` | `Validator`: the hook every request passes through |
+| `server/node/` | Dedicated server: `main.mjs`, dependency-free `WebSocketServer.js` |
+| `client/main.js` | Client composition root: engine services + engine systems + every module's client systems |
+| `client/world/` | `ClientWorld` (generator + edits), `Replica` (server entities → client ECS), `CellStateMirror` |
+| `client/net/connect.js` | Worker (single player) or WebSocket (`?server=ws://…`) |
+| `client/ui/` | `UiState` (the only bridge between systems and the HUD), `widgets.js`, `Hud`, `DebugPanel` |
+| `client/debug/Console.js` | Console UI; local commands + forwarding to the server |
+| `client/systems/` | Engine client systems: `lighting` (sun, dynamic lights, model tint), `terrain`, `render` |
+| `client/render/` | Terrain renderer, mesher/occlusion/shadow workers, lighting, textures, models (unchanged by the module split) |
+| `platform/android/` | WebView host |
+| `tools/tests/` | `codec`, `server`, `multiplayer`, `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
 
 ## 3. Patterns used everywhere
 
-**Data-driven.** Blocks, items, textures per face, gameplay numbers and generator settings are JSON. Code reads
-flags (`flows`, `liquid`, `conducts`, `melts`, `fire`, `shape`, `render`...), never block names, except the generator.
+**Modules.** A feature is one folder in `game/`. It never imports another module's files; it talks to the rest
+through services, systems (`'system:<name>'` dependencies), events, components and cell-state layers. Removing a
+module from `game/modules.js` removes the feature on both sides (a module that `requires` it refuses to load).
+How to write one: `docs/MODULES.md`.
 
-**ECS.** Entities are numbers; components are `Map`s reached as `ecs.c.<name>`. Systems are `{name, order, update(dt)}`.
-Voxel cells are not entities: per-cell state (burning, melting, charged) is a `Map` keyed by `cellKey(x,y,z)` owned by
-the system that needs it. Systems talk through components and events, not by importing each other.
+**Data-driven.** Blocks, items, materials, reactions, entity prefabs, textures, gameplay numbers and generator settings
+are JSON. Code reads properties (`flows`, `shape`, `render`, material `flammable`, `conducts`, `melts`, prefab
+`phys`, `pickup`...), never block or prefab names (except the generator and the apples module, which generates apples).
 
-**Dependency injection.** Each system file exports a definition:
+**ECS.** Entities are numbers; components are stores reached as `ecs.c.<name>` (`Map`s that report additions and
+removals: `ecs.onAdd`, `ecs.onRemove`). `ecs.query('pos', 'vel')` iterates entities that have all of them. Systems
+are `{name, order, update(dt)}`. The same entity id exists on the server and, mirrored by `Replica`, on clients (the
+client keeps the server id in `net.id`).
 
-```js
-export default {
-  name: 'fire', order: 40, deps: ['world', 'registry', 'events', 'rules'],
-  create({ world, registry, events, rules }) { return { ignite, update(dt) { ... } }; },
-};
-```
+**Replicated components** (module.js `components`): `{ sync: 'all' | 'owner', persist?, fields: schema }`.
+`'owner'` = only the client whose player entity it is (inventory, abilities). The owner never receives what its client
+predicts itself (`owner.predicts` on the server entity: `pos`, `vel`, `avatar` for players). `persist: true` = saved
+with the entity when its column unloads. Components without `sync` need no declaration: they stay server-side
+(`phys`, `pickup`, `anchor`, `lifetime`, `owner`, `transient`).
 
-The composition root (`client/main.js`, `server/ServerApp.js`) registers services in a `Container` and calls
-`installSystems`. A system can use another system's API by depending on `'system:<name>'` (it must be installed
-earlier in the list). Nothing else creates services, so any of them can be swapped or mocked in a test.
+**Cell-state layers** (module.js `cellStates`): sparse per-cell numbers (`fire` = burning face mask, `charge`). The
+server writes `cellStates.layer('fire').set(x, y, z, v)`, clients read `cellStates.layer('fire')` and draw from its
+`onChange`. Replication sends changes near each client and a snapshot of every column that comes into range, so a
+late joiner sees the current state.
 
-**Events.** Server: `'block' (x,y,z,id,state)` after every world write, `'columnLoaded'`, `'columnUnloading'`.
-Client: `'tool'` (selection changed), `'use'` (swing), `'release'` (shot/throw), `'say'`, `'inventory'`, `'atlas'`.
+**Messages** (module.js `messages`): `{ dir: 'c2s' | 's2c', fields: schema }`, sent by name (`net.send('place', …)`,
+server `session.send('say', …)`), handled by name (client `net.on('time', m => …)`, server
+`sessions.on('place', (session, m) => …)`). Decoded messages are `{$type, ...fields}`. Use a message for one-off
+events (emotes, corrections, time); use components and layers for state.
+
+**Dependency injection.** System definitions list their deps; `installSystems` resolves them from the `Container` and
+sorts systems so that `'system:x'` dependencies are created first. Client modules can also provide services
+(`game/player/client.js`: `player`, `hotbar`, `flight`).
+
+**Errors stay local.** A system that throws is reported and the others keep running (`Scheduler`); a message that
+fails to decode or whose handler throws is dropped and reported (`Endpoint`, `Sessions`). Tests turn both into
+failures. The client shows the first error of each system in the red box, naming its module.
+
+**UI is a separate layer.** Systems write `ui.set(key, value)` / `ui.say(text)` (`client/ui/UiState.js`); widgets in
+`client/ui/` render them. No game system touches the DOM, except the touch controls (`game/player/client/input.js`).
+
+**Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'columnLoaded'`, `'columnUnloading'`,
+`'join'`, `'leave'`, `'unanchored'`, `'pickedUp'`, `'cooked'`, `'entitySpawned'`. Client: `'tool'` (selection changed),
+`'use'` (swing), `'release'` (shot/throw), `'atlas'`, `'replica:spawn'`, `'replica:remove'`, `'replica:<component>'`.
 
 ## 4. World data
 
@@ -93,7 +131,8 @@ Client: `'tool'` (selection changed), `'use'` (swing), `'release'` (shot/throw),
   (`Shapes.liquidFit`: air 240, bottom slab 120, stairs 60, a 2/8 snow layer 180...); the liquid surface height is
   computed from that room. So water sits on top of a snow layer, around stairs, over partial sand, with no air pockets.
   Rays (mining, picking, placing) ignore liquids like air; the bucket uses `VoxelPhysics.raycastLiquid`.
-- **Fire lives on faces**: a burning cell has a 6-bit face mask (server `fire.burning`, clients get FIRE x,y,z,mask).
+- **Element state lives in cell-state layers** (§3): fire is a 6-bit face mask per cell in the `fire` layer, electricity
+  the `charge` layer. They are sparse (only cells that have something) and replicated like blocks.
 - **Render modes**: `opaque` (greedy-meshed when the shape is a full cube) or `transparent` (separate blended pass,
   double sided, culled only against the same block). Glass = one block entry with `"render": "transparent"`.
 - Server storage: 16×256×16 columns of 16³ sections; a uniform section (all air, all stone) is not allocated.
@@ -102,20 +141,29 @@ Client: `'tool'` (selection changed), `'use'` (swing), `'release'` (shot/throw),
 
 ## 5. Systems and frame order
 
-Server tick (the physics process, 20 Hz, independent of the client's frame rate): chunkLoader 10 → randomTick 20 → scheduler 22 → fluids 30 → fire 40 → melt 45 →
-attachments 46 → shock 50 → apples 60 → arrows 65 → net 900.
+Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
+time 3 → debugCommands 4 → players 5 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
+liquidItems 31 → chemistry 35 → fire 40 → attachments 46 → shock 50 → anchors 54 → bodies 55 → lifetimes 56 →
+pickups 57 → apples 60 → bow 65 → **replication 900**.
 
-Client frame: climb 19 → movement 20 (predict + send state) → mining 25 → fireView 40 → chargeView 50 → appleView 60
-→ torches 62 → tools 64 → arrowView 65 (+ power bar) → emote 66 → remotePlayers 68 → character 70 → aim 79 → camera 80
-→ zoom 86 → viewmodel 87 → outline 88 → debugDraw 89 → terrain 90 → lighting 95 (sun, dynamic light, entity tint) → render 100.
+Client frame: input 1 → debugCommands 2 → sky 3 → climb 19 → movement 20 (predict + send state) → mining 25 →
+entityMotion 30 → entityPicker 31 → fireView 40 → chargeView 50 → appleView 60 → torches 62 → tools 64 →
+arrowView 65 → emote 66 → remotePlayers 68 → character 70 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
+outline 88 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
+
+Protocol today (20 messages, 9 replicated components, 2 layers):
+`hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
+`blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
+`correct` · time: `time`. Components: `prefab` `pos` `vel` (core), `player` `avatar` `inventory` `abilities` (player),
+`stuck` (entities), `cooked` (chemistry). Layers: `fire`, `charge`.
 
 ## 6. Simulation rules (server)
 
 - **Three kinds of timing**, all on the physics tick (20/s, independent of the client's frame rate):
   - fixed steps for things that move continuously (fluids every `rules.fluids.tickSeconds`, arrows, apples)
-  - **scheduled ticks** (`systems/scheduler.js`): `schedule(kind, x, y, z, seconds)` runs a handler at a cell later;
-    for reactions that must happen within seconds (fire, melting, future chemistry)
-  - **random ticks** (`systems/randomTick.js`): `rules.randomTick.perSection` random cells of every loaded 16³ section
+  - **scheduled ticks** (`server/systems/scheduler.js`): `schedule(kind, x, y, z, seconds)` runs a handler at a cell later;
+    for reactions that must happen within seconds (fire, melting, chemistry `after` delays)
+  - **random ticks** (`server/systems/randomTick.js`): `rules.randomTick.perSection` random cells of every loaded 16³ section
     per tick (~every 26 s per cell) for slow, irregular changes (melting fallback; later grass, crops, leaf decay)
 - **Automaton budget**: at most `rules.fluids.maxCellsPerStep` active cells per step, oldest first, 70% reserved for
   cells within `nearRadius` of a player (a far cascade never freezes the water next to you, and the backlog never starves),
@@ -128,15 +176,20 @@ Client frame: climb 19 → movement 20 (predict + send state) → mining 25 → 
   1024 cells) gets one common surface at once, so ponds level instantly; bigger bodies (the sea) use a local rule
   (give a neighbour half the difference). A film of 1/8 or less does not spread (puddles stay). Volume is conserved:
   no infinite sources, oceans drain. A block placed into water pushes it up/sideways; what has no room is deleted.
-- **Fire** (scheduled tick per burning cell, every ~0.75 s): a face can burn if its block is flammable, no water is in
+- **Fire** (`game/fire`; scheduled tick per burning cell, every ~0.75 s; the face mask is the `fire` cell-state layer): a face can burn if its block is flammable, no water is in
   front, and it is not fully covered. It spreads (chances in `rules.fire.spread`) to the same block's other faces, coplanar
   faces of the neighbours, inside corners, and the touching face of the block in front. Burn progress per second =
-  `0.5 + 0.5 × burning faces`; at the block's `fire.time` it is gone (grass: the fire goes out). Water puts out the faces it
+  `0.5 + 0.5 × burning faces`; at the material's `flammable.time` it is gone (grass: the fire goes out). Water puts out the faces it
   touches.
-- **Melting** (scheduled after a nearby fire tick, plus random ticks): ice with a burning cell anywhere in the 3×3×3 cube
-  around it becomes a full cell of water after `melts.after` seconds.
-- **Shock**, **apples**, **arrows**: Project 2's rules, see the comment at the top of each file. The shock wave goes
-  through conducting blocks (iron) and liquids (water), capped at `rules.shock.maxCells`.
+- **Melting** is a reaction, not code (`reactions.json`, run by `game/chemistry`): every fire tick, ice in the 3×3×3
+  cube around the burning cell becomes a full cell of water after its material's `melts.after` seconds, if a cell
+  around it still burns then; random ticks catch ice placed next to a fire later.
+- **Cooking**: an entity whose material `cooks` (apples) touching a burning cell gets the `cooked` component
+  (reaction `touch:fire`); `game/apples` makes a cooked apple pop towards the nearest player.
+- **Shock** (`game/electricity`): a breadth-first wave through conducting cells (material `conducts`: iron, water),
+  capped at `rules.shock.maxCells`. Each cell is set in the `charge` layer `stepDelay × distance` after the shock and
+  cleared `glowSeconds` later, so the server knows what is live (clients draw the glow from the same layer).
+- **Bodies** (`game/entities`): apples bounce, arrows stick; parameters per prefab in `entities.json`.
 
 ## 7. Rendering (client)
 
@@ -150,7 +203,7 @@ object). Each chunk mesh is one GL buffer of **12-byte quad records** (`x, y, z,
 1/8 block), expanded to a 4-vertex strip in the vertex shader from `gl_VertexID` (vertex pulling, like Voxy's per-quad
 records): 2.7× less memory than 4 vertices per quad. One `drawArraysInstanced` per visible direction range, opaque
 front-to-back, transparent back-to-front, camera-relative positions. Frame: clear → terrain opaque → three.js scene
-(characters, apples, effects) → terrain transparent → first-person arms. The sky is the renderer's clear colour
+(characters, apples, effects) → terrain transparent → `renderer.overlays` (first-person arms). The sky is the renderer's clear colour
 (a `scene.background` would make three.js clear the terrain again).
 
 **Apples are instanced**: one `InstancedMesh` per apple part (8 draws for all apples), culled by distance (96 m) and
@@ -217,8 +270,8 @@ the sun instead of the fixed face shades (no shadows: those need a shadow-map pa
 celestial angle a (0 = noon) `d = 1 − clamp(1 − (cos 2πa · 2 + 0.2))`, `d · 0.8 + 0.2`, sky factor `d · 0.95 + 0.05`
 (night ≈ 24 % of noon), sky light colour `(s, s, 1)` mixed 35 % towards white (bluish moonlight). The sun turns a full
 circle east → west; below the horizon the moon lights from the opposite side; sky light is shaded by that direction
-while the cycle runs. `/cycle 0` = off (noon). The cycle is client-side for now (the server will own the time of day
-in multiplayer).
+while the cycle runs. `/cycle 0` = off (noon). The time of day belongs to the server (`game/time`: `/cycle`, `/time hh:mm`); clients get it
+on joining, on every change and every 10 s, and advance it locally in between.
 
 **Sun shadows** (`client/render/workers/shadow.worker.js`, `client/render/lighting/SunShadows.js`): a horizon map. For
 every column of a heightmap around the camera the worker computes S, the height above which a point sees the sun, in
@@ -248,57 +301,97 @@ face (stored as a 2D texture of 32 stacked slices, mixed between two slices in t
 GL context on a phone) (Canvas's colored-lights mod samples its light data the same way). Walls block it, it goes round
 corners and through doors, and no chunk is re-meshed. A new box is computed when a source moves 1/4 block, the camera
 leaves the middle of the box or an edit touches it (~1–3 ms in the worker; the voxel data is reused while only the
-sources move). Other players' held items arrive in `PLAYERS` (`held`).
+sources move). Other players' held items arrive in their replicated `avatar` component (`held`); sources are added
+per frame through `system:lighting.addSource` (`game/player/client/heldLight.js`).
 
 **Entities** (characters, first-person arms, apples, arrows) take the light at their position from the `LightField`
 and the dynamic box, through the same formula, as a colour multiplier (`tintObject` clones a mesh's material once).
 Torch models and flames are fullbright.
 
 **Torches** are blocks with `"shape": "torch"`, `"render": "model"`: no collision, standing (state 0) or on a wall
-(1–4 = side of the supporting block). They are drawn by `client/systems/torches.js` with instancing (sticks, flame
-heads, camera-facing glow quads: 3 draws for all torches), not by the mesher. Server rules (`server/systems/
+(1–4 = side of the supporting block). They are drawn by `game/torches/torchView.js` with instancing (sticks, flame
+heads, camera-facing glow quads: 3 draws for all torches), not by the mesher. Server rules (`game/torches/
 attachments.js`, Minecraft's): placed only on a full face (top or side, never a ceiling, never into water), broken when
 the supporting block goes, washed away when water flows into their cell.
 
 Not done: light in far LOD (sky only
 today; Distant Horizons stores block light in its LOD data), fire as a light source (`light.emit` on a per-face fire
-needs a design decision), server-owned time of day.
+needs a design decision).
 
 ## 8. Where to change what
 
 | I want to… | Change |
 |---|---|
-| Add a block | `shared/resources/blocks.json` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` if it needs a new texture). It appears in the inventory automatically. |
-| Add a glass-like block | blocks.json entry with `"render": "transparent"` |
-| Add a liquid (lava...) | `liquids.json` entry (+ flow speed/behaviour in `server/systems/fluids.js` if it differs from water) |
-| Something that changes slowly by itself | a handler on the random tick: `randomTick.onBlock(id, fn)` in a server system |
-| Debug command | `client/debug/commands.js` |
-| Add slab/stairs of another material | blocks.json entry with `"shape": "slab"` (+ `"fullBlock"`) or `"stairs"` |
-| Change the default hotbar | `items.json` → `hotbar` |
-| Add an item that does something | `items.json` entry with `"action": "x"` + a handler `x(session, msg)` in `server/actions/index.js` (+ client aim/visuals if needed) |
-| Tune gameplay numbers | `shared/resources/rules.json` |
-| Terrain, biomes, ores, trees | `shared/worldgen/Terrain.js` + `worldgen.json` (keep it deterministic) |
-| New server simulation | new file in `server/systems/`, add it to `SERVER_SYSTEMS` in `ServerApp.js` |
-| New client behaviour or visual | new file in `client/systems/`, add it to `CLIENT_SYSTEMS` in `client/main.js` |
-| New message | `shared/protocol/messages.js`, then `net.on(TYPE, …)` on the receiving side |
+| Add a feature / system | a module: `game/<name>/module.js` + `server.js` and/or `client.js`, one line in `game/modules.js` (`docs/MODULES.md`) |
+| Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
+| Make something burn, conduct, melt, cook | its material in `materials.json` (or a block's `props` override) |
+| A new interaction between an element and a material | an entry in `reactions.json`; a new effect = `chemistry.effect(name, fn)` in a server system (`docs/CHEMISTRY.md`) |
+| A new element (wet, cold, wind…) | a module with a `cellStates` layer, a server system that writes it and emits chemistry events, a client view |
+| A new kind of thrown / dropped / flying thing | a prefab in `entities.json` (`phys`, `pickup`, `lifetime`, `material`) + a client view if it needs a model |
+| State the clients must see | a replicated component (`components` with `sync`) or a cell-state layer, never a custom sync message |
+| A one-off event for clients | a message in the module's `messages` |
+| An item that does something | `items.json` entry with `"action": "x"` + `actions.register('x', (session, msg, item) => …)` in a server system |
+| A console command that changes the game | `commands.register(...)` in a server system (`op: true` for operators only) |
+| A console command that only changes this client's view | `console.register(...)` in a client system (`game/debug/client/commands.js`) |
+| Something that changes slowly by itself | `randomTick.onBlock(id, fn)` in a server system, or a `randomTick` reaction |
+| Gameplay numbers | `rules.json`; per entity kind: `entities.json`; per material: `materials.json` |
+| HUD / widgets | `client/ui/` (read `UiState` keys; systems never touch the DOM) |
+| Move the player from the server | `system:players`.`teleport(session, x, y, z)` / `push(session, vx, vy, vz)` |
 | Anticheat | `server/anticheat/Validator.js` |
-| Meshing | `client/render/workers/lib/*` |
-| Culling, LOD, worker pool | `client/render/terrain/TerrainRenderer.js`, defaults and LOD presets in `client/config/Options.js` |
-| Terrain shader, draw submission | `client/render/terrain/TerrainPass.js` (vertex format: `client/render/workers/lib/buffers.js`) |
-| Light rules, opacity, emitters | `shared/lighting/LightEngine.js`; per block `light` in blocks.json, `lightOpacity` in liquids.json |
-| Light look (curve, AO, sun) | `TerrainPass.js` fragment shader + `client/render/lighting/Lighting.js` (keep both formulas the same) |
-| A new light-emitting block | blocks.json entry with `"light": {"emit": [r, g, b]}` (held in the hand it lights dynamically too) |
-| Character animation, climb, emotes, first-person arms | `client/systems/character.js`, `climb.js`, `emote.js`, `viewmodel.js` |
+| Server settings, operators | `shared/resources/server.json` (`opsByDefault`, `firstPlayerIsOp`, `port`) |
+| Terrain, biomes, ores, trees | `shared/worldgen/Terrain.js` + `worldgen.json` (keep it deterministic) |
+| Meshing, culling, LOD, shaders, light rules | `client/render/…`, `shared/lighting/LightEngine.js` (see §7, §7b) |
+| Character animation, climb, emotes, first-person arms | `game/player/client/character.js`, `climb.js`, `emote.js`, `viewmodel.js` |
 
 ## 9. Debugging
 
-⌨ opens the console: `/help`, `/fly` (flight with collision), `/noclip` (double-tap jump switches flying/walking), `/freeze` (keep culling and LOD where the
-camera is now, then fly around to inspect), `/tp x y z` (`~` = relative), `/stats`, `/pos`, `/seed`, `/hitbox`,
-`/chunk`, `/dark` (sun light off/on), `/sun az el` (sun direction for "Directional sun"), `/cycle s` (day/night cycle), `/light` (light levels where you
-stand, dynamic light timing). While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu. Errors show in a red box.
+⌨ opens the console. Local (view) commands: `/help`, `/freeze` (keep culling and LOD where the camera is now, then
+fly around to inspect), `/hitbox`, `/chunk`, `/stats`, `/pos`, `/seed`, `/net` (bytes in/out), `/dark`, `/sun az el`,
+`/light`. Server commands (forwarded; operators only where marked): `/fly`*, `/noclip`* (flight is an ability the
+server grants; double-tap jump switches flying/walking), `/tp x y z`* (`~` = relative), `/cycle s`*, `/time hh:mm`*,
+`/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
+Errors show in a red box naming the system and module. `globalThis.vibecraft` = `{container, scheduler, net}`.
 
-## 10. Toward multiplayer
+Multiplayer locally: `node server/node/main.mjs` (add `--ops` to make everyone an operator), then open
+`client/index.html?server=ws://127.0.0.1:8124&name=alice` in two tabs.
 
-Already in place: server/client split, protocol, sessions, per-client sync radius and entity visibility, other players'
-characters and emotes (`PLAYERS`, `EMOTE`). Still to do: a Node entry point with a WebSocket transport and a binary
-codec, real checks in `Validator` (incl. permission for /fly, /noclip, /tp), world saving, login/names, client-side prediction of block placement for latency.
+## 10. Multiplayer guarantees
+
+- Single player and online use **the same server code, the same protocol bytes and the same handshake**. The worker
+  transport carries encoded buffers, so nothing can rely on postMessage cloning objects.
+- **Every client-visible state is replicated generically** (components, layers, block edits) with late-join snapshots,
+  so a module cannot forget to sync a newly connected player.
+- **The schema is shared**: ids come from the module declarations, and the handshake compares a fingerprint; a client
+  with different modules is refused with a readable reason (`kick`).
+- **The server never trusts input**: the codec clamps numbers to their types and turns NaN/Infinity into 0; decoding
+  failures and handler exceptions drop the message; the Validator keeps requests inside the world; owner-only data
+  never leaves the server for other clients.
+- `tools/tests/multiplayer.test.mjs` runs three clients built from the real client mirrors against one server and
+  checks replication, privacy, late joining, permissions, leaving, protocol mismatch, and 3000 garbage messages.
+  `tools/check.sh` runs it before every build.
+
+Still to do: real game checks in the Validator (reach, mining time, movement speed), login/names, world saving (the
+saved columns and entity records are already encoded bytes), client-side prediction of block placement for latency,
+binary-size tuning of `entities` (it sends whole components).
+
+## 11. Seams for what comes next
+
+**Chemistry (BotW).** Materials, reactions, element layers and entity touches exist (`docs/CHEMISTRY.md`). New
+elements are modules; new interactions are JSON. Open design questions are listed in that doc.
+
+**Physics and transport (Create Aeronautics).** What is in place: physics bodies are a server system driven by prefab
+data (`game/entities`); the server can move players (`correct`); entities are anchored to blocks (`anchor`); the
+codec and replication can carry any component, including future transforms with rotation; systems are ordered by
+dependency, so a physics step can run before everything that reads positions. What a contraption system will add: a
+module with a `contraption` entity holding its own voxel grid (sparse sections like `Column`) and a transform
+(position + quaternion), a `CollisionWorld` that lets `VoxelPhysics` query moving grids as well as the terrain,
+`correct` pushes (or a carried-by component) to move players standing on them, and a client view that meshes the grid
+with the existing mesher worker. Kinetic blocks (shafts, propellers) will want block entities: an entity with a
+`cell` component created when such a block is placed, using the same replication.
+
+**UI redesign.** Systems already talk to the HUD only through `UiState` keys and events. A new UI replaces
+`client/ui/` (and the touch controls in `game/player/client/input.js`).
+
+**Player model redesign.** Every character goes through the `model` component built by
+`client/render/models/character.js` and animated by `game/player/client/character.js`; remote and local players
+share it.

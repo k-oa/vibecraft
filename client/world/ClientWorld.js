@@ -1,22 +1,21 @@
 // Client view of the voxel world: the shared generator (same seed as the server) + the edits the server sent.
-// Implements `cell(x,y,z)` (packed id | state << 16 | liquid << 24) for physics, raycasts and gameplay. The renderer listens to
+// Implements `cell(x,y,z)` (packed id | state << 12 | liquid << 20, shared/world/coords.js) for physics, raycasts and gameplay. The renderer listens to
 // onEdit() to re-mesh. Edits are never dropped: the server re-sends a column's full edit list when it comes back
 // into range, which overwrites anything stale.
 import { cellKey, cellFromKey, COL } from '../../shared/world/coords.js';
-import { S2C } from '../../shared/protocol/messages.js';
 
 export class ClientWorld {
   constructor({ terrain, net }) {
     this.terrain = terrain; this.H = terrain.H;
     this.edits = new Map(); this.listeners = [];
     this.genCache = new Map();
-    net.on(S2C.COLUMN_EDITS, m => {
+    net.on('column_edits', m => {
       for (const c of m.cols) {
         const x0 = c.cx * COL, z0 = c.cz * COL;
         for (let i = 0; i < c.idx.length; i++) { const v = c.idx[i]; this.apply(x0 + (v & 15), v >>> 8, z0 + ((v >>> 4) & 15), c.cells[i]); }
       }
     });
-    net.on(S2C.BLOCKS, m => { const a = m.xyz; for (let j = 0; j < m.cells.length; j++) this.apply(a[j * 3], a[j * 3 + 1], a[j * 3 + 2], m.cells[j]); });
+    net.on('blocks', m => { const a = m.xyz; for (let j = 0; j < m.cells.length; j++) this.apply(a[j * 3], a[j * 3 + 1], a[j * 3 + 2], m.cells[j]); });
   }
   onEdit(fn) { this.listeners.push(fn); }
   unkey(k) { return cellFromKey(k); }

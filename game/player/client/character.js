@@ -1,0 +1,112 @@
+// Character animation (Project 2): Minecraft "Steve" rig (render/models/character.js) animated in layers every frame:
+// locomotion (idle/walk/run/air/land) -> held item -> use swing -> emote or climb override.
+// Style follows Actions & Stuff: mostly rigid limbs, legs lift by moving up rather than folding the knee, moderate angles.
+// Runs for every entity with a `model` component (local player and remote players).
+// Held item: item views build an Object3D for the right hand; item.pose = arm angle (default -.55 when holding).
+import { PX, SEG, solveLimb, updateJoint } from '../../../client/render/models/character.js';
+import { lerp, smooth, wrapAngle as wrap } from '../../../shared/util/math.js';
+
+
+// ---- Layer 1: locomotion. One cycle u in [0,1) = two steps; phase advances with distance travelled so feet don't slide.
+// Each leg: stance 60% (planted, sweeps front -> back), swing 40% (lifted, eases back -> front). The body is lowest just after a
+// foot lands and highest at mid-stance; arms swing opposite to the legs; shoulders twist with the arms; the head counters the twist.
+// Walk and run are the same rig with bigger numbers, blended by speed. Idle = slow breathing. Angles in degrees (D).
+const D=Math.PI/180;
+function legCurve(u,front,back,lift){
+  u=((u%1)+1)%1;
+  if(u<.6)return [front+(back-front)*u/.6,0];
+  const s=(u-.6)/.4,e=s*s*(3-2*s);return [back+(front-back)*e,Math.sin(Math.PI*s)*lift];
+}
+export function locomotion(m,b,dt){
+  const P=m.P,run=smooth(2.6,4.4,m.sp),move=smooth(.1,.9,m.sp),stride=lerp(.72,1.1,run),G=(w,r)=>lerp(w,r,run);
+  m.phase+=m.sp*dt/stride*Math.PI;
+  const u=m.phase/(2*Math.PI),c=Math.cos(2*Math.PI*u),s1=Math.sin(2*Math.PI*u),c2=Math.cos(4*Math.PI*(u-.05));
+  const front=G(-26,-36)*D,back=G(30,44)*D,lift=G(1.6,3);
+  for(const [leg,o] of [[P.legL,0],[P.legR,.5]]){
+    const [a,l]=legCurve(u+o,front,back,lift);
+    leg.rotation.x=a*move;leg.position.y=leg.userData.y+l*.6*PX*move;leg.lower.rotation.x=(.03+l*.07)*move;   // lift = raise the leg + a little knee
+  }
+  m.hips.position.y=-G(1,2)*PX*(.5+.5*c2)*move;                                           // lowest right after each foot lands
+  const arm=G(26,40)*D*move,breathe=Math.sin(m.time*4.3)*(1-move);
+  P.armR.rotation.x=-arm*c+1.5*D;P.armL.rotation.x=arm*c+1.5*D;                           // right arm forward with the left leg
+  P.armL.lower.rotation.x=P.armR.lower.rotation.x=-(.06+G(.06,.35)*move);
+  P.armL.rotation.z=(2+2*run*move+1.2*breathe)*D;P.armR.rotation.z=-P.armL.rotation.z;
+  m.upper.rotation.set(G(2,7)*D*move,G(7,13)*D*c*move,-2.5*D*s1*move);                      // lean, shoulder twist, sway
+  m.hips.position.y+=(Math.cos(m.time*4.3)*.15-.15)*PX*(1-move);                           // breathing
+  P.head.rotation.set(-m.upper.rotation.x*.8+(2*Math.cos(4*Math.PI*u)*move-2*breathe)*D,-m.upper.rotation.y*.7,2*D*s1*move);
+  // in the air: arms drift out, legs loosely apart (calm, A&S-like)
+  const a=m.air;
+  if(a>0){
+    P.armL.rotation.z=lerp(P.armL.rotation.z,18*D,a);P.armR.rotation.z=lerp(P.armR.rotation.z,-18*D,a);
+    P.armL.rotation.x=lerp(P.armL.rotation.x,-12*D,a);P.armR.rotation.x=lerp(P.armR.rotation.x,-12*D,a);
+    P.legL.rotation.x=lerp(P.legL.rotation.x,-14*D,a);P.legR.rotation.x=lerp(P.legR.rotation.x,8*D,a);
+    P.legL.lower.rotation.x=lerp(P.legL.lower.rotation.x,.25,a);P.legR.lower.rotation.x=lerp(P.legR.lower.rotation.x,.12,a);
+    for(const g of [P.legL,P.legR])g.position.y=lerp(g.position.y,g.userData.y,a);
+    P.head.rotation.x=lerp(P.head.rotation.x,-6*D,a);m.hips.position.y*=1-a;
+  }
+  // take-off squash and landing: small knee give, body dips ~1.5px
+  const l=m.land;
+  if(l>0){m.hips.position.y-=1.6*PX*l;m.upper.rotation.x+=6*D*l;
+    for(const g of [P.legL,P.legR]){g.rotation.x-=8*D*l;g.lower.rotation.x+=.22*l}}
+  const sq=m.squash;m.root.scale.set(1+.05*sq,1-.05*sq,1+.05*sq);
+  m.hips.rotation.z=m.bank;                                                               // lean into turns
+}
+// ---- Layer 2: held item + use swing on the right arm
+function itemLayer(m){
+  const P=m.P,hold=m.armPose;
+  if(Math.abs(hold)>.01){P.armR.rotation.x=lerp(P.armR.rotation.x,hold,.8);P.armR.lower.rotation.x=lerp(P.armR.lower.rotation.x,-.35,.8)}
+  const s=Math.sin(m.swing*Math.PI);
+  if(s>0){P.armR.rotation.x-=s*1.35;P.armR.rotation.z-=s*.15;P.armR.lower.rotation.x-=s*.2;m.upper.rotation.y-=s*.12}
+}
+// Head follows where the camera looks (third person), fading out when looking back at the player.
+function headLook(m,t,v){
+  const rel=wrap(v.yaw+Math.PI-t.yaw),k=1-smooth(1.2,1.9,Math.abs(rel));
+  m.P.head.rotation.y+=Math.max(-1,Math.min(1,rel))*.8*k;m.P.head.rotation.x+=-v.pitch*.5*k;
+}
+export default {
+  name: 'character', order: 70, deps: ['ecs', 'events', 'player', 'hotbar', 'itemViews', 'system:emote', 'system:climb', 'renderer'],
+  create({ ecs, events, player, hotbar, itemViews, 'system:emote': emotes, 'system:climb': climb, renderer }) {
+    const c = ecs.c, climbPose = climb.climbPose;
+    events.on('use', () => { const m = c.model.get(player); if (m) m.swing = 1; });
+    function equip() {
+      const m = c.model.get(player), it = hotbar.current();
+      if (m.item) { m.hand.remove(m.item); m.item = null; }
+      const held = itemViews.held(it); if (held) { m.item = held; m.hand.add(held); }
+      m.pose = it.pose ?? (held ? -.55 : 0);
+      if (held && held.userData.setLevel) held.userData.setLevel((c.inventory.get(player).bucket || 0) / 30);   // bucket holds 240 units = 8 eighths
+    }
+    events.on('tool', equip);
+    events.on('atlas', equip);
+    events.on('replica:inventory', e => { if (e === player) equip(); });
+    return {
+      equip,
+      update(dt) {
+        for (const [e, m] of c.model) {
+    const t=c.transform.get(e),b=c.body.get(e),v=c.view.get(e),sp=Math.hypot(b.vx,b.vz),k=Math.min(1,dt*12);
+    const em=c.emote.get(e),cl=c.climb.get(e),turn=(to,r)=>{t.yaw+=wrap(to-t.yaw)*Math.min(1,dt*r)};
+    if(cl)turn(cl.yaw,12);else if(!em&&sp>.1)turn(Math.atan2(b.vx,b.vz),lerp(14,8,smooth(2,5,sp)));   // emotes keep the facing
+    const yawRate=wrap(t.yaw-m.lastYaw)/Math.max(dt,1e-3);m.lastYaw=t.yaw;
+    m.time+=dt;m.sp+=(sp-m.sp)*Math.min(1,dt*10);
+    const grounded=b.ground||b.wet||!!cl;
+    if(grounded&&!m.wasGround&&m.fallV<-5)m.land=Math.min(1,(-m.fallV-4)/8+.35);
+    if(!grounded&&m.wasGround&&b.vy>0)m.squash=1;m.squash=Math.max(0,m.squash-dt*7);
+    m.wasGround=grounded;m.fallV=b.vy;
+    m.air+=((grounded?0:1)-m.air)*Math.min(1,dt*(grounded?16:6));m.land=Math.max(0,m.land-dt*3.2);
+    m.bank+=(Math.max(-.12,Math.min(.12,-yawRate*.03*smooth(1,4,m.sp)))-m.bank)*Math.min(1,dt*6);
+    m.swing=Math.max(0,m.swing-dt*3.5);m.armPose+=(m.pose-m.armPose)*k;
+    for(const a of [m.P.armL,m.P.armR,m.P.armL.lower,m.P.armR.lower,m.P.legL,m.P.legR])a.rotation.z=0;
+    m.hips.position.y=0;m.hips.rotation.z=0;for(const g of [m.P.legL,m.P.legR])g.position.y=g.userData.y;
+    locomotion(m,b,dt);itemLayer(m);
+    if(!em&&!cl&&v)headLook(m,t,v);
+    m.hand.visible=!cl;
+    if(cl){m.hips.position.y=0;m.hips.rotation.z=0;m.root.scale.set(1,1,1);for(const g of [m.P.legL,m.P.legR])g.position.y=g.userData.y;m.upper.rotation.set(0,0,0);m.P.head.rotation.set(0,0,0);
+      for(const a of [m.P.armL,m.P.armR,m.P.legL,m.P.legR])a.rotation.z=0;climbPose(m,cl)}
+    else if(em)emotes.list[em.id].pose(m,em.t,em.dur);
+    for(const k of ['armL','armR','legL','legR'])updateJoint(m.P[k]);
+    m.root.position.copy(t.pos);m.root.rotation.y=t.yaw;m.root.visible=v?v.cur>.8:true;
+        }
+        renderer.bump();
+      },
+    };
+  },
+};

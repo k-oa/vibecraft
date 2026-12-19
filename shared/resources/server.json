@@ -1,8 +1,11 @@
 {
-  "_doc": "Server settings. simRadius: columns (16x16) kept loaded and simulated around each player. syncRadius: default radius (blocks) inside which clients receive world changes; clients can ask for more (their near-detail distance).",
+  "_doc": "Server settings. simRadius: columns (16x16) kept loaded and simulated around each player. syncRadius: default radius (blocks) inside which clients receive world changes; clients can ask for more (their near-detail distance). opsByDefault: every player may use operator commands (/tp, /fly, /cycle...); firstPlayerIsOp: the first player to join is an operator (single player). port: dedicated server (server/node/main.mjs).",
   "tickRate": 20,
   "simRadius": 5,
   "syncRadius": 160,
   "genColumnsPerTick": 6,
-  "playerStateRate": 20
+  "playerStateRate": 20,
+  "opsByDefault": false,
+  "firstPlayerIsOp": true,
+  "port": 8124
 }

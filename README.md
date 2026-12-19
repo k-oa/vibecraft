@@ -8,6 +8,10 @@ It merges two prototypes:
 - **Project 2 (Voxel Wild)**: textures, character and animation, camera, touch controls, HUD and all gameplay: blocks,
   water and sand automaton, fire, melting ice, electricity, apples, bow, throwing, climbing, emotes, mining.
 
+The game is an engine (`shared/`, `server/`, `client/`) plus feature modules (`game/`): fire, water, apples, the player,
+the time of day... each in its own folder, declaring what it replicates. Single player runs the real server in a Web
+Worker over the same binary protocol as online play, and `server/node/main.mjs` is a dedicated multiplayer server.
+
 New in the merged game: client / server / shared split, data-driven blocks and items, slabs, stairs, snow layers,
 transparent blocks (water now; glass is one JSON entry), cold regions with snow and frozen sea, iron ore, apples on
 generated trees, water and sand simulated everywhere (no infinite sources: oceans can drain), collision against the
@@ -20,6 +24,9 @@ Desktop (Chrome): from this folder run `python3 -m http.server 8123`, then open
 http://127.0.0.1:8123/client/index.html. Controls are touch-first, like Project 2; desktop mouse works as one finger
 (left third of the screen = joystick, the rest = look; tap = use, hold = mine / draw the bow).
 
+Multiplayer: `node server/node/main.mjs` (`--ops` = everyone may use /tp, /fly...; `--seed N`), then open
+`client/index.html?server=ws://HOST:8124&name=alice` in each browser.
+
 Android: `./build.sh` makes `VibeCraft.apk` (needs the Android tools listed at the top of the script).
 **Placeholder textures:** `client/render/textures/placeholder_ans.js` (Actions & Stuff pack art, for local testing only)
 is not in the repository and must never be committed or shared. Without it the game uses its own procedural textures.
@@ -28,18 +35,21 @@ To use it locally, generate it from your own copy of the pack with `tools/bake_a
 
 ## Check before committing
 
-`tools/check.sh`: syntax of every module, the "comment swallowed code" check from Project 2, server tests
-(oceans draining, sand collapsing, slabs/stairs/layers placement, shape collision, fire, torches), mesher tests and
-light engine tests.
+`tools/check.sh`: syntax of every module, the "comment swallowed code" check from Project 2, codec tests, server tests
+(oceans draining, sand collapsing, slabs/stairs/layers placement, shape collision, fire, melting, shock, torches),
+multiplayer tests (three clients: replication, privacy, late joiners, permissions, garbage input), mesher, light,
+shadow and stress tests.
 
 ## Where things are
 
 | Folder | What |
 |---|---|
-| `shared/` | protocol, JSON resources, registries, ECS + DI, world generator, block shapes, physics, placement rules |
-| `server/` | authoritative world and simulation (fluids, fire, melt, shock, apples, arrows), actions, anticheat hooks |
-| `client/` | rendering (terrain, models, effects), input, HUD, camera, animation, prediction of the player's movement |
+| `game/` | **feature modules** (`game/modules.js` lists them): player, entities, chemistry, fluids, fire, electricity, torches, apples, arrows, time, debug |
+| `shared/` | binary protocol + codec, JSON resources, registries (blocks, items, materials, prefabs), ECS + DI, module loader, world generator, shapes, physics |
+| `server/` | authoritative world, cell-state layers, entity persistence, sessions, replication, commands, anticheat hooks, Node dedicated server |
+| `client/` | rendering (terrain, models, lighting), world / entity / cell-state mirrors, UI state + HUD, console |
 | `platform/android/` | WebView host (Java) and manifest |
 | `tools/` | checks, tests, placeholder-art baker |
 
 Read **ARCHITECTURE.md** before adding features: it explains how the pieces talk and has a "where to change what" table.
+**docs/MODULES.md** walks through writing a module; **docs/CHEMISTRY.md** explains materials, elements and reactions.

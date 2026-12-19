@@ -2,7 +2,7 @@
 // every loaded 16x16x16 section get a tick. Slow, irregular world changes use this instead of per-frame timers:
 // fire, ice melting, and future things (grass spreading, crops, leaf decay...).
 //
-// Register a handler for a block id:   randomTick.onBlock(id, (x, y, z, cell) => ...)
+// Register a handler for a block id:   randomTick.onBlock(id, (x, y, z, cell) => ...)   (one per id: chain with handler(id))
 // Register a handler for cells marked by a system (fire lives on cells, not on block ids):
 //                                      randomTick.onCell({ has: key => bool, tick: (x, y, z, cell, key) => ... })
 // Uniform sections (all air, all stone, open sea) are skipped unless their one block has a handler.
@@ -15,6 +15,8 @@ export default {
     let perSection = rules.randomTick.perSection, ticks = 0;
     return {
       onBlock(id, fn) { byBlock.set(id, fn); },
+      /** the handler registered for a block id (to chain another one) */
+      handler(id) { return byBlock.get(id); },
       onCell(hook) { cellHooks.push(hook); },
       setSpeed(n) { perSection = Math.max(0, n | 0); },
       get speed() { return perSection; },

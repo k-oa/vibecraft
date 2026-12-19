@@ -1,7 +1,8 @@
-// Loads the JSON resources. The reader is injected so the same code works in the browser, in workers and (later) in Node:
-//   browser/worker: loadResources()                      (fetch, relative to this file)
-//   node:           loadResources(name => JSON.parse(fs.readFileSync(...)))
-export const RESOURCE_NAMES = ['blocks', 'liquids', 'items', 'worldgen', 'rules', 'server'];
+// Loads the JSON resources. The reader is injected so the same code works in the browser, in workers and in Node:
+//   browser/worker: loadResources()                                   (fetch, relative to this file)
+//   node:           loadResources(names, name => JSON.parse(fs.readFileSync(...)))   (see nodeReader in tools/ and server/node/)
+// Modules can ask for more resources (module.js "resources": [...]); loadModules() returns those names.
+export const RESOURCE_NAMES = ['blocks', 'liquids', 'items', 'materials', 'entities', 'worldgen', 'rules', 'server'];
 
 const BASE = new URL('./', import.meta.url);
 export const fetchReader = name => fetch(new URL(name + '.json', BASE)).then(r => {
@@ -9,8 +10,8 @@ export const fetchReader = name => fetch(new URL(name + '.json', BASE)).then(r =
   return r.json();
 });
 
-export async function loadResources(read = fetchReader) {
-  const out = {};
-  await Promise.all(RESOURCE_NAMES.map(async n => { out[n] = await read(n); }));
+export async function loadResources(extra = [], read = fetchReader) {
+  const out = {}, names = [...new Set([...RESOURCE_NAMES, ...extra])];
+  await Promise.all(names.map(async n => { out[n] = await read(n); }));
   return out;
 }

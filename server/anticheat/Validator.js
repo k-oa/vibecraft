@@ -1,13 +1,17 @@
-// Anticheat hook points. Today every check passes (single player, local server). Every client request that changes the
-// world goes through one of these methods first, so real checks can be added here later without touching gameplay code:
+// Anticheat hook points. Every client request that changes the world goes through one of these methods first, so real
+// checks can be added here later without touching gameplay code. Today they only keep requests inside the world
+// (shared/world/coords.js inWorld: beyond it cell keys lose precision and the generator would be asked for absurd
+// columns); the game rules below are still to do:
 //   - acceptMove: compare with shared/physics/movement.js run on the server (speed, flying, noclip)
 //   - canReach:   distance from the player's eyes to the cell vs rules.player.reach (+ latency margin)
 //   - canBreak:   mining time vs block hardness (track BREAK start/finish)
 //   - canUse:     item cooldowns, inventory
+import { inWorld } from '../../shared/world/coords.js';
+
 export class Validator {
   constructor({ rules }) { this.rules = rules; }
-  acceptMove(session, state) { return true; }
-  canReach(session, x, y, z) { return true; }
+  acceptMove(session, state) { return inWorld(state.x, state.y, state.z); }
+  canReach(session, x, y, z) { return inWorld(x, y, z); }
   canBreak(session, x, y, z) { return true; }
   canUse(session, item) { return true; }
 }

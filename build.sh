@@ -1,13 +1,13 @@
 #!/bin/sh
 # Builds a signed VibeCraft.apk. Needs: apt install aapt apksigner zipalign dalvik-exchange android-sdk-platform-23 default-jdk-headless
-# The APK's assets/ = client/ + server/ + shared/ (the WebView serves them at https://app.local/).
+# The APK's assets/ = client/ + server/ + shared/ + game/ (the WebView serves them at https://app.local/).
 # Add --no-placeholder to leave out the placeholder textures (required for any build you share).
 set -e
 cd "$(dirname "$0")"
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 A=platform/android
 rm -rf build && mkdir -p build/cls build/assets
-cp -r client server shared build/assets/
+cp -r client server shared game build/assets/
 if [ "$1" = "--no-placeholder" ] || [ ! -f client/render/textures/placeholder_ans.js ]; then
   rm -f build/assets/client/render/textures/placeholder_ans.js
   sed -i '/placeholder_ans.js/d' build/assets/client/index.html
