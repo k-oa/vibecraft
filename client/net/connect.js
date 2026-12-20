@@ -14,8 +14,10 @@ export async function connect(schema, { url = new URLSearchParams(location.searc
     transport.onClose(() => showError('Disconnected from ' + url));
   } else if (lan && lanAvailable()) {
     status('Looking for a game on your Wi-Fi…');
-    host = await findHost(schema.fingerprint);
-    if (host) { status(`Joining ${host.name}…`); transport = joinHost(host); }
+    try {
+      host = await findHost(schema.fingerprint);
+      if (host) { status(`Joining ${host.name}…`); transport = joinHost(host); }
+    } catch (err) { lan = false; transport = null; console.error('[lan] local network play is off:', err); }   // play on alone
     if (transport) {
       mode = 'lan-guest';
       transport.onClose(() => showError(`${host.name} closed the game (or the Wi-Fi connection was lost). Restart VibeCraft to play on.`));
@@ -25,7 +27,8 @@ export async function connect(schema, { url = new URLSearchParams(location.searc
     const worker = new Worker(new URL('../../server/main.worker.js', import.meta.url), { type: 'module' });
     worker.addEventListener('error', e => showError('Server worker: ' + (e.message || e)));
     transport = new PortTransport(worker);
-    if (lan && lanAvailable() && hostLan(worker, schema.fingerprint)) mode = 'lan-host';
+    try { if (lan && lanAvailable() && hostLan(worker, schema.fingerprint)) mode = 'lan-host'; }
+    catch (err) { console.error('[lan] could not host on the local network:', err); }
   }
   status(null);
   const ep = new Endpoint(transport, schema, 's2c', { onError: (err, m) => showError('Network' + (m ? ' (' + m.$type + ')' : '') + ': ' + (err && err.stack || err)) });

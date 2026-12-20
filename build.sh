@@ -13,6 +13,8 @@ if [ "$1" = "--no-placeholder" ] || [ ! -f client/render/textures/placeholder_an
   sed -i '/placeholder_ans.js/d' build/assets/client/index.html
 fi
 javac --release 8 -cp $JAR -d build/cls $A/java/app/vibecraft/*.java
+# dx does not desugar lambdas or method references, and Android has no LambdaMetafactory: they would crash at runtime
+if javap -c -p build/cls/app/vibecraft/*.class | grep -q invokedynamic; then echo "error: lambda or method reference in platform/android/java (use an anonymous class)"; exit 1; fi
 dalvik-exchange --dex --min-sdk-version=26 --output=build/classes.dex build/cls
 aapt package -f -M $A/AndroidManifest.xml -A build/assets -I $JAR -F build/unsigned.apk
 (cd build && aapt add unsigned.apk classes.dex >/dev/null)

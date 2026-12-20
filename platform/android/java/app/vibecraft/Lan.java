@@ -15,6 +15,7 @@ import java.util.concurrent.*;
  *   worker and WebSocket transports carry). The host's page relays them to its server worker.
  * The page polls events (poll()): "o <id> <ip>" connection opened, "m <id> <base64>" message, "c <id>" closed.
  *   On a joining device the host connection is id 0.
+ * No lambdas: the build's dex step (dx) does not desugar them, and Android has no LambdaMetafactory at runtime.
  * Threads: one accept thread, one reader and one writer thread per connection, one UDP responder; the page's calls
  * only enqueue, so a slow peer never blocks the game.
  */
@@ -40,7 +41,7 @@ public class Lan {
       this.id = id; this.s = s; s.setTcpNoDelay(true);
       final DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
       final DataOutputStream o = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
-      thread("lan-read-" + id, () -> {
+      thread("lan-read-" + id, new Runnable() { public void run() {
         try {
           while (open) {
             int n = in.readInt(); if (n < 0 || n > MAX_MESSAGE) break;
@@ -49,8 +50,8 @@ public class Lan {
           }
         } catch (IOException e) { /* closed */ }
         close();
-      });
-      thread("lan-write-" + id, () -> {
+      }});
+      thread("lan-write-" + id, new Runnable() { public void run() {
         try {
           while (open) {
             byte[] b = out.poll(1, TimeUnit.SECONDS); if (b == null) continue;
@@ -60,7 +61,7 @@ public class Lan {
           }
         } catch (Exception e) { /* closed */ }
         close();
-      });
+      }});
     }
     void close() {
       synchronized (this) { if (!open) return; open = false; }
@@ -78,7 +79,7 @@ public class Lan {
   /** start looking for hosts; results arrive in found() over the next ~second */
   public void discover(final int ms) {
     found.clear();
-    thread("lan-discover", () -> {
+    thread("lan-discover", new Runnable() { public void run() {
       try (DatagramSocket ds = new DatagramSocket()) {
         ds.setBroadcast(true); ds.setSoTimeout(100);
         byte[] q = "VCQ1".getBytes("UTF-8");
@@ -97,7 +98,7 @@ public class Lan {
           if (seen.add(key)) found.add("{\"ip\":\"" + ip + "\",\"port\":" + Integer.parseInt(r[1]) + ",\"fp\":\"" + json(r[2]) + "\",\"name\":\"" + json(r[3]) + "\"}");
         }
       } catch (Exception e) { events.add("e discover " + e); }
-    });
+    }});
   }
   public String found() { synchronized (found) { return "[" + String.join(",", found) + "]"; } }
 
@@ -111,15 +112,15 @@ public class Lan {
     } catch (IOException e) { events.add("e host " + e); return -1; }
     hosting = true;
     final int port = server.getLocalPort();
-    thread("lan-accept", () -> {
+    thread("lan-accept", new Runnable() { public void run() {
       while (hosting) try {
         Socket s = server.accept(); int id;
-        synchronized (this) { id = nextId++; }
+        synchronized (Lan.this) { id = nextId++; }
         conns.put(id, new Conn(id, s));
         events.add("o " + id + " " + s.getInetAddress().getHostAddress());
       } catch (IOException e) { if (!hosting) break; }
-    });
-    thread("lan-respond", () -> {
+    }});
+    thread("lan-respond", new Runnable() { public void run() {
       try {
         byte[] reply = ("VCH1 " + port + " " + fingerprint + " " + name).getBytes("UTF-8");
         while (hosting) {
@@ -129,7 +130,7 @@ public class Lan {
             responder.send(new DatagramPacket(reply, reply.length, p.getAddress(), p.getPort()));
         }
       } catch (IOException e) { /* stopped */ }
-    });
+    }});
     return port;
   }
 
