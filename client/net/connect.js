@@ -1,27 +1,49 @@
 // Connects the client to a server and returns a protocol Endpoint (shared/net/Transport.js).
-//   single player (default): starts the server in a module Web Worker (server/main.worker.js)
 //   ?server=ws://host:port   joins a dedicated server (server/node/main.mjs)
-// Both carry the same encoded bytes, so single player exercises exactly what multiplayer does.
+//   in the app (window.Lan)  looks for a game on the local network (client/net/lan.js) and joins it; if there is none,
+//                            starts its own server worker and hosts it for others on the same Wi-Fi
+//   otherwise                single player: the server runs in a module Web Worker (server/main.worker.js)
+// All carry the same encoded bytes, so single player exercises exactly what multiplayer does.
 import { PortTransport, WebSocketTransport, Endpoint } from '../../shared/net/Transport.js';
+import { lanAvailable, findHost, joinHost, hostLan } from './lan.js';
 
-export function connect(schema, { url = new URLSearchParams(location.search).get('server') } = {}) {
-  let transport;
+export async function connect(schema, { url = new URLSearchParams(location.search).get('server'), lan = new URLSearchParams(location.search).get('lan') !== '0' } = {}) {
+  let transport, mode = 'local', host = null;
   if (url) {
-    transport = new WebSocketTransport(new WebSocket(url));
+    transport = new WebSocketTransport(new WebSocket(url)); mode = 'server';
     transport.onClose(() => showError('Disconnected from ' + url));
-  } else {
+  } else if (lan && lanAvailable()) {
+    status('Looking for a game on your Wi-Fi…');
+    host = await findHost(schema.fingerprint);
+    if (host) { status(`Joining ${host.name}…`); transport = joinHost(host); }
+    if (transport) {
+      mode = 'lan-guest';
+      transport.onClose(() => showError(`${host.name} closed the game (or the Wi-Fi connection was lost). Restart VibeCraft to play on.`));
+    }
+  }
+  if (!transport) {
     const worker = new Worker(new URL('../../server/main.worker.js', import.meta.url), { type: 'module' });
     worker.addEventListener('error', e => showError('Server worker: ' + (e.message || e)));
     transport = new PortTransport(worker);
+    if (lan && lanAvailable() && hostLan(worker, schema.fingerprint)) mode = 'lan-host';
   }
+  status(null);
   const ep = new Endpoint(transport, schema, 's2c', { onError: (err, m) => showError('Network' + (m ? ' (' + m.$type + ')' : '') + ': ' + (err && err.stack || err)) });
   // the worker reports a crash while starting as a plain object, not an encoded message
   const onMsg = transport.port ? transport.port.onmessage : null;
   if (transport.port) transport.port.onmessage = e => { if (e.data && e.data.error) showError('Server: ' + e.data.error); else onMsg(e); };
   ep.on('kick', m => showError('Refused by the server: ' + m.reason));
+  ep.mode = mode; ep.host = host;
   return ep;
 }
 export function showError(text) {
   const d = document.createElement('div'); d.id = 'err'; d.textContent = text; document.body.append(d);
   console.error(text);
+}
+/** a line in the middle of the loading screen while connecting (null removes it) */
+function status(text) {
+  let d = document.getElementById('netstatus');
+  if (!text) { if (d) d.remove(); return; }
+  if (!d) { d = document.createElement('div'); d.id = 'netstatus'; document.body.append(d); }
+  d.textContent = text;
 }

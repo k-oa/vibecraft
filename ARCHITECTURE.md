@@ -62,12 +62,12 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `server/node/` | Dedicated server: `main.mjs`, dependency-free `WebSocketServer.js` |
 | `client/main.js` | Client composition root: engine services + engine systems + every module's client systems |
 | `client/world/` | `ClientWorld` (generator + edits), `Replica` (server entities → client ECS), `CellStateMirror` |
-| `client/net/connect.js` | Worker (single player) or WebSocket (`?server=ws://…`) |
+| `client/net/connect.js` | Worker (single player), WebSocket (`?server=ws://…`), or local network play (`lan.js`: join a host on the Wi-Fi, or host) |
 | `client/ui/` | `UiState` (the only bridge between systems and the HUD), `widgets.js`, `Hud`, `DebugPanel` |
 | `client/debug/Console.js` | Console UI; local commands + forwarding to the server |
 | `client/systems/` | Engine client systems: `lighting` (sun, dynamic lights, model tint), `terrain`, `render` |
 | `client/render/` | Terrain renderer, mesher/occlusion/shadow workers, lighting, textures, models (unchanged by the module split) |
-| `platform/android/` | WebView host |
+| `platform/android/` | WebView host (`Main.java`) and the local network layer (`Lan.java`: UDP discovery, TCP connections) |
 | `tools/tests/` | `codec`, `server`, `multiplayer` (incl. glider replication and stamina), `structure`, `movement` (stairs, glider, updrafts), `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
 
 ## 3. Patterns used everywhere
@@ -385,6 +385,23 @@ fly around to inspect), `/hitbox`, `/chunk`, `/stats`, `/pos`, `/seed`, `/net` (
 server grants; double-tap jump switches flying/walking), `/tp x y z`* (`~` = relative), `/cycle s`*, `/time hh:mm`*,
 `/fill x1 y1 z1 x2 y2 z2 block [state]`* (up to 32768 cells, `~` relative), `/water x y z [x2 y2 z2] [eighths]`*, `/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
 Errors show in a red box naming the system and module. `globalThis.vibecraft` = `{container, scheduler, net}`.
+
+**Local network play (one Wi-Fi, the Android app).** `client/net/lan.js` over the native `window.Lan`
+(`platform/android/java/app/vibecraft/Lan.java`, plain Java, tested on a desktop JVM by `tools/tests/java/LanTest.java`):
+- On start the page broadcasts `VCQ1` on UDP port 8125 for about a second (three probes; the app holds a Wi-Fi
+  multicast lock so broadcasts are received). Hosts answer `VCH1 <port> <fingerprint> <name>`. The page joins the
+  first host with its own protocol fingerprint (same game version); a host with another version is ignored.
+- **Guest**: the host connection (TCP, 4-byte length + encoded message, the same bytes as every transport) is a
+  `NativeTransport` in place of the server worker. If the host goes away the guest is told so.
+- **Host**: starts the server worker as in single player, listens on TCP 8124 (or any free port) and answers
+  discovery. Each player who connects gets a `MessageChannel` to the worker (`{lan: 'open', id}` + port;
+  `server/main.worker.js` adds it as one more client) and the page relays bytes between the socket and the channel.
+  The host is the first player, so it is the operator.
+- The page polls native events every 8 ms (`o <id> <ip>`, `m <id> <base64>`, `c <id>`); native calls only enqueue, so a
+  slow phone never blocks the game. Players joining and leaving are announced to everyone (`say`).
+- Limits: the host must keep the app open (a backgrounded WebView throttles its timers); no NAT traversal (one
+  local network only); `?lan=0` turns it off. `tools/tests/browser/lan.mjs` plays host, guest and a host leaving in
+  two pages of one browser with a fake LAN layer (`fakeLan.js`).
 
 Multiplayer locally: `node server/node/main.mjs` (add `--ops` to make everyone an operator), then open
 `client/index.html?server=ws://127.0.0.1:8124&name=alice` in two tabs.

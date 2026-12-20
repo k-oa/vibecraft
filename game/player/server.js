@@ -15,7 +15,9 @@ const players = {
       c.inventory.set(s.e, { items: [], bucket: 0 });
       c.abilities.set(s.e, { fly: false, noclip: false });
       c.owner.get(s.e).predicts.push('pos', 'vel', 'avatar');
+      sessions.broadcast('say', { text: s.name + ' joined the game' }, s);
     });
+    events.on('leave', s => sessions.broadcast('say', { text: s.name + ' left the game' }, s));
     sessions.on('player_state', (s, m) => {
       if (!validator.acceptMove(s, m)) return;
       const p = c.pos.get(s.e), v = c.vel.get(s.e), a = c.avatar.get(s.e);
