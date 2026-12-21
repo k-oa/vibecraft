@@ -76,6 +76,8 @@ const structure = {
       return out;
     }
     function collapse(keys) {
+      // game/physics takes connected pieces of 2+ blocks as rigid bodies (a tree topples as one); it returns the rest
+      if (sys.onCollapse) { const n = keys.length; keys = sys.onCollapse(keys); if (!keys.length) { events.emit('collapse', n); return; } }
       // top to bottom would leave holes in the air for a tick; bottom-up keeps the falling column together
       keys.sort((a, b) => (a % 256) - (b % 256));
       for (const k of keys) {
@@ -96,6 +98,7 @@ const structure = {
       if (!brittle[fb.id] && (!here || registry.replaceable[here])) world.set(x, y, z, fb.id, fb.state);
       entities.remove(e);
     }
+    sys.cellOf = k => cellFromKey(k, [0, 0, 0]); sys.keyOf = cellKey;
     Object.defineProperties(sys, { pending: { get: () => queue.size }, falling: { get: fallingCount } });
     // a falling block breaks brittle blocks (leaves) it lands on and keeps falling: a log placed on a canopy, or a cut
     // trunk, comes down through the leaves instead of resting on blocks that could never have held it

@@ -21,6 +21,12 @@ coloured torches, held torches light the world dynamically), structural integrit
 as their material allows; cut a tree and it falls), water that respects slab and stair shapes and drains down slopes,
 and smooth walking up and down stairs, and a paraglider (jump in the air to open it; hot air over fire lifts you).
 
+**Physics** (Rapier, on the server): cut a tree and it topples like in Valheim, sheds its leaves and leaves a log you
+can push, mine block by block, build on or burn. Apples roll and bounce; shoot one off its branch. Collapsing
+buildings come down in pieces. Build machines from blocks and assemble them with the 🔧 wrench: a cart on
+**wheels** with a **beam** frame, a raft (wood floats), or a hot-air **balloon** (balloon cloth over a **burner**:
+light it with fire and ride it up).
+
 **Playing together on one Wi-Fi:** start VibeCraft on one phone, then on the others. The app looks for a game on the
 local network when it starts: if it finds one it joins it, otherwise it starts its own world that the next player
 joins. The host's phone runs the server, so keep VibeCraft open on it while others play.
@@ -54,7 +60,8 @@ To use it locally, generate it from your own copy of the pack with `tools/bake_a
 (oceans draining, sand collapsing, water against slabs and stairs, slopes draining, slabs/stairs/layers placement,
 shape collision, fire, melting, shock, torches), multiplayer tests (three clients: replication, privacy, late joiners,
 permissions, garbage input, falling blocks), structure tests (terrain stays, trees fall, bridge spans), movement tests
-(stairs up and down without leaving the ground, paraglider, updrafts over fire), mesher, light, shadow and stress tests.
+(stairs up and down without leaving the ground, paraglider, updrafts over fire), physics tests (falling trees, logs
+you mine and build on, apples and arrows, floating, a cart, a balloon, cost), mesher, light, shadow and stress tests.
 
 ## Where things are
 

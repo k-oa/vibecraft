@@ -85,7 +85,13 @@ const fire = {
       for (let g = 0; g < 6; g++) if (mask & (1 << g)) spread(x, y, z, g);
       nextTick(x, y, z);
     });
-    actions.register('ignite', (s, m) => { if (!m.hit || !igniteFace(m.hit.x, m.hit.y, m.hit.z, m.hit.face, 1)) s.say('Nothing to burn here (or it is wet)'); });
+    actions.register('ignite', (s, m) => {
+      if (!m.hit) return;
+      const { x, y, z } = m.hit, v = world.cell(x, y, z), id = cellId(v);
+      // blocks that are lit rather than burnt (burners: blocks.json "lit") toggle state bit 4
+      if (registry.def(id)?.lit) { world.set(x, y, z, id, cellState(v) ^ 16); s.say(cellState(v) & 16 ? 'Burner out' : 'Burner lit'); return; }
+      if (!igniteFace(x, y, z, m.hit.face, 1)) s.say('Nothing to burn here (or it is wet)');
+    });
     return {
       canBurn,
       /** cells burning now (for tests and stats) */

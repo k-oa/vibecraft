@@ -41,6 +41,7 @@ export class VoxelPhysics {
    */
   sweep(min, max, axis, d) {
     if (!d) return 0;
+    this.lastExtra = null;
     const lo = min.slice(), hi = max.slice();
     if (d > 0) hi[axis] += d; else lo[axis] += d;
     let best = d;
@@ -57,6 +58,15 @@ export class VoxelPhysics {
             else { const gap = o[axis] + b[axis + 3] - min[axis]; if (gap <= EPS && gap > best) best = Math.min(0, gap); }
           }
         }
+    // moving things (game/physics grids on the client): world-space boxes from a provider; boxes the mover already
+    // overlaps are ignored (a log that rolled into the player does not trap them)
+    if (this.extraBoxes) for (const b of this.extraBoxes(lo, hi)) {
+      let sep = false;
+      for (let a = 0; a < 3 && !sep; a++) if (a !== axis && !(min[a] < b[a + 3] - EPS && max[a] > b[a] + EPS)) sep = true;
+      if (sep) continue;
+      if (d > 0) { const gap = b[axis] - max[axis]; if (gap >= -EPS && gap < best) { best = Math.max(0, gap); this.lastExtra = b; } }
+      else { const gap = b[axis + 3] - min[axis]; if (gap <= EPS && gap > best) { best = Math.min(0, gap); this.lastExtra = b; } }
+    }
     return best;
   }
   /**

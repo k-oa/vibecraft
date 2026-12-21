@@ -66,7 +66,7 @@ public class Main extends Activity implements SensorEventListener {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
         if (!"app.local".equals(r.getUrl().getHost())) return null;
         String path = r.getUrl().getPath().substring(1);
-        String mime = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css"
+        String mime = path.endsWith(".js") || path.endsWith(".mjs") ? "text/javascript" : path.endsWith(".css") ? "text/css"
             : path.endsWith(".json") ? "application/json" : path.endsWith(".png") ? "image/png" : "text/html";
         try { return new WebResourceResponse(mime, "utf-8", getAssets().open(path)); }
         catch (Exception e) { return null; }

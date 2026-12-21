@@ -1,0 +1,250 @@
+// Physics (client): draws what the server simulates and lets the player touch it. Nothing is simulated here.
+//   grids      (order 18) smooths each grid's replicated transform (a little ahead along its velocity), lets the
+//              player collide with its blocks (physics.extraBoxes: world-space boxes around each block), carries a
+//              player standing on a moving grid, and picks grid blocks for the selection (mine / build / use).
+//   gridView   (order 61) one mesh per grid built from its cells with the block atlas (culled faces, simple shading),
+//              round wheels turning by their replicated angle, flames on burning cells and lit burners, and a puff of
+//              leaves when a fallen tree sheds them.
+import { THREE } from '../../client/lib/three.js';
+import { tintObject } from '../../client/render/lighting/Lighting.js';
+import { SHAPE } from '../../shared/registry/BlockRegistry.js';
+import { key, kx, ky, kz, N6, unpack } from './cells.js';
+
+const SHADE = [.8, .8, 1, .55, .65, .65];   // per face (+x -x +y -y +z -z), like the terrain's fixed face shades
+
+const grids = {
+  name: 'grids', order: 18, deps: ['ecs', 'physics', 'player', 'registry', 'shapes', 'net', 'system:outline', 'rules'],
+  create({ ecs, physics, player, registry, shapes, net, 'system:outline': selection, rules }) {
+    const c = ecs.c, all = new Map();   // entity -> {p, q, m (Matrix4), inv, cells, rev, r, center}
+    const v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q0 = new THREE.Quaternion(), m0 = new THREE.Matrix4();
+    function state(e) {
+      let g = all.get(e); if (g) return g;
+      const p = c.pos.get(e), r = c.rot.get(e) || { x: 0, y: 0, z: 0, w: 1 };
+      g = { e, p: new THREE.Vector3(p.x, p.y, p.z), q: new THREE.Quaternion(r.x, r.y, r.z, r.w), m: new THREE.Matrix4(), inv: new THREE.Matrix4(), prev: new THREE.Matrix4(), rev: -1, cells: new Map() };
+      all.set(e, g); return g;
+    }
+    ecs.onRemove('grid', e => all.delete(e));
+    function refreshCells(g) {
+      const gc = c.grid.get(g.e); if (!gc || gc.rev === g.rev) return false;
+      g.rev = gc.rev; g.cells = unpack(gc.cells);
+      let cx = 0, cy = 0, cz = 0, r2 = 0;
+      for (const k of g.cells.keys()) { cx += kx(k) + .5; cy += ky(k) + .5; cz += kz(k) + .5; }
+      const n = Math.max(1, g.cells.size); g.center = new THREE.Vector3(cx / n, cy / n, cz / n);
+      for (const k of g.cells.keys()) r2 = Math.max(r2, (kx(k) + .5 - g.center.x) ** 2 + (ky(k) + .5 - g.center.y) ** 2 + (kz(k) + .5 - g.center.z) ** 2);
+      g.r = Math.sqrt(r2) + .9;
+      return true;
+    }
+    const worldCenter = g => v4.copy(g.center).applyMatrix4(g.m);
+
+    // ---- the player bumps into grid blocks: an axis-aligned box around each (rotated) block, a little smaller
+    const boxes = [], HALF = .5;
+    physics.extraBoxes = (lo, hi) => {
+      boxes.length = 0;
+      for (const g of all.values()) {
+        if (!g.center) continue;
+        const ctr = worldCenter(g), pad = g.r + 1;
+        if (ctr.x + pad < lo[0] || ctr.x - pad > hi[0] || ctr.y + pad < lo[1] || ctr.y - pad > hi[1] || ctr.z + pad < lo[2] || ctr.z - pad > hi[2]) continue;
+        const e = g.m.elements, ex = HALF * (Math.abs(e[0]) + Math.abs(e[4]) + Math.abs(e[8])) * .85, ey = HALF * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])) * .85, ez = HALF * (Math.abs(e[2]) + Math.abs(e[6]) + Math.abs(e[10])) * .85;
+        for (const [k, b] of g.cells) {
+          if (!registry.collision[b.id] || registry.props(b.id).brittle) continue;   // leaves: soft (like on the server)
+          v3.set(kx(k) + .5, ky(k) + .5, kz(k) + .5).applyMatrix4(g.m);
+          if (v3.x + ex < lo[0] || v3.x - ex > hi[0] || v3.y + ey < lo[1] || v3.y - ey > hi[1] || v3.z + ez < lo[2] || v3.z - ez > hi[2]) continue;
+          boxes.push([v3.x - ex, v3.y - ey, v3.z - ez, v3.x + ex, v3.y + ey, v3.z + ez, g]);
+        }
+      }
+      return boxes;
+    };
+    /** the grid block the player stands on (its top within a little of the feet: a rising deck may already have
+     *  pushed into them), or null */
+    function support() {
+      const p = c.transform.get(player).pos, b = c.body.get(player); if (!b || b.vy > 2 || c.climb.has(player)) return null;
+      const lo = [p.x - .25, p.y - .15, p.z - .25], hi = [p.x + .25, p.y + .35, p.z + .25];
+      let best = null; for (const bx of physics.extraBoxes(lo, hi)) if (bx[4] - p.y > -.15 && bx[4] - p.y < .35 && (!best || bx[4] > best[4])) best = bx;
+      return best;
+    }
+
+    // ---- picking grid blocks (selection.js asks every picker; the nearest hit wins)
+    const ro = new THREE.Vector3(), rd = new THREE.Vector3();
+    function raycast(o, d, maxT) {
+      let best = null;
+      for (const g of all.values()) {
+        if (!g.center) continue;
+        const ctr = worldCenter(g), t0 = v3.copy(ctr).sub(o).dot(d); if (t0 + g.r < 0 || t0 - g.r > maxT) continue;
+        if (v3.copy(ctr).sub(o).lengthSq() - t0 * t0 > g.r * g.r) continue;
+        ro.copy(o).applyMatrix4(g.inv); rd.copy(d).transformDirection(g.inv);
+        const h = walk(g, ro, rd, best ? best.t : maxT);
+        if (h) best = h;
+      }
+      return best;
+    }
+    function walk(g, o, d, maxT) {
+      let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
+      const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
+      const tdx = sx ? Math.abs(1 / d.x) : Infinity, tdy = sy ? Math.abs(1 / d.y) : Infinity, tdz = sz ? Math.abs(1 / d.z) : Infinity;
+      let tx = sx ? (sx > 0 ? x + 1 - o.x : o.x - x) * tdx : Infinity, ty = sy ? (sy > 0 ? y + 1 - o.y : o.y - y) * tdy : Infinity, tz = sz ? (sz > 0 ? z + 1 - o.z : o.z - z) * tdz : Infinity;
+      for (let n = 0; n < 256; n++) {
+        if (x >= 0 && y >= 0 && z >= 0 && x < 256 && y < 256 && z < 256) {
+          const k = key(x, y, z), b = g.cells.get(k);
+          if (b) {
+            const info = shapes.info(b.id, b.state), hit = physics._rayBoxes(info.boxes.length ? info.boxes : [[0, 0, 0, 1, 1, 1]], o.x - x, o.y - y, o.z - z, d.x, d.y, d.z);
+            if (hit && hit.t <= maxT) return makeHit(g, x, y, z, b, hit.face, hit.t, o, d);
+          }
+        }
+        const tmin = Math.min(tx, ty, tz); if (tmin > maxT) return null;
+        if (tx === tmin) { x += sx; tx += tdx; } else if (ty === tmin) { y += sy; ty += tdy; } else { z += sz; tz += tdz; }
+      }
+      return null;
+    }
+    function makeHit(g, x, y, z, b, face, t, o, d) {
+      const wp = new THREE.Vector3(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t).applyMatrix4(g.m), id = c.net.get(g.e)?.id;
+      const send = (type, extra = {}) => net.send(type, { e: id, x, y, z, ...extra });
+      return {
+        grid: g.e, x, y, z, face, t, id: b.id, state: b.state, px: wp.x, py: wp.y, pz: wp.z, c: ['g', g.e, x, y, z],
+        onBreak: () => send('grid_break'),
+        onPlace: item => send('grid_place', { item: item.id, face }),
+        onUse: item => send('grid_use', { item: item.id, face }),
+        // fit an outline / crack box to this block: its shape's bounds, placed and turned with the grid
+        fit(obj, grow) {
+          const bs = shapes.info(b.id, b.state).boxes, bb = [1, 1, 1, 0, 0, 0];
+          for (const q of bs.length ? bs : [[0, 0, 0, 1, 1, 1]]) for (let k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], q[k]); bb[k + 3] = Math.max(bb[k + 3], q[k + 3]); }
+          obj.scale.set(bb[3] - bb[0] + grow, bb[4] - bb[1] + grow, bb[5] - bb[2] + grow);
+          obj.position.set(x + (bb[0] + bb[3]) / 2, y + (bb[1] + bb[4]) / 2, z + (bb[2] + bb[5]) / 2).applyMatrix4(g.m);
+          obj.quaternion.copy(g.q);
+        },
+      };
+    }
+    selection.addPicker(raycast);
+
+    return {
+      all, state, refreshCells, raycast,
+      update(dt) {
+        const sup = support(), on = sup && sup[6];
+        const k = Math.min(1, dt * 14);
+        for (const [e] of c.grid) {
+          const g = state(e), p = c.pos.get(e), r = c.rot.get(e), v = c.vel.get(e), age = Math.min(.12, c.netAge.get(e)?.t || 0);
+          if (!p || !r) continue;
+          refreshCells(g);
+          g.prev.copy(g.m);
+          // a little ahead along the velocity (the server sends 20 updates a second), then smoothed
+          v3.set(p.x + (v ? v.x * age : 0), p.y + (v ? v.y * age : 0), p.z + (v ? v.z * age : 0));
+          if (!g.placed) { g.p.copy(v3); g.q.set(r.x, r.y, r.z, r.w); g.placed = true; }
+          g.p.lerp(v3, k); g.q.slerp(q0.set(r.x, r.y, r.z, r.w), k);
+          g.m.compose(g.p, g.q, v4.set(1, 1, 1)); g.inv.copy(g.m).invert();
+        }
+        // standing on a moving grid: move with it (the foot point follows the grid's motion this frame)
+        if (on && all.has(on.e)) {
+          const t = c.transform.get(player), fp = v3.set(t.pos.x, t.pos.y, t.pos.z);
+          const local = fp.clone().applyMatrix4(m0.copy(on.prev).invert()), moved = local.applyMatrix4(on.m);
+          if (moved.distanceTo(fp) < 2) { t.pos.x = moved.x; t.pos.y = moved.y; t.pos.z = moved.z; }
+          // never left inside the deck: stand on its top (the extra boxes are rebuilt from the new transform)
+          const top = support(); if (top && top[4] > t.pos.y) { t.pos.y = top[4]; const b = c.body.get(player); if (b.vy < 0) b.vy = 0; b.ground = true; }
+        }
+      },
+    };
+  },
+};
+
+// ---- meshes -----------------------------------------------------------------------------------------------------------
+function buildMesh(cells, registry, shapes, atlas) {
+  const pos = [], uv = [], col = [], idx = [], NT = atlas.NT;
+  const solid = k => { const b = cells.get(k); return b && registry.isOpaqueCube(b.id) && !registry.def(b.id).machine?.wheel; };
+  for (const [k, b] of cells) {
+    const def = registry.def(b.id); if (def.machine?.wheel || registry.shape[b.id] === SHAPE.TORCH) continue;
+    const x = kx(k), y = ky(k), z = kz(k), cube = registry.isOpaqueCube(b.id);
+    const bs = cube ? [[0, 0, 0, 1, 1, 1]] : shapes.info(b.id, b.state).boxes;
+    for (const bx of bs) for (let f = 0; f < 6; f++) {
+      if (cube) { const [dx, dy, dz] = N6[f], nx = x + dx, ny = y + dy, nz = z + dz; if (nx >= 0 && ny >= 0 && nz >= 0 && nx < 256 && ny < 256 && nz < 256 && solid(key(nx, ny, nz))) continue; }
+      quad(pos, uv, col, idx, x, y, z, bx, f, registry.tile(b.id, f), NT, SHADE[f]);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere();
+  return g;
+}
+// one face of box b (cell-local 0..1) of the cell at x,y,z; texture coordinates like Atlas.blockModel
+function quad(pos, uv, col, idx, x, y, z, b, f, tile, NT, shade) {
+  const ax = f >> 1, pos1 = f & 1 ? 0 : 1, u = ax === 0 ? 2 : 0, v = ax === 1 ? 2 : 1, plane = pos1 ? b[ax + 3] : b[ax];
+  const base = pos.length / 3, corners = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  for (const [cu, cv] of corners) {
+    const p = [0, 0, 0]; p[ax] = plane; p[u] = cu ? b[u + 3] : b[u]; p[v] = cv ? b[v + 3] : b[v];
+    pos.push(x + p[0], y + p[1], z + p[2]);
+    uv.push((tile + Math.min(.995, Math.max(.005, p[u]))) / NT, p[v]); col.push(shade, shade, shade);   // inset: no bleeding from the next tile
+  }
+  // winding: corners go +u then +v, whose normal is -x, -y, +z; flip the others so every face points outwards
+  const flip = ax === 2 ? !pos1 : !!pos1;
+  if (flip) idx.push(base, base + 2, base + 1, base, base + 3, base + 2); else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+}
+
+const gridView = {
+  name: 'gridView', order: 61, deps: ['ecs', 'renderer', 'atlas', 'registry', 'shapes', 'lighting', 'system:grids', 'rules'],
+  create({ ecs, renderer, atlas, registry, shapes, lighting, 'system:grids': grids, rules }) {
+    const c = ecs.c, views = new Map(), LC = new THREE.Color(), LC2 = new THREE.Color(), WR = rules.physics.wheelRadius;
+    const mat = new THREE.MeshBasicMaterial({ map: atlas.canvasTex, vertexColors: true });
+    const tread = new THREE.MeshBasicMaterial({ color: 0x5d6066 }), face = new THREE.MeshBasicMaterial({ map: atlas.canvasTex }), wheelTile = registry.tile(registry.id('wheel'), 0);
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: .85, depthWrite: false });
+    const flameGeo = new THREE.ConeGeometry(.28, .7, 6); flameGeo.translate(0, .35, 0);
+    const leafMat = new THREE.MeshBasicMaterial({ color: 0x4d8f33 }), leafGeo = new THREE.BoxGeometry(.18, .18, .18);
+    const puffs = [];
+    const dispose = v => { v.root.removeFromParent(); v.mesh.geometry.dispose(); };
+    ecs.onRemove('grid', e => { const v = views.get(e); if (v) { dispose(v); views.delete(e); renderer.bump(); } });
+    function wheelMesh(axis) {
+      const g = new THREE.CylinderGeometry(WR, WR, .68, 14), uvs = g.attributes.uv;
+      const done = new Set(); for (const gr of g.groups.slice(1)) for (let i = gr.start; i < gr.start + gr.count; i++) { const vi = g.index.getX(i); if (!done.has(vi)) { done.add(vi); uvs.setX(vi, (wheelTile + uvs.getX(vi)) / atlas.NT); } }   // caps show the wheel tile
+      const m = new THREE.Mesh(g, [tread, face, face]);
+      const holder = new THREE.Group(), turn = new THREE.Group(); holder.add(turn); turn.add(m);
+      if (axis === 2) m.rotation.x = Math.PI / 2; else m.rotation.z = Math.PI / 2;   // the axle along x (state 0 / 1) or z
+      return { holder, spin: turn, axis };
+    }
+    function rebuild(v, g) {
+      const old = v.cells; v.mesh.geometry.dispose(); v.mesh.geometry = buildMesh(g.cells, registry, shapes, atlas);
+      for (const w of v.wheels) w.holder.removeFromParent();
+      v.wheels = []; v.flames = [];
+      for (const f of v.fireMeshes) f.removeFromParent(); v.fireMeshes = [];
+      for (const [k, b] of g.cells) {
+        const def = registry.def(b.id);
+        if (def.machine?.wheel) { const w = wheelMesh(b.state % 3 === 2 ? 2 : 1); w.holder.position.set(kx(k) + .5, ky(k) + .5, kz(k) + .5); v.root.add(w.holder); v.wheels.push(w); }
+        if (def.lit && b.state & 16) { const f = new THREE.Mesh(flameGeo, flameMat); f.position.set(kx(k) + .5, ky(k) + 1, kz(k) + .5); v.root.add(f); v.fireMeshes.push(f); }
+      }
+      // leaves that came off: a short puff of leaf bits where they were
+      if (old) {
+        let n = 0;
+        for (const [k, b] of old) if (!g.cells.has(k) && registry.props(b.id).brittle && n++ < 40) {
+          const p = new THREE.Vector3(kx(k) + .5, ky(k) + .5, kz(k) + .5).applyMatrix4(g.m), m = new THREE.Mesh(leafGeo, leafMat);
+          m.position.copy(p); renderer.scene.add(m); puffs.push({ m, v: new THREE.Vector3((Math.random() - .5) * 3, Math.random() * 3, (Math.random() - .5) * 3), t: 0 });
+        }
+      }
+      v.cells = g.cells; v.rev = g.rev;
+    }
+    return {
+      update(dt) {
+        for (const [e, g] of grids.all) {
+          if (!g.center) continue;
+          let v = views.get(e);
+          if (!v) { v = { root: new THREE.Group(), mesh: new THREE.Mesh(new THREE.BufferGeometry(), mat.clone()), wheels: [], fireMeshes: [], burn: [], rev: -1, cells: null }; v.root.add(v.mesh); v.root.matrixAutoUpdate = false; renderer.scene.add(v.root); views.set(e, v); }
+          if (v.rev !== g.rev) rebuild(v, g);
+          v.root.matrix.copy(g.m); v.root.matrixWorldNeedsUpdate = true;
+          const wa = c.wheels.get(e);
+          v.wheels.forEach((w, i) => { const a = wa && wa.a[i] || 0; if (w.axis === 2) w.spin.rotation.set(0, 0, a); else w.spin.rotation.set(a, 0, 0); });
+          // burning cells: flames that flicker
+          const gf = c.gridFire.get(e), want = gf ? gf.cells.length : 0;
+          while (v.burn.length < want) { const f = new THREE.Mesh(flameGeo, flameMat); v.root.add(f); v.burn.push(f); }
+          while (v.burn.length > want) v.burn.pop().removeFromParent();
+          for (let i = 0; i < want; i++) { const k = gf.cells[i], f = v.burn[i]; f.position.set(kx(k) + .5, ky(k) + 1, kz(k) + .5); f.scale.setScalar(.8 + Math.random() * .5); }
+          for (const f of v.fireMeshes) f.scale.set(1, .8 + Math.random() * .4, 1);
+          // light: the brighter of the centre and above the top (the centre of a solid machine is inside blocks: dark)
+          const w = g.center.clone().applyMatrix4(g.m); lighting.lightColor(w.x, w.y, w.z, LC); lighting.lightColor(w.x, w.y + g.r, w.z, LC2);
+          if (LC2.r + LC2.g + LC2.b > LC.r + LC.g + LC.b) LC.copy(LC2);
+          tintObject(v.mesh, LC); for (const wh of v.wheels) tintObject(wh.holder, LC);
+        }
+        for (let i = puffs.length - 1; i >= 0; i--) {
+          const p = puffs[i]; p.t += dt; p.v.y -= 6 * dt; p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += dt * 4; p.m.scale.setScalar(Math.max(.01, 1 - p.t / 1.2));
+          if (p.t > 1.2) { p.m.removeFromParent(); puffs.splice(i, 1); }
+        }
+        if (views.size || puffs.length) renderer.bump();
+      },
+    };
+  },
+};
+
+export default { systems: [grids, gridView] };

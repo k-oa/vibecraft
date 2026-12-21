@@ -10,18 +10,25 @@ export default {
   name: 'outline', order: 88, deps: ['ecs', 'player', 'renderer', 'physics', 'registry', 'rules', 'system:emote'],
   create({ ecs, player, renderer, physics, registry, rules, 'system:emote': emotes }) {
     const c = ecs.c, cam = renderer.cam, ray = new THREE.Raycaster(), REACH = rules.player.reach;
+    // other things that can be picked (game/physics: blocks of moving grids): picker(origin, dir, maxT) -> hit with
+    // t, px/py/pz (world point) and onBreak / onPlace(item) / onUse(item) / fit(obj, grow) of its own
+    const pickers = [];
     function pick(sx = 0, sy = 0) {
       cam.updateMatrixWorld(); ray.setFromCamera({ x: sx, y: sy }, cam);
       const o = ray.ray.origin, d = ray.ray.direction, pp = c.transform.get(player).pos;
-      const h = physics.raycast(o.x, o.y, o.z, d.x, d.y, d.z, PICK_RANGE);
+      let h = physics.raycast(o.x, o.y, o.z, d.x, d.y, d.z, PICK_RANGE);
+      if (h) h.c = [h.x, h.y, h.z];
+      for (const p of pickers) { const g = p(o, d, h ? h.t : PICK_RANGE); if (g && (!h || g.t < h.t)) h = g; }
       if (!h) return null;
-      h.c = [h.x, h.y, h.z];
+      if (h.fit) return Math.hypot(h.px - pp.x, h.py - pp.y - 1, h.pz - pp.z) <= REACH + .5 ? h : null;
       return Math.hypot(h.x + .5 - pp.x, h.y + .5 - pp.y - 1, h.z + .5 - pp.z) <= REACH ? h : null;
     }
     // outline = edges of the shape's bounding box
     const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: .65 }));
     outline.visible = false; renderer.scene.add(outline);
     function fit(obj, h, grow) {
+      if (h.fit) return h.fit(obj, grow);
+      obj.quaternion.set(0, 0, 0, 1);
       const info = physics.infoAt(h.x, h.y, h.z), b = [1, 1, 1, 0, 0, 0];
       for (const x of info ? info.boxes : [[0, 0, 0, 1, 1, 1]]) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], x[k]); b[k + 3] = Math.max(b[k + 3], x[k + 3]); }
       obj.scale.set(b[3] - b[0] + grow, b[4] - b[1] + grow, b[5] - b[2] + grow);
@@ -35,7 +42,7 @@ export default {
       return h && Math.hypot(h.x + .5 - pp.x, h.y + .5 - pp.y - 1, h.z + .5 - pp.z) <= REACH ? h : null;
     }
     return {
-      pick, pickLiquid, ray, fit,
+      pick, pickLiquid, ray, fit, addPicker: f => pickers.push(f),
       update() {
         const f = c.focus.get(player), h = f && !c.drawing.has(player) && !emotes.isOpen() ? pick(f.sx, f.sy) : null;
         const was = outline.visible; outline.visible = !!h; if (h) fit(outline, h, .004);

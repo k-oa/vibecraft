@@ -54,10 +54,10 @@ const count = (x0, x1, y0, y1, z0, z1, b) => { let n = 0; for (let x = x0; x <= 
     ok(leaves() === L0 - (L0 > 0 ? 1 : 0) || leaves() >= L0 - 1, `a generated tree stands as generated: ${leaves()} of ${L0} leaves still there after touching it`);
     world.set(tx, ty + 1, tz, 0);
     ok(settle(), 'the tree finished falling');
-    const fallen = count(tx - 1, tx + 1, ty, ty + 6, tz - 1, tz + 1, id('wood')), leafLeft = leaves();
+    const leafLeft = leaves(), logGrids = [...ecs.c.grid.values()].filter(g => { for (let i = 1; i < g.cells.length; i += 2) if ((g.cells[i] & 4095) === id('wood')) return true; return false; });
     if (blk(tx, ty + 5, tz) === id('wood')) { const col = []; for (let y = ty; y <= ty + 8; y++) col.push(registry.def(blk(tx, y, tz)).name); console.log('  trunk column now:', col.join(' ')); }
-    ok(blk(tx, ty + 5, tz) !== id('wood') && fallen >= 3, `cutting the bottom log brings the trunk down: ${fallen} logs landed at the foot of the tree`);
-    ok(leafLeft < L0 / 3, `its leaves fell and broke (${leafLeft} of ${L0} left)`);
+    ok(blk(tx, ty + 5, tz) !== id('wood') && logGrids.length === 1, `cutting the bottom log brings the tree down as one physics body (game/physics; tools/tests/physics.test.mjs covers the fall)`);
+    ok(leafLeft === 0, `no leaves of it are left in the world (${leafLeft} of ${L0})`);
   }
 }
 
@@ -87,8 +87,8 @@ const count = (x0, x1, y0, y1, z0, z1, b) => { let n = 0; for (let x = x0; x <= 
   // take the pillar out from under: everything on it comes down
   world.set(bx, g0 + 1, bz, 0);
   settle();
-  const landed = count(bx + 1, bx + 10, g0 + 1, g0 + 1, bz, bz, id('stone'));
-  ok(count(bx, bx + 10, by, by, bz, bz, id('stone')) === 0 && landed === 10, `the pillar was knocked out at the bottom: the whole bridge came down (all ${landed} deck blocks are on the ground)`);
+  const pieces = [...ecs.c.grid.values()].map(g => g.cells.length / 2).sort((a, b) => b - a);
+  ok(count(bx, bx + 10, by, by, bz, bz, id('stone')) === 0 && pieces[0] >= 14, `the pillar was knocked out at the bottom: the whole bridge came down as one rigid body (${pieces[0]} blocks)`);
 }
 
 // ---- a block placed in mid-air falls; a slab hanging under a held block stays

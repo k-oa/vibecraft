@@ -3,9 +3,9 @@
 //
 // Face order everywhere in the project: 0 +x, 1 -x, 2 +y (top), 3 -y (bottom), 4 +z, 5 -z.
 // RENDER.MODEL: not meshed with the terrain, drawn by its own client system (torches: client/systems/torches.js)
-export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5, TORCH: 6 };
+export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5, TORCH: 6, POST: 7 };
 export const RENDER = { NONE: 0, OPAQUE: 1, TRANSPARENT: 2, MODEL: 3 };
-const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5, torch: 6 };
+const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5, torch: 6, post: 7 };
 const RENDER_NAMES = { none: 0, opaque: 1, transparent: 2, model: 3 };
 /** packed block light: r << 8 | g << 4 | b (4 bits each) */
 export const packRGB = (r, g, b) => (r & 15) << 8 | (g & 15) << 4 | (b & 15);

@@ -4,6 +4,7 @@
 //           a slab tapped on its open side (or a slab in the target cell) with the same slab merges into its full block.
 //   Stairs: the tall half points away from the player; tapping the upper half of a side face or a bottom face = upside-down.
 //   Layers: tapping the top of a layer (or a layer in the target cell) adds one level, up to 8.
+//   Beams (post) and axis blocks (wheels): along the normal of the tapped face.
 //   Flowing blocks are placed full (level 8). Other blocks go into the cell in front of the tapped face.
 //   Torches: on the top of a block (standing) or on its side (on the wall); never on a ceiling, never into a liquid, and
 //            only on a face the block fills completely (Minecraft: no torch on a bottom slab's top or a snow layer).
@@ -13,6 +14,8 @@ import { cellId, cellState, cellLiquid } from './coords.js';
 
 // tapped face -> torch state (the tapped block is the support): +x face -> support at -x = state 2, ...
 const TORCH_STATE_OF_FACE = [2, 1, 0, -1, 4, 3];
+// tapped face -> axis state (0 y, 1 x, 2 z): beams and wheels point along the face's normal
+export const AXIS_OF_FACE = [1, 1, 0, 0, 2, 2];
 
 export function facingFromLook(lx, lz) { return Math.abs(lx) > Math.abs(lz) ? (lx > 0 ? 1 : 3) : (lz > 0 ? 0 : 2); }
 
@@ -44,6 +47,7 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
   else if (shape === SHAPE.STAIRS) state = facingFromLook(look.x, look.z) | (upper ? 4 : 0);
   else if (shape === SHAPE.LAYER) state = 1;
   else if (shape === SHAPE.FLUID) state = LEVELS;
+  else if (shape === SHAPE.POST || def.axis) state = AXIS_OF_FACE[hit.face];   // along the tapped face's axis
   return { x, y, z, id: blockId, state };
 }
 

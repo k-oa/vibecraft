@@ -6,7 +6,7 @@
     "iron",
     "water",
     "leaves",
-    "ice",
+    "wrench",
     "sand",
     "torch_orange",
     "torch_pink",
@@ -51,6 +51,13 @@
       "icon": "🔥",
       "kind": "tap",
       "action": "ignite"
+    },
+    {
+      "name": "wrench",
+      "label": "Wrench",
+      "icon": "🔧",
+      "kind": "tap",
+      "action": "assemble"
     },
     {
       "name": "shock",
