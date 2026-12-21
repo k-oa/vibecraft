@@ -180,7 +180,7 @@ const gridView = {
   name: 'gridView', order: 61, deps: ['ecs', 'renderer', 'atlas', 'registry', 'shapes', 'lighting', 'system:grids', 'rules'],
   create({ ecs, renderer, atlas, registry, shapes, lighting, 'system:grids': grids, rules }) {
     const c = ecs.c, views = new Map(), LC = new THREE.Color(), LC2 = new THREE.Color(), WR = rules.physics.wheelRadius;
-    const mat = new THREE.MeshBasicMaterial({ map: atlas.canvasTex, vertexColors: true });
+    const mat = new THREE.MeshBasicMaterial({ map: atlas.canvasTex, vertexColors: true, alphaTest: .5 }); /* leaves: cutout */
     const tread = new THREE.MeshBasicMaterial({ color: 0x5d6066 }), face = new THREE.MeshBasicMaterial({ map: atlas.canvasTex }), wheelTile = registry.tile(registry.id('wheel'), 0);
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: .85, depthWrite: false });
     const flameGeo = new THREE.ConeGeometry(.28, .7, 6); flameGeo.translate(0, .35, 0);

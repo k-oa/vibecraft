@@ -12,6 +12,9 @@ export const DEFAULTS = {
   radius: 5000, res: 1.5, lodPreset: 'balanced', d2: 100, d4: 200, d8: 400, d16: 800, d32: 1600, d64: 3200, stats: false,
   // lighting (render/lighting/Lighting.js): smooth light + AO per vertex, AO strength, Minecraft's brightness slider
   // (0 = moody, 1 = bright), torches in hand light the world, sky light shaded by the sun's direction
+  showLod: false, showGreedy: false,
+  // looks: leaves you can see through (off: opaque leaves, fewer faces), tiles turned per block (grass, sand, snow, stone)
+  fancyLeaves: true, variedTextures: true,
   smoothLight: true, ao: 1, brightness: .5, dynLight: true, dirSun: false, shadows: true,
 };
 export class Options {

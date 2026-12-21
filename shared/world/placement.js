@@ -30,6 +30,12 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
     if (!reg.replaceable[cellId(tv)] || cellLiquid(tv)) return null;
     return { x, y, z, id: blockId, state };
   }
+  if (shape === SHAPE.CROSS) {   // plants: only on top of a block with a full top face
+    if (hit.face !== 2 || !hid || !shapes || !supports(reg, shapes, hid, hst, 2)) return null;
+    const [x, y, z] = hit.prev, tv = access.cell(x, y, z);
+    if (!reg.replaceable[cellId(tv)] || cellId(tv) === blockId || cellLiquid(tv)) return null;
+    return { x, y, z, id: blockId, state: 0 };
+  }
   // 1. grow the tapped block itself
   if (shape === SHAPE.SLAB && hid === blockId && def.fullBlockId !== undefined) {
     const top = hst & 1;

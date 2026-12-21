@@ -54,6 +54,7 @@ export function shapeBoxes(shape, state) {
       const lo = 5 / 16, hi = 11 / 16, ax = [1, 0, 2][state % 3] ?? 1, b = [lo, lo, lo, hi, hi, hi]; b[ax] = 0; b[ax + 3] = 1;
       return [b];
     }
+    case SHAPE.CROSS: return [[.15, 0, .15, .85, .8, .85]];   // plants: hit box only (no collision, hides nothing)
     default: throw new Error('shapeBoxes: fluids use fluidBoxes');
   }
 }
@@ -156,7 +157,8 @@ export class Shapes {
       v = analyse(boxes.filter(b => b[4] - b[1] > EPS));
       v.collides = this.reg.hasCollision(id);
       // liquids: a flowing block (sand) fills `level` eighths from the bottom regardless of what is above it
-      v.liquid = liquidFit(fluid ? [[0, 0, 0, 1, fluidHeightOf(state, false), 1]] : v.boxes);
+      // blocks that a liquid washes away (torches, plants) leave the whole cell to it
+      v.liquid = liquidFit(fluid ? [[0, 0, 0, 1, fluidHeightOf(state, false), 1]] : this.reg.breaksInLiquid[id] ? [] : v.boxes);
       this.cache.set(key, v);
     }
     return v;

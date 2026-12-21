@@ -17,7 +17,7 @@ export class DebugPanel {
         options.save();
         if (key === 'antialias') return location.reload();
         if (key === 'workers') { this.terrain.spawnWorkers(); this.terrain.reset(); }
-        if (['chunk', 'greedy', 'lod', 'farTrees', 'smoothLight'].includes(key)) this.terrain.reset();
+        if (['chunk', 'greedy', 'lod', 'farTrees', 'smoothLight', 'fancyLeaves'].includes(key)) this.terrain.reset();
         if (['chunk', 'lod', 'radius', 'd2'].includes(key)) net.send('sync_radius', { r: options.syncRadius() });
         this.terrain.lodDirty = true;
         this.apply();
@@ -35,6 +35,14 @@ export class DebugPanel {
     row('stats', 'Show stats'); row('frustum', 'Frustum culling'); row('backface', 'Backface culling'); row('faceCull', 'Face-direction culling (per chunk)');
     row('occlusion', 'Occlusion culling'); row('lod', 'Levels of detail (off: radius capped at 480)'); row('greedy', 'Greedy meshing (1x chunks)');
     row('smooth', 'Distance texture smoothing'); row('farTrees', 'Trees in far LOD'); row('antialias', 'Antialiasing (restarts)'); row('idle', 'Skip rendering when nothing changes'); row('chunk', '16-block chunks (off: 32)');
+    const dv = document.createElement('div'); dv.innerHTML = '<b>Debug views</b>'; M.append(dv);
+    row('showLod', 'Colour LOD levels'); row('showGreedy', 'Colour greedy-meshed quads (grey: single block faces)');
+    const legend = document.createElement('div'); legend.style.cssText = 'font-size:12px;margin:2px 0 6px';
+    legend.innerHTML = [['1x', '#33d94d'], ['2x', '#33d9e6'], ['4x', '#4066ff'], ['8x', '#994dff'], ['16x', '#ff4dd9'], ['32x', '#ff991f'], ['64x', '#ff3333']]
+      .map(([t, c]) => `<span style="display:inline-block;width:10px;height:10px;background:${c};margin:0 3px 0 6px"></span>${t}`).join('');
+    M.append(legend);
+    const lk = document.createElement('div'); lk.innerHTML = '<b>Looks</b>'; M.append(lk);
+    row('fancyLeaves', 'See-through leaves (off: solid, fewer faces)'); row('variedTextures', 'Varied textures (grass, dirt, sand, snow, stone turned per block)');
     const lh = document.createElement('div'); lh.innerHTML = '<b>Lighting</b>'; M.append(lh);
     row('smoothLight', 'Smooth lighting + AO (off: flat, faster meshing)'); row('dynLight', 'Dynamic light (held torches)'); row('dirSun', 'Directional sun (/sun to aim it)'); row('shadows', 'Sun shadows (with directional sun or /cycle)');
     row('brightness', 'Brightness', 0, 1, .1); row('ao', 'Ambient occlusion strength', 0, 1, .25);
