@@ -1,23 +1,31 @@
 {
-  "_doc": "What things are made of. Blocks (blocks.json), liquids (liquids.json) and entities (entities.json) name a material; their chemistry comes from it. A block can override single properties with \"props\" (merged over the material). Properties read by the engine: flammable {time = burn progress until it burns out (rules.json fire.progress), consumed (block destroyed when burned out, else the fire just goes out), catches (fire spreads onto it; without it only the fire item lights it)}; conducts (electricity passes through); extinguishes (puts fire out where it touches it); melts {liquid, level (eighths of a cell), after (s)}; cooks {} (food: fire cooks it). Reactions between elements and materials are in reactions.json. See docs/CHEMISTRY.md. Structural integrity (game/structure, after 7 Days to Die): support = how many blocks a placed block can reach sideways from something that holds it (stone 8: an 8-block bridge from a pillar; 0 or missing = not part of structures); ground = natural blocks of this material are fixed to the world (terrain never collapses; generated trees are not ground, so they fall when cut); brittle = breaks when it falls instead of landing as a block; weak = only holds blocks of its own material (leaves can't hold up a log). Tests and tools can switch the check off (system:structure .enabled).",
+  "_doc": "What things are made of. Blocks (blocks.json), liquids (liquids.json) and entities (entities.json) name a material; their chemistry comes from it. A block can override single properties with \"props\" (merged over the material). Properties read by the engine: flammable {time = burn progress until it burns out (rules.json fire.progress), consumed (block destroyed when burned out, else the fire just goes out), catches (fire spreads onto it; without it only the fire item lights it)}; conducts (electricity passes through); extinguishes (puts fire out where it touches it); melts {liquid, level (eighths of a cell), after (s)}; cooks {} (food: fire cooks it). Reactions between elements and materials are in reactions.json. See docs/CHEMISTRY.md. Structural integrity (game/structure, after 7 Days to Die): support = how many blocks a placed block can reach sideways from something that holds it (stone 8: an 8-block bridge from a pillar; 0 or missing = not part of structures); ground = natural blocks of this material are fixed to the world (terrain never collapses; generated trees are not ground, so they fall when cut); brittle = breaks when it falls instead of landing as a block; weak = only holds blocks of its own material (leaves can't hold up a log). Tests and tools can switch the check off (system:structure .enabled). Physics (game/physics): density = mass per block (water = 1: lighter things float; wood 0.6 floats, stone 2.5 sinks); timber (beams) is light and strong, cloth (balloons) very light.",
   "materials": {
-    "none": {},
+    "none": {
+      "density": 1
+    },
     "earth": {
       "support": 2,
-      "ground": true
+      "ground": true,
+      "density": 1.6
     },
     "stone": {
       "support": 8,
-      "ground": true
+      "ground": true,
+      "density": 2.5
     },
     "sand": {
-      "ground": true
+      "ground": true,
+      "density": 1.6
     },
     "snow": {
       "support": 1,
-      "ground": true
+      "ground": true,
+      "density": 0.4
     },
-    "fixture": {},
+    "fixture": {
+      "density": 0.5
+    },
     "grass": {
       "flammable": {
         "time": 4,
@@ -25,7 +33,8 @@
         "catches": false
       },
       "support": 2,
-      "ground": true
+      "ground": true,
+      "density": 1.5
     },
     "wood": {
       "flammable": {
@@ -33,7 +42,8 @@
         "consumed": true,
         "catches": true
       },
-      "support": 6
+      "support": 6,
+      "density": 0.6
     },
     "foliage": {
       "flammable": {
@@ -43,11 +53,13 @@
       },
       "support": 5,
       "brittle": true,
-      "weak": true
+      "weak": true,
+      "density": 0.25
     },
     "metal": {
       "conducts": true,
-      "support": 12
+      "support": 12,
+      "density": 4
     },
     "ice": {
       "melts": {
@@ -56,14 +68,35 @@
         "after": 1.5
       },
       "support": 4,
-      "ground": true
+      "ground": true,
+      "density": 0.9
     },
     "water": {
       "conducts": true,
-      "extinguishes": true
+      "extinguishes": true,
+      "density": 1
     },
     "fruit": {
-      "cooks": {}
+      "cooks": {},
+      "density": 0.8
+    },
+    "timber": {
+      "flammable": {
+        "time": 8,
+        "consumed": true,
+        "catches": true
+      },
+      "support": 10,
+      "density": 0.35
+    },
+    "cloth": {
+      "flammable": {
+        "time": 2,
+        "consumed": true,
+        "catches": true
+      },
+      "support": 3,
+      "density": 0.04
     }
   }
 }

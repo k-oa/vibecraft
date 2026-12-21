@@ -10,7 +10,8 @@
 import { COL } from '../../shared/world/coords.js';
 import { Writer, Reader } from '../../shared/net/codec.js';
 
-const clone = v => v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
+// deep copy that keeps typed arrays (grid cells, wheel angles) as typed arrays
+const clone = v => ArrayBuffer.isView(v) ? v.slice() : Array.isArray(v) ? v.map(clone) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) : v;
 
 export class Entities {
   constructor({ ecs, prefabs, schema, events }) {

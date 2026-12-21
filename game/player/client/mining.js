@@ -1,6 +1,7 @@
 // Hold-to-break (Project 2, Minecraft style). Component mining{sx,sy,key,t} on the player is set by input while a
 // long-press is active. When the block's hardness time is reached the client asks the server to break it (BREAK).
-// The bottom layer (rules.bedrockY) cannot be broken.
+// The bottom layer (rules.bedrockY) cannot be broken. A hit that brings its own onBreak (a block of a moving grid,
+// game/physics) is broken through it.
 import { THREE } from '../../../client/lib/three.js';
 
 export default {
@@ -15,10 +16,10 @@ export default {
         if (!m) { if (crack.visible) { crack.visible = false; renderer.bump(); } return; }
         const h = sel.pick(m.sx, m.sy), key = h && h.c.join();
         if (!h || key !== m.key) { m.key = key; m.t = 0; crack.visible = false; return; }
-        const need = h.y <= rules.bedrockY ? Infinity : registry.hardness[world.id(h.x, h.y, h.z)] || .8;
+        const need = h.onBreak ? registry.hardness[h.id] || .8 : h.y <= rules.bedrockY ? Infinity : registry.hardness[world.id(h.x, h.y, h.z)] || .8;
         m.t += dt; m.s = (m.s || 0) + dt; if (m.s > .4) { m.s = 0; events.emit('use'); }
         crack.visible = true; sel.fit(crack, h, .02); crack.material.opacity = Math.min(.6, m.t / need * .6); renderer.bump();
-        if (m.t >= need) { net.send('break', { x: h.x, y: h.y, z: h.z }); m.key = null; m.t = 0; }
+        if (m.t >= need) { if (h.onBreak) h.onBreak(); else net.send('break', { x: h.x, y: h.y, z: h.z }); m.key = null; m.t = 0; }
       },
     };
   },

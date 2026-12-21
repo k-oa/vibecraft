@@ -79,5 +79,37 @@
   "staminaSeconds": 30,
   "regenSeconds": 5,
   "minOpenHeight": 1.5
+ },
+ "physics": {
+  "_doc": "Rigid-body physics (game/physics, Rapier). gravity in blocks/s^2; substeps per 20 Hz tick. Grids (falling trees, machines): at most maxGrids, maxGridCells blocks each. sectionBudget = terrain sections (16^3) built per tick. Damping: airDrag, angularDrag (+balloonDrag for balloons), rollingDrag (balls: apples stop rolling down terraced hills). Water: waterDensity (1 = materials float below 1), waterDrag, buoyancySamples (cells tested per grid). Balloons: balloonLift = mass each hot balloon block carries (x gravity), heatRate / coolRate per second, balloonCeiling [full lift below, none above], windPush. treeTip = rad/s a falling tree starts tipping with, away from the nearest player; leaves come off once it moves slower than shedSpeed (or after shedAfter s). arrowImpulse = share of an arrow's velocity given to what it hits. burnScale x material flammable.time = seconds a grid block burns; fireSpread = chance per second to light a neighbour. wheelRadius in blocks. wheelDrag = rolling resistance of wheels. balloonMaxRise = climb speed (blocks/s) at which a balloon's lift has eased off completely.",
+  "gravity": 16,
+  "substeps": 2,
+  "maxGrids": 64,
+  "maxGridCells": 4096,
+  "sectionBudget": 6,
+  "airDrag": 0.05,
+  "angularDrag": 0.15,
+  "balloonDrag": 0.6,
+  "waterDensity": 1,
+  "waterDrag": 1.6,
+  "buoyancySamples": 160,
+  "balloonLift": 0.45,
+  "heatRate": 0.35,
+  "coolRate": 0.3,
+  "balloonCeiling": [
+   110,
+   190
+  ],
+  "windPush": 0.3,
+  "treeTip": 0.7,
+  "shedSpeed": 1.0,
+  "shedAfter": 5,
+  "arrowImpulse": 0.05,
+  "burnScale": 2.5,
+  "fireSpread": 0.35,
+  "wheelRadius": 0.5,
+  "rollingDrag": 2.5,
+  "wheelDrag": 0.6,
+  "balloonMaxRise": 3
  }
 }

@@ -1,15 +1,14 @@
 {
-  "_doc": "Entity prefabs: spawn('apple', ...) creates an entity with these components (server side). material: materials.json (chemistry: an apple cooks in fire). phys: physics body (game/entities: radius = collision probe distance from the centre, gravity, bounce = velocity kept after hitting something (sign flipped), friction = horizontal velocity kept on landing, sticks = stops at the first solid point (arrows), substeps). lifetime: removed after seconds (stuckSeconds once stuck). pickup: walk close or tap to take; gives item (cookedItem when cooked) after delay seconds. persist: saved with its column when the column unloads. fallingBlock: a block that lost its support (game/structure); its block is in the replicated fallingBlock component.",
+  "_doc": "Entity prefabs: spawn('apple', ...) creates an entity with these components (server side). material: materials.json (chemistry: an apple cooks in fire). phys: physics body (game/entities: radius = collision probe distance from the centre, gravity, bounce = velocity kept after hitting something (sign flipped), friction = horizontal velocity kept on landing, sticks = stops at the first solid point (arrows), substeps). lifetime: removed after seconds (stuckSeconds once stuck). pickup: walk close or tap to take; gives item (cookedItem when cooked) after delay seconds. persist: saved with its column when the column unloads. fallingBlock: a block that lost its support (game/structure); its block is in the replicated fallingBlock component. rigid: a Rapier ball body (game/physics) of that radius: rolls, bounces, floats by its material's density, is knocked by arrows; density comes from the material. grid: a block structure moving as one rigid body (game/physics); its blocks are in the replicated grid component.",
   "prefabs": {
     "apple": {
       "material": "fruit",
       "persist": true,
       "components": {
-        "phys": {
+        "rigid": {
           "radius": 0.16,
-          "gravity": 14,
-          "bounce": 0.25,
-          "friction": 0.7
+          "restitution": 0.35,
+          "friction": 0.6
         },
         "pickup": {
           "item": "apple",
@@ -37,6 +36,11 @@
     },
     "fallingBlock": {
       "material": "none",
+      "components": {}
+    },
+    "grid": {
+      "material": "none",
+      "persist": true,
       "components": {}
     }
   }

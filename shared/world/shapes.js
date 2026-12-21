@@ -50,6 +50,10 @@ export function shapeBoxes(shape, state) {
       if (dx) { b[0] = dx > 0 ? 11 / 16 : 0; b[3] = dx > 0 ? 1 : 5 / 16; } else { b[2] = dz > 0 ? 11 / 16 : 0; b[5] = dz > 0 ? 1 : 5 / 16; }
       return [b];
     }
+    case SHAPE.POST: {   // a beam 6/16 thick along its axis (state: 0 y, 1 x, 2 z)
+      const lo = 5 / 16, hi = 11 / 16, ax = [1, 0, 2][state % 3] ?? 1, b = [lo, lo, lo, hi, hi, hi]; b[ax] = 0; b[ax + 3] = 1;
+      return [b];
+    }
     default: throw new Error('shapeBoxes: fluids use fluidBoxes');
   }
 }

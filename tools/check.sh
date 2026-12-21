@@ -4,13 +4,14 @@
 # Browser test: python3 -m http.server 8123 in the repo root, open http://127.0.0.1:8123/client/index.html
 set -e
 cd "$(dirname "$0")/.."
-for f in $(find client server shared game tools -name '*.js' -o -name '*.mjs' | grep -v three.min.js | grep -v placeholder_ans.js); do node --check "$f"; done
+for f in $(find client server shared game tools -name '*.js' -o -name '*.mjs' | grep -v three.min.js | grep -v placeholder_ans.js | grep -v lib/rapier); do node --check "$f"; done
 echo "syntax ok"
 python3 tools/find_swallowed.py client; python3 tools/find_swallowed.py server; python3 tools/find_swallowed.py shared; python3 tools/find_swallowed.py game
 node tools/tests/codec.test.mjs
 node tools/tests/server.test.mjs
 node tools/tests/multiplayer.test.mjs
 node tools/tests/structure.test.mjs
+node tools/tests/physics.test.mjs
 node tools/tests/movement.test.mjs
 node tools/tests/mesher.test.mjs
 node tools/tests/light.test.mjs

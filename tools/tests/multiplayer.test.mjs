@@ -133,6 +133,27 @@ ok(arrow && A.ecs.has(arrow[0], 'stuck'), 'and sees it stuck in the log');
   A.send('player_state', { x: sp.x, y: sp.y, z: sp.z, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '', face: 0, glide: false }); ticks(2);
 }
 
+// ---- physics: a structure knocked loose is one rigid body everyone sees moving, blocks and all
+{
+  const st = k.get('system:structure'); st.enabled = true;
+  const fx = gx - 4, fz = gz + 3, top = gy + 8;
+  for (let i = 0; i < 4; i++) world.set(fx + i, top, fz, id('wood'));   // a plank in the air: it falls as one body
+  ticks(3);
+  const ge = [...sEcs.c.grid.keys()].find(e => { const g = sEcs.c.grid.get(e); return g.cells.length === 8; });
+  ok(!!ge, 'a 4-block plank left hanging becomes one rigid body on the server');
+  ticks(2);
+  const bl = ge && B.replica.local(ge), cl2 = ge && C.replica.local(ge);
+  ok(bl !== undefined && B.ecs.c.grid.get(bl)?.cells.length === 8 && C.ecs.c.grid.get(cl2)?.cells.length === 8, 'bob and carol get its blocks');
+  const y0 = B.ecs.c.pos.get(bl).y; ticks(10);
+  ok(B.ecs.c.pos.get(bl).y < y0 - 1 && B.ecs.c.rot.has(bl), `and see it fall (${(y0 - B.ecs.c.pos.get(bl).y).toFixed(1)} blocks in half a second), with its rotation`);
+  ticks(60);
+  // bob mines a block of it: the server splits it, everyone gets the new blocks
+  const sp = sEcs.c.pos.get(ge); B.send('player_state', { x: sp.x + 1, y: sp.y, z: sp.z + 1.5, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '', face: 0, glide: false }); ticks(2);
+  const cells = sEcs.c.grid.get(ge).cells;
+  B.send('grid_break', { e: ge, x: cells[0] & 255, y: (cells[0] >> 8) & 255, z: (cells[0] >> 16) & 255 }); ticks(3);
+  ok(sEcs.c.grid.get(ge)?.cells.length === 6 && C.ecs.c.grid.get(cl2)?.cells.length === 6, 'bob mines one of its blocks: carol sees the body with 3 blocks');
+}
+
 // ---- structure: a block left hanging falls; everyone sees the falling block, then the block where it landed
 {
   const st = k.get('system:structure'); st.enabled = true;

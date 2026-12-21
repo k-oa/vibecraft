@@ -13,6 +13,10 @@ export default {
         const h = sel.pick(sx, sy), it = hotbar.current(), a = picker.pick(sel.ray.ray, h ? h.t : 10);
         if (a) return net.send('interact', { id: a });
         if (it.kind === 'charge') return;
+        if (h && h.onUse) {   // a block of a moving grid (game/physics) handles itself
+          if (it.kind === 'block') h.onPlace(it); else h.onUse(it);
+          return events.emit('use');
+        }
         if (it.kind === 'bucket') {
           // the first liquid along the ray counts only if it is in front of the block that was hit
           const lh = sel.pickLiquid(sx, sy), liquidHit = lh && (!h || lh.t < h.t) ? { x: lh.x, y: lh.y, z: lh.z } : null;

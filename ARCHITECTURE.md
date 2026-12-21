@@ -9,7 +9,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 ## 1. The big picture
 
 ```
- game/modules.js ── [core, player, entities, chemistry, structure, fluids, fire, electricity, torches, apples, arrows, time, avatar, debug]
+ game/modules.js ── [core, player, entities, chemistry, structure, physics, fluids, fire, electricity, torches, apples, arrows, time, avatar, debug]
         │  each game/<m>/module.js declares messages, replicated components, cell-state layers
         ▼
    GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
@@ -145,20 +145,20 @@ failures. The client shows the first error of each system in the red box, naming
 ## 5. Systems and frame order
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
-time 3 → debugCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → chemistry 35 → fire 40 → updraft 41 → attachments 46 → structure 48 → shock 50 → anchors 54 → bodies 55 → lifetimes 56 →
+time 3 → debugCommands 4 → physicsCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
+liquidItems 31 → chemistry 35 → fire 40 → updraft 41 → attachments 46 → structure 48 → shock 50 → physicsWorld 52 → anchors 54 → bodies 55 → lifetimes 56 →
 pickups 57 → apples 60 → bow 65 → **replication 900**.
 
-Client frame: input 1 → debugCommands 2 → sky 3 → creator 4 → climb 19 → movement 20 (predict + send state) → mining 25 →
-entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → torches 62 → tools 64 →
+Client frame: input 1 → debugCommands 2 → sky 3 → creator 4 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
+entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → gridView 61 → torches 62 → tools 64 →
 arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → character 70 → faces 71 → secondary 72 → glider 72 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
 outline 88 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
-Protocol today (21 messages, 11 replicated components, 2 layers):
+Protocol today (24 messages, 15 replicated components, 2 layers):
 `hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
 `blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
-`correct` · time: `time` · avatar: `set_appearance`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
-`inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `fallingBlock` (structure), `appearance` (avatar). Layers: `fire`, `charge`.
+`correct` · time: `time` · avatar: `set_appearance` · physics: `grid_break` `grid_place` `grid_use`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
+`inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `fallingBlock` (structure), `rot` `grid` `gridFire` `wheels` (physics), `appearance` (avatar). Layers: `fire`, `charge`.
 
 ## 6. Simulation rules (server)
 
@@ -210,6 +210,31 @@ Protocol today (21 messages, 11 replicated components, 2 layers):
   wind carries the body (it climbs in an updraft, up to `maxRise`). Stamina (`body.stamina`) lasts `staminaSeconds` of
   gliding and refills in `regenSeconds` on the ground. The client predicts it; the server counts stamina from the
   replicated `avatar.glide` flag (`Validator.acceptGlide`) and pulls down a player who glides longer than that.
+- **Rigid-body physics** (`game/physics`, Rapier 0.21 in `shared/lib/rapier`, server only; clients draw and collide):
+  - **Grids**: a set of blocks moving as one body (`grid.cells` in local coordinates, `pos` = local origin, `rot`).
+    Collapses (`game/structure`) of 2+ connected blocks become grids instead of falling blocks; single blocks still fall
+    and land. A felled tree tips over away from the nearest player (`treeTip`), its leaves (brittle) do not touch the
+    terrain so the canopy never props it up, and once it has tipped and slowed down the leaves come off: the log stays
+    a body (Valheim). Every block of a grid can be mined (`grid_break`), built on (`grid_place`, growing below the
+    origin shifts it) and used (`grid_use`: fire lights it, the wrench takes a resting level machine back into the
+    world); a grid that falls apart splits into several bodies. Colliders: hard blocks greedy-merged into cuboids
+    (a log is one box), real shapes for beams/slabs/stairs, leaves as a voxel shape that only meets players and
+    small things; one collider set per density, so mass follows the blocks (`materials.json` `density`).
+  - **Rigid entities** (prefab `rigid`: apples): a ball body (a capsule with no middle: a Rapier ball panics against
+    voxel shapes). An arrow knocks them (even a hanging apple off its branch) and sticks in grids (riding with them).
+  - **Terrain**: voxel colliders per 16³ section around awake bodies (shaped blocks as cuboids merged in runs; loose
+    sand full or nothing), `sectionBudget` built per tick, rebuilt when a block in them changes, dropped after 10 s
+    unused. A body whose ground is not built yet waits (disabled), so nothing falls through the world.
+  - **Players** are kinematic capsules that push bodies; standing on a grid they stop colliding with grids (a rider does
+    not pin a balloon). On the client, `physics.extraBoxes` gives the player's sweep a box around every grid block and
+    the `grids` system carries a player standing on a moving one.
+  - **Machines**: the wrench (`assemble`) turns the connected placed blocks it taps into a grid. `wheel` blocks become
+    cylinders on revolute joints (axle from the block's axis state); `balloon` cloth lifts while a `burner` aboard is
+    lit (fire toggles it; it also makes an updraft in the world), easing off with height and climb speed; the wind
+    (updrafts) pushes it. Water: every cell pushes up by the share of it under water (continuous, so floating bodies
+    settle) and adds drag: wood floats, stone sinks.
+  - Cost: Rapier steps `substeps` times per tick; bodies sleep; 20 tumbling logs add ~0.3 ms per tick on a desktop
+    (`tools/tests/physics.test.mjs`). No CCD (Rapier panics on voxel time-of-impact); substeps prevent tunnelling.
 - **Structural integrity** (`game/structure`, after 7 Days to Die's overhangs): blocks must be held. Natural ground
   (generated cells of a `ground` material: earth, stone, snow, sand, ice) is fixed to the world; everything built (and
   generated trees) is held by resting on something held (stability = the material's `support` + 1) or by a held
@@ -366,6 +391,8 @@ needs a design decision).
 | Gameplay numbers | `rules.json`; per entity kind: `entities.json`; per material: `materials.json` |
 | How far a material can overhang / whether it is ground | `support`, `ground`, `brittle`, `weak` in `materials.json` (`game/structure`) |
 | Glider feel, updraft strength | `rules.glider`, `rules.fire.updraft` |
+| Physics feel (gravity, drag, buoyancy, balloons, wheels, tree tipping, limits) | `rules.physics`; mass per material: `density` in `materials.json` |
+| A block that does something in a machine | `machine` in `blocks.json` (wheel, lift, burner) + its handling in `game/physics/server.js` (`gridColliders`, `forces`) |
 | Something that pushes or lifts things in the air | a wind source: `wind.addSource(fn)` in a system on both sides (like `game/fire/updraft.js`) |
 | How water passes a block shape | `open` masks in `shared/world/shapes.js` (computed from the shape's boxes; nothing to set by hand) |
 | HUD / widgets | `client/ui/` (read `UiState` keys; systems never touch the DOM) |
@@ -430,15 +457,11 @@ binary-size tuning of `entities` (it sends whole components).
 **Chemistry (BotW).** Materials, reactions, element layers and entity touches exist (`docs/CHEMISTRY.md`). New
 elements are modules; new interactions are JSON. Open design questions are listed in that doc.
 
-**Physics and transport (Create Aeronautics).** What is in place: physics bodies are a server system driven by prefab
-data (`game/entities`); the server can move players (`correct`); entities are anchored to blocks (`anchor`); the
-codec and replication can carry any component, including future transforms with rotation; systems are ordered by
-dependency, so a physics step can run before everything that reads positions. What a contraption system will add: a
-module with a `contraption` entity holding its own voxel grid (sparse sections like `Column`) and a transform
-(position + quaternion), a `CollisionWorld` that lets `VoxelPhysics` query moving grids as well as the terrain,
-`correct` pushes (or a carried-by component) to move players standing on them, and a client view that meshes the grid
-with the existing mesher worker. Kinetic blocks (shafts, propellers) will want block entities: an entity with a
-`cell` component created when such a block is placed, using the same replication.
+**Physics and transport (Create Aeronautics).** Done: grids (moving block structures), wheels on joints, balloons,
+buoyancy, riding (§6). Next: powered parts (a crank or engine driving wheels, propellers pushing along their axis:
+a force at the block in `forces`), steering (a seat that turns wheels), ropes (Rapier rope joints between bodies),
+damage from heavy fast bodies, and meshing big grids in the mesher worker (today: one simple mesh per grid on the main
+thread, rebuilt when its blocks change).
 
 **UI redesign.** Systems already talk to the HUD only through `UiState` keys and events. A new UI replaces
 `client/ui/` (and the touch controls in `game/player/client/input.js`).

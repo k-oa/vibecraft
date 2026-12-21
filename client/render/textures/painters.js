@@ -80,6 +80,36 @@ export function paintTiles(names) {
   seed = 83; fill('sand', '#dcc78f'); for (let k = 0; k < 40; k++) put('sand', ri(16), ri(16), rnd() < .5 ? '#e8d6a2' : '#c9b27a');
   seed = 89; fill('stone', '#7d7d7d'); for (let k = 0; k < 50; k++) put('stone', ri(16), ri(16), rnd() < .5 ? '#8e8e8e' : '#6b6b6b');
   seed = 97; fill('snow', '#f2f6fa'); for (let k = 0; k < 30; k++) put('snow', ri(16), ri(16), rnd() < .5 ? '#ffffff' : '#dfe7ef');
+  // beam: a squared timber post, light planed wood with long grain lines and darker chamfered edges
+  seed = 103; fill('beam', '#c49a62');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const edge = x === 0 || x === 15 || y === 0 || y === 15, grain = (x * 3 + Math.round(Math.sin(y * .45 + x) * 1.2)) % 5 === 0;
+    put('beam', x, y, edge ? '#7a5631' : (x === 1 || y === 1) ? '#d8b27a' : grain ? '#a97f4c' : '#c49a62');
+  }
+  for (let k = 0; k < 3; k++) { const x = 3 + ri(10), y = 3 + ri(10); put('beam', x, y, '#5e4127'); put('beam', x + 1, y, '#8a643b'); }
+  // wheel face: a spoked cart wheel (iron tyre, wooden rim, six spokes, hub) on a dark backing
+  seed = 107; fill('wheel_face', '#3b2a1c');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx), spoke = Math.abs(Math.sin(a * 3)) < .17;
+    put('wheel_face', x, y, r > 7.6 ? '#2a1d13' : r > 6.6 ? '#5d6066' : r > 5.4 ? '#9a6a3a' : r < 1.8 ? '#4f3520' : r < 2.6 ? '#b07f48' : spoke ? '#a8773f' : '#3b2a1c');
+  }
+  // balloon: cream and red cloth panels with seams and a soft sheen
+  seed = 109; fill('balloon', '#f2e2c4');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const red = (x >> 2) % 2 === 1, seam = x % 4 === 0;
+    put('balloon', x, y, seam ? (red ? '#8c2f24' : '#c9b18c') : red ? (y < 4 ? '#d8574a' : '#c4473b') : (y < 4 ? '#fff3dc' : '#f2e2c4'));
+  }
+  // burner: a riveted iron brazier; the top is a grate over embers
+  seed = 113; fill('burner_side', '#55585e');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const band = y < 2 || y > 13, rivet = (y === 1 || y === 14) && x % 4 === 1;
+    put('burner_side', x, y, rivet ? '#c7c9cd' : band ? '#3d3f44' : (x + y) % 7 === 0 ? '#4a4d52' : '#5f6268');
+  }
+  fill('burner_top', '#2b2b2e');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const rim = x < 1 || x > 14 || y < 1 || y > 14, bar = x % 3 === 1;
+    put('burner_top', x, y, rim ? '#3d3f44' : bar ? '#6a6d73' : ri(3) ? '#b8401c' : '#f08a2a');
+  }
   // iron ore (new): drawn over the stone tile by oreOverlay(), so it matches whichever stone texture is active
   for (const n of names) T[idx(n)] = buf[n] || Array(256).fill('#ff00ff');
   return T;

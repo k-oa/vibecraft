@@ -47,7 +47,7 @@ export class GameSchema {
       const d = compDefs[n];
       if (d.sync && !['all', 'owner', 'others'].includes(d.sync)) throw new Error(`component ${n}: bad sync ${d.sync}`);
       const f = d.fields || {}, flat = Object.values(f).every(t => typeof t === 'string' && !t.endsWith('[]') && t !== 'any') ? Object.keys(f) : null;
-      const e = { name: n, id: cid++, sync: d.sync || null, persist: !!d.persist, fields: f, flat, codec: compile(f), module: d.module };
+      const e = { name: n, id: cid++, sync: d.sync || null, persist: !!d.persist, fields: f, flat, codec: compile(f), module: d.module, revision: d.revision || null };
       this.components.set(n, e); this.componentsById[e.id] = e;
     }
     if (cid > 255) throw new Error('too many components');
@@ -85,10 +85,12 @@ export class GameSchema {
   /**
    * Change detection for replication: changed(name, data, prev) compares a component with its previous snapshot and
    * returns the new snapshot when it differs, or null when it does not. Flat components (only numbers, bools,
-   * strings) compare field values; others compare their encoded bytes.
+   * strings) compare field values; components declared with `revision: 'field'` compare only that counter (their
+   * owner increments it on every change: big arrays are not re-encoded every tick); others compare their encoded bytes.
    */
   changed(name, data, prev) {
     const c = this.components.get(name), f = c.flat;
+    if (c.revision) { const r = data[c.revision]; return r === prev ? null : r; }   // the owner bumps it on every change
     if (f) {
       if (prev) { let same = true; for (let i = 0; i < f.length; i++) if (prev[i] !== data[f[i]]) { same = false; break; } if (same) return null; }
       const snap = new Array(f.length); for (let i = 0; i < f.length; i++) snap[i] = data[f[i]]; return snap;

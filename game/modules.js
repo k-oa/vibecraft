@@ -8,6 +8,7 @@ export const MODULES = [
   'entities',      // physical entities: bodies, pickups, lifetimes, anchors
   'chemistry',     // materials x reactions engine (melting, cooking...)
   'structure',     // structural integrity: unsupported blocks fall (7 Days to Die)
+  'physics',       // rigid bodies (Rapier): falling trees, machines, rolling apples, buoyancy, balloons
   'fluids',        // water and sand automaton, bucket
   'fire',          // fire on block faces
   'electricity',   // shock waves through conductors
