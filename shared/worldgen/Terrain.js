@@ -3,7 +3,7 @@
 // stay deterministic and identical on all sides; change it only together with worldgen.json.
 //
 // New on top of Project 1: seed, temperature map (cold areas: snow surface, frozen sea surface), iron ore veins in stone,
-// apples hanging under generated trees. With seed 0 the terrain shape is exactly Project 1's.
+// apples hanging under generated trees, tall grass in patches (worldgen.json grass). With seed 0 the terrain shape is exactly Project 1's.
 import { hash3 } from '../util/math.js';
 import { packCell, makeLiq, LIQ_FULL } from '../world/coords.js';
 
@@ -11,11 +11,11 @@ export function createTerrain(cfg, reg, liquids) {
   const H = cfg.height, SEA = cfg.seaLevel, SEED = Math.imul(cfg.seed | 0, 0x9E3779B1) | 0;
   const B = {
     AIR: 0, GRASS: reg.id('grass'), DIRT: reg.id('dirt'), STONE: reg.id('stone'), SAND: reg.id('sand'), WOOD: reg.id('wood'),
-    LEAVES: reg.id('leaves'), SNOW: reg.id('snow'), ICE: reg.id('ice'), ORE: reg.id('iron_ore'),
+    LEAVES: reg.id('leaves'), SNOW: reg.id('snow'), ICE: reg.id('ice'), ORE: reg.id('iron_ore'), TALL_GRASS: reg.idOr('tall_grass', 0),
   };
   const FLOW_STATE = 8;   // generated sand is full (level 8)
   const SEA_LIQ = makeLiq(liquids.WATER, LIQ_FULL);   // sea water: a full cell of water in the liquid layer
-  const TC = cfg.trees, TEMP = cfg.temperature, ORE = cfg.ironOre;
+  const TC = cfg.trees, TEMP = cfg.temperature, ORE = cfg.ironOre, GR = cfg.grass;
 
   function hash(x, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ SEED; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
   function noise(x, z) { const X = Math.floor(x), Z = Math.floor(z), f = x - X, g = z - Z, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = hash(X, Z), b = hash(X + 1, Z), c = hash(X, Z + 1), d = hash(X + 1, Z + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
@@ -129,7 +129,12 @@ export function createTerrain(cfg, reg, liquids) {
     const h = height(x, z), b = ground(y, h, x, z); if (b) return b;
     const t = tree(Math.floor(x / TC.cell), Math.floor(z / TC.cell));
     if (t) { const dx = Math.abs(x - t[0]), dz = Math.abs(z - t[2]), dy = y - t[1]; if (!dx && !dz && dy > 0 && dy <= 5) return B.WOOD; if (dy >= 4 && dy <= 7 && dx <= (dy > 5 ? 1 : 2) && dz <= (dy > 5 ? 1 : 2)) return B.LEAVES; }
-    return 0;
+    return y === h + 1 && grassAt(x, z, h) ? B.TALL_GRASS : 0;
+  }
+  /** tall grass on top of the grass block at height h? (patches: base chance + meadow noise) */
+  function grassAt(x, z, h) {
+    if (!GR || !B.TALL_GRASS || h + 1 >= H || surf(h, x, z) !== B.GRASS) return false;
+    return hash(x + 91711, z - 31337) < GR.base + GR.meadow * step(.45, .75, noise(x / GR.scale + 311.7, z / GR.scale - 97.3));
   }
   const genState = id => id === B.SAND ? FLOW_STATE : 0;
   /** generated liquid byte of a cell: the sea (below sea level, above the ground, not the ice) */
@@ -175,6 +180,11 @@ export function createTerrain(cfg, reg, liquids) {
           }
         }
       }
+    // tall grass last: trees win the cell
+    if (GR && B.TALL_GRASS) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      const h = height(x, z); if (!grassAt(x, z, h)) continue;
+      const i = (x - ox) * sx + (z - oz) * sz + (h + 1) * sy; if (!ids[i]) ids[i] = B.TALL_GRASS;
+    }
     forEachOre(x0, z0, x1, z1, maxY, (x, y, z) => { const i = (x - ox) * sx + (z - oz) * sz + y * sy; if (ids[i] === B.STONE) ids[i] = B.ORE; });
     return { minH, maxY };
   }

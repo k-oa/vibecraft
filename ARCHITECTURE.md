@@ -136,8 +136,17 @@ failures. The client shows the first error of each system in the red box, naming
   Rays (mining, picking, placing) ignore liquids like air; the bucket uses `VoxelPhysics.raycastLiquid`.
 - **Element state lives in cell-state layers** (§3): fire is a 6-bit face mask per cell in the `fire` layer, electricity
   the `charge` layer. They are sparse (only cells that have something) and replicated like blocks.
-- **Render modes**: `opaque` (greedy-meshed when the shape is a full cube) or `transparent` (separate blended pass,
-  double sided, culled only against the same block). Glass = one block entry with `"render": "transparent"`.
+- **Render modes**: `opaque` (greedy-meshed when the shape is a full cube), `transparent` (separate blended pass,
+  double sided, culled only against the same block; glass = one block entry with `"render": "transparent"`) or
+  `cutout` (opaque pass, texels with alpha < .5 are holes: leaves, plants). Cutout cubes get their own greedy pass
+  that only opaque cubes hide, so faces between two leaf blocks stay (Minecraft's fancy leaves); with ⚙ *See-through
+  leaves* off they mesh as opaque cubes and the holes are drawn as a darker leaf colour. Shape `cross` = two diagonal
+  planes (tall grass: generated in patches by worldgen.json `grass`, no collision, washed away by water, breaks with
+  the block under it).
+- **Tile flags** (blocks.json `tileFlags`): `rotate` (grass top, dirt, sand, snow, stone) turns each block's face by a
+  random multiple of 90° and maybe mirrors it, `mirror` (grass side) only flips it left/right. The terrain shader does
+  it per pixel from a hash of the block's world cell, so a greedy rectangle still shows a different turn in every block
+  and merging is not affected (`textureGrad` keeps the mip level, so block edges have no seams). ⚙ *Varied textures*.
 - Server storage: 16×256×16 columns of 16³ sections; a uniform section (all air, all stone) is not allocated.
   Columns within `simRadius` of a player are loaded and simulated. Edits of unloaded columns are kept in memory
   (`ServerWorld.saved`); saving to disk would serialize exactly that map.
@@ -271,6 +280,11 @@ Custom uses the sliders. ⚙ menu shows the resulting distances.
 Measured in headless Chrome (same 3 viewpoints; main-thread ms of the render step, median): before 2.9 / 3.0 / 2.3 ms
 with ~360 three.js draw calls; now 0.7 / 0.9 / 0.8 ms with ~10 three.js objects; terrain memory 16–20 MB → 8–14 MB
 including far trees (7.4 MB without).
+
+Cost of the looks, measured on the same 24 full-detail chunks (Node, one core): grass + see-through leaves raise
+triangles from 120k to 240k (leaves ~+80k, grass ~+40k; each plant is 4 quads: 2 planes × 2 sides, the opaque pass
+culls back faces). Greedy meshing still saves ~10 %; flat lighting halves the count. Texture turning costs no
+triangles (a hash and `textureGrad` per pixel on flagged tiles).
 
 Not done (yet): multi-draw (`WEBGL_multi_draw` cannot vary the per-quad buffer offset without base-instance support,
 which phones lack; raw draws are already cheap), GPU-driven culling like Voxy (needs compute shaders: WebGPU),
@@ -411,6 +425,9 @@ fly around to inspect), `/hitbox`, `/chunk`, `/stats`, `/pos`, `/seed`, `/net` (
 `/light`. Server commands (forwarded; operators only where marked): `/fly`*, `/noclip`* (flight is an ability the
 server grants; double-tap jump switches flying/walking), `/tp x y z`* (`~` = relative), `/cycle s`*, `/time hh:mm`*,
 `/fill x1 y1 z1 x2 y2 z2 block [state]`* (up to 32768 cells, `~` relative), `/water x y z [x2 y2 z2] [eighths]`*, `/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
+⚙ › Debug views: *Colour LOD levels* tints terrain by chunk scale (1x green, 2x cyan, 4x blue, 8x violet, 16x magenta,
+32x orange, 64x red); *Colour greedy-meshed quads* gives every merged quad its own colour and single-block faces grey,
+with dark quad edges (both on: LOD colours, singles darker). Only the terrain pass: entities and physics grids are not tinted.
 Errors show in a red box naming the system and module. `globalThis.vibecraft` = `{container, scheduler, net}`.
 
 **Local network play (one Wi-Fi, the Android app).** `client/net/lan.js` over the native `window.Lan`

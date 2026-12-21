@@ -64,13 +64,24 @@ export function paintTiles(names) {
     const y = r + Math.round(Math.sin((x + r * 1.7) * Math.PI / 8) * 1.2);
     put('water', x, y, '#5d98ec'); if (x % 4 === 1) put('water', x, y, '#86b9f5'); put('water', x, y + 1, '#336cc6');
   }
-  // leaves: shaded leaf clusters over dark gaps
-  seed = 67; fill('leaves', '#255c20');
-  for (let k = 0; k < 26; k++) {
+  // leaves: shaded leaf clusters with see-through gaps (null = transparent texel: blocks.json render "cutout")
+  seed = 67; fill('leaves', null);
+  for (let k = 0; k < 34; k++) {
     const x = ri(16), y = ri(16);
     put('leaves', x, y, '#5aa43a'); put('leaves', x + 1, y, '#468f31'); put('leaves', x, y + 1, '#468f31'); put('leaves', x + 1, y + 1, '#357828'); put('leaves', x - 1, y + 1, '#357828'); put('leaves', x, y + 2, '#2c6a24');
   }
-  for (let k = 0; k < 12; k++) put('leaves', ri(16), ri(16), '#173a14');
+  for (let k = 0; k < 14; k++) { const x = ri(16), y = ri(16); if (get('leaves', x, y)) put('leaves', x, y, k & 1 ? '#173a14' : '#255c20'); }
+  // tall grass: blades from the bottom row, darker at the root, leaning a little; the rest transparent
+  seed = 71; fill('tall_grass', null);
+  for (let k = 0; k < 11; k++) {
+    const x0 = 1 + ri(14), len = 6 + ri(10), lean = (rnd() - .5) * .5;
+    for (let j = 0; j < len; j++) {
+      const f = j / len, x = Math.round(x0 + lean * j * j / 6), y = 15 - j;
+      if (x < 0 || x > 15) break;
+      put('tall_grass', x, y, f > .8 ? '#9ad45c' : f > .55 ? '#78bd48' : f > .25 ? '#5fa33a' : '#3f7a28');
+      if (j < len * .4 && x + 1 < 16 && k % 3 === 0) put('tall_grass', x + 1, y, '#4e8c30');
+    }
+  }
   // ice: pale blue with diagonal light streaks and a few darker cracks
   seed = 79; fill('ice', '#a7d3f4');
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x + 2 * y) % 11 < 2) put('ice', x, y, '#9bcaf0');

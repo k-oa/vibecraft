@@ -2,13 +2,13 @@
 // Terrain is regenerated here from the shared generator + seed; only edits (cells that differ from generation, received
 // from the server) are sent with each job. Messages:
 //   {type:'init', blocks, liquids, worldgen, seed}
-//   {key, x0, z0, sc, edits: Int32Array [x,y,z,packed]..., N, merge, smooth}  ->  {key, out:[{p, gr, bb, tr, lit}], probe, ms}
+//   {key, x0, z0, sc, edits: Int32Array [x,y,z,packed]..., N, merge, smooth, fancy}   (fancy: see-through leaves)  ->  {key, out:[{p, gr, bb, tr, lit}], probe, ms}
 //   {type:'dyn', id, x0, y0, z0, S, edits, src: [x,y,z, r,g,b]...}  ->  {dyn: id, x0, y0, z0, S, rgb: Uint8Array(S^3 * 4)}
 // Full-detail chunks are lit (shared/lighting/LightEngine.js): the voxel buffer covers the chunk plus MG = 15 blocks on
 // each side, because light from up to 14 blocks away (a torch) or from a sky opening 14 blocks away reaches the chunk.
 // The light of the chunk's own cells is returned too (probe: entities sample it to get lit like the terrain).
 // 'dyn' jobs compute dynamic light (held torches) in a small box with the same rules, in 1/16 levels.
-import { BlockRegistry, SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
+import { BlockRegistry, SHAPE, RENDER, TILE } from '../../../shared/registry/BlockRegistry.js';
 import { LiquidRegistry } from '../../../shared/registry/LiquidRegistry.js';
 import { Shapes } from '../../../shared/world/shapes.js';
 import { createTerrain } from '../../../shared/worldgen/Terrain.js';
@@ -17,10 +17,10 @@ import { greedy } from './lib/greedy.js';
 import { meshShapes } from './lib/shapeMesher.js';
 import { meshLiquids } from './lib/liquidMesher.js';
 import { setLightData } from './lib/lighting.js';
-import { setLit } from './lib/buffers.js';
+import { setLit, setTileFlags, JOB } from './lib/buffers.js';
 import { createLightEngine, lightRegion } from '../../../shared/lighting/LightEngine.js';
 
-let reg, liquids, shapes, T, H, SEA, N = 32, GM = true, KIND, TREES_FAR = true, LE, LR = null, SMOOTH = true;
+let reg, liquids, shapes, T, H, SEA, N = 32, GM = true, KIND, TREES_FAR = true, LE, LR = null, SMOOTH = true, FANCY = null, TF_FANCY, TF_FAST;
 const MG = 15;
 let A = null, ST = null, LQ = null, KD = null, cap = 0, farH = null, farB = null, farVis = null, farCap = 0;
 // far LOD draws the sea as an opaque flat top; WATER_FAR is a pseudo block id that maps to the water tile
@@ -44,7 +44,8 @@ function meshNear(x0, z0, edits, out) {
     if (y + 2 > maxY) maxY = y + 2;
   }
   const top = Math.min(H, maxY);
-  // kinds: 1 = opaque full cube (greedy), 2 = anything else that needs the shape mesher, 0 = air or a model (torch).
+  // kinds: 1 = opaque full cube (greedy), 4 = cutout cube (see-through leaves, greedy pass 2), 2 = anything else that
+  // needs the shape mesher, 0 = air or a model (torch).
   // Only the chunk and a 1-block border are meshed / sampled for AO.
   for (let z = MG - 1; z <= MG + N; z++) for (let x = MG - 1; x <= MG + N; x++) {
     const b = sX * x + sZ * z; kd.fill(0, b + top, b + H);
@@ -174,13 +175,19 @@ function meshFar(x0, z0, sc, out) {
   }
   take(out);
 }
+function kinds(fancy) {
+  FANCY = fancy; setTileFlags(fancy ? TF_FANCY : TF_FAST);
+  for (let id = 1; id < 256; id++) if (reg.def(id)) KIND[id] = reg.render[id] === RENDER.MODEL || reg.render[id] === RENDER.NONE ? 0 : reg.isOpaqueCube(id) ? 1 : reg.isCutoutCube(id) ? (fancy ? 4 : 1) : (reg.shape[id] === SHAPE.FLUID && reg.render[id] === RENDER.OPAQUE) ? 3 : 2;
+}
 self.onmessage = ({ data }) => {
   if (data.type === 'init') {
     reg = new BlockRegistry(data.blocks); liquids = new LiquidRegistry(data.liquids, reg); shapes = new Shapes(reg);
     T = createTerrain({ ...data.worldgen, seed: data.seed }, reg, liquids); H = T.H; SEA = T.SEA;
     LE = createLightEngine(reg, liquids, shapes);
-    KIND = new Uint8Array(256);
-    for (let id = 1; id < 256; id++) if (reg.def(id)) KIND[id] = reg.render[id] === RENDER.MODEL || reg.render[id] === RENDER.NONE ? 0 : reg.isOpaqueCube(id) ? 1 : (reg.shape[id] === SHAPE.FLUID && reg.render[id] === RENDER.OPAQUE) ? 3 : 2;
+    KIND = new Uint8Array(256); FANCY = null;
+    // tile flags: with fancy leaves off, leaf tiles lose the cutout bit (holes drawn dark, leaves are opaque cubes)
+    TF_FANCY = new Uint8Array(512); TF_FANCY.set(reg.tileFlags); TF_FAST = TF_FANCY.slice();
+    for (let id = 1; id < 256; id++) if (reg.def(id) && reg.isCutoutCube(id)) for (let f = 0; f < 6; f++) TF_FAST[reg.faceTile[id * 6 + f]] &= ~TILE.CUTOUT;
     return;
   }
   if (data.type === 'dyn') {
@@ -188,7 +195,8 @@ self.onmessage = ({ data }) => {
     self.postMessage({ dyn: data.id, x0: data.x0, y0: data.y0, z0: data.z0, S: data.S, rgb, ms: performance.now() - t0 }, [rgb.buffer]);
     return;
   }
-  const { key, x0, z0, sc, edits, N: n, merge, trees, smooth } = data;
+  const { key, x0, z0, sc, edits, N: n, merge, trees, smooth, fancy = true } = data;
+  if (fancy !== FANCY) kinds(fancy); JOB.x0 = x0; JOB.z0 = z0;
   N = n; GM = merge; TREES_FAR = trees !== false; SMOOTH = smooth !== false; const t0 = performance.now(), out = []; newG();
   let pr = null;
   if (sc === 1) pr = meshNear(x0, z0, edits, out); else { setLit(false); meshFar(x0, z0, sc, out); }

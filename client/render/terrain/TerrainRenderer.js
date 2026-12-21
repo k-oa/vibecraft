@@ -40,6 +40,7 @@ export class TerrainRenderer {
   applyOptions() {
     const O = this.O;
     this.pass.backface = O.backface; this.pass.smooth = O.smooth ? 1 : 0;
+    this.pass.debugView = (O.showLod ? 1 : 0) | (O.showGreedy ? 2 : 0); this.pass.rotate = O.variedTextures ? 1 : 0;
     this.lodDirty = true; this.r.bump();
   }
   spawnWorkers() {
@@ -102,7 +103,7 @@ export class TerrainRenderer {
     while (this.idle.length && q.length) {
       const n = q.pop(); n.queued = false; if (n.dead) continue; n.dirty = false; n.busy = true;
       const edits = n.sc === 1 ? this.collectEdits(n.x, n.z) : new Int32Array(0);
-      this.idle.pop().postMessage({ key: n.key, x0: n.x, z0: n.z, sc: n.sc, edits, N: this.O.chunk, merge: this.O.greedy, trees: this.O.farTrees, smooth: this.O.smoothLight }, [edits.buffer]);
+      this.idle.pop().postMessage({ key: n.key, x0: n.x, z0: n.z, sc: n.sc, edits, N: this.O.chunk, merge: this.O.greedy, trees: this.O.farTrees, smooth: this.O.smoothLight, fancy: this.O.fancyLeaves }, [edits.buffer]);
     }
   }
   drop(n) { for (const m of n.meshes) this.pass.deleteBuffer(m.buf); if (n.meshes.length) this.r.bump(); n.meshes = []; }
@@ -112,7 +113,7 @@ export class TerrainRenderer {
     for (const d of out) {
       const nq = d.gr[16] + d.gr[15], buf = this.pass.createBuffer(d.p); n.bytes += d.p.byteLength;
       const lo = new THREE.Vector3(d.bb[0], d.bb[1], d.bb[2]), hi = new THREE.Vector3(d.bb[3], d.bb[4], d.bb[5]);
-      n.meshes.push({ buf, ox: n.x, oz: n.z, gr: d.gr, total: nq, tr: d.tr, lit: d.lit, id2: ++this.meshId, box: new THREE.Box3(lo, hi).translate(new THREE.Vector3(n.x, 0, n.z)), ranges: [0, nq] });
+      n.meshes.push({ buf, ox: n.x, oz: n.z, sc: n.sc, gr: d.gr, total: nq, tr: d.tr, lit: d.lit, id2: ++this.meshId, box: new THREE.Box3(lo, hi).translate(new THREE.Vector3(n.x, 0, n.z)), ranges: [0, nq] });
     }
     this.allList = null; this.lodDirty = true; n.ready = true; this.r.bump(); if (n.dirty) this.enqueue(n);
   }

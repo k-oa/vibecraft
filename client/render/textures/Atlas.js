@@ -14,7 +14,7 @@ export class Atlas {
     const c = this.canvas = document.createElement('canvas'); c.width = this.NT * 16; c.height = 16;
     this.g = c.getContext('2d', { willReadFrequently: true });
     const px = paintTiles(this.names);
-    this.names.forEach((n, t) => px[n].forEach((col, i) => { this.g.fillStyle = col; this.g.fillRect(t * 16 + i % 16, i / 16 | 0, 1, 1); }));
+    this.names.forEach((n, t) => px[n].forEach((col, i) => { if (!col) return; this.g.fillStyle = col; this.g.fillRect(t * 16 + i % 16, i / 16 | 0, 1, 1); }));
     this._derived();
     this.canvasTex = new THREE.CanvasTexture(c); this.canvasTex.magFilter = this.canvasTex.minFilter = THREE.NearestFilter;
     this.data = new Uint8Array(16 * 16 * 4 * this.NT);
@@ -37,12 +37,19 @@ export class Atlas {
     const ore = this.names.indexOf('iron_ore'), stone = this.names.indexOf('stone');
     if (ore >= 0 && stone >= 0) { this.g.drawImage(this.canvas, stone * 16, 0, 16, 16, ore * 16, 0, 16, 16); oreOverlay(this.g, ore * 16); }
   }
-  // canvas -> texture array. Rows are flipped: canvas row 0 (top of the picture) must be at the top of a block face
+  // canvas -> texture array. Rows are flipped: canvas row 0 (top of the picture) must be at the top of a block face.
+  // Alpha is kept (cutout tiles: leaves, plants); transparent texels get the tile's average colour, so mipmaps do not
+  // darken the edges and 'fast' leaves can draw the holes as a darker leaf colour (TerrainPass).
   _upload() {
     const img = this.g.getImageData(0, 0, this.NT * 16, 16).data, d = this.data;
-    for (let t = 0; t < this.NT; t++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      const s = (y * this.NT * 16 + t * 16 + x) * 4, o = (t * 256 + (15 - y) * 16 + x) * 4;
-      d[o] = img[s]; d[o + 1] = img[s + 1]; d[o + 2] = img[s + 2]; d[o + 3] = 255;
+    for (let t = 0; t < this.NT; t++) {
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const s = (y * this.NT * 16 + t * 16 + x) * 4; if (img[s + 3] > 127) { r += img[s]; g += img[s + 1]; b += img[s + 2]; n++; } }
+      if (n) { r /= n; g /= n; b /= n; }
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const s = (y * this.NT * 16 + t * 16 + x) * 4, o = (t * 256 + (15 - y) * 16 + x) * 4, a = img[s + 3];
+        if (a > 127) { d[o] = img[s]; d[o + 1] = img[s + 1]; d[o + 2] = img[s + 2]; d[o + 3] = 255; } else { d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 0; }
+      }
     }
     this.arrayTex.needsUpdate = true;
   }
@@ -51,6 +58,7 @@ export class Atlas {
   blockIcon(id) {
     const shape = this.reg.shape[id], top = this.reg.tile(id, 2), side = this.reg.tile(id, 0);
     if (shape === SHAPE.TORCH) return torchIcon(this.reg.def(id));
+    if (shape === SHAPE.CROSS) return this.tileURL(side);
     if (shape === SHAPE.CUBE || shape === SHAPE.FLUID) return this.tileURL(top);
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
     const part = (t, sx, sy, w, h) => g.drawImage(this.canvas, t * 16 + sx, sy, w, h, sx, sy, w, h);
@@ -69,8 +77,18 @@ export class Atlas {
   blockModel(id, size, state = 0) {
     const reg = this.reg, g = new THREE.Group(), NT = this.NT;
     if (reg.shape[id] === SHAPE.TORCH) { const t = buildTorch(reg.def(id), size * 1.2); t.position.y = -size * .4; g.add(t); return g; }
+    const cut = reg.render[id] === RENDER.CUTOUT;
+    if (reg.shape[id] === SHAPE.CROSS) {   // plants: two crossed planes
+      const t = reg.tile(id, 0), m = new THREE.MeshBasicMaterial({ map: this.canvasTex, alphaTest: .5, side: THREE.DoubleSide });
+      for (const r of [Math.PI / 4, -Math.PI / 4]) {
+        const geo = new THREE.PlaneGeometry(size, size), uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, (t + uv.getX(i)) / NT);
+        const p = new THREE.Mesh(geo, m); p.rotation.y = r; g.add(p);
+      }
+      return g;
+    }
     const boxes = reg.shape[id] === SHAPE.FLUID ? [[0, 0, 0, 1, 1, 1]] : this.shapes.info(id, state).boxes;
-    const mat = new THREE.MeshBasicMaterial({ map: this.canvasTex, transparent: reg.render[id] === RENDER.TRANSPARENT, opacity: reg.render[id] === RENDER.TRANSPARENT ? .8 : 1 });
+    const mat = new THREE.MeshBasicMaterial({ map: this.canvasTex, transparent: reg.render[id] === RENDER.TRANSPARENT, opacity: reg.render[id] === RENDER.TRANSPARENT ? .8 : 1, alphaTest: cut ? .5 : 0, side: cut ? THREE.DoubleSide : THREE.FrontSide });
     for (const b of boxes) {
       const geo = new THREE.BoxGeometry((b[3] - b[0]) * size, (b[4] - b[1]) * size, (b[5] - b[2]) * size), uv = geo.attributes.uv;
       for (let f = 0; f < 6; f++) {

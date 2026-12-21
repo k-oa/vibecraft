@@ -5,8 +5,8 @@
 //   - same transparent block (glass next to glass)
 // Flowing blocks (sand) follow Project 2's rules: the surface sits at level/8 (full when the same block is above), sides
 // between two cells of the same block show only the height difference, the top of a full cell is hidden by anything above.
-import { quad } from './buffers.js';
-import { faceLight } from './lighting.js';
+import { quad, JOB } from './buffers.js';
+import { faceLight, cellLight } from './lighting.js';
 import { SHAPE, RENDER } from '../../../../shared/registry/BlockRegistry.js';
 import { OPP, rectCovered, fluidHeightOf } from '../../../../shared/world/shapes.js';
 
@@ -21,6 +21,17 @@ function boxFace(x, y, z, b, f, t, tr) {
 }
 
 export { boxFace };
+// plants (shape cross): two diagonal planes, each emitted facing both ways (the opaque pass culls back faces). Each
+// plant is moved by up to 1/8 block and is 3/4 to 1 block tall, from a hash of its world position (fixed per block).
+function cross(x, y, z, t, lit, i) {
+  let h = Math.imul(JOB.x0 + x, 73856093) ^ Math.imul(JOB.z0 + z, 19349663) ^ Math.imul(y, 83492791); h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0;
+  const ox = x + ((h & 3) - 1.5) / 12, oz = z + (((h >> 2) & 3) - 1.5) / 12, ht = .75 + ((h >> 4) & 3) / 12, e = .0625;
+  if (lit) cellLight(i, y);
+  for (const s of [1, -1]) {
+    quad(ox + e, y, oz + e, 1, 0, 1, 0, 1, 0, 1 - 2 * e, ht, t, 3, s, false);
+    quad(ox + 1 - e, y, oz + e, -1, 0, 1, 0, 1, 0, 1 - 2 * e, ht, t, 3, s, false);
+  }
+}
 // lit: corner light from the cell in front of a face on the cell boundary, else from the block's own cell (lib/lighting.js)
 export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes, o = 1, lit = false) {
   const sX = H, sZ = H * W, rect = [0, 0, 1, 1], box = [0, 0, 0, 1, 1, 1];
@@ -29,9 +40,9 @@ export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes, o = 1, lit = f
   function hidden(j, ny, f, r, id, tr) {
     if (ny < 0) return true; if (ny >= H) return false;
     const nid = a[j]; if (!nid) return false;
+    if (kd[j] === 1) return true;
     const nr = reg.render[nid];
     if (nr !== RENDER.OPAQUE && !(tr && nid === id)) return false;
-    if (kd[j] === 1) return true;
     const info = shapes.info(nid, st[j], reg.shape[nid] === SHAPE.FLUID && above(j, ny, nid));
     return rectCovered(r, info.cover[OPP[f]]);
   }
@@ -40,6 +51,7 @@ export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes, o = 1, lit = f
     for (let y = cOff; y < cOff + n; y++) {
       const i = y + col; if (kd[i] !== 2) continue;
       const id = a[i], s = st[i], tr = reg.render[id] === RENDER.TRANSPARENT, tb = id * 6;
+      if (reg.shape[id] === SHAPE.CROSS) { cross(x, y, z, reg.faceTile[tb], lit, i); continue; }
       if (reg.shape[id] === SHAPE.FLUID) {
         const h = fluidHeightOf(s, above(i, y, id)); if (h <= 0) continue;
         box[4] = h;

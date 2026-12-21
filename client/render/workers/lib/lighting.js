@@ -65,3 +65,8 @@ export function lightFromKey(key) {
   const rgb = key & 32767, s = (key >> 15) & 31, ao = (key >> 20) & 3;
   CUR[0] = CUR[1] = CUR[2] = CUR[3] = rgb; CUR[4] = s | s << 5 | s << 10; CUR[5] = s | (ao * 85) << 5;
 }
+/** light of a plant plane: the light of its own cell at all four corners, the two bottom corners shaded (AO 1) */
+export function cellLight(p, py) {
+  L.fill(0); add(p, 0, py); const rgb = L[0] | L[1] << 5 | L[2] << 10, s = L[3];
+  CUR[0] = CUR[1] = CUR[2] = CUR[3] = rgb; CUR[4] = s | s << 5 | s << 10; CUR[5] = s | (1 | 1 << 2 | 3 << 4 | 3 << 6) << 5;
+}

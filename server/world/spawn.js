@@ -10,8 +10,8 @@ export function findSpawn(terrain, cold = terrain.coldBelow) {
   }
   return [0.5, terrain.height(0, 0) + 2, 0.5];
 }
-// open sky above the spawn column and its neighbours (not under a tree)
+// open sky above the spawn column and its neighbours (not under a tree; tall grass does not count)
 function open(terrain, x, h, z) {
-  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let y = 1; y <= 9; y++) if (terrain.gen(x + dx, h + y, z + dz) !== 0 && (dx || dz ? y > 1 : true)) return false;
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let y = 1; y <= 9; y++) { const b = terrain.gen(x + dx, h + y, z + dz); if (b !== 0 && b !== terrain.B.TALL_GRASS && (dx || dz ? y > 1 : true)) return false; }
   return true;
 }

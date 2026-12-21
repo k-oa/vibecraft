@@ -1,7 +1,9 @@
 // Collects quads per face direction into reusable typed arrays and packs them (take).
 // Format: ONE record per quad, expanded to 4 vertices on the GPU from gl_VertexID (vertex pulling, like Voxy's per-quad
 // records). Flat records (far LOD) are 12 bytes (6 x Int16), lit records (full-detail chunks) 24 bytes (12 x Int16):
-//   0..5   x*8, y*8, z*8, tag, w*8, h*8   with tag = tile | axis<<9 | positive<<11
+//   0..5   x*8, y*8, z*8, tag, w*8, h*8   with tag = tile | axis<<9 | positive<<11 | tile flags<<12 (TILE in
+//          BlockRegistry: 1 rotate, 2 mirror, 4 cutout). axis 3 = a diagonal plant plane (shape cross): corner =
+//          origin + (sign(w), 0, 1) * |w| * u + (0, 1, 0) * h * v, positive = which side faces front
 //   6..9   corner c (= ku + 2*kv) block light: r | g << 5 | b << 10   (half levels 0..30)
 //   10     sky light of corners 0, 1, 2 (5 bits each)
 //   11     sky light of corner 3 | AO of corners 0..3 (2 bits each) << 5 | flip-diagonal << 13
@@ -15,6 +17,11 @@ export let QUAD = 6;
 export const CUR = new Int16Array(6);
 /** lit records (12 shorts) or flat (6) for the following quads of this job */
 export function setLit(on) { QUAD = on ? 12 : 6; }
+/** tile flags (TILE bits) of this job, indexed by tile; the mesher clears cutout for leaves when fancy leaves are off */
+export let TF = new Uint8Array(512);
+export function setTileFlags(f) { TF = f; }
+/** world origin of the current job's chunk (per-block random offsets of plants) */
+export const JOB = { x0: 0, z0: 0 };
 const G = []; for (let k = 0; k < 12; k++) G.push({ capQ: 512, nq: 0, P: new Int16Array(512 * QMAX), pl: null });
 const BB = [[1e9, 1e9, 1e9, -1e9, -1e9, -1e9], [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]];
 export function newG() { for (let k = 0; k < 12; k++) { G[k].nq = 0; G[k].pl = null; } for (const b of BB) { b[0] = b[1] = b[2] = 1e9; b[3] = b[4] = b[5] = -1e9; } }
@@ -24,13 +31,14 @@ function growQ(g) { const cap = g.capQ * 2, P = new Int16Array(cap * QMAX); P.se
  * w, h = edge lengths. d = axis (0 x, 1 y, 2 z), s = +1/-1 facing, t = tile, tr = transparent pass.
  */
 export function quad(ox, oy, oz, dux, duy, duz, dvx, dvy, dvz, w, h, t, d, s, tr) {
-  const g = G[(tr ? 6 : 0) + d * 2 + (s > 0 ? 0 : 1)]; if (g.nq >= g.capQ) growQ(g);
+  // diagonal plant planes go with the +y faces (seen from above the ground they stand on)
+  const g = G[(tr ? 6 : 0) + (d === 3 ? 2 : d * 2 + (s > 0 ? 0 : 1))]; if (g.nq >= g.capQ) growQ(g);
   const P = g.P, b = g.nq * QUAD, r = Math.round;
-  P[b] = r(ox * FP); P[b + 1] = r(oy * FP); P[b + 2] = r(oz * FP); P[b + 3] = t | d << 9 | (s > 0 ? 2048 : 0); P[b + 4] = r(w * FP); P[b + 5] = r(h * FP);
+  P[b] = r(ox * FP); P[b + 1] = r(oy * FP); P[b + 2] = r(oz * FP); P[b + 3] = t | d << 9 | (s > 0 ? 2048 : 0) | TF[t] << 12; P[b + 4] = r(w * FP) * (d === 3 && dux < 0 ? -1 : 1); P[b + 5] = r(h * FP);
   if (QUAD === 12) { P[b + 6] = CUR[0]; P[b + 7] = CUR[1]; P[b + 8] = CUR[2]; P[b + 9] = CUR[3]; P[b + 10] = CUR[4]; P[b + 11] = CUR[5]; }
   const x2 = ox + (dux * w + dvx * h), y2 = oy + (duy * w + dvy * h), z2 = oz + (duz * w + dvz * h);
-  const plv = d === 0 ? ox : d === 1 ? oy : oz;
-  g.pl = g.pl === null ? plv : s > 0 ? (plv < g.pl ? plv : g.pl) : (plv > g.pl ? plv : g.pl);
+  const plv = d === 0 ? ox : d === 1 || d === 3 ? oy : oz;
+  g.pl = g.pl === null ? plv : s > 0 || d === 3 ? (plv < g.pl ? plv : g.pl) : (plv > g.pl ? plv : g.pl);
   const bb = BB[tr ? 1 : 0];
   if (ox < bb[0]) bb[0] = ox; if (x2 > bb[3]) bb[3] = x2; if (oy < bb[1]) bb[1] = oy; if (y2 > bb[4]) bb[4] = y2; if (oz < bb[2]) bb[2] = oz; if (z2 > bb[5]) bb[5] = z2;
   if (x2 < bb[0]) bb[0] = x2; if (ox > bb[3]) bb[3] = ox; if (y2 < bb[1]) bb[1] = y2; if (oy > bb[4]) bb[4] = oy; if (z2 < bb[2]) bb[2] = z2; if (oz > bb[5]) bb[5] = oz;
