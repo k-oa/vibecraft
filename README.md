@@ -21,6 +21,10 @@ coloured torches, held torches light the world dynamically), structural integrit
 as their material allows; cut a tree and it falls), water that respects slab and stair shapes and drains down slopes,
 and smooth walking up and down stairs, and a paraglider (jump in the air to open it; hot air over fire lifts you).
 
+**Playing together on one Wi-Fi:** start VibeCraft on one phone, then on the others. The app looks for a game on the
+local network when it starts: if it finds one it joins it, otherwise it starts its own world that the next player
+joins. The host's phone runs the server, so keep VibeCraft open on it while others play.
+
 ## Characters
 
 ![Characters made with the creator: maid, knight, mage, elven ranger, cozy sweater, witch, kimono, fantasy gown](docs/images/characters.png)
@@ -35,7 +39,7 @@ Desktop (Chrome): from this folder run `python3 -m http.server 8123`, then open
 http://127.0.0.1:8123/client/index.html. Controls are touch-first, like Project 2; desktop mouse works as one finger
 (left third of the screen = joystick, the rest = look; tap = use, hold = mine / draw the bow).
 
-Multiplayer: `node server/node/main.mjs` (`--ops` = everyone may use /tp, /fly...; `--seed N`), then open
+Multiplayer on a computer: `node server/node/main.mjs` (`--ops` = everyone may use /tp, /fly...; `--seed N`), then open
 `client/index.html?server=ws://HOST:8124&name=alice` in each browser.
 
 Android: `./build.sh` makes `VibeCraft.apk` (needs the Android tools listed at the top of the script).

@@ -1,0 +1,60 @@
+// Browser test of local network play: two pages with a fake LAN layer (fakeLan.js). The first finds no game and
+// hosts; the second finds it and joins; both see each other; a block placed by the host reaches the guest; when the
+// guest closes, the host sees them leave.
+//   python3 -m http.server 8123 (repo root), then: node tools/tests/browser/lan.mjs [http://127.0.0.1:8123]
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import fs from 'node:fs';
+const base = (process.argv[2] || 'http://127.0.0.1:8123') + '/client/index.html';
+const fake = fs.readFileSync(new URL('./fakeLan.js', import.meta.url), 'utf8');
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } });
+await ctx.addInitScript(fake);
+const errs = [];
+async function open(tag) {
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push(tag + ' pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errs.push(tag + ': ' + m.text()); });
+  await page.goto(base);
+  for (let i = 0; i < 90; i++) {
+    await page.waitForTimeout(1000);
+    if (await page.evaluate(() => { const l = document.getElementById('loading'); return !!(globalThis.vibecraft && l && l.style.display === 'none'); })) break;
+  }
+  await page.evaluate(() => document.querySelector('[data-act=done]')?.click());
+  return page;
+}
+const players = p => p.evaluate(() => { const c = vibecraft.container.get('ecs').c; return [...c.player.values()].map(x => x.name).sort(); });
+const mode = p => p.evaluate(() => vibecraft.net.mode);
+const host = await open('host');
+await host.evaluate(() => { globalThis.heard = []; vibecraft.net.on('say', m => heard.push(m.text)); vibecraft.net.on('command_result', m => heard.push('result: ' + JSON.stringify(m))); });
+ok(await mode(host) === 'lan-host', 'the first player finds no game on the network and hosts');
+const guest = await open('guest');
+ok(await mode(guest) === 'lan-guest', 'the second player finds it and joins');
+await host.waitForTimeout(1500);
+const hp = await players(host), gp = await players(guest);
+ok(hp.length === 2 && gp.length === 2 && hp.join() === gp.join(), `both see both players: ${hp.join(', ')}`);
+const said = (await host.evaluate(() => heard)).join(' | ');
+ok(/Tester_\w+ joined the game/.test(said), 'the host is told that the guest joined');
+// the host (the operator) places a block: the guest's world gets it from the shared server
+const spot = await host.evaluate(() => {
+  const k = vibecraft.container, p = k.get('ecs').c.transform.get(k.get('player')).pos, W = k.get('world');
+  const x = Math.floor(p.x) + 2, z = Math.floor(p.z); let y = 200; while (y > 0 && !W.id(x, y - 1, z)) y--;
+  vibecraft.net.send('command', { line: `fill ${x} ${y} ${z} ${x} ${y} ${z} stone` });
+  return { x, y, z };
+});
+await guest.waitForTimeout(1200);
+const seen = await guest.evaluate(s => vibecraft.container.get('world').id(s.x, s.y, s.z), spot);
+ok(seen > 0, 'a block the host places appears in the guest\'s world (id ' + seen + ')');
+await guest.close({ runBeforeUnload: true });
+await host.waitForTimeout(1500);
+ok((await players(host)).length === 1, 'when the guest closes the game, the host sees them leave');
+const guest2 = await open('guest2');
+ok(await mode(guest2) === 'lan-guest', 'another player joins the same host');
+await host.close({ runBeforeUnload: true });
+await guest2.waitForTimeout(1500);
+const msg = await guest2.evaluate(() => [...document.querySelectorAll('#err')].map(e => e.textContent).join(' '));
+ok(/closed the game/.test(msg), 'when the host closes the game, the guest is told: "' + msg.slice(0, 60) + '…"');
+errs.splice(0, errs.length, ...errs.filter(e => !/closed the game/.test(e)));
+ok(!errs.length, 'no errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+await browser.close();
+console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

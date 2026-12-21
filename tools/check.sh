@@ -16,3 +16,8 @@ node tools/tests/mesher.test.mjs
 node tools/tests/light.test.mjs
 node tools/tests/shadow.test.mjs
 node tools/tests/stress.test.mjs
+# the Android LAN layer on a desktop JVM (discovery, join, messages, disconnect); needs a JDK
+if command -v javac >/dev/null; then
+  rm -rf build/lantest && javac -nowarn -d build/lantest platform/android/java/app/vibecraft/Lan.java tools/tests/java/LanTest.java && java -cp build/lantest LanTest
+fi
+# two pages through a fake LAN layer (needs Chrome + Playwright and the game served on :8123): node tools/tests/browser/lan.mjs

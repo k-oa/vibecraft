@@ -17,6 +17,8 @@ import android.webkit.*;
  *    need a real origin, file:// does not work for them.
  *  - Native.gyro() (Project 2): gyro rotation since the last poll, used to aim the bow.
  *  - Droid.mem() (Project 1): RAM line in the Stats panel.
+ *  - Lan: local network multiplayer (Lan.java; used by client/net/lan.js). Broadcast discovery needs a Wi-Fi
+ *    multicast lock (some phones drop broadcasts without it); the host keeps it while the game runs.
  */
 public class Main extends Activity implements SensorEventListener {
   private WebView w;
@@ -24,6 +26,8 @@ public class Main extends Activity implements SensorEventListener {
   private float ux = 0, uy = 0, uz = 1;   // "up" in screen coordinates (from gravity)
   private double yaw = 0, pitch = 0;      // gyro angle accumulated since last JS poll (radians)
   private long last = 0;
+  private Lan lan;
+  private android.net.wifi.WifiManager.MulticastLock multicast;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -41,6 +45,20 @@ public class Main extends Activity implements SensorEventListener {
       }
     }, "Droid");
     // no haptic "long press" buzz and no long-click handling: hold gestures belong to the game
+    lan = new Lan(android.os.Build.MODEL);
+    android.net.wifi.WifiManager wifi = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+    if (wifi != null) { multicast = wifi.createMulticastLock("vibecraft-lan"); multicast.setReferenceCounted(false); }
+    w.addJavascriptInterface(new Object() {
+      @JavascriptInterface public String name() { return lan.name(); }
+      @JavascriptInterface public void discover(int ms) { lock(); lan.discover(ms); }
+      @JavascriptInterface public String found() { return lan.found(); }
+      @JavascriptInterface public int host(String fingerprint) { lock(); return lan.host(fingerprint); }
+      @JavascriptInterface public boolean join(String ip, int port) { return lan.join(ip, port); }
+      @JavascriptInterface public void send(int id, String b64) { lan.send(id, b64); }
+      @JavascriptInterface public void close(int id) { lan.close(id); }
+      @JavascriptInterface public String poll() { return lan.poll(); }
+      @JavascriptInterface public String addresses() { return lan.addresses(); }
+    }, "Lan");
     w.setHapticFeedbackEnabled(false);
     w.setLongClickable(false);
     w.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { return true; } });
@@ -91,6 +109,12 @@ public class Main extends Activity implements SensorEventListener {
     if (up == null) up = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
     if (g != null) sm.registerListener(this, g, SensorManager.SENSOR_DELAY_GAME);
     if (up != null) sm.registerListener(this, up, SensorManager.SENSOR_DELAY_GAME);
+  }
+  private void lock() { try { if (multicast != null && !multicast.isHeld()) multicast.acquire(); } catch (Exception e) { } }
+  @Override protected void onDestroy() {
+    lan.stop();
+    if (multicast != null && multicast.isHeld()) multicast.release();
+    super.onDestroy();
   }
   @Override protected void onPause() { super.onPause(); w.onPause(); sm.unregisterListener(this); }
 

@@ -11,6 +11,7 @@ import { VoxelPhysics } from '../shared/physics/VoxelPhysics.js';
 import { createMovement } from '../shared/physics/movement.js';
 import { Wind } from '../shared/physics/Wind.js';
 import { connect, showError } from './net/connect.js';
+import { deviceName } from './net/lan.js';
 import { Options } from './config/Options.js';
 import { ClientWorld } from './world/ClientWorld.js';
 import { Replica } from './world/Replica.js';
@@ -40,9 +41,9 @@ async function start() {
   const game = await loadModules('client');
   const resources = await loadResources(game.resources);
   const options = new Options();
-  const net = connect(game.schema);
+  const net = await connect(game.schema);
   net.hold();   // keep messages until every system listens
-  net.send('hello', { fingerprint: game.schema.fingerprint, name: new URLSearchParams(location.search).get('name') || 'player', syncRadius: options.syncRadius() });
+  net.send('hello', { fingerprint: game.schema.fingerprint, name: new URLSearchParams(location.search).get('name') || deviceName() || 'player', syncRadius: options.syncRadius() });
   const welcome = await net.once('welcome');
 
   const reported = new Set();
@@ -72,6 +73,8 @@ async function start() {
 
   installSystems(k, scheduler, [...ENGINE_SYSTEMS, ...systemsOf(game.parts)]);
   installWidgets(k.get('ui'));
+  if (net.mode === 'lan-host') k.get('ui').say('Hosting on your Wi-Fi: friends who start VibeCraft on the same network join your world');
+  else if (net.mode === 'lan-guest') k.get('ui').say(`Joined ${net.host.name}'s world`);
   new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui']));
   k.get('events').emit('tool');   // equip the first item
   net.release();

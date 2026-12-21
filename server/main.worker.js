@@ -1,13 +1,15 @@
 // Local server entry point (single player): runs inside a module Web Worker started by the client
 // (client/net/connect.js). The worker's message port is the one client connection; it carries the same encoded
 // bytes as a network connection would. The dedicated server is server/node/main.mjs (same createServer()).
+// LAN players (client/net/lan.js): the page sends {lan: 'open', id} with a MessagePort for each player who joins this
+// device over the local network, and {lan: 'close', id} when they leave; each port is one more client connection.
 import { loadResources } from '../shared/resources/index.js';
 import { loadModules } from '../shared/modules.js';
 import { PortTransport } from '../shared/net/Transport.js';
 import { createServer } from './ServerApp.js';
 
 const early = [];
-self.onmessage = e => early.push(e.data);   // messages that arrive while resources load
+self.onmessage = e => early.push(e);   // messages that arrive while resources load (kept whole: LAN ones carry a port)
 (async () => {
   try {
     const game = await loadModules('server');
@@ -15,8 +17,15 @@ self.onmessage = e => early.push(e.data);   // messages that arrive while resour
     const server = await createServer(res, { game, onError: (where, err) => console.error('[server] ' + where + ':', err) });
     const transport = new PortTransport(self);
     server.addClient(transport);
+    const lanPlayers = new Map(), local = self.onmessage;
+    self.onmessage = e => {
+      const d = e.data;
+      if (d && d.lan === 'open') { const t = new PortTransport(e.ports[0]); server.addClient(t); lanPlayers.set(d.id, t); }
+      else if (d && d.lan === 'close') { const t = lanPlayers.get(d.id); lanPlayers.delete(d.id); if (t) t.close(); }
+      else local(e);
+    };
     server.start();
-    for (const m of early) self.onmessage({ data: m });
+    for (const m of early) self.onmessage(m);
   } catch (err) {
     self.postMessage({ error: String(err && err.stack || err) });   // plain object: shown by the client as a fatal error
   }
