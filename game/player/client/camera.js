@@ -2,8 +2,10 @@
 import { THREE } from '../../../client/lib/three.js';
 
 export default {
-  name: 'camera', order: 80, deps: ['ecs', 'player', 'renderer', 'physics'],
-  create({ ecs, player, renderer, physics }) {
+  name: 'camera', order: 80, deps: ['ecs', 'player', 'renderer', 'physics', 'events', 'options'],
+  create({ ecs, player, renderer, physics, events, options }) {
+    // events 'shake' (amount ~0..1): explosions, thunder, hard landings; 'kick' (pitch): a tiny nod when a block breaks or lands
+    let shake = 0, kick = 0, kv = 0, T = 0; events.on('shake', k => { shake = Math.min(1.2, Math.max(shake, k)); }); events.on('kick', k => { kv += k; });
     const c = ecs.c, cam = renderer.cam, fwd = new THREE.Vector3(), eye = new THREE.Vector3(), q = new THREE.Vector3();
     return {
       update(dt) {
@@ -14,7 +16,8 @@ export default {
         let dist = v.dist;
         for (let d = 0; d < dist; d += .1) { q.copy(eye).addScaledVector(fwd, -d - .1); if (physics.pointSolid(q.x, q.y, q.z)) { dist = Math.max(0, d - .15); break; } }
         const want = v.first || v.aim ? 0 : v.dist; v.cur += (want - v.cur) * Math.min(1, dt * (want < v.cur ? 8 : 3)); v.cur = Math.min(v.cur, dist);
-        cam.position.copy(eye).addScaledVector(fwd, -v.cur); cam.rotation.set(v.pitch, v.yaw, 0);
+        cam.position.copy(eye).addScaledVector(fwd, -v.cur); kv += (-kick * 260 - kv * 22) * Math.min(dt, .03); kick += kv * dt; shake = Math.max(0, shake - dt * 1.5); T += dt; const s = options.values.shake ? shake * shake * .05 : 0;
+        cam.rotation.set(v.pitch + (options.values.shake ? kick : 0) + s * Math.sin(T * 47), v.yaw + s * Math.sin(T * 41 + 2), s * .8 * Math.sin(T * 36 + 1));
         cam.updateMatrixWorld();
       },
     };

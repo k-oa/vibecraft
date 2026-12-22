@@ -1,138 +1,91 @@
-// Procedural 16x16 block textures (Project 2's painters, unchanged): soft clustered shapes, 3-5 tone ramps, light from
-// the top-left, dark seams between shapes. paintTiles(names) -> { [name]: Array(256) of CSS colours }.
-// A tile without a painter here is drawn magenta so a missing texture is obvious.
+import { paintMore } from './painters2.js';
+
+// Procedural 16x16 block textures: clean, soft and vibrant. Rules: big smooth shapes instead of single random pixels,
+// 3-4 tones per material that sit close together (light from the top-left), one or two deliberate details per tile, and
+// every tile repeats without a visible seam. Colours come from (or between) the Resurrect 64 palette (Kerrie Lake).
+// paintTiles(names) -> { [name]: Array(256) of CSS colours }. A tile without a painter is drawn magenta.
+const hx = n => '#' + n.toString(16).padStart(6, '0');
+const mix = (a, b, t) => { let o = 0; for (const s of [16, 8, 0]) { const p = parseInt(a.slice(1), 16) >> s & 255, q = parseInt(b.slice(1), 16) >> s & 255; o |= Math.round(p + (q - p) * t) << s; } return hx(o); };
+
 export function paintTiles(names) {
-  const T = {}, idx = n => n;
-  let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, ri = n => rnd() * n | 0;
-  const buf = {};
-  const put = (t, x, y, col) => { buf[t][((y % 16 + 16) % 16) * 16 + ((x % 16 + 16) % 16)] = col; };
-  const get = (t, x, y) => buf[t][((y % 16 + 16) % 16) * 16 + ((x % 16 + 16) % 16)];
-  const fill = (t, col) => { buf[t] = Array(256).fill(col); };
-  const wrapD = (a, b) => { const d = Math.abs(a - b) % 16; return Math.min(d, 16 - d); };
+  const buf = {}, W = v => ((v % 16) + 16) % 16;
+  const put = (t, x, y, col) => { buf[t][W(y) * 16 + W(x)] = col; }, get = (t, x, y) => buf[t][W(y) * 16 + W(x)];
+  const each = (t, fn) => { buf[t] = buf[t] || Array(256).fill(null); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = fn(x, y); if (c !== undefined) buf[t][y * 16 + x] = c; } };
+  /** smooth tiling noise 0..1: `n` lattice cells across the tile */
+  const field = (n, seed) => {
+    const h = (i, j) => { let v = Math.imul(((i % n) + n) % n + 1, 374761393) ^ Math.imul(((j % n) + n) % n + 1, 668265263) ^ Math.imul(seed, 2246822519); v = Math.imul(v ^ v >>> 13, 1274126177); return ((v ^ v >>> 16) >>> 0) / 4294967296; };
+    return (x, y) => { const u = (x + .5) / 16 * n, v = (y + .5) / 16 * n, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; };
+  };
+  /** soft blobs: a smooth field cut into the tones of a ramp (equal shares), so patches are rounded, never speckled */
+  const blobs = (n, seed, ramp) => { const f = field(n, seed), all = []; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) all.push(f(x, y)); const s = [...all].sort((a, b) => a - b); return (x, y) => ramp[Math.min(ramp.length - 1, Math.floor(s.indexOf(all[y * 16 + x]) / 256 * ramp.length))]; };
+  /** rounded cells (pebbles, clods): seeds -> edge / lit / body / shaded colour */
+  const cells = (seeds, tones, gap, flat = 1) => (x, y) => {
+    const d = seeds.map(([sx, sy], i) => { let dx = x + .5 - sx, dy = (y + .5 - sy) * flat; if (dx > 8) dx -= 16; if (dx < -8) dx += 16; if (dy > 8 * flat) dy -= 16 * flat; if (dy < -8 * flat) dy += 16 * flat; return [Math.hypot(dx, dy), dx, dy, i]; }).sort((a, b) => a[0] - b[0]);
+    const [r, dx, dy, i] = d[0], edge = d[1][0] - r, T = tones[i % tones.length]; if (edge < gap) return T[0]; const l = -(dx + dy); return l > 2.1 ? T[3] : l < -2.6 ? T[1] : T[2];
+  };
 
-  // dirt: rounded clods (tiling Voronoi cells) with dark seams, lit top-left, a few pebbles
-  seed = 11; fill('dirt', '#86573a');
-  const seeds = [...Array(9)].map(() => [rnd() * 16, rnd() * 16]);
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const d = seeds.map(([sx, sy]) => [Math.hypot(wrapD(x + .5, sx), wrapD(y + .5, sy)), sx, sy]).sort((a, b) => a[0] - b[0]);
-    const [d1, sx, sy] = d[0], edge = d[1][0] - d1;
-    let dx = x + .5 - sx, dy = y + .5 - sy; if (dx > 8) dx -= 16; if (dx < -8) dx += 16; if (dy > 8) dy -= 16; if (dy < -8) dy += 16;
-    const lit = -(dx + dy) / Math.max(1, d1 * 2);
-    put('dirt', x, y, edge < .9 ? '#5c3a22' : lit > .35 ? '#a06c42' : lit < -.4 ? '#704529' : '#86573a');
-  }
-  for (let k = 0; k < 4; k++) { const x = ri(16), y = ri(16); put('dirt', x, y, '#a89482'); put('dirt', x + 1, y, '#8d7a69'); }
+  // grass: a soft lawn in two close greens with a few bright blade tufts
+  const G = { dark: '#35a35c', mid: '#4dbb5f', base: '#5cc862', light: '#7ad667', tip: '#a4e36c' };
+  each('grass_top', blobs(4, 11, [G.mid, G.base, G.base, mix(G.base, G.light, .45)]));
+  for (const [x, y] of [[2, 3], [9, 1], [13, 6], [5, 8], [11, 11], [1, 13], [7, 14]]) { put('grass_top', x, y, G.tip); put('grass_top', x, y + 1, G.light); put('grass_top', x + 1, y + 1, G.light); put('grass_top', x + 1, y + 2, G.mid); }
+  // dirt: rounded clods with soft seams and three pebbles
+  const D = [['#8c5040', '#99593f', '#a7684b', '#b47755'], ['#8c5040', '#9d5e44', '#ad6e50', '#b97c5a']];
+  each('dirt', cells([[3, 3], [9.5, 2], [14.5, 6], [6, 8], [12, 10.5], [2, 12], [8, 14]], D, .95));
+  for (const [x, y] of [[5, 4], [13, 13], [10, 7]]) { put('dirt', x, y, '#d9b08c'); put('dirt', x + 1, y, '#c39474'); }
+  // grass side: the lawn hangs over the dirt in rounded scallops with a soft shadow
+  buf.grass_side = buf.dirt.slice();
+  const drip = [5, 6, 6, 5, 4, 4, 5, 7, 7, 6, 4, 4, 5, 6, 5, 4];
+  for (let x = 0; x < 16; x++) { const h = drip[x]; for (let y = 0; y < h; y++) put('grass_side', x, y, y === 0 ? G.tip : y === 1 ? G.light : y === h - 1 ? G.mid : G.base); put('grass_side', x, h, '#6d3a35'); }
+  // log: long soft ridges, bark lit from the left, two knots
+  const B = ['#5c3038', '#7a4538', '#95593f', '#ab6e4a'];
+  each('wood_side', (x, y) => { const u = W(x + Math.round(Math.sin(y * Math.PI / 8) * .8)) % 5; return W(x) === 15 && u === 0 ? B[1] : [B[0], B[3], B[2], B[2], B[1]][u]; });
+  for (const [x, y] of [[6, 4], [12, 11]]) { for (const [i, j, c] of [[0, -1, 3], [-1, 0, 3], [0, 0, 0], [1, 0, 1], [0, 1, 1], [1, -1, 2], [-1, 1, 2]]) put('wood_side', x + i, y + j, B[c]); }
+  // log end: calm growth rings in a bark rim
+  each('wood_top', (x, y) => { const ax = Math.abs(x - 7.5), ay = Math.abs(y - 7.5), m = Math.max(ax, ay), d = .55 * m + .45 * Math.hypot(ax, ay); return m > 7 ? B[0] : m > 6 ? B[2] : d < 1.3 ? '#c98a55' : Math.floor(d * .62) % 2 ? '#e0a86c' : '#edbd80'; });
+  // iron: one smooth plate with a bevel, a diagonal sheen and four rivets
+  each('iron', (x, y) => { const e = Math.min(x, y), f = Math.min(15 - x, 15 - y); return e === 0 ? '#ffffff' : f === 0 ? '#8e9cb0' : e === 1 ? '#e8f0f2' : f === 1 ? '#aab8c6' : [6, 7, 8, 13].includes((x + y) % 16) ? '#dbe6ea' : '#cbd8e0'; });
+  for (const [x, y] of [[3, 3], [12, 3], [3, 12], [12, 12]]) { put('iron', x, y, '#f7fbfc'); put('iron', x + 1, y + 1, '#93a1b5'); }
+  // water: smooth bands of blue with a few bright, curved crests
+  each('water', (x, y) => { const w = Math.sin((x + Math.sin(y * Math.PI / 8) * 3) * Math.PI / 8) + Math.sin(y * Math.PI / 4 + x * Math.PI / 8); return w > .9 ? '#56b4f2' : w > -.6 ? '#46a2ec' : '#3d92e2'; });
+  for (const [x, y, n] of [[2, 3, 5], [10, 7, 4], [4, 12, 5]]) for (let i = 0; i < n; i++) put('water', x + i, y - (i > 0 && i < n - 1 ? 1 : 0), '#9fe0ff');
+  // leaves: overlapping round clumps, each lit from the top-left; the gaps between them are see-through
+  buf.leaves = Array(256).fill(null);
+  const L = ['#22895f', '#2a9c66', '#37b169', '#52c46b', '#7ad66c'];
+  for (const [cx, cy, r] of [[3, 2, 3.1], [11, 1, 3.2], [7, 6, 3.3], [15, 7, 3.1], [2, 10, 3.2], [10, 11, 3.4], [6, 14.5, 2.9], [14.5, 14, 2.8]])
+    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const d = Math.hypot(x, y + .2); if (d > r) continue; const l = -(x * .7 + y) / r; put('leaves', Math.floor(cx + x), Math.floor(cy + y), d > r - .75 && l < .1 ? L[0] : l > .74 ? L[4] : l > .2 ? L[3] : l > -.45 ? L[2] : L[1]); }
+  // tall grass: a fan of clean tapering blades
+  buf.tall_grass = Array(256).fill(null);
+  for (const [x0, len, lean] of [[2, 8, -1.2], [4, 13, -.8], [7, 15, .3], [9, 11, -.5], [11, 14, 1.1], [13, 9, 1.5], [6, 9, .8]])
+    for (let j = 0; j < len; j++) { const f = j / len, x = Math.round(x0 + lean * f * f * 2.4), y = 15 - j; if (x < 0 || x > 15) break; const c = f > .82 ? G.tip : f > .5 ? G.light : f > .22 ? G.base : G.dark; put('tall_grass', x, y, c); if (f < .45 && x < 15 && !get('tall_grass', x + 1, y)) put('tall_grass', x + 1, y, f > .22 ? G.mid : G.dark); }
+  // ice: clear pale blue, two wide sheens
+  each('ice', (x, y) => { const k = W(x + y); return k === 3 || k === 4 || k === 5 ? '#d3f4ff' : k === 7 ? '#c2ecff' : k > 10 && k < 13 ? '#96d3fb' : '#a9defd'; });
+  for (const [x, y] of [[2, 1], [9, 10]]) { put('ice', x, y, '#ffffff'); put('ice', x + 1, y, '#ffffff'); put('ice', x, y + 1, '#ffffff'); }
+  // sand: smooth ripples
+  each('sand', (x, y) => { const w = W(y * 1 + Math.round(Math.sin(x * Math.PI / 8) * 1.4)) % 8; return w === 0 ? '#fbe6a6' : w === 1 ? '#f7dc98' : w === 4 ? '#e9c680' : w === 5 ? '#efcf8a' : '#f3d690'; });
+  // stone: large rounded slabs, cool grey-violet, soft seams
+  const S = [['#757c97', '#828aa3', '#8d95ac', '#99a1b7'], ['#757c97', '#868ea7', '#929ab1', '#9da5ba']];
+  each('stone', cells([[4, 3], [12.5, 2.5], [8.5, 8], [1, 9.5], [14, 11], [6, 14]], S, .8, 1.25));
+  // snow: soft drifts
+  each('snow', blobs(3, 5, ['#dcebfb', '#eaf4fd', '#f5fafe', '#ffffff']));
+  // beam: planed timber, clean edge, long straight grain
+  each('beam', (x, y) => { const e = x === 0 || x === 15 || y === 0 || y === 15; return e ? '#9e5a42' : x === 1 || y === 1 ? '#f2c088' : x === 14 || y === 14 ? '#c98a5a' : x === 5 || (x === 10 && (y < 6 || y > 9)) ? '#d29762' : '#e2ab72'; });
+  // wheel: iron tyre, wooden rim, six spokes, hub
+  each('wheel_face', (x, y) => { const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), spoke = Math.abs(Math.sin(Math.atan2(dy, dx) * 3)) * r < 2.2; return r > 7.7 ? '#3e2a3c' : r > 6.6 ? '#7f8ba6' : r > 6.0 ? '#a8b4c8' : r > 4.7 ? '#cd8250' : r < 1.5 ? '#f9c22b' : r < 2.6 ? '#9e4539' : spoke ? '#e2a066' : '#4c2f3c'; });
+  // balloon cloth: wide coral and cream panels, soft folds, stitched seams
+  each('balloon', (x, y) => { const p = x % 8, red = x < 8, k = p === 0 ? 0 : p < 3 ? 3 : p < 6 ? 2 : 1; return red ? ['#b33850', '#e0494f', '#f0605a', '#fb7d6c'][k] : ['#dcb48e', '#f5dcb8', '#fdebcb', '#fff7e2'][k]; });
+  // burner: a dark brass-banded brazier; the top is a grate over glowing coals
+  each('burner_side', (x, y) => { const band = y < 3 || y > 12; return band ? (y === 0 || y === 13 ? '#fbd05c' : y === 2 || y === 15 ? '#c07a24' : x % 5 === 2 ? '#fff0a0' : '#eea62e') : y === 3 ? '#38304a' : x === 0 || x === 15 ? '#453c5c' : x > 2 && x < 6 ? '#6a6288' : '#574e74'; });
+  for (let y = 6; y < 11; y++) for (let x = 6; x < 10; x++) put('burner_side', x, y, y === 6 ? '#38304a' : y > 8 ? '#ffb03a' : '#f56a2c');
+  each('burner_top', (x, y) => { const rim = Math.min(x, y, 15 - x, 15 - y); if (rim === 0) return '#fbd05c'; if (rim === 1) return '#c07a24'; if (x % 4 === 3 || y % 4 === 3) return '#4a4062'; const d = Math.hypot(x - 7.5, y - 7.5); return d < 3.4 ? '#fff08a' : d < 5.6 ? '#ffb03a' : '#f56a2c'; });
 
-  // grass top: leaf tufts, each a small lit-to-shadow diagonal cluster on a two-tone base
-  seed = 23; fill('grass_top', '#5fa33a');
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x * 7 + y * 13 + ri(5)) % 9 < 3) put('grass_top', x, y, '#549634');
-  for (let k = 0; k < 22; k++) {
-    const x = ri(16), y = ri(16);
-    put('grass_top', x, y, '#8fcb52'); put('grass_top', x + 1, y, '#76b844'); put('grass_top', x, y + 1, '#76b844'); put('grass_top', x + 1, y + 1, '#4e8c30'); put('grass_top', x + 2, y + 1, '#447d2b');
-  }
-  // grass side: dirt below, grass cap with uneven drips and a dark lip under each drip
-  buf.grass_side = buf.dirt.slice(); seed = 31;
-  for (let x = 0; x < 16; x++) {
-    const len = 2 + [0, 1, 1, 2, 3, 1, 0, 2, 4, 1, 1, 3, 0, 2, 1, 2][x];
-    for (let y = 0; y < len; y++) put('grass_side', x, y, y === 0 ? '#8fcb52' : y === 1 ? '#6fb042' : (y + x) % 3 ? '#5fa33a' : '#549634');
-    put('grass_side', x, len, '#3f7428');
-  }
-  // log side (bark): wavy vertical grooves, each ridge lit on the left
-  seed = 41; fill('wood_side', '#74502d');
-  const grooves = [1, 5, 10, 13], off = [...Array(16)].map((_, y) => Math.round(Math.sin(y * .7) * .6 + Math.sin(y * 1.9 + 1) * .5));
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const gx = grooves.map(g0 => ((x - g0 - off[y]) % 16 + 16) % 16), d = Math.min(...gx);
-    put('wood_side', x, y, d === 0 ? '#3e2716' : d === 1 ? '#916238' : d === 2 ? '#7d5530' : '#674526');
-  }
-  for (let k = 0; k < 5; k++) { const x = ri(16), y = ri(16); if (get('wood_side', x, y) !== '#3e2716') put('wood_side', x, y, '#5a3c22'); }
-  // log top: rounded-square growth rings inside a bark rim
-  seed = 53; fill('wood_top', '#b0824a');
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const ax = Math.abs(x - 7.5), ay = Math.abs(y - 7.5), d = .65 * Math.max(ax, ay) + .35 * Math.hypot(ax, ay);
-    put('wood_top', x, y, Math.max(ax, ay) > 7 ? '#4e331d' : Math.max(ax, ay) > 6 ? '#6e4a2a' : d < 1.2 ? '#9c6d3b' : (d | 0) % 2 ? '#c39558' : '#b0824a');
-  }
-  for (let k = 0; k < 6; k++) { const x = 2 + ri(12), y = 2 + ri(12); if (get('wood_top', x, y) === '#c39558') put('wood_top', x, y, '#cfa266'); }
-  // iron: stacked horizontal sheets (lit top edge, shaded bottom edge), faint brushed streaks
-  seed = 59; fill('iron', '#d3d6db');
-  for (let band = 0; band < 4; band++) {
-    const y0 = band * 4;
-    for (let x = 0; x < 16; x++) { put('iron', x, y0, '#f0f2f4'); put('iron', x, y0 + 1, '#e0e3e7'); put('iron', x, y0 + 3, '#a9aeb6'); }
-    for (let k = 0; k < 3; k++) { const x = ri(14), y = y0 + 1 + ri(2); put('iron', x, y, '#c6cad0'); put('iron', x + 1, y, '#c6cad0'); put('iron', x + 2, y, '#cdd0d5'); }
-  }
-  // water: calm surface with soft wave crests
-  fill('water', '#3a78d8');
-  for (let r = 0; r < 16; r += 4) for (let x = 0; x < 16; x++) {
-    const y = r + Math.round(Math.sin((x + r * 1.7) * Math.PI / 8) * 1.2);
-    put('water', x, y, '#5d98ec'); if (x % 4 === 1) put('water', x, y, '#86b9f5'); put('water', x, y + 1, '#336cc6');
-  }
-  // leaves: shaded leaf clusters with see-through gaps (null = transparent texel: blocks.json render "cutout")
-  seed = 67; fill('leaves', null);
-  for (let k = 0; k < 34; k++) {
-    const x = ri(16), y = ri(16);
-    put('leaves', x, y, '#5aa43a'); put('leaves', x + 1, y, '#468f31'); put('leaves', x, y + 1, '#468f31'); put('leaves', x + 1, y + 1, '#357828'); put('leaves', x - 1, y + 1, '#357828'); put('leaves', x, y + 2, '#2c6a24');
-  }
-  for (let k = 0; k < 14; k++) { const x = ri(16), y = ri(16); if (get('leaves', x, y)) put('leaves', x, y, k & 1 ? '#173a14' : '#255c20'); }
-  // tall grass: blades from the bottom row, darker at the root, leaning a little; the rest transparent
-  seed = 71; fill('tall_grass', null);
-  for (let k = 0; k < 11; k++) {
-    const x0 = 1 + ri(14), len = 6 + ri(10), lean = (rnd() - .5) * .5;
-    for (let j = 0; j < len; j++) {
-      const f = j / len, x = Math.round(x0 + lean * j * j / 6), y = 15 - j;
-      if (x < 0 || x > 15) break;
-      put('tall_grass', x, y, f > .8 ? '#9ad45c' : f > .55 ? '#78bd48' : f > .25 ? '#5fa33a' : '#3f7a28');
-      if (j < len * .4 && x + 1 < 16 && k % 3 === 0) put('tall_grass', x + 1, y, '#4e8c30');
-    }
-  }
-  // ice: pale blue with diagonal light streaks and a few darker cracks
-  seed = 79; fill('ice', '#a7d3f4');
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x + 2 * y) % 11 < 2) put('ice', x, y, '#9bcaf0');
-  for (const [x0, y0, n] of [[1, 2, 6], [7, 0, 5], [10, 6, 6], [2, 10, 5], [12, 12, 4]]) for (let i = 0; i < n; i++) put('ice', x0 + i, y0 + i, i === 0 ? '#ffffff' : '#d9efff');
-  for (const [x0, y0] of [[5, 13], [13, 3]]) for (let i = 0; i < 3; i++) put('ice', x0 + i, y0 - i, '#7fb1e2');
-  // sand / stone / snow: simple fallbacks (the placeholder atlas replaces them)
-  seed = 83; fill('sand', '#dcc78f'); for (let k = 0; k < 40; k++) put('sand', ri(16), ri(16), rnd() < .5 ? '#e8d6a2' : '#c9b27a');
-  seed = 89; fill('stone', '#7d7d7d'); for (let k = 0; k < 50; k++) put('stone', ri(16), ri(16), rnd() < .5 ? '#8e8e8e' : '#6b6b6b');
-  seed = 97; fill('snow', '#f2f6fa'); for (let k = 0; k < 30; k++) put('snow', ri(16), ri(16), rnd() < .5 ? '#ffffff' : '#dfe7ef');
-  // beam: a squared timber post, light planed wood with long grain lines and darker chamfered edges
-  seed = 103; fill('beam', '#c49a62');
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const edge = x === 0 || x === 15 || y === 0 || y === 15, grain = (x * 3 + Math.round(Math.sin(y * .45 + x) * 1.2)) % 5 === 0;
-    put('beam', x, y, edge ? '#7a5631' : (x === 1 || y === 1) ? '#d8b27a' : grain ? '#a97f4c' : '#c49a62');
-  }
-  for (let k = 0; k < 3; k++) { const x = 3 + ri(10), y = 3 + ri(10); put('beam', x, y, '#5e4127'); put('beam', x + 1, y, '#8a643b'); }
-  // wheel face: a spoked cart wheel (iron tyre, wooden rim, six spokes, hub) on a dark backing
-  seed = 107; fill('wheel_face', '#3b2a1c');
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx), spoke = Math.abs(Math.sin(a * 3)) < .17;
-    put('wheel_face', x, y, r > 7.6 ? '#2a1d13' : r > 6.6 ? '#5d6066' : r > 5.4 ? '#9a6a3a' : r < 1.8 ? '#4f3520' : r < 2.6 ? '#b07f48' : spoke ? '#a8773f' : '#3b2a1c');
-  }
-  // balloon: cream and red cloth panels with seams and a soft sheen
-  seed = 109; fill('balloon', '#f2e2c4');
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const red = (x >> 2) % 2 === 1, seam = x % 4 === 0;
-    put('balloon', x, y, seam ? (red ? '#8c2f24' : '#c9b18c') : red ? (y < 4 ? '#d8574a' : '#c4473b') : (y < 4 ? '#fff3dc' : '#f2e2c4'));
-  }
-  // burner: a riveted iron brazier; the top is a grate over embers
-  seed = 113; fill('burner_side', '#55585e');
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const band = y < 2 || y > 13, rivet = (y === 1 || y === 14) && x % 4 === 1;
-    put('burner_side', x, y, rivet ? '#c7c9cd' : band ? '#3d3f44' : (x + y) % 7 === 0 ? '#4a4d52' : '#5f6268');
-  }
-  fill('burner_top', '#2b2b2e');
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const rim = x < 1 || x > 14 || y < 1 || y > 14, bar = x % 3 === 1;
-    put('burner_top', x, y, rim ? '#3d3f44' : bar ? '#6a6d73' : ri(3) ? '#b8401c' : '#f08a2a');
-  }
-  // iron ore (new): drawn over the stone tile by oreOverlay(), so it matches whichever stone texture is active
-  for (const n of names) T[idx(n)] = buf[n] || Array(256).fill('#ff00ff');
+  paintMore({ each, put, get, buf, blobs, cells, field, mix, W });
+
+  const T = {}; for (const n of names) T[n] = buf[n] || Array(256).fill('#ff00ff');   // iron_ore: Atlas draws it over the stone tile (oreOverlay)
   return T;
 }
 
-/** iron ore specks (rust-beige clusters with a dark rim) painted over a stone tile, on a 2D canvas context at (ox,0) */
+/** iron ore: a few faceted peach-copper nuggets over a stone tile, on a 2D canvas context at (ox, 0) */
 export function oreOverlay(g, ox) {
-  let seed = 101; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, ri = n => rnd() * n | 0;
-  for (let k = 0; k < 6; k++) {
-    const x = 1 + ri(12), y = 1 + ri(12);
-    for (const [dx, dy, c] of [[0, 0, '#d8a77a'], [1, 0, '#c58a5e'], [0, 1, '#b07850'], [1, 1, '#8f5c3a'], [2, 1, '#6b4a3a'], [1, 2, '#6b4a3a'], [-1, 0, '#e9c39a']]) {
-      g.fillStyle = c; g.fillRect(ox + ((x + dx) & 15), (y + dy) & 15, 1, 1);
-    }
-  }
+  const N = ['.dd.', 'dlmd', 'dmmk', '.kk.'], C = { d: '#a85a4a', l: '#ffd9b0', m: '#f0a070', k: '#8a4444' };
+  for (const [x, y] of [[2, 2], [9, 1], [6, 7], [12, 8], [2, 11], [9, 12]]) N.forEach((r, j) => [...r].forEach((c, i) => { if (C[c]) { g.fillStyle = C[c]; g.fillRect(ox + ((x + i) & 15), (y + j) & 15, 1, 1); } }));
 }

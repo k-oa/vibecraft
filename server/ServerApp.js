@@ -25,6 +25,9 @@ import replication from './net/Replication.js';
 /** engine systems, always installed; modules add theirs */
 export const ENGINE_SYSTEMS = [chunkLoader, randomTick, scheduler, replication];
 
+/** a random world seed */
+export const newSeed = () => (Math.random() * 4294967296 | 0) || 1;
+
 /**
  * resources: loadResources() result. options.game: loadModules('server') result (loaded here when absent),
  * options.seed, options.onError(where, err): where errors go (default: console; tests rethrow).
@@ -52,7 +55,7 @@ export async function createServer(resources, { seed, game, onError } = {}) {
   for (const p of game.parts) for (const [name, factory] of Object.entries(p.services)) k.register(name, factory);
   const terrain = k.get('terrain'), ecs = k.get('ecs'), sessions = k.get('sessions'), events = k.get('events'), cfg = resources.server;
   const spawn = findSpawn(terrain);
-  k.value('spawn', spawn);
+  k.value('spawn', spawn); k.value('seed', worldgenCfg.seed);
   for (const s of ['cellStates', 'entities']) k.get(s);   // listen to column events before any system does
   const tickScheduler = new Scheduler({ onError: (sys, err) => report('system ' + sys.name, err) });
   installSystems(k, tickScheduler, [...ENGINE_SYSTEMS, ...systemsOf(game.parts)]);

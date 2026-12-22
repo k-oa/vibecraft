@@ -14,7 +14,7 @@ Worker over the same binary protocol as online play, and `server/node/main.mjs` 
 
 New in the merged game: client / server / shared split, data-driven blocks and items, slabs, stairs, snow layers,
 transparent blocks (water now; glass is one JSON entry), a character creator (body size and type, eyes, expressions,
-hairstyles, ears, tails, hats, outfits, chest physics; inventory › 👤 Character), cold regions with snow and frozen sea, iron ore, apples on
+hairstyles, ears, tails, hats, outfits, chest physics; backpack > Character), cold regions with snow and frozen sea, iron ore, apples on
 generated trees, water and sand simulated everywhere (no infinite sources: oceans can drain), collision against the
 real block shapes, Minecraft lighting with RGB colours (sky + block light, smooth lighting, ambient occlusion,
 coloured torches, held torches light the world dynamically), structural integrity (built blocks reach out only as far
@@ -23,9 +23,41 @@ and smooth walking up and down stairs, and a paraglider (jump in the air to open
 
 **Physics** (Rapier, on the server): cut a tree and it topples like in Valheim, sheds its leaves and leaves a log you
 can push, mine block by block, build on or burn. Apples roll and bounce; shoot one off its branch. Collapsing
-buildings come down in pieces. Build machines from blocks and assemble them with the 🔧 wrench: a cart on
+buildings come down in pieces. Build machines from blocks and assemble them with the wrench: a cart on
 **wheels** with a **beam** frame, a raft (wood floats), or a hot-air **balloon** (balloon cloth over a **burner**:
 light it with fire and ride it up).
+
+**World:** a new one every start (`?seed=N` or `/seed` to keep one): continents, curved mountain ranges, gorges, mesas, cliff coasts, floating
+islands and natural bridges. 65 biomes above the ground and 13 below it: the familiar ones (forests, taiga, tundra, desert, badlands, jungle, swamp, coasts...), fantasy ones
+(an elven vale, floating isles, dragon graves, star plains, a cherry blossom valley with torii, volcanoes, a steppe where it
+always storms...), 14 with a snowy twin, and odd ones (candy land, a
+giant's garden, a toy box, a chess board, a sketchbook, glitchlands...), each with its own sky, plants, trees, landmarks,
+animals and things in the air. 13 kinds of wood, ice you slide on, slime that bounces, mud that slows, cacti that sting.
+
+**Caves:** a second layer of world under all land: halls 20 to 50 blocks high that join into one connected space, with their own
+biomes (lush caves, a primordial hollow with dinosaurs, a spider nest, magnetic caves with low gravity, crystal caverns, magma
+depths, a sunken grotto, a forgotten city...). Go down through shafts with a spiral ledge or stairways. `/go` lists every place.
+
+**Places that push back:** a small thermometer shows how it feels. Cold and heat wear you down (slower, shivering, then you faint
+and wake up at the last safe place); fire, a torch in your hand, shade, water, the right outfit, fire peppers and frost mint
+help. You can drown, sink in quicksand (keep pressing jump), get stuck in cobwebs, and metal in your hand draws lightning.
+Raptors and spiders attack (spiders avoid torches). `/survival off` turns all of it off.
+
+**Weather that matters:** rain soaks you (heavier, worse gliding, no fire from soaked hands), puts fires out and leaves a rainbow;
+thunderstorms strike high and metal things, start fires and electrify water; sandstorms and gales push you around; snow
+piles up in the cold, where auroras light the night. You leave footprints in snow, and in sand when you are wet.
+
+**Combat:** a sword with buffered four-hit combos, a charged spin, a jump slam, lock-on, side hops and back flips. Dodge as an enemy strikes and
+it freezes: a flurry opens. Hits fill the blade; a full one turns the next spin into a whirlwind. Animals have health and are hurt by
+the sword, arrows, fire, lava, explosions, lightning and falls. Goblins come out at night and hold camps and ruins. Sky whales drift overhead.
+
+**Animals:** 37 kinds that wander, flee, sleep, fly, swim and follow someone holding an apple. Tap to pet. **TNT:** light it.
+
+![Weather and places](docs/images/world.jpg)
+
+**Sky and weather:** a day lasts 10 minutes, with long dawns and sunsets, 3D block clouds that drift and thicken, cloud
+shadows, and a sun that really blinds you when you look at it. The wind is real: it carries gliders and balloons, and
+airflow strings show where it goes and where hot air rises.
 
 **Playing together on one Wi-Fi:** start VibeCraft on one phone, then on the others. The app looks for a game on the
 local network when it starts: if it finds one it joins it, otherwise it starts its own world that the next player
@@ -33,11 +65,11 @@ joins. The host's phone runs the server, so keep VibeCraft open on it while othe
 
 ## Characters
 
-![Characters made with the creator: maid, knight, mage, elven ranger, cozy sweater, witch, kimono, fantasy gown](docs/images/characters.png)
+![All 25 outfits, front and back](docs/images/characters.png)
 
-Inventory › 👤 Character: body type (slim or classic arms), height (8, 10 or 12 px), 12 eye shapes, expressions,
-11 hairstyles with two-tone colors, cat / fox / elf / bunny ears, cat and fox tails, headwear, 10 outfits with custom
-colors, and chest options with physics. Every combination uses the same animations. See ARCHITECTURE.md §12.
+Backpack > Character: body type (slim or classic arms), height (8, 10 or 12 px), 12 eye shapes, expressions,
+11 hairstyles with two-tone colors, cat / fox / elf / bunny ears, cat, fox and demon tails, 17 kinds of headwear, 25 outfits with custom
+colors (capes and hair move in the wind), and chest options with physics. Every combination uses the same animations. See ARCHITECTURE.md §12.
 
 ## Run
 
@@ -49,10 +81,8 @@ Multiplayer on a computer: `node server/node/main.mjs` (`--ops` = everyone may u
 `client/index.html?server=ws://HOST:8124&name=alice` in each browser.
 
 Android: `./build.sh` makes `VibeCraft.apk` (needs the Android tools listed at the top of the script).
-**Placeholder textures:** `client/render/textures/placeholder_ans.js` (Actions & Stuff pack art, for local testing only)
-is not in the repository and must never be committed or shared. Without it the game uses its own procedural textures.
-To use it locally, generate it from your own copy of the pack with `tools/bake_ans.py`. Use
-`./build.sh --no-placeholder` for any build you share.
+**Textures** are painted in code (`client/render/textures/painters.js`), so there is no art to download and nothing that
+cannot be shared.
 
 ## Check before committing
 
@@ -61,7 +91,7 @@ To use it locally, generate it from your own copy of the pack with `tools/bake_a
 shape collision, fire, melting, shock, torches), multiplayer tests (three clients: replication, privacy, late joiners,
 permissions, garbage input, falling blocks), structure tests (terrain stays, trees fall, bridge spans), movement tests
 (stairs up and down without leaving the ground, paraglider, updrafts over fire), physics tests (falling trees, logs
-you mine and build on, apples and arrows, floating, a cart, a balloon, cost), mesher, light, shadow and stress tests.
+you mine and build on, apples and arrows, floating, a cart, a balloon, cost), mesher, light, shadow, atmosphere (sun path, cloud cover, sky colours, weather, shared heat), ambience (biomes, wetness, lightning, TNT, animals, ice and slime) and stress tests.
 
 ## Where things are
 
@@ -72,7 +102,7 @@ you mine and build on, apples and arrows, floating, a cart, a balloon, cost), me
 | `server/` | authoritative world, cell-state layers, entity persistence, sessions, replication, commands, anticheat hooks, Node dedicated server |
 | `client/` | rendering (terrain, models, lighting), world / entity / cell-state mirrors, UI state + HUD, console |
 | `platform/android/` | WebView host (Java) and manifest |
-| `tools/` | checks, tests, placeholder-art baker |
+| `tools/` | checks and tests |
 
 Read **ARCHITECTURE.md** before adding features: it explains how the pieces talk and has a "where to change what" table.
 **docs/MODULES.md** walks through writing a module; **docs/CHEMISTRY.md** explains materials, elements and reactions.

@@ -2,6 +2,7 @@
 
 A module is one folder in `game/` that owns a feature on both sides. This page builds a small one, **wetness**
 (blocks and players get wet in water and dry over time), to show every piece. Read ARCHITECTURE.md §3 first.
+(It is an exercise: the game's own player wetness is the `wet` component of `game/weather`. If you build this one, give yours other names.)
 
 ## 1. Declare it: `game/wet/module.js`
 

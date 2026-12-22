@@ -1,17 +1,18 @@
-// Debug console (⌨ button). Commands are either local (registered by client systems: they only change this client's
+// Debug console (settings > Debug > Open console, or the ` key). Commands are either local (registered by client systems: they only change this client's
 // view, e.g. /freeze, /hitbox) or run on the server (everything else: /tp, /fly, /cycle...). Unknown names go to the
 // server, which answers with 'command_result', so a command works the same in single player and multiplayer.
 //   console.register('freeze', { usage: '/freeze', help: '...', run(args) { return 'text'; } })
 // /help lists both. The last commands are remembered (↑ / ↓ in the input on a keyboard).
+import { icon } from '../ui/icons.js';
+
 export class Console {
   constructor({ net }) {
     this.net = net; this.commands = new Map(); this.history = []; this.hpos = 0;
     const root = this.root = document.createElement('div'); root.id = 'console';
-    root.innerHTML = '<div id="conLog"></div><form id="conForm"><input id="conIn" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="/help"><button>Run</button><button type="button" id="conX">✕</button></form>';
+    root.innerHTML = `<div id="conLog"></div><form id="conForm"><input id="conIn" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="/help"><button>Run</button><button type="button" id="conX" aria-label="Close">${icon('close', 's')}</button></form>`;
     document.body.append(root);
     this.log = root.querySelector('#conLog'); this.input = root.querySelector('#conIn');
-    const btn = document.getElementById('conBtn');
-    btn.onpointerdown = e => { e.preventDefault(); this.toggle(); };
+    addEventListener('keydown', e => { if (e.key === '`') { e.preventDefault(); this.toggle(); } });
     root.querySelector('#conX').onclick = () => this.toggle(false);
     root.querySelector('#conForm').onsubmit = e => { e.preventDefault(); const line = this.input.value.trim(); this.input.value = ''; if (line) this.run(line); };
     this.input.onkeydown = e => {

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import { loadResources } from '../../shared/resources/index.js';
 import { loadModules } from '../../shared/modules.js';
-import { createServer } from '../ServerApp.js';
+import { createServer, newSeed } from '../ServerApp.js';
 import { createWebSocketServer } from './WebSocketServer.js';
 
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n); return i < 0 ? undefined : args[i + 1]; };
@@ -14,7 +14,7 @@ const dir = new URL('../../shared/resources/', import.meta.url);
 const game = await loadModules('server');
 const res = await loadResources(game.resources, n => JSON.parse(fs.readFileSync(new URL(n + '.json', dir), 'utf8')));
 if (args.includes('--ops')) res.server.opsByDefault = true;
-const seed = opt('seed') !== undefined ? +opt('seed') : undefined, port = +(opt('port') || res.server.port);
+const seed = opt('seed') !== undefined ? +opt('seed') : newSeed(), port = +(opt('port') || res.server.port);
 const server = await createServer(res, { game, seed, onError: (where, err) => console.error(new Date().toISOString(), where, err) });
 server.start();
 createWebSocketServer({
@@ -25,4 +25,5 @@ createWebSocketServer({
     transport.onClose(() => console.log('left', who, conn.session ? conn.session.name : '(before joining)'));
   },
 });
+console.log(`Seed ${seed} (--seed ${seed} makes the same world again)`);
 console.log(`VibeCraft server on ws://0.0.0.0:${port} (modules: ${game.schema.modules.join(', ')}; protocol ${game.schema.fingerprint})`);

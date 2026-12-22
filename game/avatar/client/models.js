@@ -65,9 +65,9 @@ const faces = {
 // Secondary motion. Per model: the velocity of the root in the model's own frame (forward / sideways) and the
 // vertical acceleration of the torso (steps, jumps, landings) push damped springs.
 const secondary = {
-  name: 'secondary', order: 72, deps: ['ecs', 'renderer'],
-  create({ ecs, renderer }) {
-    const c = ecs.c;
+  name: 'secondary', order: 72, deps: ['ecs', 'renderer', 'wind'],
+  create({ ecs, renderer, wind }) {
+    const c = ecs.c, air = { x: 0, y: 0, z: 0 };
     function step(o, target, k, damp, dt) { for (let a = 0; a < 3; a++) { const f = (target[a] - o.r[a]) * k - o.v[a] * damp; o.v[a] += f * dt; o.r[a] += o.v[a] * dt; } }
     return {
       update(dt) {
@@ -79,18 +79,21 @@ const secondary = {
           const vx = (p.x - s.x) / h, vz = (p.z - s.z) / h, vy = (y - s.y) / h, ay = Math.max(-80, Math.min(80, (vy - s.vy) / h));
           s.x = p.x; s.z = p.z; s.y = y; s.ay += (ay - s.ay) * Math.min(1, h * 20); s.vy = vy; s.t += h;
           if (Math.hypot(vx, vz) > 30) continue;                               // teleported: no whiplash
-          const yaw = m.root.rotation.y, fwd = vx * Math.sin(yaw) + vz * Math.cos(yaw), side = vx * Math.cos(yaw) - vz * Math.sin(yaw);
+          // cloth and hair feel the air: the character's own speed against the wind (none in the studio)
+          if (c.studio.has(e)) { air.x = air.z = 0; const b = c.body.get(e); if (b) { air.x = -b.vx * .7; air.z = -b.vz * .7; } } else { wind.at(p.x, p.y + 1, p.z, air); air.x *= .5; air.z *= .5; }
+          const yaw = m.root.rotation.y, rx = vx - air.x, rz = vz - air.z, fwd = rx * Math.sin(yaw) + rz * Math.cos(yaw), side = rx * Math.cos(yaw) - rz * Math.sin(yaw), gust = Math.min(1, Math.hypot(rx, rz) / 5);
           for (const o of m.secondary) {
             if (o.kind === 'bust') {
               if (!o.on) { o.obj.rotation.x = o.baseX; continue; }
               const k = 320 - 250 * o.floppy, damp = 18 - 13 * o.floppy, push = -s.ay * (.002 + .006 * o.bounce) * (.5 + o.size);
-              o.v += ((-o.r) * k - o.v * damp + push * k) * h; o.r += o.v * h; o.r = Math.max(-.35, Math.min(.35, o.r));
-              o.obj.rotation.x = o.baseX + o.r; o.obj.position.y = o.baseY + o.r * .5 * PX * 4; o.obj.rotation.z = -side * .004 * o.bounce * o.side;
+              o.v += ((-o.r) * k - o.v * damp + push * k) * h; o.r += o.v * h; o.r = Math.max(-.16, Math.min(.2, o.r));
+              o.obj.rotation.x = o.baseX + o.r; o.obj.rotation.y = -side * .006 * o.bounce;   // it only turns around its hinge: always attached
               continue;
             }
-            // swing: lean back when moving forward, sideways against the motion, bounce with the steps, optional wag
+            // swing: trail behind the motion (positive x turns the free end backwards), bounce with the steps, wag; cloth flaps in the wind
             const lag = Math.max(-1, Math.min(1, fwd / 6)) * o.drag, sideLag = Math.max(-1, Math.min(1, side / 6)) * o.drag;
-            const target = o.skirt ? [-lag * .25, 0, sideLag * .15] : [-lag * .6 + s.ay * .004 * o.drag, o.wag ? Math.sin(s.t * 3 + (o.phase || 0)) * o.wag : 0, sideLag * .5];
+            const flap = o.cloth ? Math.sin(s.t * (4 + 5 * gust) - (o.phase || 0) * 2) * o.cloth * (.03 + .13 * gust) : 0;
+            const target = o.skirt ? [lag * .22, 0, -sideLag * .15] : [Math.max(o.cloth ? -.05 : -.3, lag * .6) + flap + s.ay * .004 * o.drag, o.wag ? Math.sin(s.t * 3 + (o.phase || 0)) * o.wag : 0, -sideLag * .5];
             step(o, target, o.k, o.c, h);
             o.obj.rotation.set(o.base[0] + o.r[0], o.base[1] + o.r[1], o.base[2] + o.r[2]);
           }

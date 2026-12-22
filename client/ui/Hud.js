@@ -1,39 +1,59 @@
+// DOM HUD: hotbar, the panels (inventory, crafting, emotes, door to the character creator) and button icons. It reads the hotbar, the player's
+// inventory component (replicated from the server), UiState and events; other widgets: ui/widgets.js. Slots are built once
+// and then only updated, so presses and transitions are never cut off by a re-render.
+//   'creator:open' event -> character creator (game/avatar)    ui 'emotes' = entries of the emote wheel (game/player emote.js)
 import { LIQ_EIGHTH } from '../../shared/world/coords.js';
-// DOM HUD (Project 2): hotbar and the inventory overlay (•••) with an empty Crafting tab and the 👤 Character button
-// (emits 'creator:open', handled by game/avatar). It reads the hotbar, the
-// player's inventory component (replicated from the server) and events; messages and other widgets: ui/widgets.js.
+import { icon } from './icons.js';
+
+const CATS = [['all', 'All'], ['tools', 'Tools'], ['nature', 'Nature'], ['stone', 'Stone'], ['wood', 'Wood'], ['plants', 'Plants'], ['build', 'Building'], ['light', 'Lights'], ['machine', 'Machines'], ['fantasy', 'Magic'], ['cute', 'Cute']];
 export class Hud {
   constructor({ hotbar, items, itemViews, events, ecs, player, ui }) {
     Object.assign(this, { hotbar, items, views: itemViews, events, ecs, player, ui });
-    this.bar = document.getElementById('bar'); this.tab = 'items'; this.msgT = 0;
+    const $ = id => document.getElementById(id);
+    this.bar = $('bar'); this.picked = $('picked'); this.tab = 'items'; this.cat = 'all'; this.html = [];
+    for (const [id, name] of [['cam', 'camera'], ['dbgBtn', 'graphics'], ['jump', 'jump'], ['down', 'down'], ['attack', 'sword'], ['dodge', 'dodge'], ['target', 'target']]) $(id).innerHTML = icon(name);
     this.panel = document.createElement('div'); this.panel.id = 'inv'; document.body.append(this.panel);
-    this.bar.onpointerdown = e => { if (e.target.closest('#more')) return this.openInv(); const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };
-    this.panel.onpointerdown = e => {
-      const t = e.target.closest('[data-t]'), k = e.target.closest('[data-k]');
-      if (e.target.closest('[data-char]')) { this.panel.style.display = 'none'; events.emit('creator:open'); return; }   // game/avatar
-      if (t) { this.tab = t.dataset.t; this.renderInv(); }
-      else if (k) { hotbar.choose(+k.dataset.k); this.panel.style.display = 'none'; }
-      else if (e.target.closest('[data-x]') || e.target === this.panel) this.panel.style.display = 'none';
+    this.bar.onpointerdown = e => { if (e.target.closest('.more')) return this.open('items'); const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };
+    this.panel.onclick = e => {
+      const t = e.target.closest('[data-t]'), k = e.target.closest('[data-k]'), ct = e.target.closest('[data-c]'), em = e.target.closest('[data-e]');
+      if (e.target.closest('[data-char]')) { this.close(); events.emit('creator:open'); }   // game/avatar
+      else if (t) { this.tab = t.dataset.t; this.render(); }
+      else if (ct) { this.cat = ct.dataset.c; this.render(true); }
+      else if (k) { hotbar.choose(+k.dataset.k); this.close(); }
+      else if (em) { this.close(); ui.get('emotes')[+em.dataset.e].run(); }
+      else if (e.target.closest('.x') || e.target === this.panel) this.close();
     };
-    events.on('tool', () => this.renderBar());
-    events.on('replica:inventory', () => { this.renderBar(); if (this.panel.style.display === 'flex') this.renderInv(); });
-    events.on('atlas', () => { this.views.refresh(); this.renderBar(); });
+    events.on('tool', () => { this.renderBar(); this.showPicked(); });
+    events.on('replica:inventory', () => { this.renderBar(); if (this.isOpen) this.render(); });
+    events.on('atlas', () => { this.views.refresh(); this.html = []; this.renderBar(); });
     this.renderBar();
   }
+  get inv() { return this.ecs.c.inventory.get(this.player); }
+  get isOpen() { return this.panel.style.display === 'flex'; }
+  eighths() { return Math.round((this.inv.bucket || 0) / LIQ_EIGHTH) + '/8'; }
   renderBar() {
-    const it = id => this.items.get(id);
-    const inv = this.ecs.c.inventory.get(this.player), eighths = () => Math.round((inv.bucket || 0) / LIQ_EIGHTH), label = t => t.kind === 'bucket' ? `${t.label} ${eighths()}/8` : t.label;
-    this.bar.innerHTML = this.hotbar.slots.map((id, i) => `<div class="b${i === this.hotbar.index ? ' on' : ''}" data-i="${i}">${this.views.iconHTML(it(id))}<small>${label(it(id))}</small></div>`).join('') + '<div class="b" id="more">•••</div>';
+    const H = this.hotbar, n = H.slots.length;
+    if (this.bar.children.length !== n + 1) { this.bar.innerHTML = H.slots.map((_, i) => `<div class="hs" data-i="${i}"></div>`).join('') + `<div class="hs more">${icon('bag')}</div>`; this.html = []; }
+    H.slots.forEach((id, i) => {
+      const it = this.items.get(id), d = this.bar.children[i], h = this.views.iconHTML(it) + (it.kind === 'bucket' ? `<em>${this.eighths()}</em>` : '');
+      if (this.html[i] !== h) { this.html[i] = h; d.innerHTML = h; } d.classList.toggle('on', i === H.index);
+    });
   }
-  renderInv() {
-    const inv = this.ecs.c.inventory.get(this.player), slot = (h, n, k) => `<div class="slot" ${k != null ? `data-k="${k}"` : ''}>${h}${n ? `<em>${n}</em>` : ''}</div>`;
-    const list = this.items.list.filter(t => !t.hideInInventory);
-    const items = list.map(t => slot(this.views.iconHTML(t), t.kind === 'charge' ? '' : t.kind === 'bucket' ? Math.round((inv.bucket || 0) / LIQ_EIGHTH) + '/8' : '∞', t.id)).join('')
-      + inv.items.filter(s => s.count && this.items.byName.has(s.name)).map(s => slot(this.views.iconHTML(this.items.byName.get(s.name)), s.count)).join('');
-    const filled = list.length + inv.items.length;
-    const pane = this.tab === 'items' ? `<div class="grid" style="grid-template-columns:repeat(10,40px)">${items}${slot('').repeat(Math.max(0, 30 - filled))}</div>`
-      : `<div style="display:flex;align-items:center;gap:14px"><div class="grid" style="grid-template-columns:repeat(3,40px)">${slot('').repeat(9)}</div><b style="font-size:26px">➜</b>${slot('')}<span style="max-width:140px;font-size:13px">No recipes yet.</span></div>`;
-    this.panel.innerHTML = `<div class="panel"><div class="tabs"><b data-t="items" class="${this.tab === 'items' ? 'on' : ''}">Inventory</b><b data-t="craft" class="${this.tab === 'craft' ? 'on' : ''}">Crafting</b><b data-char>👤 Character</b><span data-x>✕</span></div>${pane}</div>`;
+  showPicked() { this.picked.textContent = this.hotbar.current().label; this.picked.classList.add('show'); clearTimeout(this.pickT); this.pickT = setTimeout(() => this.picked.classList.remove('show'), 1100); }
+  /** inventory filter of an item: its block's cat (blocks.json), tools otherwise */
+  catOf(t) { return t.kind === 'block' ? this.views.reg.def(t.block).cat || 'build' : 'tools'; }
+  render(top = false) {
+    const slot = (h, label, n, attr = '', cls = '') => `<div class="slot ${cls}" ${attr}>${h}${n ? `<em>${n}</em>` : ''}<small>${label}</small></div>`, cur = this.hotbar.current();
+    const PANES = {
+      items: () => `<div class="cats">${CATS.map(([k, l]) => `<b data-c="${k}" class="${this.cat === k ? 'on' : ''}">${l}</b>`).join('')}</div><div class="grid">${this.items.list.filter(t => !t.hideInInventory && (this.cat === 'all' || this.catOf(t) === this.cat)).map(t => slot(this.views.iconHTML(t), t.label, t.kind === 'bucket' ? this.eighths() : '', `data-k="${t.id}"`, t === cur ? 'on' : '')).join('')}${this.inv.items.filter(s => s.count && this.items.byName.has(s.name)).map(s => { const t = this.items.byName.get(s.name); return slot(this.views.iconHTML(t), t.label, s.count); }).join('')}</div>`,
+      craft: () => `<div class="craft"><div class="grid">${'<div class="slot bare"></div>'.repeat(9)}</div>${icon('craft')}<div class="slot bare"></div><span>No recipes yet.</span></div>`,
+      social: () => `<div class="grid">${(this.ui.get('emotes') || []).map((e, i) => slot(icon(e.icon), e.label, '', `data-e="${i}"`)).join('')}</div>`,
+    };
+    const old = this.panel.querySelector('.pane'), scroll = old && !top ? old.scrollTop : 0;
+    const html = `<div class="tabs">${[['items', 'bag', 'Inventory'], ['craft', 'craft', 'Crafting'], ['social', 'social', 'Emotes']].map(([k, ic, l]) => `<b data-t="${k}" class="${this.tab === k ? 'on' : ''}">${icon(ic)}${l}</b>`).join('')}<b data-char>${icon('wardrobe')}Character</b><button class="b x" aria-label="Close">${icon('close')}</button></div><div class="pane">${PANES[this.tab]()}</div>`;
+    const p = this.panel.querySelector('.panel');
+    if (p) { p.innerHTML = html; p.querySelector('.pane').scrollTop = scroll; } else this.panel.innerHTML = `<div class="panel">${html}</div>`;
   }
-  openInv() { this.renderInv(); this.panel.style.display = 'flex'; }
+  open(tab) { this.tab = tab; this.panel.innerHTML = ''; this.render(); this.panel.style.display = 'flex'; }
+  close() { this.panel.style.display = 'none'; }
 }

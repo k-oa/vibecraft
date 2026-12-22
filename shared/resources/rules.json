@@ -13,7 +13,9 @@
   "swimUpSpeed": 4,
   "stepHeight": 0.5,
   "reach": 6.5,
-  "flySpeed": 12
+  "flySpeed": 12,
+  "gale": 6.5,
+  "galePush": 0.55
  },
  "fluids": {
   "_doc": "Automaton step every tickSeconds. At most maxCellsPerStep active cells per step: cells within nearRadius blocks of a player first, then the backlog (oldest first). At most levelCellsPerStep cells visited by lake leveling per step.",
@@ -25,11 +27,11 @@
  },
  "fire": {
   "_doc": "Burning cells tick every tickSeconds (+- jitter fraction). Burn progress per second = progress.base + progress.perFace x burning faces; the block burns out when progress reaches its blocks.json fire.time. spread = chance per tick per candidate face.",
-  "tickSeconds": 0.75,
+  "tickSeconds": 1.5,
   "jitter": 0.5,
   "progress": {
-   "base": 0.5,
-   "perFace": 0.5
+   "base": 0.25,
+   "perFace": 0.25
   },
   "spread": {
    "sameBlock": 0.6,
@@ -63,13 +65,27 @@
   "lift": 1.5,
   "_doc": "Throw launch speed by draw power; the apple body is the apple prefab in entities.json."
  },
+ "time": {
+  "_doc": "Day/night: a full day lasts daySeconds (0 = stopped at noon), a new world starts at startHour. /cycle and /time change it while playing.",
+  "daySeconds": 600,
+  "startHour": 8.5
+ },
+ "tnt": {
+  "_doc": "fuse = seconds, power = blast radius in blocks, resist = blocks of radius each point of hardness costs, burn = chance to light dry things at the rim, throw = push at the centre (blocks/s).",
+  "fuse": 2.6,
+  "power": 4.6,
+  "resist": 1.1,
+  "burn": 0.35,
+  "throwPlayers": 17,
+  "throwBodies": 14
+ },
  "bedrockY": 0,
  "randomTick": {
   "perSection": 8,
   "_doc": "cells picked at random per loaded 16x16x16 section per server tick (Minecraft uses 3). A cell is ticked every 4096/perSection/20 s on average (~26 s)."
  },
  "glider": {
-  "_doc": "Paraglider (shared/physics/movement.js): press jump in the air to open, again to close. speed = top horizontal speed (blocks/s) with the stick, idleSpeed = forward drift without it, accel = how fast it turns (1/s), sink = fall speed in still air, vAccel = how fast the vertical speed follows (1/s), maxRise = cap on the climb in an updraft. Stamina lasts staminaSeconds of gliding and refills in regenSeconds on the ground. minOpenHeight = the ground must be at least this far below to open.",
+  "_doc": "Paraglider (shared/physics/movement.js): press jump in the air to open, again to close. speed = top horizontal speed (blocks/s) with the stick, idleSpeed = forward drift without it, accel = how fast it turns (1/s), sink = fall speed in still air, vAccel = how fast the vertical speed follows (1/s), maxRise = cap on the climb in an updraft. Stamina lasts staminaSeconds of gliding and refills in regenSeconds on the ground. minOpenHeight = the ground must be at least this far below to open. windShare = share of the horizontal wind added to the flight (gliding with the wind is faster, against it slower).",
   "speed": 7,
   "idleSpeed": 2.5,
   "accel": 2.6,
@@ -78,10 +94,11 @@
   "maxRise": 7,
   "staminaSeconds": 30,
   "regenSeconds": 5,
-  "minOpenHeight": 1.5
+  "minOpenHeight": 1.5,
+  "windShare": 0.6
  },
  "physics": {
-  "_doc": "Rigid-body physics (game/physics, Rapier). gravity in blocks/s^2; substeps per 20 Hz tick. Grids (falling trees, machines): at most maxGrids, maxGridCells blocks each. sectionBudget = terrain sections (16^3) built per tick. Damping: airDrag, angularDrag (+balloonDrag for balloons), rollingDrag (balls: apples stop rolling down terraced hills). Water: waterDensity (1 = materials float below 1), waterDrag, buoyancySamples (cells tested per grid). Balloons: balloonLift = mass each hot balloon block carries (x gravity), heatRate / coolRate per second, balloonCeiling [full lift below, none above], windPush. treeTip = rad/s a falling tree starts tipping with, away from the nearest player; leaves come off once it moves slower than shedSpeed (or after shedAfter s). arrowImpulse = share of an arrow's velocity given to what it hits. burnScale x material flammable.time = seconds a grid block burns; fireSpread = chance per second to light a neighbour. wheelRadius in blocks. wheelDrag = rolling resistance of wheels. balloonMaxRise = climb speed (blocks/s) at which a balloon's lift has eased off completely.",
+  "_doc": "Rigid-body physics (game/physics, Rapier). gravity in blocks/s^2; substeps per 20 Hz tick. Grids (falling trees, machines): at most maxGrids, maxGridCells blocks each. sectionBudget = terrain sections (16^3) built per tick. Damping: airDrag, angularDrag (+balloonDrag for balloons), rollingDrag (balls: apples stop rolling down terraced hills). Water: waterDensity (1 = materials float below 1), waterDrag, buoyancySamples (cells tested per grid). Balloons: balloonLift = mass each hot balloon block carries (x gravity), heatRate / coolRate per second, balloonCeiling [full lift below, none above], balloonFill = updraft speed (blocks/s) at the cloth that fills it completely, windPush = share of the wind's speed a flying balloon drifts at. treeTip = rad/s a falling tree starts tipping with, away from the nearest player; leaves come off once it moves slower than shedSpeed (or after shedAfter s). arrowImpulse = share of an arrow's velocity given to what it hits. burnScale x material flammable.time = seconds a grid block burns; fireSpread = chance per second to light a neighbour. wheelRadius in blocks. wheelDrag = rolling resistance of wheels. balloonMaxRise = climb speed (blocks/s) at which a balloon's lift has eased off completely.",
   "gravity": 16,
   "substeps": 2,
   "maxGrids": 64,
@@ -97,10 +114,11 @@
   "heatRate": 0.35,
   "coolRate": 0.3,
   "balloonCeiling": [
-   110,
-   190
+   150,
+   240
   ],
-  "windPush": 0.3,
+  "windPush": 0.85,
+  "balloonFill": 3.5,
   "treeTip": 0.7,
   "shedSpeed": 1.0,
   "shedAfter": 5,

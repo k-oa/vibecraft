@@ -67,7 +67,7 @@ public class Main extends Activity implements SensorEventListener {
         if (!"app.local".equals(r.getUrl().getHost())) return null;
         String path = r.getUrl().getPath().substring(1);
         String mime = path.endsWith(".js") || path.endsWith(".mjs") ? "text/javascript" : path.endsWith(".css") ? "text/css"
-            : path.endsWith(".json") ? "application/json" : path.endsWith(".png") ? "image/png" : "text/html";
+            : path.endsWith(".json") ? "application/json" : path.endsWith(".png") ? "image/png" : path.endsWith(".woff2") ? "font/woff2" : "text/html";
         try { return new WebResourceResponse(mime, "utf-8", getAssets().open(path)); }
         catch (Exception e) { return null; }
       }

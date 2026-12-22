@@ -33,6 +33,7 @@ export function sanitize(src, opts) {
     else if (k === 'bustPhysics') v = v === undefined ? d[k] : !!v;
     a[k] = v;
   }
+  if (opts.outfits[a.outfit].tall) a.size = opts.sizes.length - 1;   // some outfits are cut for the tallest body only
   return a;
 }
 /** a random but pleasant record (palettes only) */

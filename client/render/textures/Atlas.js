@@ -1,7 +1,6 @@
 // Block textures. One 2D canvas strip (Project 2's atlas: tiles side by side, used for held blocks and icons) and the
 // same pixels as a texture array (Project 1's terrain shader: one 16x16 layer per tile, mipmapped).
-// Tile order = blocks.json "tiles". Placeholder art (window.PLACEHOLDER, optional) is painted over the procedural tiles
-// once decoded; then 'atlas' is emitted so the HUD refreshes its icons.
+// Tile order = blocks.json "tiles". All tiles are painted by painters.js (original art, no texture pack).
 import { THREE } from '../../lib/three.js';
 import { paintTiles, oreOverlay } from './painters.js';
 import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
@@ -21,18 +20,9 @@ export class Atlas {
     this.arrayTex = new THREE.DataArrayTexture(this.data, 16, 16, this.NT);
     const t = this.arrayTex; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
     this._upload();
-    if (globalThis.PLACEHOLDER) {
-      const im = new Image();
-      im.onload = () => {
-        const n = Math.min(12, this.NT, im.width / 16);   // the placeholder pack covers the first 12 tiles
-        this.g.clearRect(0, 0, n * 16, 16); this.g.drawImage(im, 0, 0, n * 16, 16, 0, 0, n * 16, 16);
-        this._derived(); this._upload(); this.canvasTex.needsUpdate = true; this.events.emit('atlas');
-      };
-      im.src = globalThis.PLACEHOLDER.atlas;
-    }
   }
   setAnisotropy(a) { this.arrayTex.anisotropy = a; this.arrayTex.needsUpdate = true; }
-  // tiles made from other tiles (so they follow the placeholder pack when it is present)
+  // tiles made from other tiles
   _derived() {
     const ore = this.names.indexOf('iron_ore'), stone = this.names.indexOf('stone');
     if (ore >= 0 && stone >= 0) { this.g.drawImage(this.canvas, stone * 16, 0, 16, 16, ore * 16, 0, 16, 16); oreOverlay(this.g, ore * 16); }
@@ -53,6 +43,12 @@ export class Atlas {
     }
     this.arrayTex.needsUpdate = true;
   }
+  /** a few colours of a block's tile (chips, dust): [0xrrggbb, ...] */
+  palette(id) {
+    const m = this._pal || (this._pal = new Map()), t = this.reg.tile(id, 0); if (m.has(t)) return m.get(t);
+    const d = this.data, out = []; for (let i = 0; i < 16; i++) { const o = (t * 256 + (i * 53 + 17) % 256) * 4; if (d[o + 3] > 127) out.push(d[o] << 16 | d[o + 1] << 8 | d[o + 2]); }
+    if (!out.length) { const o = t * 1024; out.push(d[o] << 16 | d[o + 1] << 8 | d[o + 2]); } m.set(t, out); return out;
+  }
   tileURL(i) { const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(this.canvas, i * 16, 0, 16, 16, 0, 0, 16, 16); return c.toDataURL(); }
   /** hotbar/inventory icon for a block: top texture for cubes, silhouettes for slabs, stairs and layers */
   blockIcon(id) {
@@ -64,6 +60,7 @@ export class Atlas {
     const part = (t, sx, sy, w, h) => g.drawImage(this.canvas, t * 16 + sx, sy, w, h, sx, sy, w, h);
     if (shape === SHAPE.SLAB) part(side, 0, 8, 16, 8);
     else if (shape === SHAPE.STAIRS) { part(side, 0, 8, 16, 8); part(side, 8, 0, 8, 8); }
+    else if (shape === SHAPE.POST) { g.drawImage(this.canvas, side * 16 + 4, 0, 8, 16, 4, 0, 8, 16); g.fillStyle = '#9e5a42'; g.fillRect(4, 0, 1, 16); g.fillRect(11, 0, 1, 16); }
     else if (shape === SHAPE.LAYER) part(top, 0, 12, 16, 4);
     return c.toDataURL();
   }

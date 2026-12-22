@@ -4,7 +4,7 @@ export function findSpawn(terrain, cold = terrain.coldBelow) {
     const n = Math.max(8, Math.ceil(r / 4));
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2, x = Math.round(Math.cos(a) * r), z = Math.round(Math.sin(a) * r), h = terrain.height(x, z);
-      if (h > terrain.SEA + 2 && h < 140 && terrain.surf(h, x, z) === terrain.B.GRASS && terrain.temperature(x, z) > cold + .04 && open(terrain, x, h, z))
+      if (h > terrain.SEA + 2 && h < 140 && terrain.surf(h, x, z) === terrain.B.GRASS && !terrain.caves?.mouthNear(x, z, 6) && terrain.temperature(x, z) > cold + .04 && open(terrain, x, h, z))
         return [x + .5, h + 1, z + .5];
     }
   }

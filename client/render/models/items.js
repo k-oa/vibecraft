@@ -5,21 +5,21 @@
 //   buildArrow() -> Group, tail (nock) at z=0, head towards +z.
 //   buildApple(baked) -> Group centred on the apple; userData.bake() turns it into a baked apple.
 import { THREE } from '../../lib/three.js';
-function bevelTex(cols){   // cols: dark,mid,light ramp -> 8x8 texture, outlined, lit from the top-left, with a little grain
-  const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');let s=5;const r=()=>(s=s*16807%2147483647)/2147483647;
+function bevelTex(cols){   // cols: dark,mid,light ramp -> 8x8 texture, outlined, lit from the top-left, smooth
+  const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');
   for(let y=0;y<8;y++)for(let x=0;x<8;x++){
     const edge=x==0||y==0||x==7||y==7,lit=x+y<6;
-    g.fillStyle=edge?cols[0]:lit?cols[2]:cols[1];if(!edge&&r()<.18)g.fillStyle=cols[lit?1:0];g.fillRect(x,y,1,1);
+    g.fillStyle=edge?cols[0]:lit?cols[2]:cols[1];g.fillRect(x,y,1,1);
   }
   const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
 }
 export const texMat=(cols,off=0)=>new THREE.MeshLambertMaterial({map:bevelTex(cols),polygonOffset:!!off,polygonOffsetFactor:off,polygonOffsetUnits:off*2});
 export const BOW={u:.028,grip:0};
 const MAT={
-  wood:texMat(['#5a361a','#9a6634','#c08448']),tip:texMat(['#2e1c0e','#5a3a1e','#7a5030']),grip:texMat(['#24160c','#4a2e1a','#6a4226'],-1),
-  string:new THREE.MeshLambertMaterial({color:0xeee6d4}),shaft:texMat(['#7a5a34','#c9a06a','#e0bd88']),
-  head:texMat(['#5c6168','#9aa1aa','#c8ced6']),feather:texMat(['#b9b9b9','#ececec','#ffffff']),
-  stem:texMat(['#3a2414','#6a4426','#8a5a32']),leaf:texMat(['#1f5a1c','#3f8f30','#6fbf45']),
+  wood:texMat(['#7a3045','#cd683d','#e6904e']),tip:texMat(['#c07a24','#f79617','#f9c22b']),grip:texMat(['#0b5e65','#0b8a8f','#0eaf9b'],-1),
+  string:new THREE.MeshLambertMaterial({color:0xeee6d4}),shaft:texMat(['#9e4539','#e0a86c','#f4cc96']),
+  head:texMat(['#7f708a','#9babb2','#c7dcd0']),feather:texMat(['#4d9be6','#8fd3ff','#ffffff']),
+  stem:texMat(['#3a2414','#6a4426','#8a5a32']),leaf:texMat(['#239063','#1ebc73','#91db69']),
 };
 export function vbox(w,h,d,m,x=0,y=0,z=0,u=1){const b=new THREE.Mesh(new THREE.BoxGeometry(w*u,h*u,d*u),m);b.position.set(x*u,y*u,z*u);return b}
 export function buildBow(){
@@ -44,6 +44,17 @@ export function buildBow(){
   g.userData.setNock(ends[0].z);
   return g;
 }
+/** the sword: blade along -y from the grip (the way the arm points); userData.glow(k, violet) lights the edge */
+export function buildSword(){
+  const w=new THREE.Group(),g=new THREE.Group(),u=.036,L=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});w.userData.sword=true;w.add(g);
+  const edge=L(0xffffff,0x223344),mid=L(0x8fb8e8),core=L(0x5f7fc8),gold=texMat(['#c07a24','#f79617','#fbdc6a']),grip=texMat(['#45293f','#7a3045','#b54a5a']),gem=L(0x8ff8e2,0x2f8f8a);
+  const b=(a,d,e,m,x,y,z)=>{const q=vbox(a,d,e,m,x,y,z,u);g.add(q);return q};
+  b(1.5,5.4,1.5,grip,0,-.4,0);b(2.3,1.6,2.3,gold,0,3,0);b(1.2,1.2,2.6,gem,0,3,0);
+  b(1.9,1.8,8.6,gold,0,-3.8,0);b(2.3,2.6,2.6,gold,0,-4.1,0);b(2.7,1.3,1.3,gem,0,-4,0);b(1.6,2.4,1.5,gold,0,-4.7,4);b(1.6,2.4,1.5,gold,0,-4.7,-4);
+  b(1,17,1.4,core,0,-13.4,0);b(.8,17.6,3.4,mid,0,-13.6,0);b(.5,18.6,4.6,edge,0,-13.8,0);b(.5,2,3,edge,0,-24,0);b(.5,1.6,1.4,edge,0,-25.6,0);
+  w.userData.glow=(k,v)=>{edge.emissive.setRGB(...(v?[.55*k,.35*k,.9*k]:[.25*k,.85*k,.85*k]).map(x=>x+.1));mid.emissive.setRGB(...(v?[.3*k,.15*k,.6*k]:[.1*k,.45*k,.55*k]))};
+  w.rotation.x=-1.95;return w;
+}
 export function buildArrow(){
   const g=new THREE.Group(),u=.0225;                                  // 0.62 m long
   g.add(vbox(.8,.8,24,MAT.shaft,0,0,12.5,u));
@@ -56,7 +67,7 @@ export function buildApple(baked){
   // stepped voxel apple at block-texel scale (1 voxel = 1/16 m, same as block pixels -> no mixels next to blocks):
   // octagonal 5px middle band, 3px caps, highlight voxel, stem and leaf. Boxes never overlap -> no z-fighting.
   const g=new THREE.Group(),u=1/16,L=c=>new THREE.MeshLambertMaterial({color:c});
-  const pal=b=>b?[L(0x8a4a1e),L(0xa65c26),L(0x6a3616)]:[L(0xd42a33),L(0xe8484a),L(0xa81f2a)];
+  const pal=b=>b?[L(0xcd683d),L(0xe6904e),L(0x9e4539)]:[L(0xe83b3b),L(0xf5605a),L(0xb8283e)];
   const [mid,top,bot]=pal(baked),parts=[];
   parts.push([vbox(5,3,3,mid,0,0,0,u),'m'],[vbox(3,3,1,mid,0,0,2,u),'m'],[vbox(3,3,1,mid,0,0,-2,u),'m'],
     [vbox(3,1,3,top,0,2,0,u),'t'],[vbox(3,1,3,bot,0,-2,0,u),'b']);

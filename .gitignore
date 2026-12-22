@@ -4,7 +4,6 @@ build/
 *.idsig
 # signing key (each developer generates their own debug key in build.sh)
 platform/android/debug.jks
-# placeholder art from the Actions & Stuff pack: NOT for distribution. Generate it locally with tools/bake_ans.py
-# from your own copy of the pack; without it the game uses the procedural textures.
+# old local test textures (Actions & Stuff pack): never commit or ship them. The game no longer reads this file.
 client/render/textures/placeholder_ans.js
 node_modules/

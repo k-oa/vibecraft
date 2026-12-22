@@ -13,6 +13,9 @@ export async function connect(schema, { url = new URLSearchParams(location.searc
     transport = new WebSocketTransport(new WebSocket(url)); mode = 'server';
     transport.onClose(() => showError('Disconnected from ' + url));
   } else if (lan && lanAvailable()) {
+    // the app's network layer outlives this page: after a reload it would still host the previous session, and the search
+    // below would find and join our own dead world (endless loading)
+    try { globalThis.Lan.stop(); } catch (err) { /* nothing was running */ }
     status('Looking for a game on your Wi-Fi…');
     try {
       host = await findHost(schema.fingerprint);
@@ -24,7 +27,7 @@ export async function connect(schema, { url = new URLSearchParams(location.searc
     }
   }
   if (!transport) {
-    const worker = new Worker(new URL('../../server/main.worker.js', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('../../server/main.worker.js' + (/^-?\d+$/.test(new URLSearchParams(location.search).get('seed') || '') ? '?seed=' + new URLSearchParams(location.search).get('seed') : ''), import.meta.url), { type: 'module' });
     worker.addEventListener('error', e => showError('Server worker: ' + (e.message || e)));
     transport = new PortTransport(worker);
     try { if (lan && lanAvailable() && hostLan(worker, schema.fingerprint)) mode = 'lan-host'; }

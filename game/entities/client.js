@@ -28,19 +28,22 @@ const entityMotion = {
   },
 };
 
+const DOT = { r: .2, y: 0 };
 const entityPicker = {
   name: 'entityPicker', order: 31, deps: ['ecs', 'prefabs'],
   create({ ecs, prefabs }) {
     const c = ecs.c, P = new THREE.Vector3();
+    const targets = [];   // addTarget(fn(e, prefabName) -> {r: radius, y: centre above the position} | null): other things to tap (animals)
     const pickable = name => prefabs.has(name) && !!prefabs.get(name).components.pickup;
     return {
+      addTarget: f => targets.push(f),
       /** server id of the nearest pickable entity within .2 of the ray and closer than maxDistance, or 0 */
       pick(ray, maxDistance = 10) {
         let best = 0, bd = maxDistance;
         for (const [e, pf, r] of ecs.query('prefab', 'rpos')) {
-          if (!pickable(pf.name)) continue;
-          P.set(r.x, r.y, r.z); const d = ray.origin.distanceTo(P); if (d > bd + .3) continue;
-          if (ray.distanceSqToPoint(P) < .2 * .2) { best = c.net.get(e).id; bd = d; }
+          let t = pickable(pf.name) ? DOT : null; for (const f of targets) t = t || f(e, pf.name); if (!t) continue;
+          P.set(r.x, r.y + t.y, r.z); const d = ray.origin.distanceTo(P); if (d > bd + .3) continue;
+          if (ray.distanceSqToPoint(P) < t.r * t.r) { best = c.net.get(e).id; bd = d; }
         }
         return best;
       },

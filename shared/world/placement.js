@@ -21,6 +21,9 @@ export function facingFromLook(lx, lz) { return Math.abs(lx) > Math.abs(lz) ? (l
 
 /** hit: raycast result (x,y,z, face, py, prev); look: horizontal look direction {x,z} */
 export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
+  // tapping a plant builds in its place, as if the ground under it had been tapped
+  const tapped = cellId(access.cell(hit.x, hit.y, hit.z));
+  if (reg.shape[tapped] === SHAPE.CROSS && reg.replaceable[tapped]) hit = { ...hit, y: hit.y - 1, face: 2, py: hit.y, prev: [hit.x, hit.y, hit.z] };
   const shape = reg.shape[blockId], def = reg.def(blockId);
   const hv = access.cell(hit.x, hit.y, hit.z), hid = cellId(hv), hst = cellState(hv);
   if (shape === SHAPE.TORCH) {

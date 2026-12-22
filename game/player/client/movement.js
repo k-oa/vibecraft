@@ -9,11 +9,12 @@
 // Paraglider (physics in shared/physics/movement.js): while it is open the camera goes to third person (like an emote or
 // the bow) and comes back to first person when it closes; the stamina wheel shows while gliding or refilling.
 
+const STILL = { mx: 0, mz: 0, jump: false, down: false };   // stunned (electric shock: b.stun seconds, set by game/weather)
 const STEP_EASE = 18;   // 1/s: how fast the camera catches up after a step (Minecraft eases its camera similarly)
 
 export default {
-  name: 'movement', order: 20, deps: ['ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'flight', 'physics', 'rules', 'hotbar', 'ui'],
-  create({ ecs, player, movement, 'system:climb': climb, net, serverConfig, flight, physics, rules, hotbar, ui }) {
+  name: 'movement', order: 20, deps: ['events', 'registry', 'world', 'ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'flight', 'physics', 'rules', 'hotbar', 'ui'],
+  create({ events, registry, world, ecs, player, movement, 'system:climb': climb, net, serverConfig, flight, physics, rules, hotbar, ui }) {
     let wasGlide = false, firstBefore = false, lastStamina = -1;
     const c = ecs.c, hooks = { tryClimb: p => climb.tryClimb(p) }, every = 1 / serverConfig.playerStateRate; let acc = 0;
     const P = rules.player, min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'];
@@ -31,11 +32,19 @@ export default {
       if (m.set) { t.pos.set(m.x, m.y, m.z); b.vx = m.vx; b.vy = m.vy; b.vz = m.vz; c.climb.delete(player); }
       else { b.vx += m.vx; b.vy += m.vy; b.vz += m.vz; }
     });
+    // cactus and brambles push you off, hot ground makes you hop
+    let ouch = 0;
+    function sting(p, b, dt) {
+      if ((ouch -= dt) > 0) return; const y = Math.floor(p.y + .5), r = P.halfWidth + .08;
+      for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (registry.thorns[world.id(Math.floor(p.x + dx), y, Math.floor(p.z + dz))]) { b.vx = -dx / r * 5; b.vz = -dz / r * 5; b.vy = 4; b.ground = false; ouch = .4; events.emit('sting', 'thorns'); return; }
+      if (b.ground && b.on && registry.hot[b.on]) { b.vy = 5.2; b.ground = false; b.jumps = 1; ouch = .5; events.emit('sting', 'hot'); }
+      else if (registry.thorns[world.id(Math.floor(p.x), Math.floor(p.y - .1), Math.floor(p.z))]) { b.vy = 5; b.ground = false; ouch = .5; events.emit('sting', 'thorns'); }
+    }
     return {
       update(dt) {
-        const t = c.transform.get(player), b = c.body.get(player), i = c.intent.get(player), v = c.view.get(player);
+        const t = c.transform.get(player), b = c.body.get(player), i = b.stun > 0 ? (b.stun -= dt, STILL) : c.intent.get(player), v = c.view.get(player);
         if (flight.isFlying) fly(t.pos, b, i, v.yaw, dt);
-        else if (!c.climb.has(player)) movement.step(t.pos, b, i, v.yaw, dt, hooks);   // climb.js drives the position while climbing
+        else if (!c.climb.has(player)) { movement.step(t.pos, b, i, v.yaw, dt, hooks); sting(t.pos, b, dt); }   // climb.js drives the position while climbing
         if (flight.isFlying || c.climb.has(player)) b.glide = false;
         if (!!b.glide !== wasGlide) {   // third person while gliding, back to first person afterwards if that is where we were
           wasGlide = !!b.glide;

@@ -1,0 +1,735 @@
+{
+ "_doc": "Sky colours (client/render/sky/SkyPalette.js). A profile has keys along the sun's path: at = sun angle in turns (0 noon, .25 sunset, .5 midnight, .75 sunrise). zenith/mid/horizon = the gradient; glow (strength glowK) = the band around the sun; sun = disc and glare colour; ambient / light = colour of shaded and sunlit surfaces (0..1.5 per channel; at night light is the moon's); cloudLit / cloudShade = clouds; stars 0..1. Biomes: 'biomes' maps a biome name (biomes.json) to a profile; the sky blends where the camera is, across borders too. A profile can give its own keys or 'extends' another and blend colours into it: \"tint\": {\"zenith\": [\"#rrggbb\", amount]}; stars = stars seen even by day (0..1). Try one: /sky blossom.",
+ "blendSeconds": 4,
+ "biomes": {
+  "plains": "default",
+  "flower_meadow": "default",
+  "forest": "default",
+  "birch_forest": "default",
+  "dark_forest": "gloomwood",
+  "maple_forest": "autumn",
+  "cherry_grove": "blossom",
+  "bamboo_grove": "default",
+  "taiga": "default",
+  "redwood_forest": "default",
+  "snowy_taiga": "frost",
+  "tundra": "frost",
+  "ice_spikes": "frost",
+  "alpine": "default",
+  "desert": "desert",
+  "savanna": "savanna",
+  "badlands": "savanna",
+  "jungle": "default",
+  "swamp": "swamp",
+  "palm_coast": "tropic",
+  "harvest": "autumn",
+  "lumen_woods": "mystic",
+  "elven_vale": "gilded",
+  "crystal_fields": "arcane",
+  "sky_isles": "azure",
+  "mushroom_hollow": "spore",
+  "star_plains": "starlit",
+  "volcanic": "ashen",
+  "basalt_columns": "storm",
+  "dragon_graves": "bone",
+  "candy_land": "candy",
+  "cotton_hills": "pastel",
+  "giant_garden": "default",
+  "toy_box": "pastel",
+  "chess_fields": "pastel",
+  "slime_bog": "swamp",
+  "dry_reef": "tropic",
+  "sketchbook": "paper",
+  "glitchlands": "glitch",
+  "hot_springs": "autumn"
+ },
+ "profiles": {
+  "default": {
+   "keys": [
+    {
+     "at": 0.0,
+     "zenith": "#2a74e8",
+     "mid": "#58adf8",
+     "horizon": "#c4ebff",
+     "glow": "#ffffff",
+     "glowK": 0.12,
+     "sun": "#fff6cf",
+     "ambient": [0.5, 0.56, 0.7],
+     "light": [0.62, 0.56, 0.42],
+     "cloudLit": "#ffffff",
+     "cloudShade": "#a9c4f2",
+     "stars": 0
+    },
+    {
+     "at": 0.17,
+     "zenith": "#2f78e6",
+     "mid": "#66b2f6",
+     "horizon": "#d3eefc",
+     "glow": "#fff3d0",
+     "glowK": 0.3,
+     "sun": "#fff2bd",
+     "ambient": [0.5, 0.55, 0.68],
+     "light": [0.64, 0.56, 0.4],
+     "cloudLit": "#fffdf4",
+     "cloudShade": "#acc2ee",
+     "stars": 0
+    },
+    {
+     "at": 0.212,
+     "zenith": "#3a6fd6",
+     "mid": "#86aeea",
+     "horizon": "#ffdf9e",
+     "glow": "#ffc860",
+     "glowK": 0.75,
+     "sun": "#ffe28a",
+     "ambient": [0.5, 0.48, 0.6],
+     "light": [0.82, 0.6, 0.32],
+     "cloudLit": "#ffeec4",
+     "cloudShade": "#b9a0d8",
+     "stars": 0
+    },
+    {
+     "at": 0.24,
+     "zenith": "#454aa8",
+     "mid": "#d873a8",
+     "horizon": "#ffab52",
+     "glow": "#ffd75e",
+     "glowK": 0.95,
+     "sun": "#ffc85a",
+     "ambient": [0.46, 0.38, 0.54],
+     "light": [0.98, 0.52, 0.24],
+     "cloudLit": "#ffc27a",
+     "cloudShade": "#b75a9c",
+     "stars": 0
+    },
+    {
+     "at": 0.256,
+     "zenith": "#38348c",
+     "mid": "#c2518f",
+     "horizon": "#ff7d4a",
+     "glow": "#ffbe48",
+     "glowK": 1.0,
+     "sun": "#ff9a4a",
+     "ambient": [0.4, 0.31, 0.49],
+     "light": [0.8, 0.34, 0.2],
+     "cloudLit": "#ff9468",
+     "cloudShade": "#8a3f8c",
+     "stars": 0.08
+    },
+    {
+     "at": 0.276,
+     "zenith": "#241f63",
+     "mid": "#7a3f94",
+     "horizon": "#f0607a",
+     "glow": "#ff8a58",
+     "glowK": 0.9,
+     "sun": "#ff7a5a",
+     "ambient": [0.28, 0.24, 0.43],
+     "light": [0.2, 0.1, 0.16],
+     "cloudLit": "#d9608c",
+     "cloudShade": "#50307c",
+     "stars": 0.4
+    },
+    {
+     "at": 0.305,
+     "zenith": "#101240",
+     "mid": "#33307c",
+     "horizon": "#8d4f9c",
+     "glow": "#c65a92",
+     "glowK": 0.55,
+     "sun": "#ff7a5a",
+     "ambient": [0.18, 0.2, 0.38],
+     "light": [0.04, 0.05, 0.1],
+     "cloudLit": "#6c56a8",
+     "cloudShade": "#2a2660",
+     "stars": 0.85
+    },
+    {
+     "at": 0.35,
+     "zenith": "#060a26",
+     "mid": "#101c4c",
+     "horizon": "#274383",
+     "glow": "#3a5ca8",
+     "glowK": 0.2,
+     "sun": "#dfe8ff",
+     "ambient": [0.13, 0.17, 0.33],
+     "light": [0.11, 0.15, 0.26],
+     "cloudLit": "#4f67ab",
+     "cloudShade": "#1b2656",
+     "stars": 1
+    },
+    {
+     "at": 0.65,
+     "zenith": "#060a26",
+     "mid": "#101c4c",
+     "horizon": "#274383",
+     "glow": "#3a5ca8",
+     "glowK": 0.2,
+     "sun": "#dfe8ff",
+     "ambient": [0.13, 0.17, 0.33],
+     "light": [0.11, 0.15, 0.26],
+     "cloudLit": "#4f67ab",
+     "cloudShade": "#1b2656",
+     "stars": 1
+    },
+    {
+     "at": 0.7,
+     "zenith": "#121a52",
+     "mid": "#38469a",
+     "horizon": "#8f7cc8",
+     "glow": "#e08fc4",
+     "glowK": 0.6,
+     "sun": "#ffb0a0",
+     "ambient": [0.2, 0.23, 0.41],
+     "light": [0.04, 0.05, 0.09],
+     "cloudLit": "#8c7cc4",
+     "cloudShade": "#333878",
+     "stars": 0.8
+    },
+    {
+     "at": 0.728,
+     "zenith": "#28409a",
+     "mid": "#8078cc",
+     "horizon": "#ff9fae",
+     "glow": "#ffb98c",
+     "glowK": 0.95,
+     "sun": "#ffb48a",
+     "ambient": [0.32, 0.32, 0.5],
+     "light": [0.24, 0.15, 0.16],
+     "cloudLit": "#ffa0b4",
+     "cloudShade": "#6a5cae",
+     "stars": 0.3
+    },
+    {
+     "at": 0.748,
+     "zenith": "#3a62c4",
+     "mid": "#a596e0",
+     "horizon": "#ffbfa0",
+     "glow": "#ffe08e",
+     "glowK": 1.0,
+     "sun": "#ffd07c",
+     "ambient": [0.42, 0.4, 0.56],
+     "light": [0.8, 0.46, 0.3],
+     "cloudLit": "#ffd0b0",
+     "cloudShade": "#a07cc4",
+     "stars": 0.05
+    },
+    {
+     "at": 0.78,
+     "zenith": "#3f80e0",
+     "mid": "#92bdf4",
+     "horizon": "#ffe6c0",
+     "glow": "#ffeaa6",
+     "glowK": 0.7,
+     "sun": "#ffeaa4",
+     "ambient": [0.48, 0.5, 0.64],
+     "light": [0.76, 0.58, 0.38],
+     "cloudLit": "#fff0dc",
+     "cloudShade": "#b4b0e4",
+     "stars": 0
+    },
+    {
+     "at": 0.835,
+     "zenith": "#2e79e8",
+     "mid": "#62b2f8",
+     "horizon": "#d2effc",
+     "glow": "#fff8dc",
+     "glowK": 0.28,
+     "sun": "#fff4c4",
+     "ambient": [0.5, 0.55, 0.69],
+     "light": [0.64, 0.56, 0.41],
+     "cloudLit": "#ffffff",
+     "cloudShade": "#aac4f0",
+     "stars": 0
+    }
+   ]
+  },
+  "blossom": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#8a6be8",
+     0.45
+    ],
+    "mid": [
+     "#f09ad8",
+     0.5
+    ],
+    "horizon": [
+     "#ffd8ec",
+     0.6
+    ],
+    "cloudShade": [
+     "#e69ad0",
+     0.5
+    ],
+    "cloudLit": [
+     "#fff0fa",
+     0.4
+    ]
+   }
+  },
+  "mystic": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#0b5e65",
+     0.55
+    ],
+    "mid": [
+     "#1fc4a8",
+     0.45
+    ],
+    "horizon": [
+     "#c8ffd9",
+     0.55
+    ],
+    "cloudShade": [
+     "#58bfa8",
+     0.5
+    ],
+    "glow": [
+     "#d5ff8a",
+     0.3
+    ]
+   }
+  },
+  "ashen": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#45293f",
+     0.6
+    ],
+    "mid": [
+     "#9e4539",
+     0.5
+    ],
+    "horizon": [
+     "#f79617",
+     0.45
+    ],
+    "cloudShade": [
+     "#5a3040",
+     0.6
+    ],
+    "cloudLit": [
+     "#e6904e",
+     0.4
+    ]
+   }
+  },
+  "frost": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#3f8fe0",
+     0.35
+    ],
+    "mid": [
+     "#a5dcf5",
+     0.35
+    ],
+    "horizon": [
+     "#eefaff",
+     0.6
+    ],
+    "cloudShade": [
+     "#a8c8ea",
+     0.4
+    ]
+   }
+  },
+  "desert": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#3a86d8",
+     0.3
+    ],
+    "mid": [
+     "#a9cbe0",
+     0.4
+    ],
+    "horizon": [
+     "#ffe3a8",
+     0.65
+    ],
+    "glow": [
+     "#ffd27a",
+     0.3
+    ],
+    "cloudShade": [
+     "#e0c0a0",
+     0.4
+    ]
+   }
+  },
+  "savanna": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#4a8fd8",
+     0.3
+    ],
+    "mid": [
+     "#c0cfc8",
+     0.4
+    ],
+    "horizon": [
+     "#ffd99a",
+     0.6
+    ],
+    "cloudShade": [
+     "#dcb49c",
+     0.4
+    ]
+   }
+  },
+  "autumn": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#4d7fd0",
+     0.35
+    ],
+    "mid": [
+     "#b9c0dc",
+     0.4
+    ],
+    "horizon": [
+     "#ffdcb0",
+     0.55
+    ],
+    "cloudShade": [
+     "#d8a8a8",
+     0.4
+    ]
+   }
+  },
+  "gloomwood": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#2f5a86",
+     0.5
+    ],
+    "mid": [
+     "#6f98a4",
+     0.5
+    ],
+    "horizon": [
+     "#b8d0b8",
+     0.55
+    ],
+    "cloudShade": [
+     "#6f8a94",
+     0.5
+    ]
+   }
+  },
+  "swamp": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#4a7a86",
+     0.5
+    ],
+    "mid": [
+     "#8fb59a",
+     0.5
+    ],
+    "horizon": [
+     "#dbe6a6",
+     0.55
+    ],
+    "cloudShade": [
+     "#8aa38c",
+     0.5
+    ]
+   }
+  },
+  "tropic": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#1590e8",
+     0.5
+    ],
+    "mid": [
+     "#4fd0f0",
+     0.5
+    ],
+    "horizon": [
+     "#d4fff0",
+     0.55
+    ],
+    "cloudShade": [
+     "#8fd0ea",
+     0.4
+    ]
+   }
+  },
+  "gilded": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#4b8fd6",
+     0.35
+    ],
+    "mid": [
+     "#b4d2c0",
+     0.45
+    ],
+    "horizon": [
+     "#fff0b0",
+     0.65
+    ],
+    "glow": [
+     "#ffe27a",
+     0.4
+    ],
+    "cloudLit": [
+     "#fff6d0",
+     0.6
+    ],
+    "cloudShade": [
+     "#e0c890",
+     0.5
+    ]
+   }
+  },
+  "arcane": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#5a3fc0",
+     0.55
+    ],
+    "mid": [
+     "#a67af0",
+     0.5
+    ],
+    "horizon": [
+     "#f0c8ff",
+     0.55
+    ],
+    "cloudShade": [
+     "#a884f3",
+     0.5
+    ],
+    "cloudLit": [
+     "#f6e8ff",
+     0.5
+    ]
+   }
+  },
+  "azure": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#1c5ff0",
+     0.5
+    ],
+    "mid": [
+     "#4fa8ff",
+     0.4
+    ],
+    "horizon": [
+     "#d8f4ff",
+     0.5
+    ]
+   }
+  },
+  "spore": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#6b4a9e",
+     0.45
+    ],
+    "mid": [
+     "#b48ac0",
+     0.5
+    ],
+    "horizon": [
+     "#ffd6d0",
+     0.5
+    ],
+    "cloudShade": [
+     "#b07aa8",
+     0.5
+    ]
+   }
+  },
+  "starlit": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#141a5a",
+     0.8
+    ],
+    "mid": [
+     "#39409a",
+     0.75
+    ],
+    "horizon": [
+     "#8f86d8",
+     0.65
+    ],
+    "cloudShade": [
+     "#4a4a90",
+     0.7
+    ],
+    "cloudLit": [
+     "#a8a8e8",
+     0.6
+    ]
+   },
+   "stars": 0.75
+  },
+  "storm": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#4a6488",
+     0.55
+    ],
+    "mid": [
+     "#8aa4b8",
+     0.5
+    ],
+    "horizon": [
+     "#cfdce0",
+     0.5
+    ],
+    "cloudShade": [
+     "#7888a0",
+     0.5
+    ]
+   }
+  },
+  "bone": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#7a6a78",
+     0.55
+    ],
+    "mid": [
+     "#c0a898",
+     0.55
+    ],
+    "horizon": [
+     "#f2dfb8",
+     0.6
+    ],
+    "cloudShade": [
+     "#a08a84",
+     0.5
+    ]
+   }
+  },
+  "candy": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#ff8fcf",
+     0.55
+    ],
+    "mid": [
+     "#ffb8e0",
+     0.6
+    ],
+    "horizon": [
+     "#fff0c8",
+     0.65
+    ],
+    "cloudLit": [
+     "#fff2fa",
+     0.6
+    ],
+    "cloudShade": [
+     "#ffa8d8",
+     0.6
+    ]
+   }
+  },
+  "pastel": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#9aa8ff",
+     0.5
+    ],
+    "mid": [
+     "#d0b8ff",
+     0.55
+    ],
+    "horizon": [
+     "#ffe0f0",
+     0.6
+    ],
+    "cloudShade": [
+     "#d8c0f8",
+     0.6
+    ]
+   }
+  },
+  "paper": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#e8e4da",
+     0.9
+    ],
+    "mid": [
+     "#f2eee4",
+     0.9
+    ],
+    "horizon": [
+     "#fbf8f0",
+     0.9
+    ],
+    "cloudLit": [
+     "#ffffff",
+     0.9
+    ],
+    "cloudShade": [
+     "#c8c4bc",
+     0.9
+    ],
+    "glow": [
+     "#ffffff",
+     0.8
+    ]
+   }
+  },
+  "glitch": {
+   "extends": "default",
+   "tint": {
+    "zenith": [
+     "#1a0a2e",
+     0.8
+    ],
+    "mid": [
+     "#4a1a6e",
+     0.75
+    ],
+    "horizon": [
+     "#30e1b9",
+     0.55
+    ],
+    "cloudShade": [
+     "#c32454",
+     0.7
+    ],
+    "cloudLit": [
+     "#30e1b9",
+     0.6
+    ]
+   },
+   "stars": 0.6
+  }
+ }
+}

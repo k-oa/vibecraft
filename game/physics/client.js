@@ -8,13 +8,14 @@
 import { THREE } from '../../client/lib/three.js';
 import { tintObject } from '../../client/render/lighting/Lighting.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
+import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
 import { key, kx, ky, kz, N6, unpack } from './cells.js';
 
 const SHADE = [.8, .8, 1, .55, .65, .65];   // per face (+x -x +y -y +z -z), like the terrain's fixed face shades
 
 const grids = {
-  name: 'grids', order: 18, deps: ['ecs', 'physics', 'player', 'registry', 'shapes', 'net', 'system:outline', 'rules'],
-  create({ ecs, physics, player, registry, shapes, net, 'system:outline': selection, rules }) {
+  name: 'grids', order: 18, deps: ['ecs', 'physics', 'player', 'registry', 'shapes', 'net', 'system:outline', 'rules', 'wind'],
+  create({ ecs, physics, player, registry, shapes, net, 'system:outline': selection, rules, wind }) {
     const c = ecs.c, all = new Map();   // entity -> {p, q, m (Matrix4), inv, cells, rev, r, center}
     const v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q0 = new THREE.Quaternion(), m0 = new THREE.Matrix4();
     function state(e) {
@@ -23,7 +24,7 @@ const grids = {
       g = { e, p: new THREE.Vector3(p.x, p.y, p.z), q: new THREE.Quaternion(r.x, r.y, r.z, r.w), m: new THREE.Matrix4(), inv: new THREE.Matrix4(), prev: new THREE.Matrix4(), rev: -1, cells: new Map() };
       all.set(e, g); return g;
     }
-    ecs.onRemove('grid', e => all.delete(e));
+    ecs.onRemove('grid', e => { all.delete(e); wind.hot.delete(e); });
     function refreshCells(g) {
       const gc = c.grid.get(g.e); if (!gc || gc.rev === g.rev) return false;
       g.rev = gc.rev; g.cells = unpack(gc.cells);
@@ -130,6 +131,12 @@ const grids = {
           if (!g.placed) { g.p.copy(v3); g.q.set(r.x, r.y, r.z, r.w); g.placed = true; }
           g.p.lerp(v3, k); g.q.slerp(q0.set(r.x, r.y, r.z, r.w), k);
           g.m.compose(g.p, g.q, v4.set(1, 1, 1)); g.inv.copy(g.m).invert();
+          // heat aboard (lit burners, burning blocks): the same list as on the server, so predicted gliders feel it too
+          let n = 0; v4.set(0, 0, 0); const gf = c.gridFire.get(e);
+          const add = k => { v4.x += kx(k) + .5; v4.y += ky(k) + .5; v4.z += kz(k) + .5; n++; };
+          if (g.burnRev !== g.rev) { g.burnRev = g.rev; g.lit = [...g.cells].filter(([, b]) => registry.def(b.id).machine?.burner && b.state & 16).map(([k]) => k); }
+          for (const k of g.lit) add(k); if (!n && gf) for (const k of gf.cells) add(k);
+          if (n) { v4.multiplyScalar(1 / n).applyMatrix4(g.m); wind.hot.set(e, { x: v4.x, y: v4.y, z: v4.z, n }); } else wind.hot.delete(e);
         }
         // standing on a moving grid: move with it (the foot point follows the grid's motion this frame)
         if (on && all.has(on.e)) {
@@ -176,6 +183,31 @@ function quad(pos, uv, col, idx, x, y, z, b, f, tile, NT, shade) {
   if (flip) idx.push(base, base + 2, base + 1, base, base + 3, base + 2); else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
+/** a wheel's geometry (axle along y): groups tread / face / face, used by placed wheels and by wheels of machines */
+function wheelGeometry(atlas, tile, WR) {
+  const g = new THREE.CylinderGeometry(WR, WR, .5, 16), uvs = g.attributes.uv, done = new Set();
+  for (const gr of g.groups.slice(1)) for (let i = gr.start; i < gr.start + gr.count; i++) { const vi = g.index.getX(i); if (!done.has(vi)) { done.add(vi); uvs.setX(vi, (tile + uvs.getX(vi)) / atlas.NT); } }   // caps show the wheel tile
+  return g;
+}
+// Wheels placed in the world (blocks.json render "model") already look like wheels: round, standing on their axle, before
+// the wrench ever touches them. One instanced mesh; the list follows the world's edits.
+const wheelBlocks = {
+  name: 'wheelBlocks', order: 61, deps: ['world', 'registry', 'renderer', 'atlas', 'lighting', 'rules'],
+  create({ world, registry, renderer, atlas, lighting, rules }) {
+    const list = new Map(), MAX = 512, tile = registry.tiles.indexOf('wheel_face'), face = new THREE.MeshLambertMaterial({ map: atlas.canvasTex }), isWheel = id => !!registry.def(id)?.machine?.wheel;
+    const mesh = new THREE.InstancedMesh(wheelGeometry(atlas, tile, rules.physics.wheelRadius), [new THREE.MeshLambertMaterial({ color: 0x5a6480 }), face, face], MAX);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3); mesh.count = 0; mesh.frustumCulled = false; mesh.userData.noTint = true; renderer.scene.add(mesh);
+    let dirty = true, t = 0; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
+    const onCell = (x, y, z, v) => { const k = cellKey(x, y, z); if (isWheel(cellId(v))) { list.set(k, { x, y, z, ax: cellState(v) % 3 }); dirty = true; } else if (list.delete(k)) dirty = true; };
+    world.onEdit(onCell); for (const [k, v] of world.edits) { const c = world.unkey(k); onCell(c[0], c[1], c[2], v); }
+    return { update(dt) {
+      if (!dirty && (!list.size || (t += dt) < .5)) return; t = 0; dirty = false; let n = 0;
+      for (const w of list.values()) { if (n >= MAX) break; e.set(w.ax === 2 ? Math.PI / 2 : 0, 0, w.ax === 1 ? Math.PI / 2 : 0); mesh.setMatrixAt(n, M.compose(p.set(w.x + .5, w.y + .5, w.z + .5), q.setFromEuler(e), one)); mesh.setColorAt(n++, lighting.lightColor(w.x + .5, w.y + .5, w.z + .5, col)); }
+      mesh.count = n; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true; renderer.bump();
+    } };
+  },
+};
+
 const gridView = {
   name: 'gridView', order: 61, deps: ['ecs', 'renderer', 'atlas', 'registry', 'shapes', 'lighting', 'system:grids', 'rules'],
   create({ ecs, renderer, atlas, registry, shapes, lighting, 'system:grids': grids, rules }) {
@@ -184,13 +216,12 @@ const gridView = {
     const tread = new THREE.MeshBasicMaterial({ color: 0x5d6066 }), face = new THREE.MeshBasicMaterial({ map: atlas.canvasTex }), wheelTile = registry.tile(registry.id('wheel'), 0);
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: .85, depthWrite: false });
     const flameGeo = new THREE.ConeGeometry(.28, .7, 6); flameGeo.translate(0, .35, 0);
-    const leafMat = new THREE.MeshBasicMaterial({ color: 0x4d8f33 }), leafGeo = new THREE.BoxGeometry(.18, .18, .18);
+    const leafMat = new THREE.MeshBasicMaterial({ color: 0x52c46b }), leafGeo = new THREE.BoxGeometry(.18, .18, .18);
     const puffs = [];
     const dispose = v => { v.root.removeFromParent(); v.mesh.geometry.dispose(); };
     ecs.onRemove('grid', e => { const v = views.get(e); if (v) { dispose(v); views.delete(e); renderer.bump(); } });
     function wheelMesh(axis) {
-      const g = new THREE.CylinderGeometry(WR, WR, .68, 14), uvs = g.attributes.uv;
-      const done = new Set(); for (const gr of g.groups.slice(1)) for (let i = gr.start; i < gr.start + gr.count; i++) { const vi = g.index.getX(i); if (!done.has(vi)) { done.add(vi); uvs.setX(vi, (wheelTile + uvs.getX(vi)) / atlas.NT); } }   // caps show the wheel tile
+      const g = wheelGeometry(atlas, wheelTile, WR);
       const m = new THREE.Mesh(g, [tread, face, face]);
       const holder = new THREE.Group(), turn = new THREE.Group(); holder.add(turn); turn.add(m);
       if (axis === 2) m.rotation.x = Math.PI / 2; else m.rotation.z = Math.PI / 2;   // the axle along x (state 0 / 1) or z
@@ -247,4 +278,4 @@ const gridView = {
   },
 };
 
-export default { systems: [grids, gridView] };
+export default { systems: [grids, gridView, wheelBlocks] };

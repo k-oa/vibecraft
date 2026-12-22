@@ -1,0 +1,671 @@
+{
+ "_doc": "Animals (game/critters). move = how it gets about; w / h = half width and height; speed / run in blocks/s; shy = distance at which it bolts from a player who comes fast; food = follows someone holding an apple; group = how many appear together; alt = height above the ground for fliers; perch / sits / swims / side(ways) / day (sleeps at night); voice = [pitch, sound]; hunt = goes for players this close (guard: only when they run past), bite = how much it counts towards knocking you out (game/survival), web = seconds of silk on your legs, fears light = keeps away from a held torch; flap = wing speed; hp = health (a plain sword blow is 6), mass = how hard to push, wind = seconds it winds up before a bite (dodge then), fireproof; sky = never lands and flies over everything (spawned by itself, far = where it leaves, view = how far it is drawn). Which ones live where: biomes.json critters; water gets fish. order is sent over the network: add at the end. perPlayer / max = how many live around players, near / far = where they appear.",
+ "perPlayer": 16,
+ "max": 70,
+ "near": 22,
+ "far": 58,
+ "kinds": [
+  {
+   "name": "sheep",
+   "label": "Sheep",
+   "move": "walk",
+   "w": 0.4,
+   "h": 1.05,
+   "speed": 1.1,
+   "run": 3,
+   "food": true,
+   "group": 3,
+   "variants": 5,
+   "voice": [
+    300,
+    "baa"
+   ],
+   "hp": 14
+  },
+  {
+   "name": "rabbit",
+   "label": "Rabbit",
+   "move": "hop",
+   "w": 0.2,
+   "h": 0.45,
+   "speed": 2.4,
+   "run": 6,
+   "shy": 5,
+   "food": true,
+   "group": 2,
+   "variants": 4,
+   "voice": [
+    1500,
+    "squeak"
+   ],
+   "hp": 5
+  },
+  {
+   "name": "butterfly",
+   "label": "Butterfly",
+   "move": "fly",
+   "w": 0.1,
+   "h": 0.2,
+   "speed": 1.5,
+   "run": 3,
+   "shy": 2,
+   "alt": [
+    0.6,
+    3
+   ],
+   "group": 4,
+   "variants": 5,
+   "day": true,
+   "hp": 1
+  },
+  {
+   "name": "bird",
+   "label": "Songbird",
+   "move": "fly",
+   "w": 0.15,
+   "h": 0.3,
+   "speed": 4.5,
+   "run": 7,
+   "shy": 8,
+   "alt": [
+    4,
+    12
+   ],
+   "perch": true,
+   "group": 3,
+   "variants": 4,
+   "day": true,
+   "voice": [
+    2600,
+    "chirp"
+   ],
+   "hp": 4
+  },
+  {
+   "name": "parrot",
+   "label": "Parrot",
+   "move": "fly",
+   "w": 0.18,
+   "h": 0.4,
+   "speed": 4,
+   "run": 6.5,
+   "shy": 6,
+   "alt": [
+    4,
+    11
+   ],
+   "perch": true,
+   "group": 2,
+   "variants": 3,
+   "food": true,
+   "voice": [
+    1700,
+    "chirp"
+   ],
+   "hp": 5
+  },
+  {
+   "name": "cat",
+   "label": "Cat",
+   "move": "walk",
+   "w": 0.22,
+   "h": 0.5,
+   "speed": 1.5,
+   "run": 5,
+   "shy": 3,
+   "food": true,
+   "group": 1,
+   "variants": 5,
+   "sits": true,
+   "voice": [
+    700,
+    "meow"
+   ],
+   "hp": 10
+  },
+  {
+   "name": "fox",
+   "label": "Fox",
+   "move": "walk",
+   "w": 0.26,
+   "h": 0.6,
+   "speed": 1.6,
+   "run": 5.5,
+   "shy": 7,
+   "food": true,
+   "group": 1,
+   "variants": 2,
+   "sits": true,
+   "voice": [
+    900,
+    "yip"
+   ],
+   "hp": 10
+  },
+  {
+   "name": "deer",
+   "label": "Deer",
+   "move": "walk",
+   "w": 0.38,
+   "h": 1.35,
+   "speed": 1.3,
+   "run": 7,
+   "shy": 11,
+   "food": true,
+   "group": 2,
+   "variants": 2,
+   "hp": 14
+  },
+  {
+   "name": "goat",
+   "label": "Goat",
+   "move": "walk",
+   "w": 0.38,
+   "h": 1.05,
+   "speed": 1.3,
+   "run": 4.5,
+   "food": true,
+   "group": 2,
+   "variants": 2,
+   "jump": 8.5,
+   "voice": [
+    420,
+    "baa"
+   ],
+   "hp": 16
+  },
+  {
+   "name": "squirrel",
+   "label": "Squirrel",
+   "move": "hop",
+   "w": 0.15,
+   "h": 0.35,
+   "speed": 2.6,
+   "run": 6,
+   "shy": 6,
+   "food": true,
+   "group": 1,
+   "variants": 2,
+   "voice": [
+    2200,
+    "squeak"
+   ],
+   "hp": 4
+  },
+  {
+   "name": "chicken",
+   "label": "Chicken",
+   "move": "walk",
+   "w": 0.2,
+   "h": 0.55,
+   "speed": 1.1,
+   "run": 3.5,
+   "shy": 2,
+   "food": true,
+   "group": 3,
+   "variants": 3,
+   "voice": [
+    900,
+    "cluck"
+   ],
+   "hp": 6
+  },
+  {
+   "name": "penguin",
+   "label": "Penguin",
+   "move": "walk",
+   "w": 0.24,
+   "h": 0.8,
+   "speed": 0.9,
+   "run": 2.4,
+   "group": 5,
+   "food": true,
+   "variants": 2,
+   "swims": true,
+   "voice": [
+    620,
+    "honk"
+   ],
+   "hp": 9
+  },
+  {
+   "name": "frog",
+   "label": "Frog",
+   "move": "hop",
+   "w": 0.18,
+   "h": 0.3,
+   "speed": 2.6,
+   "run": 5,
+   "shy": 3,
+   "group": 2,
+   "variants": 4,
+   "swims": true,
+   "voice": [
+    260,
+    "croak"
+   ],
+   "hp": 4
+  },
+  {
+   "name": "turtle",
+   "label": "Turtle",
+   "move": "walk",
+   "w": 0.38,
+   "h": 0.42,
+   "speed": 0.4,
+   "run": 0.7,
+   "group": 1,
+   "variants": 2,
+   "swims": true,
+   "hp": 14
+  },
+  {
+   "name": "crab",
+   "label": "Crab",
+   "move": "walk",
+   "w": 0.26,
+   "h": 0.3,
+   "speed": 1.2,
+   "run": 3.5,
+   "shy": 3,
+   "side": true,
+   "group": 3,
+   "variants": 3,
+   "swims": true,
+   "hp": 7
+  },
+  {
+   "name": "lizard",
+   "label": "Lizard",
+   "move": "walk",
+   "w": 0.2,
+   "h": 0.25,
+   "speed": 1.6,
+   "run": 6,
+   "shy": 5,
+   "group": 1,
+   "variants": 4,
+   "hp": 6
+  },
+  {
+   "name": "capybara",
+   "label": "Capybara",
+   "move": "walk",
+   "w": 0.4,
+   "h": 0.8,
+   "speed": 0.7,
+   "run": 2,
+   "food": true,
+   "group": 3,
+   "variants": 2,
+   "sits": true,
+   "swims": true,
+   "hp": 18
+  },
+  {
+   "name": "mushling",
+   "label": "Mushling",
+   "move": "walk",
+   "w": 0.22,
+   "h": 0.6,
+   "speed": 1,
+   "run": 3,
+   "shy": 4,
+   "group": 3,
+   "variants": 4,
+   "voice": [
+    1200,
+    "squeak"
+   ],
+   "hp": 9
+  },
+  {
+   "name": "gummy",
+   "label": "Gummy Bear",
+   "move": "walk",
+   "w": 0.24,
+   "h": 0.65,
+   "speed": 1.1,
+   "run": 3,
+   "food": true,
+   "group": 4,
+   "variants": 5,
+   "voice": [
+    800,
+    "boing"
+   ],
+   "hp": 10
+  },
+  {
+   "name": "slime",
+   "label": "Slime",
+   "move": "hop",
+   "w": 0.35,
+   "h": 0.6,
+   "speed": 1.8,
+   "run": 3,
+   "group": 2,
+   "variants": 4,
+   "food": true,
+   "voice": [
+    200,
+    "boing"
+   ],
+   "hp": 16
+  },
+  {
+   "name": "wisp",
+   "label": "Wisp",
+   "move": "float",
+   "w": 0.12,
+   "h": 0.24,
+   "speed": 0.8,
+   "run": 3,
+   "shy": 3,
+   "alt": [
+    1,
+    4
+   ],
+   "group": 3,
+   "variants": 4,
+   "glow": true,
+   "hp": 6,
+   "fireproof": true
+  },
+  {
+   "name": "jelly",
+   "label": "Sky Jelly",
+   "move": "float",
+   "w": 0.4,
+   "h": 0.9,
+   "speed": 0.6,
+   "run": 1.2,
+   "alt": [
+    5,
+    16
+   ],
+   "group": 3,
+   "variants": 4,
+   "glow": true,
+   "hp": 8
+  },
+  {
+   "name": "skyfish",
+   "label": "Sky Fish",
+   "move": "float",
+   "w": 0.2,
+   "h": 0.3,
+   "speed": 1.8,
+   "run": 4,
+   "shy": 4,
+   "alt": [
+    2,
+    8
+   ],
+   "group": 6,
+   "variants": 4,
+   "hp": 5
+  },
+  {
+   "name": "fish",
+   "label": "Fish",
+   "move": "swim",
+   "w": 0.15,
+   "h": 0.25,
+   "speed": 1.6,
+   "run": 5,
+   "shy": 4,
+   "group": 5,
+   "variants": 6,
+   "hp": 3
+  },
+  {
+   "name": "jellyfish",
+   "label": "Jellyfish",
+   "move": "swim",
+   "w": 0.25,
+   "h": 0.5,
+   "speed": 0.4,
+   "run": 0.8,
+   "group": 3,
+   "variants": 3,
+   "glow": true,
+   "hp": 5
+  },
+  {
+   "name": "raptor",
+   "label": "Raptor",
+   "move": "walk",
+   "w": 0.42,
+   "h": 1.7,
+   "speed": 1.8,
+   "run": 5.6,
+   "group": 3,
+   "variants": 3,
+   "hunt": 13,
+   "bite": 1,
+   "voice": [
+    150,
+    "growl"
+   ],
+   "hp": 22,
+   "wind": 0.42
+  },
+  {
+   "name": "longneck",
+   "label": "Longneck",
+   "move": "walk",
+   "w": 0.95,
+   "h": 3.6,
+   "speed": 0.8,
+   "run": 2.2,
+   "group": 2,
+   "variants": 3,
+   "food": true,
+   "voice": [
+    95,
+    "horn"
+   ],
+   "hp": 90,
+   "mass": 9
+  },
+  {
+   "name": "trike",
+   "label": "Three-horn",
+   "move": "walk",
+   "w": 0.8,
+   "h": 1.9,
+   "speed": 0.9,
+   "run": 4.2,
+   "group": 2,
+   "variants": 3,
+   "food": true,
+   "guard": 4.5,
+   "bite": 2,
+   "voice": [
+    120,
+    "horn"
+   ],
+   "hp": 60,
+   "wind": 0.65,
+   "mass": 4
+  },
+  {
+   "name": "ptero",
+   "label": "Pterosaur",
+   "move": "fly",
+   "w": 0.45,
+   "h": 0.8,
+   "speed": 4.5,
+   "run": 8,
+   "alt": [
+    5,
+    13
+   ],
+   "group": 2,
+   "variants": 2,
+   "perch": true,
+   "flap": 6,
+   "voice": [
+    900,
+    "squeak"
+   ],
+   "hp": 12
+  },
+  {
+   "name": "spider",
+   "label": "Cave spider",
+   "move": "walk",
+   "w": 0.55,
+   "h": 0.8,
+   "speed": 1.5,
+   "run": 4.6,
+   "group": 2,
+   "variants": 3,
+   "hunt": 11,
+   "bite": 1,
+   "web": 1.6,
+   "fears": "light",
+   "voice": [
+    0,
+    "hiss"
+   ],
+   "hp": 18,
+   "wind": 0.48
+  },
+  {
+   "name": "bat",
+   "label": "Bat",
+   "move": "fly",
+   "w": 0.18,
+   "h": 0.3,
+   "speed": 4,
+   "run": 7,
+   "shy": 5,
+   "alt": [
+    3,
+    9
+   ],
+   "group": 4,
+   "variants": 2,
+   "flap": 20,
+   "voice": [
+    3200,
+    "squeak"
+   ],
+   "hp": 4
+  },
+  {
+   "name": "moth",
+   "label": "Moonmoth",
+   "move": "fly",
+   "w": 0.14,
+   "h": 0.25,
+   "speed": 1.6,
+   "run": 3,
+   "shy": 2,
+   "alt": [
+    1,
+    4
+   ],
+   "group": 3,
+   "variants": 3,
+   "glow": true,
+   "hp": 2
+  },
+  {
+   "name": "axolotl",
+   "label": "Axolotl",
+   "move": "walk",
+   "w": 0.25,
+   "h": 0.35,
+   "speed": 0.8,
+   "run": 2.4,
+   "swims": true,
+   "food": true,
+   "group": 2,
+   "variants": 4,
+   "voice": [
+    1250,
+    "squeak"
+   ],
+   "hp": 8
+  },
+  {
+   "name": "salamander",
+   "label": "Salamander",
+   "move": "walk",
+   "w": 0.25,
+   "h": 0.35,
+   "speed": 1.1,
+   "run": 4.5,
+   "shy": 4,
+   "swims": true,
+   "group": 2,
+   "variants": 3,
+   "voice": [
+    420,
+    "squeak"
+   ],
+   "hp": 9,
+   "fireproof": true
+  },
+  {
+   "name": "crystal_deer",
+   "label": "Crystal deer",
+   "move": "walk",
+   "w": 0.35,
+   "h": 1.5,
+   "speed": 1.2,
+   "run": 6,
+   "shy": 7,
+   "group": 2,
+   "variants": 3,
+   "glow": true,
+   "hp": 18
+  },
+  {
+   "name": "goblin",
+   "label": "Goblin",
+   "move": "walk",
+   "w": 0.36,
+   "h": 1.45,
+   "speed": 1.5,
+   "run": 4.3,
+   "group": 3,
+   "variants": 3,
+   "hunt": 14,
+   "bite": 2,
+   "wind": 0.55,
+   "hp": 26,
+   "voice": [
+    210,
+    "growl"
+   ]
+  },
+  {
+   "name": "skywhale",
+   "label": "Sky whale",
+   "move": "fly",
+   "sky": true,
+   "w": 3.4,
+   "h": 5,
+   "speed": 2.4,
+   "run": 4.2,
+   "alt": [
+    34,
+    60
+   ],
+   "group": 2,
+   "variants": 3,
+   "hp": 240,
+   "mass": 60,
+   "far": 175,
+   "view": 460,
+   "voice": [
+    52,
+    "song"
+   ]
+  }
+ ]
+}

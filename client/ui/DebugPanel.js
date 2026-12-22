@@ -1,21 +1,27 @@
-// Debug tools from Project 1 behind the ⚙ button: performance menu (options saved in localStorage) and the Stats panel
+// Debug tools from Project 1 behind the graphics button (sun and cloud): settings (options saved in localStorage) and the Stats panel
 // (frame graph, GPU timer, CPU/RAM, LOD and culling counters). Stats is a checkbox in the menu.
+import { icon } from './icons.js';
 import { PRESETS } from '../config/Options.js';
 
 export class DebugPanel {
   constructor({ options, renderer, terrainRenderer, net, scheduler }) {
     Object.assign(this, { options, renderer, terrain: terrainRenderer, net, scheduler });
-    const O = options.values, M = this.menu = document.getElementById('menu');
-    document.getElementById('dbgBtn').onpointerdown = e => { e.stopPropagation(); M.style.display = M.style.display === 'block' ? 'none' : 'block'; };
-    const row = (key, text, min, max, step) => {
+    const O = options.values, M = this.menu = document.getElementById('menu'), btn = document.getElementById('dbgBtn');
+    btn.onclick = () => M.classList.toggle('open');
+    renderer.R.domElement.addEventListener('pointerdown', () => M.classList.remove('open'));   // a tap on the world closes it
+    // sections: the first ones are for players, the last two for measuring and debugging
+    const section = (ic, title, open = false) => { const d = document.createElement('details'); d.open = open; d.innerHTML = `<summary>${icon(ic)}${title}</summary><div class="in"></div>`; M.append(d); return d.lastChild; };
+    const note = (box, text) => { const p = document.createElement('p'); p.textContent = text; box.append(p); return p; };
+    const refresh = [];   // shows every option's value again (after a reset)
+    const row = (box, key, text, min, max, step, unit = '') => {
       const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span'), range = max !== undefined;
-      i.type = range ? 'range' : 'checkbox';
+      i.type = range ? 'range' : 'checkbox'; if (range) l.className = 'rng';
       if (range) { i.min = min; i.max = max; i.step = step; i.value = O[key]; } else i.checked = key === 'chunk' ? O.chunk === 16 : O[key];
-      const show = () => t.textContent = ' ' + text + (range ? ': ' + O[key] : ''); show(); range ? l.append(t, i) : l.append(i, t); M.append(l);
+      const show = () => { t.innerHTML = range ? `${text}<b>${O[key]}${unit}</b>` : text; }; show(); l.append(t, i); box.append(l); refresh.push(() => { if (range) i.value = O[key]; else i.checked = key === 'chunk' ? O.chunk === 16 : O[key]; show(); });
       i.oninput = () => { O[key] = range ? +i.value : key === 'chunk' ? (i.checked ? 16 : 32) : i.checked; show(); if (/^d\d+$/.test(key)) { O.lodPreset = 'custom'; this.showPresets(); } };
       i.onchange = () => {
         options.save();
-        if (key === 'antialias') return location.reload();
+        if (key === 'antialias') return renderer.bump();
         if (key === 'workers') { this.terrain.spawnWorkers(); this.terrain.reset(); }
         if (['chunk', 'greedy', 'lod', 'farTrees', 'smoothLight', 'fancyLeaves'].includes(key)) this.terrain.reset();
         if (['chunk', 'lod', 'radius', 'd2'].includes(key)) net.send('sync_radius', { r: options.syncRadius() });
@@ -23,32 +29,38 @@ export class DebugPanel {
         this.apply();
       };
     };
+    const q = section('lod', 'Quality', true);
     // LOD quality presets (client/config/Options.js explains the maths); moving a distance slider switches to Custom
-    const pre = document.createElement('div'); M.append(pre);
+    const pre = document.createElement('div'); q.append(pre);
     const showPresets = () => {
       const d = sc => this.options.lodDistance(sc);
-      pre.innerHTML = '<b>LOD quality</b><br>' + [...Object.entries(PRESETS), ['custom', { label: 'Custom' }]].map(([k, p]) => `<button data-p="${k}" style="${O.lodPreset === k ? 'border-color:#ffe34d' : ''}">${p.label}</button>`).join(' ')
-        + `<div style="font-size:12px;margin-top:6px">${PRESETS[O.lodPreset] ? `max error ${PRESETS[O.lodPreset].errorPx} px; ` : ''}full detail to ${d(2)} m, then ${[4, 8, 16, 32, 64].map(sc => sc + 'x: ' + d(sc)).join(', ')} m</div>`;
+      pre.innerHTML = '<div class="btns">' + [...Object.entries(PRESETS), ['custom', { label: 'Custom' }]].map(([k, p]) => `<button class="btn2${O.lodPreset === k ? ' on' : ''}" data-p="${k}">${p.label}</button>`).join('')
+        + `</div><p>Full detail to ${d(2)} m, then ${[4, 8, 16, 32, 64].map(sc => sc + 'x: ' + d(sc)).join(', ')} m</p>`;
     };
     pre.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; O.lodPreset = b.dataset.p; options.save(); showPresets(); this.terrain.lodDirty = true; net.send('sync_radius', { r: options.syncRadius() }); };
     showPresets(); this.showPresets = showPresets;
-    row('stats', 'Show stats'); row('frustum', 'Frustum culling'); row('backface', 'Backface culling'); row('faceCull', 'Face-direction culling (per chunk)');
-    row('occlusion', 'Occlusion culling'); row('lod', 'Levels of detail (off: radius capped at 480)'); row('greedy', 'Greedy meshing (1x chunks)');
-    row('smooth', 'Distance texture smoothing'); row('farTrees', 'Trees in far LOD'); row('antialias', 'Antialiasing (restarts)'); row('idle', 'Skip rendering when nothing changes'); row('chunk', '16-block chunks (off: 32)');
-    const dv = document.createElement('div'); dv.innerHTML = '<b>Debug views</b>'; M.append(dv);
-    row('showLod', 'Colour LOD levels'); row('showGreedy', 'Colour greedy-meshed quads (grey: single block faces)');
-    const legend = document.createElement('div'); legend.style.cssText = 'font-size:12px;margin:2px 0 6px';
+    row(q, 'radius', 'Draw distance', 250, 5000, 250, ' m'); row(q, 'res', 'Max pixel ratio', .5, 3, .25, 'x'); row(q, 'antialias', 'Antialiasing');
+    const sk = section('graphics', 'Sky and weather', true);
+    row(sk, 'clouds', '3D clouds'); row(sk, 'cloudShadows', 'Cloud shadows'); row(sk, 'sunFlare', 'Sun rays and lens ghosts'); row(sk, 'airflow', 'Airflow strings');
+    row(sk, 'particles', 'Particles', 0, 1, .25); row(sk, 'shake', 'Camera shake');
+    const so = section('console', 'Sound');
+    row(so, 'volume', 'Volume', 0, 1, .1); row(so, 'music', 'Soft music');
+    const li = section('bulb', 'Light');
+    row(li, 'brightness', 'Brightness', 0, 1, .1); row(li, 'shadows', 'Sun shadows'); row(li, 'smoothLight', 'Smooth light and corners'); row(li, 'ao', 'Corner shading', 0, 1, .25); row(li, 'dynLight', 'Held torches light the world'); row(li, 'dirSun', 'Directional sun with the clock stopped');
+    const lk = section('leaf', 'World looks');
+    row(lk, 'fancyLeaves', 'See-through leaves'); row(lk, 'variedTextures', 'Turn textures per block'); row(lk, 'farTrees', 'Trees in the distance'); row(lk, 'smooth', 'Smooth distant textures');
+    const pf = section('gear', 'Performance');
+    row(pf, 'stats', 'Show stats'); row(pf, 'workers', 'Worker threads', 1, 8, 1); row(pf, 'idle', 'Skip frames when nothing moves'); row(pf, 'frustum', 'Frustum culling'); row(pf, 'backface', 'Backface culling'); row(pf, 'faceCull', 'Face-direction culling');
+    row(pf, 'occlusion', 'Occlusion culling'); row(pf, 'lod', 'Levels of detail'); row(pf, 'greedy', 'Greedy meshing'); row(pf, 'chunk', '16-block chunks');
+    note(pf, 'Custom detail distances');
+    [400, 800, 1600, 2500, 4000, 5000].forEach((max, i) => row(pf, 'd' + (2 << i), (1 << i) + 'x detail up to', 50, max, 50, ' m'));
+    const dv = section('console', 'Debug');
+    const cb = document.createElement('button'); cb.className = 'btn2'; cb.style.cssText = 'width:100%;margin-bottom:4px'; cb.textContent = 'Open console'; cb.onclick = () => { M.classList.remove('open'); this.openConsole?.(); }; dv.append(cb);
+    row(dv, 'showLod', 'Colour detail levels'); row(dv, 'showGreedy', 'Colour merged faces');
+    const legend = document.createElement('p'); dv.append(legend);
     legend.innerHTML = [['1x', '#33d94d'], ['2x', '#33d9e6'], ['4x', '#4066ff'], ['8x', '#994dff'], ['16x', '#ff4dd9'], ['32x', '#ff991f'], ['64x', '#ff3333']]
-      .map(([t, c]) => `<span style="display:inline-block;width:10px;height:10px;background:${c};margin:0 3px 0 6px"></span>${t}`).join('');
-    M.append(legend);
-    const lk = document.createElement('div'); lk.innerHTML = '<b>Looks</b>'; M.append(lk);
-    row('fancyLeaves', 'See-through leaves (off: solid, fewer faces)'); row('variedTextures', 'Varied textures (grass, dirt, sand, snow, stone turned per block)');
-    const lh = document.createElement('div'); lh.innerHTML = '<b>Lighting</b>'; M.append(lh);
-    row('smoothLight', 'Smooth lighting + AO (off: flat, faster meshing)'); row('dynLight', 'Dynamic light (held torches)'); row('dirSun', 'Directional sun (/sun to aim it)'); row('shadows', 'Sun shadows (with directional sun or /cycle)');
-    row('brightness', 'Brightness', 0, 1, .1); row('ao', 'Ambient occlusion strength', 0, 1, .25);
-    row('workers', 'Worker threads', 1, 8, 1); row('res', 'Max pixel ratio', .5, 3, .25); row('radius', 'Draw distance', 250, 5000, 250);
-    [400, 800, 1600, 2500, 4000, 5000].forEach((max, i) => row('d' + (2 << i), 'Custom: ' + (1 << i) + 'x detail up to', 50, max, 50));
-    const rs = document.createElement('button'); rs.textContent = 'Reset defaults'; rs.onclick = () => { options.reset(); location.reload(); }; M.append(rs);
+      .map(([t, c]) => `<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin:0 3px 0 6px"></span>${t}`).join('');
+    const rs = document.createElement('button'); rs.className = 'btn2'; rs.style.width = '100%'; rs.textContent = 'Reset to defaults'; rs.onclick = () => { options.reset(); for (const d of refresh) d(); showPresets(); this.terrain.spawnWorkers(); this.terrain.reset(); net.send('sync_radius', { r: options.syncRadius() }); this.terrain.lodDirty = true; this.apply(); }; M.append(rs);
     // profiler: bar = frame interval, green = main thread busy, yellow = GPU, red line = refresh budget
     const gl = this.gl = renderer.R.getContext(); this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.q = null; this.pending = false; this.gpu = null; this.busy = 0; this.budget = 16.7;

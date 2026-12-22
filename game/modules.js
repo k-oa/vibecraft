@@ -16,6 +16,12 @@ export const MODULES = [
   'apples',        // apples on trees, throwing
   'arrows',        // bow and arrows
   'time',          // server-owned time of day
+  'weather',       // clouds, wind, rain, snow, storms, sandstorms, wetness
+  'tnt',           // explosions
+  'critters',      // ambient animals
+  'ambience',      // what you see and hear around you: particles, footprints, splashes, under water, sounds
+  'combat',        // the sword: combos, charged spins, dodges, targeting
+  'survival',      // heat, cold, breath, quicksand, sparks: the thermometer
   'avatar',        // character appearance, creator, expressions
   'debug',         // operator commands (/tp, /fly, /noclip) and client debug overlays
 ];

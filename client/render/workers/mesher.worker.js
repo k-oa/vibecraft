@@ -26,8 +26,8 @@ let A = null, ST = null, LQ = null, KD = null, cap = 0, farH = null, farB = null
 // far LOD draws the sea as an opaque flat top; WATER_FAR is a pseudo block id that maps to the water tile
 const WATER_FAR = 255, tileOf = (id, face) => id === WATER_FAR ? liquids.tile[liquids.WATER] : reg.faceTile[id * 6 + face];
 function ensureChunk(sz) { if (cap < sz) { A = new Uint8Array(sz); ST = new Uint8Array(sz); LQ = new Uint16Array(sz); KD = new Uint8Array(sz); cap = sz; } else { A.fill(0, 0, sz); ST.fill(0, 0, sz); LQ.fill(0, 0, sz); } }
-let cT = null, cB = null;
-function ensureFar(n) { const w = n + 2, sz = w * w; if (farCap < sz) { farH = new Int16Array(sz); farB = new Uint16Array(sz); farVis = new Uint8Array(n * n); cT = new Int16Array(sz); cB = new Int16Array(sz); farCap = sz; } else farVis.fill(0); }
+let cT = null, cB = null, cI = null, cS = null;
+function ensureFar(n) { const w = n + 2, sz = w * w; if (farCap < sz) { farH = new Int16Array(sz); farB = new Uint16Array(sz); farVis = new Uint8Array(n * n); cT = new Int16Array(sz); cB = new Int16Array(sz); cI = new Uint8Array(sz); cS = new Uint8Array(sz); farCap = sz; } else farVis.fill(0); }
 
 // full-detail chunk column: voxel buffer (terrain, trees, ores, edits) meshed in N-high sections
 function meshNear(x0, z0, edits, out) {
@@ -59,13 +59,15 @@ function meshNear(x0, z0, edits, out) {
   const R = LR = lightRegion(W, W, H, LR); Object.assign(R, { a, st, lq, top, yLow });
   LE.prepare(R); LE.sky(R); LE.block(R);
   setLightData({ sky: R.sky, blk: R.blk, kd, M: R.M, H, sX, sZ, smooth: SMOOTH }); setLit(true);
+  // caves are separate meshes: a section that lies wholly under the ground is only drawn from inside or near an entrance (TerrainRenderer.cull)
+  let hMin = H; for (let z = -1; z <= N; z++) for (let x = -1; x <= N; x++) { const h = T.height(x0 + x, z0 + z); if (h < hMin) hMin = h; }
   const touched = c => eMax >= 0 && eMin <= c + N && eMax >= c - 1;
   for (let c = 0; c < H; c += N) {
     if (!touched(c) && (c > maxY || c + N <= minH - 4)) continue;
     greedy(a, kd, W, H, N, c, tileOf, GM, MG, true);
     meshShapes(a, st, kd, W, H, N, c, reg, shapes, MG, true);
-    meshLiquids(a, st, lq, W, H, N, c, reg, liquids, shapes, MG, true);
-    take(out);
+    meshLiquids(a, st, lq, W, H, N, c, reg, liquids, shapes, MG, true, GM);
+    const n0 = out.length; take(out); if (T.caves && c + N <= hMin) for (let k = n0; k < out.length; k++) out[k].cave = true;
   }
   return probe(R, top);
 }
@@ -124,15 +126,19 @@ function dynJob({ x0, y0, z0, S, edits, src, same }) {
 // distant terrain: flat-topped columns with greedy merging on top faces (Project 1), tree canopies included, no edits
 function meshFar(x0, z0, sc, out) {
   const W = N + 2; ensureFar(N); const hs = farH, bs = farB, vis = farVis, half = sc * .5;
+  // (the heights around a point tell how steep it is, so far mountains show the same bare rock)
+  const HF = (x, z) => hs[Math.max(0, Math.min(W - 1, x + 1)) + Math.max(0, Math.min(W - 1, z + 1)) * W], steep = (x, z, g) => { let lo = g, hi = g; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = HF(x + i, z + j); if (q < lo) lo = q; if (q > hi) hi = q; } const k = Math.min(sc, 8) * 1.05; return g - lo >= 1.6 * k && hi - g >= 1.2 * k ? 2 : 0; };
+  for (let z = -1; z <= N; z++) for (let x = -1; x <= N; x++) hs[(z + 1) * W + x + 1] = T.height(x0 + x * sc + half, z0 + z * sc + half);
   for (let z = -1; z <= N; z++) {
     const wz = z0 + z * sc + half, row = (z + 1) * W;
     for (let x = -1; x <= N; x++) {
-      const wx = x0 + x * sc + half, g = T.height(wx, wz);
-      hs[row + x + 1] = g; bs[row + x + 1] = g < SEA ? (T.cold(wx, wz) ? T.B.ICE : WATER_FAR) : T.surf(g, wx, wz);
+      const wx = x0 + x * sc + half, g = hs[row + x + 1] = T.height(wx, wz);
+      bs[row + x + 1] = g < SEA ? (T.cold(wx, wz) ? T.B.ICE : WATER_FAR) : T.surf(g, wx, wz, T.farFeature ? steep(x, z, g) : 0);
       // forests (Voxy-style: trees survive in LOD): canopy sampled like the terrain, one point per cell, drawn as a
-      // floating leaf slab from the lowest to the highest leaf
+      // floating leaf slab from the lowest to the highest leaf (very far away it reaches the ground: trunks are not sampled)
+      if (T.farFeature) { const f = TREES_FAR ? T.farFeature(Math.floor(wx), Math.floor(wz)) : null, up = f && f.top > g; cT[row + x + 1] = up ? f.top + 1 : 0; const lo = Math.max(g, SEA) + 1; cB[row + x + 1] = up ? (!f.slab && f.bottom - lo < 26 && (sc > 2 || !reg.isCutoutCube(f.id)) ? lo : Math.max(f.bottom, lo)) : 0; cI[row + x + 1] = up ? f.id : 0; cS[row + x + 1] = up ? (f.slab ? f.side : f.id) : 0; continue; }
       const ct = TREES_FAR && g >= SEA ? T.canopyTop(Math.floor(wx), Math.floor(wz)) : -1;
-      cT[row + x + 1] = ct > g ? ct + 1 : 0; cB[row + x + 1] = ct > g ? T.canopyBottom(Math.floor(wx), Math.floor(wz)) : 0;
+      cT[row + x + 1] = ct > g ? ct + 1 : 0; cB[row + x + 1] = ct > g ? T.canopyBottom(Math.floor(wx), Math.floor(wz)) : 0; cI[row + x + 1] = cS[row + x + 1] = T.B.LEAVES;
     }
   }
   const h = (x, z) => hs[x + 1 + W * (z + 1)], blk = (x, z) => bs[x + 1 + W * (z + 1)];
@@ -157,11 +163,11 @@ function meshFar(x0, z0, sc, out) {
     }
   }
   // canopies: top + bottom face per cell, sides only where the neighbour's canopy does not cover them
-  const LV = T.B.LEAVES, tl = tileOf(LV, 2), ts = sc > 2 ? tl : tileOf(LV, 0), ci = (x, z) => x + 1 + W * (z + 1);
+  const ci = (x, z) => x + 1 + W * (z + 1);
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const i = ci(x, z), top = cT[i]; if (!top) continue; const bot = cB[i];
+    const i = ci(x, z), top = cT[i]; if (!top) continue; const bot = cB[i], tl = tileOf(cI[i], 2), ts = sc > 2 ? tileOf(cS[i], 2) : tileOf(cS[i], 0), tb = tileOf(cS[i], 3);
     quad(x * sc, top, z * sc, 0, 0, 1, 1, 0, 0, sc, sc, tl, 1, 1, false);
-    quad(x * sc, bot, z * sc, 0, 0, 1, 1, 0, 0, sc, sc, tl, 1, -1, false);
+    quad(x * sc, bot, z * sc, 0, 0, 1, 1, 0, 0, sc, sc, tb, 1, -1, false);
     for (const [d, s, dx, dz] of [[0, 1, 1, 0], [0, -1, -1, 0], [2, 1, 0, 1], [2, -1, 0, -1]]) {
       const j = ci(x + dx, z + dz), nt = cT[j], nb = cB[j];
       const ox = (x + (dx > 0)) * sc, oz = (z + (dz > 0)) * sc;

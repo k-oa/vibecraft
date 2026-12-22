@@ -97,6 +97,43 @@
       },
       "support": 3,
       "density": 0.04
+    },
+    "crystal": {
+      "support": 8,
+      "ground": true,
+      "density": 2,
+      "conducts": true
+    },
+    "fungus": {
+      "flammable": {
+        "time": 4,
+        "consumed": true,
+        "catches": true
+      },
+      "support": 9,
+      "density": 0.3
+    },
+    "slime": {
+      "support": 6,
+      "density": 0.9
+    },
+    "candy": {
+      "support": 8,
+      "ground": true,
+      "density": 1.2
+    },
+    "glass": {
+      "support": 5,
+      "brittle": true,
+      "density": 2
+    },
+    "explosive": {
+      "support": 3,
+      "density": 1.2,
+      "explosive": true
+    },
+    "flesh": {
+      "density": 0.9
     }
   }
 }

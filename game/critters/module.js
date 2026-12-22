@@ -1,0 +1,8 @@
+// critters: ambient animals. The server spawns them around players by biome, moves them with a small brain, and replicates
+// kind, state and heading; clients draw and animate them (game/critters/client). Tap one to pet it; hold an apple and the
+// ones that like it follow you, tap to feed it and it stays with you for a while.
+export default {
+  name: 'critters', requires: ['core', 'player', 'entities', 'time', 'weather', 'ambience', 'survival'], sides: ['server', 'client'], resources: ['critters'],
+  components: { critter: { sync: 'all', fields: { kind: 'u8', variant: 'u8', state: 'u8', yaw: 'f32', hp: 'u8', fl: 'u8' } } },   // state: ST in server.js; hp = health left in percent; fl: 1 = burning
+  messages: { critter_fx: { dir: 's2c', fields: { id: 'u32', fx: 'u8' } } },                                  // 1 = hearts, 2 = startled, 3 = attack, 4 = hurt, 5 = gone in a puff, 6 = stunned
+};

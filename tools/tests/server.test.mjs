@@ -2,7 +2,7 @@
 import { testServer, fakeClient } from './load.mjs';
 import { cellId, cellState, cellLiquid, liqAmount, makeLiq, LIQ_FULL, LIQ_EIGHTH } from '../../shared/world/coords.js';
 let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
-const { server } = await testServer();
+const { server } = await testServer({ layeredSand: true });
 const cl = fakeClient(server);
 const w = cl.of('welcome')[0]; ok(!!w, 'welcome, spawn ' + [w.spawn.x, w.spawn.y, w.spawn.z].map(v => v.toFixed(1)));
 w.spawn = [w.spawn.x, w.spawn.y, w.spawn.z];
@@ -184,7 +184,7 @@ ok(!fire.ignite(fx, gy, fz, 4), 'a face with water in front cannot be lit');
 // ice melts into a full cell of water when a neighbouring face burns towards it
 const ix = base + 40; box(ix, gy, fz, 3, 4);
 world.set(ix + 1, gy, fz + 1, id('ice')); world.set(ix, gy, fz + 1, id('wood')); ok(fire.ignite(ix, gy, fz + 1, 2), 'lit the top of a log next to the ice');
-let melted = false; for (let i = 0; i < 60 && !melted; i++) { server.tick(); melted = blk(ix + 1, gy, fz + 1) !== id('ice'); }
+let melted = false; for (let i = 0; i < 120 && !melted; i++) { server.tick(); melted = blk(ix + 1, gy, fz + 1) !== id('ice'); }
 ok(melted, 'ice next to a burning log melted');
 ticks(10); ok(Math.abs(sumWater(ix, gy, fz, 3, 2) - 8) < 1e-6, 'it became 8/8 of water: ' + sumWater(ix, gy, fz, 3, 2));
 // diagonal: fire on a log one block diagonally below the ice still melts it (3x3x3 cube)

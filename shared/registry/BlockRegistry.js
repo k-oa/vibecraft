@@ -11,7 +11,7 @@ const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5, 
 const RENDER_NAMES = { none: 0, opaque: 1, transparent: 2, model: 3, cutout: 4 };
 /** per-tile flags (blocks.json "tileFlags"): rotate = random 90 degree turn + mirror per block, mirror = random left/right
  * flip per block (side tiles with an up direction), cutout = alpha holes */
-export const TILE = { ROTATE: 1, MIRROR: 2, CUTOUT: 4 };
+export const TILE = { ROTATE: 1, MIRROR: 2, CUTOUT: 4, GLOW: 8 };
 const TILE_NAMES = { rotate: 1, mirror: 2, cutout: 4 };
 /** packed block light: r << 8 | g << 4 | b (4 bits each) */
 export const packRGB = (r, g, b) => (r & 15) << 8 | (g & 15) << 4 | (b & 15);
@@ -43,8 +43,14 @@ export class BlockRegistry {
     // light drops by max(1, opacity) per block); emit = packed rgb (packRGB)
     this.lightOpacity = new Uint8Array(MAX_BLOCKS); this.lightEmit = new Uint16Array(MAX_BLOCKS);
     this.breaksInLiquid = new Uint8Array(MAX_BLOCKS); this.attached = new Uint8Array(MAX_BLOCKS);
+    // feel underfoot (shared/physics/movement.js): slip 0..1, bounce 0..1, slow = speed multiplier; hot, thorns; aquatic = lives in water
+    this.slip = new Float32Array(MAX_BLOCKS); this.bounce = new Float32Array(MAX_BLOCKS); this.slow = new Float32Array(MAX_BLOCKS).fill(1); this.hot = new Uint8Array(MAX_BLOCKS); this.thorns = new Uint8Array(MAX_BLOCKS); this.aquatic = new Uint8Array(MAX_BLOCKS);
+    this.sticky = new Uint8Array(MAX_BLOCKS); this.mire = new Uint8Array(MAX_BLOCKS); this.magnet = new Uint8Array(MAX_BLOCKS);   // inside it: cobweb holds you, quicksand swallows you slowly; magnet = pulls metal
     this.faceTile = new Uint16Array(MAX_BLOCKS * 6);
-    for (const d of json.blocks) {
+    for (let d of json.blocks) {
+      // SAND LAYERS ARE OFF FOR NOW (blocks.json "layeredSand": true brings them back). Nothing was deleted: partial sand is the
+      // "fluid" shape + "flows" (game/fluids moves it, shapes.js and the mesher draw its 8 levels). Off, sand is an ordinary cube.
+      if (d.shape === 'fluid' && !json.layeredSand) d = { ...d, shape: 'cube', flows: false };
       if (d.id < 0 || d.id >= MAX_BLOCKS || this.defs[d.id]) throw new Error('Bad or duplicate block id ' + d.id);
       const def = { ...d };
       def.shapeId = SHAPE_NAMES[d.shape || 'cube'];
@@ -65,6 +71,7 @@ export class BlockRegistry {
       this.lightOpacity[d.id] = Math.max(0, Math.min(15, L.opacity ?? (fullOpaque ? 15 : 0)));
       if (L.emit) this.lightEmit[d.id] = packRGB(L.emit[0], L.emit[1], L.emit[2]);
       this.breaksInLiquid[d.id] = d.breaksInLiquid ? 1 : 0; this.attached[d.id] = d.attached ? 1 : 0;
+      this.slip[d.id] = d.slip || 0; this.bounce[d.id] = d.bounce || 0; this.slow[d.id] = d.slow ?? 1; this.hot[d.id] = d.hot ? 1 : 0; this.thorns[d.id] = d.thorns ? 1 : 0; this.aquatic[d.id] = d.aquatic ? 1 : 0; this.sticky[d.id] = d.sticky ? 1 : 0; this.mire[d.id] = d.mire ? 1 : 0; this.magnet[d.id] = d.magnet ? 1 : 0;
       const t = d.textures || {};
       const pick = f => t[f] ?? (f === 'top' || f === 'bottom' ? t.all ?? t.side : t.all) ?? t.top;
       const names = [pick('side'), pick('side'), pick('top'), pick('bottom'), pick('side'), pick('side')];
@@ -75,6 +82,11 @@ export class BlockRegistry {
       });
     }
     for (const def of this.defs) if (def && def.fullBlock) def.fullBlockId = this.id(def.fullBlock);
+    // tiles of blocks that give light shine by themselves, also in full darkness (tile flag 8; terrain shader)
+    // (only tiles that no unlit block shares: glowing grass has plain dirt below it)
+    const plain = new Uint8Array(this.tiles.length), shines = d => !!(d && d.renderId !== RENDER.MODEL && d.light?.emit && Math.max(...d.light.emit) >= 6);
+    for (const d of this.defs) if (d && d.id && !shines(d)) for (let f = 0; f < 6; f++) plain[this.faceTile[d.id * 6 + f]] = 1;
+    for (const d of this.defs) if (shines(d)) for (let f = 0; f < 6; f++) { const t = this.faceTile[d.id * 6 + f]; if (!plain[t]) this.tileFlags[t] |= TILE.GLOW; }
     this.AIR = 0;
     this.SAND = this.idOr('sand', -1);
   }

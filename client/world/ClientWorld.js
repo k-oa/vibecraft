@@ -7,7 +7,7 @@ import { cellKey, cellFromKey, COL } from '../../shared/world/coords.js';
 export class ClientWorld {
   constructor({ terrain, net }) {
     this.terrain = terrain; this.H = terrain.H;
-    this.edits = new Map(); this.listeners = [];
+    this.edits = new Map(); this.listeners = []; this.changes = [];
     this.genCache = new Map();
     net.on('column_edits', m => {
       for (const c of m.cols) {
@@ -15,9 +15,14 @@ export class ClientWorld {
         for (let i = 0; i < c.idx.length; i++) { const v = c.idx[i]; this.apply(x0 + (v & 15), v >>> 8, z0 + ((v >>> 4) & 15), c.cells[i]); }
       }
     });
-    net.on('blocks', m => { const a = m.xyz; for (let j = 0; j < m.cells.length; j++) this.apply(a[j * 3], a[j * 3 + 1], a[j * 3 + 2], m.cells[j]); });
+    net.on('blocks', m => { const a = m.xyz; for (let j = 0; j < m.cells.length; j++) {
+      const x = a[j * 3], y = a[j * 3 + 1], z = a[j * 3 + 2], v = m.cells[j]; if (this.changes.length) { const old = this.cell(x, y, z); if (old !== v) for (const f of this.changes) f(x, y, z, v, old, m.cells.length); }
+      this.apply(x, y, z, v);
+    } });
   }
   onEdit(fn) { this.listeners.push(fn); }
+  /** fn(x, y, z, cell, oldCell, batchSize): a block changed just now (not the edits of a column that came into range) */
+  onChange(fn) { this.changes.push(fn); }
   unkey(k) { return cellFromKey(k); }
   apply(x, y, z, v) {
     const k = cellKey(x, y, z); if (this.edits.get(k) === v) return;

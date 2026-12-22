@@ -9,7 +9,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 ## 1. The big picture
 
 ```
- game/modules.js ── [core, player, entities, chemistry, structure, physics, fluids, fire, electricity, torches, apples, arrows, time, avatar, debug]
+ game/modules.js ── [core, player, entities, chemistry, structure, physics, fluids, fire, electricity, torches, apples, arrows, time, weather, tnt, critters, ambience, avatar, debug]
         │  each game/<m>/module.js declares messages, replicated components, cell-state layers
         ▼
    GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
@@ -46,7 +46,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `game/modules.js` | **The list of modules = the game.** Server and clients load the same list. |
 | `game/<m>/module.js` | Shared declarations: `requires`, `sides`, `messages`, `components`, `cellStates`, `resources` |
 | `game/<m>/server.js`, `client.js` | `{ systems: [...] }` (+ `services` on the client). Bigger modules keep files in a folder (`game/player/client/`) |
-| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `materials.json`, `reactions.json`, `entities.json` (prefabs), `appearance.json` (character options), `worldgen.json`, `rules.json`, `server.json` |
+| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `materials.json`, `reactions.json`, `entities.json` (prefabs), `appearance.json` (character options), `biomes.json`, `critters.json`, `weather.json`, `sky.json`, `worldgen.json`, `rules.json`, `server.json` |
 | `shared/registry/` | `BlockRegistry` (typed arrays for hot loops + resolved material props), `LiquidRegistry`, `ItemRegistry`, `MaterialRegistry`, `PrefabRegistry`, `content.js` (registers all of them) |
 | `shared/ecs/` | `Ecs` (component stores with add/remove hooks, `query`), `EventBus`, `Scheduler` (errors isolated per system), `Container` (DI), `installSystems` (dependency-sorted) |
 | `shared/net/` | `codec.js` (schema-driven binary encoding), `Schema.js` (GameSchema from the modules), `Transport.js` (transports, `Endpoint`) |
@@ -66,7 +66,8 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `client/ui/` | `UiState` (the only bridge between systems and the HUD), `widgets.js`, `Hud`, `DebugPanel` |
 | `client/debug/Console.js` | Console UI; local commands + forwarding to the server |
 | `client/systems/` | Engine client systems: `lighting` (sun, dynamic lights, model tint), `terrain`, `render` |
-| `client/render/` | Terrain renderer, mesher/occlusion/shadow workers, lighting, textures, models (unchanged by the module split) |
+| `shared/atmosphere/` | The sun's path, the breeze and the cloud map: pure functions of replicated numbers, the same on both sides (§7c) |
+| `client/render/` | Terrain renderer, mesher/occlusion/shadow workers, lighting, sky (`sky/`, §7c), textures, models |
 | `platform/android/` | WebView host (`Main.java`) and the local network layer (`Lan.java`: UDP discovery, TCP connections) |
 | `tools/tests/` | `codec`, `server`, `multiplayer` (incl. glider replication and stamina), `structure`, `movement` (stairs, glider, updrafts), `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
 
@@ -154,20 +155,20 @@ failures. The client shows the first error of each system in the red box, naming
 ## 5. Systems and frame order
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
-time 3 → debugCommands 4 → physicsCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → chemistry 35 → fire 40 → updraft 41 → attachments 46 → structure 48 → shock 50 → physicsWorld 52 → anchors 54 → bodies 55 → lifetimes 56 →
-pickups 57 → apples 60 → bow 65 → **replication 900**.
+time 3 → weather 3 → debugCommands 4 → physicsCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
+liquidItems 31 → chemistry 35 → fire 40 → updraft 41 → attachments 46 → structure 48 → shock 50 → bolts 51 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → lifetimes 56 →
+pickups 57 → critters 58 → apples 60 → bow 65 → **replication 900**.
 
-Client frame: input 1 → debugCommands 2 → sky 3 → creator 4 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
-entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → gridView 61 → torches 62 → tools 64 →
-arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → character 70 → faces 71 → secondary 72 → glider 72 → aim 79 → camera 80 → zoom 86 → viewmodel 87 →
-outline 88 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
+Client frame: input 1 → debugCommands 2 → sky 3 → weather 3 → creator 4 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
+entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → gridView 61 → wheelBlocks 61 → torches 62 → tntView 62 → critterView 62 → lightning 63 → tools 64 →
+arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → character 70 → faces 71 → secondary 72 → glider 72 → aim 79 → camera 80 → airflow 82 → building 84 → feet 85 → waterFx 85.5 → drifting 85.7 → air 86 → zoom 86 → viewmodel 87 →
+outline 88 → sounds 89 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
-Protocol today (24 messages, 15 replicated components, 2 layers):
+Protocol today (29 messages, 18 replicated components, 2 layers):
 `hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
 `blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
-`correct` · time: `time` · avatar: `set_appearance` · physics: `grid_break` `grid_place` `grid_use`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
-`inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `fallingBlock` (structure), `rot` `grid` `gridFire` `wheels` (physics), `appearance` (avatar). Layers: `fire`, `charge`.
+`correct` · time: `time` · weather: `weather` `lightning` `jolt` · tnt: `explosion` · critters: `critter_fx` · avatar: `set_appearance` · physics: `grid_break` `grid_place` `grid_use`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
+`inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `fallingBlock` (structure), `rot` `grid` `gridFire` `wheels` (physics), `appearance` (avatar), `wet` (weather), `primed` (tnt), `critter` (critters). Layers: `fire`, `charge`.
 
 ## 6. Simulation rules (server)
 
@@ -210,13 +211,15 @@ Protocol today (24 messages, 15 replicated components, 2 layers):
 - **Bodies** (`game/entities`): apples bounce, arrows stick; parameters per prefab in `entities.json`.
 - **Wind** (`shared/physics/Wind.js`, service `wind` on both sides): the air's velocity at a point, summed from sources
   modules register (`wind.addSource((x, y, z, out) => …)`). It is computed on demand from replicated state, so client
-  prediction and the server agree. Today's source: **updrafts** (`game/fire/updraft.js`): hot air rises above every
+  prediction and the server agree. Sources: the **breeze** (`game/weather`: turns and swells over minutes, 0.5x at the sea to
+  1.5x at the clouds; numbers in `weather.json`) and **updrafts** (`game/fire/updraft.js`): hot air rises above every
   burning cell, `rules.fire.updraft.speed` right above it, fading to 0 at `height` blocks, in a 5×5 column; a solid
-  block in between (a roof) stops it; more burning cells around make it stronger.
+  block in between (a roof) stops it; more burning cells around make it stronger. Heat aboard a machine (lit burners,
+  burning blocks) is listed in `wind.hot` by `game/physics` on both sides and makes exactly the same column.
 - **Paraglider** (`shared/physics/movement.js`, numbers in `rules.glider`): in the air a jump press opens it (after the
   ledge-climb try; not within `minOpenHeight` of the ground), another closes it; landing, water or empty stamina close
   it. Gliding sinks at `sink` blocks/s, the stick steers at up to `speed` (no stick: a slow drift forward), and the
-  wind carries the body (it climbs in an updraft, up to `maxRise`). Stamina (`body.stamina`) lasts `staminaSeconds` of
+  wind carries the body (it climbs in an updraft, up to `maxRise`, and drifts with `windShare` of the breeze). Stamina (`body.stamina`) lasts `staminaSeconds` of
   gliding and refills in `regenSeconds` on the ground. The client predicts it; the server counts stamina from the
   replicated `avatar.glide` flag (`Validator.acceptGlide`) and pulls down a player who glides longer than that.
 - **Rigid-body physics** (`game/physics`, Rapier 0.21 in `shared/lib/rapier`, server only; clients draw and collide):
@@ -238,9 +241,10 @@ Protocol today (24 messages, 15 replicated components, 2 layers):
     not pin a balloon). On the client, `physics.extraBoxes` gives the player's sweep a box around every grid block and
     the `grids` system carries a player standing on a moving one.
   - **Machines**: the wrench (`assemble`) turns the connected placed blocks it taps into a grid. `wheel` blocks become
-    cylinders on revolute joints (axle from the block's axis state); `balloon` cloth lifts while a `burner` aboard is
-    lit (fire toggles it; it also makes an updraft in the world), easing off with height and climb speed; the wind
-    (updrafts) pushes it. Water: every cell pushes up by the share of it under water (continuous, so floating bodies
+    cylinders on revolute joints (axle from the block's axis state); `balloon` cloth fills with rising hot air
+    from ANY source, through the same `Wind` that lifts gliders: its own lit `burner` (fire toggles it), a campfire below,
+    a burning roof (`balloonFill` = updraft speed that fills it). Lift eases off with height and climb speed; the breeze
+    carries it at `windPush` of the wind's speed. Water: every cell pushes up by the share of it under water (continuous, so floating bodies
     settle) and adds drag: wood floats, stone sinks.
   - Cost: Rapier steps `substeps` times per tick; bodies sleep; 20 tumbling logs add ~0.3 ms per tick on a desktop
     (`tools/tests/physics.test.mjs`). No CCD (Rapier panics on voxel time-of-impact); substeps prevent tunnelling.
@@ -266,8 +270,9 @@ object). Each chunk mesh is one GL buffer of **12-byte quad records** (`x, y, z,
 1/8 block), expanded to a 4-vertex strip in the vertex shader from `gl_VertexID` (vertex pulling, like Voxy's per-quad
 records): 2.7× less memory than 4 vertices per quad. One `drawArraysInstanced` per visible direction range, opaque
 front-to-back, transparent back-to-front, camera-relative positions. Frame: clear → terrain opaque → three.js scene
-(characters, apples, effects) → terrain transparent → `renderer.overlays` (first-person arms). The sky is the renderer's clear colour
-(a `scene.background` would make three.js clear the terrain again).
+(characters, apples, effects, clouds, sky dome) → sun visibility queries → terrain transparent → `renderer.overlays`
+(first-person arms) → sun glare. The sky is a mesh at the far plane (§7c), not `scene.background` (three.js would clear the
+terrain again).
 
 **Apples are instanced**: one `InstancedMesh` per apple part (8 draws for all apples), culled by distance (96 m) and
 by the culling camera's frustum (the frozen one during `/freeze`).
@@ -309,8 +314,8 @@ light bug can survive a re-mesh. Ideas taken from the Minecraft optimisation mod
 - Starlight: relight whole chunks instead of Minecraft's incremental queues, sky light initialised per column from the
   top and BFS seeded only where a lit column meets a darker one, flat arrays + an int ring queue, per-cell
   opacity/face masks prepared once per region (no shape lookups in the inner loop).
-- Phosphor/Lithium-style: skip work that cannot matter - the generator makes no caves, so stone below the lowest
-  surface (and edit) of the region is marked solid without looking at it; nothing above the highest block is visited.
+- Phosphor/Lithium-style: skip work that cannot matter - stone below the lowest
+  cave floor, surface or edit of the region is marked solid without looking at it; nothing above the highest block is visited.
 - C2ME: light runs in the mesher workers, in parallel, never on the main thread.
 - Sodium's smooth-lighting pipeline (`client/render/workers/lib/lighting.js`): per-vertex light = average of the 4 cells
   in front of the face around the corner (opaque cells skipped, the diagonal skipped when both sides are solid),
@@ -329,16 +334,15 @@ single. Far LOD keeps 12-byte flat records and open sky light. Cost measured on 
 uses flat per-face light without AO: almost the old quad count and faster meshing.
 
 **Shading** (`TerrainPass` fragment shader, same formula in `Lighting.lightColor` for entities): Minecraft's lightmap
-curve `f / (4 − 3f)` per channel, `sky · sun + block` (sky and block light add up, like Minecraft), the Brightness
+curve `f / (4 − 3f)` per channel, `sky · (ambient colour + sun or moon colour · angle · shadow) + block` (sky and block light add up, like Minecraft), the Brightness
 setting (Minecraft's gamma: mix towards `1 − (1 − x)⁴`), a 4 % ambient floor, then the per-face shade and AO
 (`0.4 + 0.2 · ao`, Minecraft's values, scaled by the AO strength setting). `/dark` fades the sun to 0 (sky and fog
 turn night blue); `/sun az el` aims the sun for the "Directional sun" option, which shades sky light by the angle to
 the sun instead of the fixed face shades (no shadows: those need a shadow-map pass, see below).
-`/cycle seconds` runs a day/night cycle with Minecraft's numbers (`ClientLevel.getSkyDarken` + `LightTexture`): at
-celestial angle a (0 = noon) `d = 1 − clamp(1 − (cos 2πa · 2 + 0.2))`, `d · 0.8 + 0.2`, sky factor `d · 0.95 + 0.05`
-(night ≈ 24 % of noon), sky light colour `(s, s, 1)` mixed 35 % towards white (bluish moonlight). The sun turns a full
+The day/night cycle runs by default (`rules.time`: 600 s per day, a new world starts at 08:30; `/cycle seconds` changes it);
+the ambient and sun colours of each moment come from `sky.json` (§7c). The sun turns a full
 circle east → west; below the horizon the moon lights from the opposite side; sky light is shaded by that direction
-while the cycle runs. `/cycle 0` = off (noon). The time of day belongs to the server (`game/time`: `/cycle`, `/time hh:mm`); clients get it
+while the cycle runs. `/cycle 0` = off (noon; then `/sun az el` aims the sun and the sky takes the colours of that height). The time of day belongs to the server (`game/time`: `/cycle`, `/time hh:mm`); clients get it
 on joining, on every change and every 10 s, and advance it locally in between.
 
 **Sun shadows** (`client/render/workers/shadow.worker.js`, `client/render/lighting/SunShadows.js`): a horizon map. For
@@ -386,6 +390,98 @@ Not done: light in far LOD (sky only
 today; Distant Horizons stores block light in its LOD data), fire as a light source (`light.emit` on a per-face fire
 needs a design decision).
 
+## 7c. Sky, clouds, weather, glare
+
+**State.** `game/time` owns the clock, `game/weather` the weather: `{t, kind, cover, gloom, wind, fall, rainbow, ox, oz}` in one message
+(on joining, on change, every 10 s), advanced locally by the same `WeatherState` in between. Kinds (`weather.json`): clear,
+cloudy, rain, storm; each says how long it lasts and what follows, so the weather changes by itself. `/weather kind [now] | auto |
+hold`, `/lightning`. What it does to the world and to players: §7d.
+
+**Sun path** (`shared/atmosphere/atmosphere.js` `sunAngle`): slows down near the horizon, so dawn and sunset last ~1.8x longer.
+
+**Colours** (`sky.json`, `client/render/sky/SkyPalette.js`): keys along the sun's path give gradient, glow around the sun,
+ambient and sun light, cloud colours and stars. Everything reads the same record, so sky, haze, clouds, light and glare always
+agree. **Biomes**: profiles (own keys, or `extends` + `tint`) blend by weight over `blendSeconds`. The generator's
+`biomeAt(x, z)` → `[[name, weight], ...]` picks them through `biomes` in `sky.json`, and the sky
+follows the camera (done: `biomes` maps them to 22 profiles). `/sky blossom | mystic | ashen` previews one.
+
+**Drawing** (`client/render/sky/`): `SkyDome` (gradient, pixel sun, two moons, turning stars, high streaky clouds, dithered),
+`Clouds` (3D blocks: a tiling 256² map of 12-block cells, rank-equalised so cover is exact; 64 meshes reused for every repeat,
+re-meshed a few per frame when the cover changes; opaque, so they hide the sun; mist when the camera is inside), `skyShader.js`
+(`skyAt(dir)` in GLSL, shared: far terrain and clouds fade into the sky behind them, water mirrors it). Cloud shadows on the ground
+sample the same map in `TerrainPass`.
+
+**Sun glare** (`SunGlare.js`) is a gameplay obstacle: 12 occlusion queries over the sun's disc measure how much of it terrain,
+leaves, characters and clouds leave visible; the last overlay washes the screen out around it. No off switch, only the rays and
+lens ghosts are optional.
+
+**Airflow strings** (`game/weather/airflow.js`): up to 72 ribbons in one draw call, moved by the `Wind` service itself. Number, speed
+and opacity follow the wind's speed; updrafts are warm coloured; natural wind only shows under open sky. Hair, capes and
+skirts feel the same wind (`secondary` in `game/avatar/client/models.js`).
+
+## 7d. Biomes, weather in the world, ambience
+
+**Biomes** (`shared/resources/biomes.json`, `shared/worldgen/Terrain.js`, `features.js`): land is cut into irregular cells; each takes a
+climate biome or, for a share of cells, a wonder. A biome is one JSON entry: surface blocks, how much of the base relief is kept,
+shape, trees (`TREES` in features.js), plants, landmarks (`LANDMARKS`), weather, animals, air particles. Heights and blocks fade over
+`blend` blocks at the borders. `fill()` (chunks) and `gen()` (single blocks) must agree: the ambience test and `tools/tests` check it.
+`worldgen.biomes = null` gives the classic terrain (the mechanics tests use it).
+Limits: block ids < 255 (the mesher packs them in a byte, 255 = far water) and 256 tiles.
+
+**Tree and building shapes**: `features.js` (first set), `flora.js` (every species as a `FAMILY` of shapes, props, cave plants, hanging things) and
+`structures.js` (landmarks). `features(defs, packOf)` builds a shape's variants the first time it is asked for; `name~` is the same
+under snow, which snow biomes ask for by themselves. No tree may reach further than 9 blocks, no landmark further than 17.
+
+**The shape of the land** (`Terrain.js` `epicHeight`): slow maps on an 8-block grid (continent, erosion, mesas) decide what kind of land it is, in
+bent coordinates; then come ridged-multifractal mountains, mesa steps, gorges, cliff coasts, strata. `RUG.v` says how much of it a biome
+must keep. `steep()` turns slopes into bare rock (`cliff` in biomes.json). `roof()` puts a second layer of ground over some columns (floating
+islands, rock bridges): `T.roofAt(x, z)`; trees and plants stand on it. `open` biomes stay gentle and nearly treeless.
+The seed is random on every start (`newSeed`), `?seed=N` / `--seed N` fixes it; tests use seed 0.
+
+**Combat** (`game/combat`): `shared.js` holds the moves (timing, arc, reach, damage, hit-stop, trail). The client starts a move in the frame of the press,
+buffers early presses, finds the hits itself and shows them at once; the server checks weapon, timing and distance, then calls
+`system:critters.hurt(entity, damage, from, {kb, up, by, kind})`, the one way to damage an animal. `strike()` is the moment a hunter hits: a
+player whose `dodgeT` runs is missed and gets `perfect`. Hearts: `vitals.hp` in game/survival. There is no screen shake in combat on purpose.
+
+**Glow**: tiles of blocks that emit light 6 or more get tile flag 8 (BlockRegistry) and their bright pixels ignore darkness in the terrain shader.
+
+**Sand layers are off** (`blocks.json` `layeredSand: false`): sand is a plain cube; the automaton, shapes and tests are kept, the switch brings them back.
+
+**Caves** (`shared/worldgen/caves.js`, `biomes.json` `caves`): a second world of columns: each has a floor and a ceiling (nothing where they meet) from 2D
+noise that opens up around the middle of every cave biome cell, so the halls are large and joined and generating them is cheap.
+`T.caves.at(x, z)` → `{f, k, b}`, `T.under(x, y, z)` → cave biome or null, `T.zone(x, y, z)` → the biome of a point on either layer. Entrances
+(`entrance(ci, cj)`): one per 190-block cell at most, kept inside it, so a column only asks its own cell.
+Drawing: the mesher marks sections that lie wholly under the ground (`cave`); `TerrainRenderer.otherLayer` skips them from above unless close
+or near an entrance, and skips the surface from below. The occlusion worker only knows the surface, so it is not asked underground.
+`sky.air.cave` = the biome's faint light (terrain shader, `Lighting.lightColor`); `sky.hidden` = no daylight reaches the eye.
+
+**Survival** (`game/survival`, `survival.json`): the server works out the felt temperature (biome, height, hour, weather, wetness, shade, fire, held
+light, outfit, eaten plants), exposure, breath, sparks → component `vitals` (owner only) and `plight` (everyone: shivering, ice, sparks).
+Faint → `faint` message → back to the last safe place. `system:survival` offers `hurt`, `web` to other systems (hunters in `game/critters`).
+Movement (`movement.js`): `sticky` and `mire` blocks, `b.web`, `b.weak`, `b.grav` (low gravity).
+
+**Ground feel** (`blocks.json` `slip`, `bounce`, `slow`, `hot`, `thorns` → typed arrays in BlockRegistry → `movement.js`): predicted, no server work.
+
+**Weather in the world** (`game/weather/server.js`): `WeatherState.local(x, y, z)` says what falls at a place (rain, snow, sand, ash) from biome and
+height. Rain soaks (`wet` 0..100 on every player: heavier, faster stamina loss, no fire above 60, shocks from further away) and puts
+fires out; snow lays layers; lightning picks high and conducting places and emits `lightning` (fire, shock and TNT listen; sand becomes
+glass); a sandstorm is an extra gust in the wind source, and `movement.js` lets wind above `rules.player.gale` shove walkers.
+
+**TNT** (`game/tnt`): `prime` turns the block into a body with a `primed` fuse, `explode` removes blocks by distance and hardness, chains, burns,
+throws. Tuning: `rules.tnt`.
+
+**Animals** (`game/critters`): `critters.json` says how each kind moves; `server.js` is the brain (4 thoughts a second, staggered) and spawns by biome
+around players; `models.js` holds the shapes as boxes; `client.js` draws every box of every animal as instances of one cube: two draw calls.
+Idle acts per kind (`DOES`), blinking, breathing, sleeping and young ones are client only. `hunt`, `guard`, `bite`, `fears` in critters.json make a hunter.
+
+**Ambience** (`game/ambience`, client only; remove it and nothing breaks): `air` (fog, precipitation, wet ground, aurora, rainbow, lens, light shafts),
+`waterFx`, `feet`, `building`, `drifting` (biome particles), `volcano`, `sounds`. Services it shares: `particles` and `decals`, `fall`
+(`client/render/fx/`: one instanced draw call each), `sound` (`client/audio/Sound.js`: everything is synthesised, no files).
+Events any module may emit: `shake` (0..1), `flash` ([r,g,b], amount, fade), `kick` (small camera nod).
+
+**Frame** (`client/render/Frame.js`): the world is drawn into an own framebuffer when antialiasing or a screen effect needs it, so antialiasing is a live
+setting. Effects are plain numbers in `renderer.frame.fx`; with none active and antialiasing off there is no extra pass.
+
 ## 8. Where to change what
 
 | I want to… | Change |
@@ -413,7 +509,16 @@ needs a design decision).
 | Move the player from the server | `system:players`.`teleport(session, x, y, z)` / `push(session, vx, vy, vz)` |
 | Anticheat | `server/anticheat/Validator.js` |
 | Server settings, operators | `shared/resources/server.json` (`opsByDefault`, `firstPlayerIsOp`, `port`) |
-| Terrain, biomes, ores, trees | `shared/worldgen/Terrain.js` + `worldgen.json` (keep it deterministic) |
+| Sky colours, sunsets, a biome's sky | `shared/resources/sky.json` (§7c) |
+| Weather kinds, wind strength, cloud cover | `shared/resources/weather.json` |
+| A biome (above or below), its trees, plants, animals, air | `shared/resources/biomes.json`, shapes in `shared/worldgen/features.js`, `flora.js`, `structures.js` (§7d) |
+| Heat, cold, breath, what outfits are worth | `shared/resources/survival.json` (§7d) |
+| An animal | `shared/resources/critters.json` + its boxes in `game/critters/models.js` |
+| How strong TNT is | `rules.tnt` |
+| A sound | a case in `client/audio/Sound.js` `play()` |
+| Length of a day | `rules.time` |
+| An icon | a 16x16 grid in `client/ui/icons.js` (or a PNG in `client/ui/icons/`) |
+| Base terrain, rivers, ores | `shared/worldgen/Terrain.js` + `worldgen.json` (keep it deterministic) |
 | Meshing, culling, LOD, shaders, light rules | `client/render/…`, `shared/lighting/LightEngine.js` (see §7, §7b) |
 | Character animation, climb, emotes, first-person arms | `game/player/client/character.js`, `climb.js`, `emote.js`, `viewmodel.js` |
 | A hairstyle, outfit, eye shape, ear, tail, hat, expression | an entry in `appearance.json` + its painter in `game/avatar/client/paint.js` and/or its 3D part in `parts.js` (§12) |
@@ -480,8 +585,8 @@ a force at the block in `forces`), steering (a seat that turns wheels), ropes (R
 damage from heavy fast bodies, and meshing big grids in the mesher worker (today: one simple mesh per grid on the main
 thread, rebuilt when its blocks change).
 
-**UI redesign.** Systems already talk to the HUD only through `UiState` keys and events. A new UI replaces
-`client/ui/` (and the touch controls in `game/player/client/input.js`).
+**UI.** Redesigned: pixel outline icons (`client/ui/icons.js`, no emoji anywhere) on smooth panels, tokens at the top of
+`client/style.css`, Nunito embedded (OFL). Systems talk to it only through `UiState` keys and events.
 
 **Player model.** Done: see §12.
 
@@ -516,7 +621,10 @@ sliders, replicated as the `appearance` component. The owner sends it (`set_appe
 creator; the server only validates it (`appearance.js` `sanitize`). It is saved in the browser (`localStorage`).
 
 **Building a character** (`game/avatar/client/`): `paint.js` paints the skin (skin → outfit → hair → face) with
-original pixel art; `parts.js` adds 3D parts on the rig's attach points (`attach.head / body / hips`): hair volume
+original pixel art (no random pixels: flat shapes with one placed shadow and light tone). 25 outfits; `OUTFIT_STYLE` lists each
+one's 3D pieces (skirts, capes, coat tails, shoulder pads, wings, scarf, animal hood...). Textured parts are built with `tbox`: one
+texture pixel is one model pixel on every face, so parts never mix pixel sizes with the skin. An outfit can bring its own
+`headwear` / `tail` (put on in the creator) and be `tall` (tallest body only, enforced by `sanitize`); `parts.js` adds 3D parts on the rig's attach points (`attach.head / body / hips`): hair volume
 (ponytail, twin tails, long back hair, bun, braid, side locks, spikes), ears (cat, fox, elf, bunny), tails (cat,
 fox), headwear (witch hat, flower crown, maid headband, ribbon, beret, circlet, hood), skirts (short / knee / long /
 gown, tapered, with `legSwing` < 1 so long dresses take smaller steps), kimono sleeves, and the chest (female only,
@@ -529,10 +637,10 @@ hair, ears, tails, skirts, sleeves and chest, pushed by the body's motion and ve
 They are entries on the emote wheel (`emotes.addRadial`), last 10 s, and travel in `player_state.face` → the
 `avatar.face` field other clients read. Any entity can show one through an `expression {id, t}` component.
 
-**Creator** (`creator.js`): inventory › 👤 Character, and automatically on the first start. The world is replaced by a
+**Creator** (`creator.js`): the hanger button, and automatically on the first start. The world is replaced by a
 studio (`renderer.stage`, no second WebGL context); the preview is a real character entity (component `studio`: not
 tinted by world light) animated by the normal systems: idle / walk / run / wave buttons, expression buttons, drag to
-turn, double-tap to zoom on the face. Thumbnails are painted with `paint.js`.
+turn, double-tap to zoom on the face. Thumbnails are the player's own character in 3D, rendered a few per frame and cached.
 
 Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arms beyond the 3-px painting, eyes that
 look around, hair physics on the outer layer (only the extra hair pieces swing).
