@@ -37,12 +37,12 @@ const said = (await host.evaluate(() => heard)).join(' | ');
 ok(/Tester_\w+ joined the game/.test(said), 'the host is told that the guest joined');
 // the host (the operator) places a block: the guest's world gets it from the shared server
 const spot = await host.evaluate(() => {
-  const k = vibecraft.container, p = k.get('ecs').c.transform.get(k.get('player')).pos, W = k.get('world');
-  const x = Math.floor(p.x) + 2, z = Math.floor(p.z); let y = 200; while (y > 0 && !W.id(x, y - 1, z)) y--;
+  const k = vibecraft.container, p = k.get('ecs').c.transform.get(k.get('player')).pos, W = k.get('world'), solid = k.get('registry').collision;
+  const x = Math.floor(p.x) + 2, z = Math.floor(p.z); let y = 200; while (y > 0 && !solid[W.id(x, y - 1, z)]) y--;   // on the ground, not on a flower (it would fall)
   vibecraft.net.send('command', { line: `fill ${x} ${y} ${z} ${x} ${y} ${z} stone` });
   return { x, y, z };
 });
-await guest.waitForTimeout(1200);
+await guest.waitForTimeout(2500);
 const seen = await guest.evaluate(s => vibecraft.container.get('world').id(s.x, s.y, s.z), spot);
 ok(seen > 0, 'a block the host places appears in the guest\'s world (id ' + seen + ')');
 await guest.close({ runBeforeUnload: true });

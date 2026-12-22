@@ -20,6 +20,11 @@ import { createRenderer } from './render/Renderer.js';
 import { Atlas } from './render/textures/Atlas.js';
 import { TerrainRenderer } from './render/terrain/TerrainRenderer.js';
 import { Lighting } from './render/lighting/Lighting.js';
+import { Sky } from './render/sky/Sky.js';
+import { Particles } from './render/fx/Particles.js';
+import { Decals } from './render/fx/Decals.js';
+import { Fall } from './render/fx/Fall.js';
+import { Sound } from './audio/Sound.js';
 import { ItemViews } from './render/models/ItemViews.js';
 import { UiState } from './ui/UiState.js';
 import { Hud } from './ui/Hud.js';
@@ -59,11 +64,16 @@ async function start() {
     .register('cellStates', k => new CellStateMirror({ net, schema: game.schema }))
     .register('physics', k => new VoxelPhysics(k.get('registry'), k.get('shapes'), k.get('world')))
     .register('wind', () => new Wind())
-    .register('movement', k => createMovement(k.pick(['physics', 'shapes', 'rules', 'wind'])))
+    .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind'])))
     .register('renderer', () => createRenderer(options))
     .register('atlas', k => new Atlas(k.pick(['registry', 'shapes', 'events'])))
     .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world'), registry: k.get('registry') }))
-    .register('lighting', k => new Lighting({ renderer: k.get('renderer'), terrainRenderer: k.get('terrainRenderer'), options, registry: k.get('registry'), world: k.get('world') }))
+    .register('sky', k => new Sky({ renderer: k.get('renderer'), options, resources, terrain: k.get('terrain') }))
+    .register('lighting', k => new Lighting({ sky: k.get('sky'), renderer: k.get('renderer'), terrainRenderer: k.get('terrainRenderer'), options, registry: k.get('registry'), world: k.get('world') }))
+    .register('particles', k => new Particles(k.pick(['renderer', 'wind', 'physics', 'lighting', 'options'])))
+    .register('decals', k => new Decals(k.pick(['renderer'])))
+    .register('fall', k => new Fall(k.pick(['renderer', 'lighting'])))
+    .register('sound', k => new Sound(k.pick(['options', 'renderer'])))
     .register('itemViews', k => new ItemViews(k.pick(['atlas', 'registry'])))
     .register('debugPanel', k => new DebugPanel(k.pick(['options', 'renderer', 'terrainRenderer', 'net', 'scheduler'])))
     .register('console', k => new Console({ net, events: k.get('events') }));
@@ -72,6 +82,7 @@ async function start() {
   net.on('say', m => k.get('ui').say(m.text));
 
   installSystems(k, scheduler, [...ENGINE_SYSTEMS, ...systemsOf(game.parts)]);
+  k.get('debugPanel').openConsole = () => k.get('console').toggle(true);
   installWidgets(k.get('ui'));
   if (net.mode === 'lan-host') k.get('ui').say('Hosting on your Wi-Fi: friends who start VibeCraft on the same network join your world');
   else if (net.mode === 'lan-guest') k.get('ui').say(`Joined ${net.host.name}'s world`);
@@ -86,7 +97,7 @@ async function start() {
   (function frame(now) {
     // the first rAF timestamp can be earlier than `last` on Android, so dt is clamped to [0, 0.05]
     const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
-    if (loading && loading.style.display !== 'none' && tr.readyAt(pos.x, pos.z)) loading.style.display = 'none';
+    if (loading && !loading.done && tr.readyAt(pos.x, pos.z)) { loading.done = true; loading.style.opacity = 0; setTimeout(() => { loading.style.display = 'none'; }, 500); }
     scheduler.update(dt);
     requestAnimationFrame(frame);
   })(last);

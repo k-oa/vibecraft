@@ -118,7 +118,7 @@ const physicsWorld = {
     function removeBody(e) {
       const b = bodies.get(e); if (!b) return;
       for (const w of b.wheels || []) { byHandle.delete(w.body.handle); rw.removeRigidBody(w.body); }
-      byHandle.delete(b.body.handle); rw.removeRigidBody(b.body); bodies.delete(e);
+      byHandle.delete(b.body.handle); rw.removeRigidBody(b.body); bodies.delete(e); wind.hot.delete(e);
     }
 
     // grids: one voxel collider per material density (mass follows the blocks), wheels as jointed bodies
@@ -318,6 +318,7 @@ const physicsWorld = {
       const b = bodies.get(m.e), it = items.get(m.item), k = key(m.x, m.y, m.z); if (!b || !it || !b.cells.has(k) || !reachable(s, b, k)) return;
       const blk = b.cells.get(k), def = registry.def(blk.id);
       if (it.action === 'ignite') {
+        if (def.props?.explosive) { const map = new Map(b.cells), w = cellWorld(b, k), lv = b.body.linvel(); map.delete(k); setCells(m.e, map); events.emit('primeFree', { x: w.x, y: w.y, z: w.z }, { x: lv.x, y: lv.y + 3, z: lv.z }); return; }   // TNT aboard: it hops off, lit
         if (def.lit) { const map = new Map(b.cells); map.set(k, { id: blk.id, state: blk.state ^ 16 }); setCells(m.e, map); s.say(blk.state & 16 ? 'Burner out' : 'Burner lit'); return; }
         if (!props(blk.id).flammable) return s.say('That does not burn');
         b.fire.set(k, 0); syncFire(b);
@@ -404,9 +405,20 @@ const physicsWorld = {
       }
       return Math.min(1, wet);
     }
+    /** middle of a machine's balloon cloth */
+    function liftCenter(b) { let x = 0, y = 0, z = 0; for (const k of b.lift) { const w = cellWorld(b, k, tmp); x += w.x; y += w.y; z += w.z; } const n = b.lift.length; return { x: x / n, y: y / n, z: z / n }; }
+    /** heat aboard (lit burners, burning blocks) -> wind.hot, where the updraft source finds it */
+    function listHeat(e, b) {
+      let x = 0, y = 0, z = 0, n = 0; const add = k => { const w = cellWorld(b, k, tmp); x += w.x; y += w.y; z += w.z; n++; };
+      if (b.kind === 'grid') { for (const k of b.burners) if (b.cells.get(k).state & 16) add(k); if (!n && b.fire.size) for (const k of b.fire.keys()) add(k); }
+      if (n) wind.hot.set(e, { x: x / n, y: y / n, z: z / n, n }); else wind.hot.delete(e);
+    }
     function forces(b, dt) {
       const rb = b.body; rb.resetForces(false); rb.resetTorques(false);
-      if (rb.isSleeping()) return;
+      if (rb.isSleeping()) {   // a parked balloon wakes when hot air reaches its cloth
+        if (!b.lift?.length || (b.napT = (b.napT || 0) + dt) < .5) return;
+        b.napT = 0; const ctr = liftCenter(b); if (wind.at(ctr.x, ctr.y, ctr.z, wv).y < 1) return; rb.wakeUp();
+      }
       let wet = 0;
       if (b.kind === 'rigid') {
         const t = rb.translation(), f = waterAt(t.x, t.y, t.z);
@@ -420,15 +432,18 @@ const physicsWorld = {
           const w = cellWorld(b, k, tmp), f = waterAt(w.x, w.y, w.z); if (!f) continue;
           rb.addForceAtPoint({ x: 0, y: f * P.waterDensity * G * scale, z: 0 }, w, true); wet += f * scale;
         }
-        // balloons: lift while hot (a lit burner aboard), fading with height; wind (updrafts) pushes the cloth
-        const lit = b.burners.some(k => b.cells.get(k).state & 16);
-        b.heat = Math.max(0, Math.min(1, b.heat + (lit ? P.heatRate : -P.coolRate) * dt));
+        // balloons: the cloth fills with rising hot air, whatever makes it (the burner aboard, a campfire below, a burning
+        // roof): the same updraft that lifts a glider (Wind). It lifts while hot, fading with height; the breeze carries
+        // it along at (almost) the wind's own speed once it is off the ground.
         if (b.lift.length) {
-          const ctr = cellWorldCenter(b); wind.at(ctr.x, ctr.y, ctr.z, wv);   // one wind sample per machine
+          const ctr = liftCenter(b); wind.at(ctr.x, ctr.y, ctr.z, wv);          // one wind sample per machine
+          const fill = Math.max(0, Math.min(1, wv.y / P.balloonFill));
+          b.heat += Math.max(-P.coolRate * dt, Math.min(P.heatRate * dt, fill - b.heat));
+          const push = b.heat > .1 ? rb.mass() * b.linDamp * P.windPush / b.lift.length : 0;
           const slow = Math.max(0, Math.min(1, 1 - rb.linvel().y / P.balloonMaxRise));   // lift eases off as it climbs faster
           for (const k of b.lift) {
             const w = cellWorld(b, k, tmp), alt = Math.max(0, Math.min(1, (P.balloonCeiling[1] - w.y) / (P.balloonCeiling[1] - P.balloonCeiling[0])));
-            rb.addForceAtPoint({ x: wv.x * P.windPush, y: b.heat * alt * slow * P.balloonLift * G + wv.y * P.windPush, z: wv.z * P.windPush }, w, true);
+            rb.addForceAtPoint({ x: wv.x * push, y: b.heat * alt * slow * P.balloonLift * G, z: wv.z * push }, w, true);
           }
         }
       }
@@ -507,6 +522,7 @@ const physicsWorld = {
           const vv = c.vel.get(e); if (!vv || !b.lv) continue;
           if (Math.abs(vv.x - b.lv.x) + Math.abs(vv.y - b.lv.y) + Math.abs(vv.z - b.lv.z) > 1e-3) { b.body.setLinvel(vv, true); b.lv = { ...vv }; }
         }
+        for (const [e, b] of bodies) listHeat(e, b);
         movePlayers();
         // terrain around awake bodies; a body whose ground is not ready waits
         for (const b of bodies.values()) {

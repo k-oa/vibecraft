@@ -1,6 +1,5 @@
 // Fire visuals: flames per burning FACE, drawn from the replicated `fire` cell-state layer (value = face mask).
-// Animated 32-frame flipbook (placeholder art strips when present, otherwise a procedural strip); all flames share
-// the two animated materials.
+// Animated 32-frame flipbooks (painted here); all flames share the two animated materials.
 //   top face:    Project 2's fire on top of the block (4 planes leaning inwards + 2 crossing planes)
 //   side faces:  two planes just outside the face, one leaning out, flames rising along it
 //   bottom face: a short sheet of flames hanging under the block
@@ -8,12 +7,14 @@ import { THREE } from '../../client/lib/three.js';
 import { cellKey } from '../../shared/world/coords.js';
 import { updraftSystem } from './updraft.js';
 
-function fireStrip() {                       // procedural fallback: 16x512, 32 frames of flickering flame tongues
-  const c = document.createElement('canvas'); c.width = 16; c.height = 512; const g = c.getContext('2d');
-  const col = ['#7a1d08', '#c8400c', '#f07818', '#ffb43a', '#ffe9a0'];
-  for (let f = 0; f < 32; f++) for (let x = 0; x < 16; x++) {
-    const h = 6 + 5 * Math.abs(Math.sin(x * 1.7 + f * .45)) + 3 * Math.sin(x * .6 - f * .3);
-    for (let y = 0; y < h; y++) { const k = Math.min(4, Math.floor((h - y) / h * 5 + (y < 2 ? 1 : 0))); g.fillStyle = col[Math.max(0, 4 - k)]; g.fillRect(x, f * 16 + 15 - y, 1, 1); }
+function fireStrip(seed) {                   // 16x512, 32 looping frames: smooth tongues of flame licking upwards
+  const c = document.createElement('canvas'); c.width = 16; c.height = 512; const g = c.getContext('2d'), T = Math.PI * 2;
+  const tones = [[.95, '#fff6b0'], [.70, '#ffd84a'], [.44, '#ff9a2a'], [.20, '#f5522e'], [.06, '#d12a48']];
+  for (let f = 0; f < 32; f++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const h = y / 15, up = (y - f) / 16 * T, a = x / 16 * T;                     // the pattern rises one pixel per frame and repeats every 16
+    const n = Math.sin(a * 2 + Math.sin(up + seed) * 1.1 + seed) * .5 + Math.sin(a * 3 - up * 1 + seed * 2) * .3 + Math.sin(a + up * 2) * .2;
+    const v = 1.18 - h * 1.25 + n * (.18 + h * .55) - Math.pow(Math.abs(x - 7.5) / 8.4, 4) * .8, t = tones.find(q => v > q[0]);
+    if (t) { g.fillStyle = t[1]; g.fillRect(x, f * 16 + 15 - y, 1, 1); }
   }
   return c.toDataURL();
 }
@@ -21,9 +22,8 @@ function fireStrip() {                       // procedural fallback: 16x512, 32 
 const fireView = {
   name: 'fireView', order: 40, deps: ['cellStates', 'renderer', 'physics'],
   create({ cellStates, renderer, physics }) {
-    const P = globalThis.PLACEHOLDER;
     const mats = [0, 1].map(i => {
-      const t = new THREE.TextureLoader().load(P ? P.fire[i] : fireStrip());
+      const t = new THREE.TextureLoader().load(fireStrip(i * 2.1 + .4));
       t.magFilter = t.minFilter = THREE.NearestFilter; t.repeat.set(1, 1 / 32);
       return new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .4, side: THREE.DoubleSide, depthWrite: false });
     });

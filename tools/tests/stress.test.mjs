@@ -1,7 +1,7 @@
 // Automaton stress test (node tools/tests/stress.test.mjs): sand dropped on the sea floor of a deep ocean, a ring of
 // pits dug next to the sea, and a burning forest; reports server tick times (budget: 50 ms per tick at 20 ticks/s).
 import { testServer, fakeClient } from './load.mjs';
-const { server } = await testServer();
+const { server } = await testServer({ layeredSand: true });
 const k = server.container, world = k.get('world'), terrain = k.get('terrain'), items = k.get('items'), registry = k.get('registry');
 const cl = fakeClient(server, 's'), h = m => cl.send(m.$type, m);
 const session = k.get('sessions').map.values().next().value, tr = k.get('ecs').c.pos.get(session.e);

@@ -86,7 +86,7 @@ export default {
         for (const [e, m] of c.model) {
     const t=c.transform.get(e),b=c.body.get(e),v=c.view.get(e),sp=Math.hypot(b.vx,b.vz),k=Math.min(1,dt*12);
     const em=c.emote.get(e),cl=c.climb.get(e),turn=(to,r)=>{t.yaw+=wrap(to-t.yaw)*Math.min(1,dt*r)};
-    if(cl)turn(cl.yaw,12);else if(!em&&sp>.1)turn(Math.atan2(b.vx,b.vz),lerp(14,8,smooth(2,5,sp)));   // emotes keep the facing
+    if(cl)turn(cl.yaw,12);else if(b.face!=null&&!em)turn(b.face,26);else if(!em&&sp>.1)turn(Math.atan2(b.vx,b.vz),lerp(14,8,smooth(2,5,sp)));   // emotes keep the facing
     const yawRate=wrap(t.yaw-m.lastYaw)/Math.max(dt,1e-3);m.lastYaw=t.yaw;
     m.time+=dt;m.sp+=(sp-m.sp)*Math.min(1,dt*10);
     const grounded=b.ground||b.wet||!!cl;
@@ -105,8 +105,9 @@ export default {
       for(const a of [m.P.armL,m.P.armR,m.P.legL,m.P.legR])a.rotation.z=0;climbPose(m,cl)}
     else if(em)emotes.list[em.id].pose(m,em.t,em.dur);
     for(const f of poses)f(e,m,t,b,dt);
+    if(m.shiver){const j=Math.sin(m.time*46)*.035;m.upper.rotation.z+=j;m.P.head.rotation.z-=j*1.4;m.P.armL.rotation.x=lerp(m.P.armL.rotation.x,-.7,.7);m.P.armR.rotation.x=lerp(m.P.armR.rotation.x,-.7,.7);m.P.armL.rotation.z=-.25+j;m.P.armR.rotation.z=.25-j}   // cold: hugging itself
     for(const k of ['armL','armR','legL','legR'])updateJoint(m.P[k]);
-    m.root.position.copy(t.pos);m.root.position.y+=t.stepOffset||0;m.root.rotation.y=t.yaw;m.root.visible=v?v.cur>.8:true;
+    m.root.position.copy(t.pos);m.root.position.y+=t.stepOffset||0;m.root.rotation.y=t.yaw+(m.spin||0);m.root.visible=v?v.cur>.8:true;
         }
         renderer.bump();
       },

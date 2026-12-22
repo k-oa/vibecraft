@@ -3,8 +3,8 @@ import { inWorld, makeLiq, LIQ_EIGHTH } from '../../shared/world/coords.js';
 // Operator commands (server). Flight is an ability the server grants (abilities component, sent to the player's own
 // client); the anticheat can then check movement against it (server/anticheat/Validator.js).
 const debugCommands = {
-  name: 'debugCommands', order: 4, deps: ['ecs', 'events', 'sessions', 'commands', 'world', 'registry', 'liquids', 'system:players'],
-  create({ ecs, events, sessions, commands, world, registry, liquids, 'system:players': players }) {
+  name: 'debugCommands', order: 4, deps: ['ecs', 'events', 'sessions', 'commands', 'world', 'registry', 'liquids', 'terrain', 'seed', 'system:players'],
+  create({ ecs, events, sessions, commands, world, registry, liquids, terrain, seed: worldSeed, 'system:players': players }) {
     const c = ecs.c;
     const ability = (name, other, label) => ({
       usage: '/' + name + ' [on|off]', help: label, op: true,
@@ -25,6 +25,24 @@ const debugCommands = {
         if (!inWorld(v[0], v[1], v[2])) throw new Error('that is outside the world');
         players.teleport(s, v[0], v[1], v[2]);
         return `Teleported to ${v.map(n => n.toFixed(1)).join(' ')}`;
+      },
+    });
+    commands.register('seed', { usage: '/seed', help: 'the number this world was made from (open the page with ?seed=N to get it again)', run: () => `Seed: ${worldSeed}` });
+    // sightseeing: the nearest place of a biome, above or below the ground, or a way down
+    commands.register('go', {
+      usage: '/go name', help: 'to the nearest biome of that name (caves too), or: /go entrance. Without a name: the list', op: true,
+      run(s, a) {
+        const C = terrain.caves; if (!C) throw new Error('this world has no biomes'); const all = [...terrain.biomes, ...C.list]; if (!a[0]) return 'Above: ' + terrain.biomes.map(b => b.name).join(', ') + '\nBelow: ' + C.list.map(b => b.name).join(', ') + '\nAlso: entrance, volcano';
+        const n = a.join('_').toLowerCase(), p = sessions.pos(s), at = (x, y, z, w) => { players.teleport(s, x + .5, y, z + .5); return `${w} at ${x} ${y} ${z}`; };
+        if (n === 'entrance') { let best = null, bd = 1e9; const ci = Math.floor(p.x / C.entranceCell), cj = Math.floor(p.z / C.entranceCell); for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const e = C.entrance(ci + i, cj + j); if (!e) continue; const d = Math.hypot(e.x - p.x, e.z - p.z); if (d < bd) { bd = d; best = e; } } if (!best) throw new Error('none near'); const x = Math.round(best.shaft ? best.x + best.R + 3 : best.ex + best.dx * 6), z = Math.round(best.shaft ? best.z : best.ez + best.dz * 6); return at(x, terrain.height(x, z) + 1, z, best.shaft ? 'A shaft' : 'A stairway down'); }
+        const b = all.find(b => b.name === n) || all.find(b => b.name.includes(n) || b.label.toLowerCase().includes(a.join(' ').toLowerCase())); if (!b) throw new Error('no such place. /go shows the list');
+        if (b.shape === 'volcano') for (let r = 600; r <= 9600; r *= 2) { const v = terrain.volcanoes(p.x, p.z, r).sort((q, w) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(w.x - p.x, w.z - p.z))[0]; if (v) return at(v.x + 128, Math.max(terrain.SEA, terrain.height(v.x + 128, v.z)) + 1, v.z, b.label); }
+        for (let r = 0; r < 12000; r += 48) for (let i = 0, m = Math.max(1, Math.round(r / 12)); i < m; i++) {
+          const x = Math.round(p.x + Math.cos(i / m * 6.283) * r), z = Math.round(p.z + Math.sin(i / m * 6.283) * r);
+          if (b.cave) { const q = C.at(x, z); if (q && q.b === b && q.f >= C.waterLevel && !(b.lava && q.f <= C.waterLevel) && q.k - q.f > 9 && ![1, 2, 3].some(y => terrain.gen(x, q.f + y, z) && registry.collision[terrain.gen(x, q.f + y, z)])) return at(x, q.f + 1, z, b.label); }
+          else { const h = terrain.height(x, z); if (terrain.biome(x, z) === b && h > terrain.SEA && [[40, 0], [-40, 0], [0, 40], [0, -40]].every(([i, j]) => terrain.biome(x + i, z + j) === b)) { let y = h + 1; while (y < h + 60 && registry.collision[terrain.gen(x, y, z)]) y++; return at(x, y, z, b.label); } }
+        }
+        throw new Error('none within 12000 blocks');
       },
     });
     // building test scenes: /fill and /water (coordinates may be relative: ~, ~3)

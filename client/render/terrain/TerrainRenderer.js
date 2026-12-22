@@ -21,11 +21,13 @@ export class TerrainRenderer {
     this.r = renderer; this.O = options.values; this.options = options; this.world = clientWorld; this.reg = registry;
     this.init = { type: 'init', blocks: resources.blocks, liquids: resources.liquids, worldgen: resources.worldgen, seed };
     this.pass = new TerrainPass(renderer.R, atlas.arrayTex);
+    this.pass.waterTile = registry.tiles.indexOf('water');
     atlas.setAnisotropy(Math.min(4, renderer.R.capabilities.getMaxAnisotropy()));
     this.nodes = new Map(); this.chunkEdits = new Map(); this.queue = []; this.idle = []; this.pool = []; this.epoch = 0; this.workMs = 0;
     this.inbox = []; this.queueDirty = true; this.meshId = 0; this.allList = null;
     this.lodDirty = true; this.last = [1e9, 1e9, 1e9]; this.tick = 0;
     this.want = new Set(); this.shown = []; this.vis = []; this.visTr = []; this.cand = []; this.hidden = 0;
+    this.under = { deep: false, open: true };   // game/ambience: is the eye under the ground, and is an entrance near?
     this.fr = new THREE.Frustum(); this.M = new THREE.Matrix4();
     this.spawnWorkers();
     // occlusion worker: only when the eye moves or the candidate list changes
@@ -113,7 +115,7 @@ export class TerrainRenderer {
     for (const d of out) {
       const nq = d.gr[16] + d.gr[15], buf = this.pass.createBuffer(d.p); n.bytes += d.p.byteLength;
       const lo = new THREE.Vector3(d.bb[0], d.bb[1], d.bb[2]), hi = new THREE.Vector3(d.bb[3], d.bb[4], d.bb[5]);
-      n.meshes.push({ buf, ox: n.x, oz: n.z, sc: n.sc, gr: d.gr, total: nq, tr: d.tr, lit: d.lit, id2: ++this.meshId, box: new THREE.Box3(lo, hi).translate(new THREE.Vector3(n.x, 0, n.z)), ranges: [0, nq] });
+      n.meshes.push({ buf, ox: n.x, oz: n.z, sc: n.sc, gr: d.gr, total: nq, tr: d.tr, lit: d.lit, cave: !!d.cave, id2: ++this.meshId, box: new THREE.Box3(lo, hi).translate(new THREE.Vector3(n.x, 0, n.z)), ranges: [0, nq] });
     }
     this.allList = null; this.lodDirty = true; n.ready = true; this.r.bump(); if (n.dirty) this.enqueue(n);
   }
@@ -145,6 +147,18 @@ export class TerrainRenderer {
     for (const n of this.queue) n.queued = false; this.queue.length = 0; this.inbox.length = 0; this.shown = []; this.vis = []; this.visTr = []; this.allList = null; this.lodDirty = true; this.last = [1e9, 1e9, 1e9]; this.tick = 0; this.r.bump();
   }
   // ---- culling
+  /** is one of the ways down (or up) near this point? */
+  mouthNear(x, z, r) {
+    const C = this.world.terrain.caves; if (!C) return true; const c = C.entranceCell;
+    for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) { const e = C.entrance(i, j); if (e && (Math.hypot(e.x - x, e.z - z) < r || (!e.shaft && Math.hypot(e.ex - x, e.ez - z) < r))) return true; }
+    return false;
+  }
+  /** two layers of world: from the ground, caves are drawn only close by and around entrances; from a cave, the ground above is not */
+  otherLayer(m, p) {
+    const b = m.box, U = this.under, d = Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.z - p.z, 0, p.z - b.max.z)); if (d < 36) return false;
+    if (U.deep) return !U.open && (m.sc > 1 || b.min.y >= 56 || d > 170);
+    if (!m.cave) return false; if (d > 130) return true; if (m.mouth === undefined) m.mouth = this.mouthNear((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, 52); return !m.mouth;
+  }
   // exact per-direction backface culling: a direction's faces are skipped when the eye is behind all of their planes.
   // Contiguous visible directions are merged into one range (one draw). Transparent meshes are double sided (seen from
   // under water), so they only get frustum + occlusion culling.
@@ -186,10 +200,10 @@ export class TerrainRenderer {
     this.vis.length = 0; this.visTr.length = 0; this.cand.length = 0; this.hidden = 0;
     const all = this.allList || (this.allList = this.shown.flatMap(n => n.meshes));
     // frustum cull BEFORE occlusion so the occlusion worker never traces meshes behind the camera
-    for (let i = 0; i < all.length; i++) { const m = all[i]; if (O.frustum && !this.fr.intersectsBox(m.box)) continue; this.cand.push(m); }
-    if (O.occlusion) this.occlude(this.cand, ep);
+    for (let i = 0; i < all.length; i++) { const m = all[i]; if (O.frustum && !this.fr.intersectsBox(m.box)) continue; if (this.otherLayer(m, ep)) continue; this.cand.push(m); }
+    const occ = O.occlusion && !this.under.deep; if (occ) this.occlude(this.cand.filter(m => !m.cave), ep);
     for (const m of this.cand) {
-      if (O.occlusion && this.hiddenSet.has(m.id2)) { this.hidden++; continue; }
+      if (occ && !m.cave && this.hiddenSet.has(m.id2)) { this.hidden++; continue; }
       if (!this.cullFaces(m, ep)) continue;
       m.dist = m.box.distanceToPoint(ep); (m.tr ? this.visTr : this.vis).push(m);
     }

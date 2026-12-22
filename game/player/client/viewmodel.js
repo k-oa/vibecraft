@@ -31,7 +31,7 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
     // the arms match the character (game/avatar 'avatar:changed'): slim arms are 3/4 as wide; colour = its forearm
     events.on('avatar:changed',(e,m)=>{
       if(e!==player)return;
-      const [x,y]=[44,20+m.dims.segPx+1],d=m.canvas.getContext('2d').getImageData(x,y,1,1).data,col=(d[0]<<16)|(d[1]<<8)|d[2];
+      const [x,y]=[44,20+m.dims.size-3],d=m.canvas.getContext('2d').getImageData(x,y,1,1).data,col=(d[0]<<16)|(d[1]<<8)|d[2];
       for(const a of [vm.r,vm.l]){const mt=a.skin.material;mt.color.setHex(col);if(mt.userData.base)mt.userData.base.setHex(col);a.skin.scale.x=m.dims.armW/4}   // tintObject keeps the base colour in userData
     });
     const vm={r:vmArm(),l:vmArm(),item:new THREE.Group(),bowHolder:new THREE.Group(),apple:null,block:null,kind:'',

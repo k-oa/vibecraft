@@ -42,6 +42,21 @@
       "material": "none",
       "persist": true,
       "components": {}
+    },
+    "primedTnt": {
+      "material": "none",
+      "components": {
+        "phys": {
+          "radius": 0.45,
+          "gravity": 18,
+          "bounce": 0.15,
+          "friction": 0.5
+        }
+      }
+    },
+    "critter": {
+      "material": "flesh",
+      "components": {}
     }
   }
 }

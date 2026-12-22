@@ -1,15 +1,17 @@
 {
- "_doc": "Character appearance options (game/avatar). The server validates every field against these lists (a choice is an index into its list), clients paint and build the model from them (game/avatar/client/paint.js, parts.js know each id). Colors are 0xRRGGBB. Sliders are 0..100. Add an option: an entry here + its painter / part in the client (look for the id). Order matters: indexes are stored and sent.",
+ "_doc": "Character appearance options (game/avatar). The server validates every field against these lists (a choice is an index into its list), clients paint and build the model from them (game/avatar/client/paint.js, parts.js know each id). Colors are 0xRRGGBB. Sliders are 0..100. Add an option: an entry here + its painter / part in the client (look for the id). Order matters: indexes are stored and sent. An outfit's headwear / tail are put on with it when it is picked in the creator; tall = cut for the tallest body only (picking it sets that height).",
  "genders": [
   {
    "id": "male",
-   "label": "♂",
-   "armWidth": 4
+   "label": "Male",
+   "armWidth": 4,
+   "icon": "male"
   },
   {
    "id": "female",
-   "label": "♀",
-   "armWidth": 3
+   "label": "Female",
+   "armWidth": 3,
+   "icon": "female"
   }
  ],
  "sizes": [
@@ -201,6 +203,10 @@
   {
    "id": "fox",
    "label": "Fox"
+  },
+  {
+   "id": "demon",
+   "label": "Demon"
   }
  ],
  "headwear": [
@@ -235,6 +241,42 @@
   {
    "id": "hood",
    "label": "Hood"
+  },
+  {
+   "id": "crown",
+   "label": "Crown"
+  },
+  {
+   "id": "horns",
+   "label": "Horns"
+  },
+  {
+   "id": "tricorn",
+   "label": "Tricorn"
+  },
+  {
+   "id": "tophat",
+   "label": "Top hat"
+  },
+  {
+   "id": "kabuto",
+   "label": "Kabuto"
+  },
+  {
+   "id": "mask",
+   "label": "Ninja mask"
+  },
+  {
+   "id": "veil",
+   "label": "Veil"
+  },
+  {
+   "id": "bunnyband",
+   "label": "Bunny band"
+  },
+  {
+   "id": "goggles",
+   "label": "Goggles"
   }
  ],
  "outfits": [
@@ -242,71 +284,73 @@
    "id": "adventurer",
    "label": "Adventurer",
    "colors": [
-    3832394,
-    6965808
+    2014323,
+    10372409
    ]
   },
   {
    "id": "maid",
    "label": "Maid dress",
    "colors": [
-    2499630,
-    16052458
-   ]
+    3289939,
+    16777215
+   ],
+   "headwear": "maid"
   },
   {
    "id": "mage",
    "label": "Mage robe",
    "colors": [
-    4020904,
-    15255656
+    5072308,
+    16368171
    ]
   },
   {
    "id": "ranger",
    "label": "Elven ranger",
    "colors": [
-    4020797,
-    9132597
+    2330723,
+    10372409
    ]
   },
   {
    "id": "kimono",
    "label": "Kimono",
    "colors": [
-    14176362,
-    3029610
+    15748984,
+    5072308
    ]
   },
   {
    "id": "sweater",
    "label": "Cozy sweater",
    "colors": [
-    15247520,
-    4867160
+    16361589,
+    4737655
    ]
   },
   {
    "id": "knight",
    "label": "Knight",
    "colors": [
-    11186368,
-    9120314
+    10202034,
+    5072308
    ]
   },
   {
    "id": "princess",
    "label": "Fantasy gown",
    "colors": [
-    16299212,
-    16769162
-   ]
+    15564953,
+    16496980
+   ],
+   "headwear": "circlet"
   },
   {
    "id": "idol",
    "label": "Idol stage",
    "colors": [
-    16743080,
+    15748984,
     16777215
    ]
   },
@@ -314,8 +358,140 @@
    "id": "witch",
    "label": "Witch",
    "colors": [
-    3811914,
-    10115800
+    7028341,
+    11044083
+   ],
+   "headwear": "witch"
+  },
+  {
+   "id": "hero",
+   "label": "Hero",
+   "colors": [
+    5086182,
+    15219515
+   ]
+  },
+  {
+   "id": "demonlord",
+   "label": "Demon lord",
+   "colors": [
+    4532543,
+    12788820
+   ],
+   "headwear": "horns"
+  },
+  {
+   "id": "priestess",
+   "label": "Priestess",
+   "colors": [
+    16777215,
+    16368171
+   ],
+   "headwear": "veil"
+  },
+  {
+   "id": "receptionist",
+   "label": "Guild receptionist",
+   "colors": [
+    756367,
+    16777215
+   ]
+  },
+  {
+   "id": "samurai",
+   "label": "Samurai",
+   "colors": [
+    12788820,
+    3289939
+   ],
+   "headwear": "kabuto"
+  },
+  {
+   "id": "ninja",
+   "label": "Ninja",
+   "colors": [
+    4737655,
+    15219515
+   ],
+   "headwear": "mask"
+  },
+  {
+   "id": "darkknight",
+   "label": "Dark knight",
+   "colors": [
+    4737655,
+    15219515
+   ]
+  },
+  {
+   "id": "pirate",
+   "label": "Pirate",
+   "colors": [
+    11745329,
+    16368171
+   ],
+   "headwear": "tricorn"
+  },
+  {
+   "id": "bunny",
+   "label": "Bunny suit",
+   "colors": [
+    3289939,
+    16777215
+   ],
+   "headwear": "bunnyband",
+   "tall": true
+  },
+  {
+   "id": "gothic",
+   "label": "Gothic dress",
+   "colors": [
+    3289939,
+    10636143
+   ]
+  },
+  {
+   "id": "swim",
+   "label": "Swimwear",
+   "colors": [
+    962459,
+    16777215
+   ]
+  },
+  {
+   "id": "steampunk",
+   "label": "Steampunk suit",
+   "colors": [
+    7028341,
+    16368171
+   ],
+   "headwear": "tophat"
+  },
+  {
+   "id": "succubus",
+   "label": "Succubus",
+   "colors": [
+    4532543,
+    15748984
+   ],
+   "headwear": "horns",
+   "tall": true,
+   "tail": "demon"
+  },
+  {
+   "id": "kigurumi",
+   "label": "Kigurumi pajamas",
+   "colors": [
+    2014323,
+    16773258
+   ]
+  },
+  {
+   "id": "blazer",
+   "label": "School blazer",
+   "colors": [
+    5072308,
+    15219515
    ]
   }
  ],
@@ -323,47 +499,47 @@
   {
    "id": "neutral",
    "label": "Neutral",
-   "icon": "😐"
+   "icon": "neutral"
   },
   {
    "id": "happy",
    "label": "Happy",
-   "icon": "😊"
+   "icon": "happy"
   },
   {
    "id": "laugh",
    "label": "Laugh",
-   "icon": "😆"
+   "icon": "laugh"
   },
   {
    "id": "angry",
    "label": "Angry",
-   "icon": "😠"
+   "icon": "angry"
   },
   {
    "id": "sad",
    "label": "Sad",
-   "icon": "😢"
+   "icon": "sad"
   },
   {
    "id": "surprised",
    "label": "Surprised",
-   "icon": "😲"
+   "icon": "surprised"
   },
   {
    "id": "sleepy",
    "label": "Sleepy",
-   "icon": "😴"
+   "icon": "sleepy"
   },
   {
    "id": "wink",
    "label": "Wink",
-   "icon": "😉"
+   "icon": "wink"
   },
   {
    "id": "shy",
    "label": "Shy",
-   "icon": "😳"
+   "icon": "shy"
   }
  ],
  "palettes": {
@@ -380,48 +556,65 @@
    12180400
   ],
   "hair": [
-   3877408,
-   7031343,
-   11037757,
-   15253616,
-   16314592,
-   14211300,
-   2499630,
-   12732986,
-   16748464,
-   9332440,
-   6267112,
-   4372640,
-   3820186,
-   15907032
+   3811893,
+   8007749,
+   10372409,
+   13461565,
+   16496980,
+   16511936,
+   15265014,
+   10202034,
+   11412276,
+   16476957,
+   15564953,
+   16230616,
+   11044083,
+   7028341,
+   5072308,
+   5086182,
+   9425919,
+   3203513,
+   2014323
   ],
   "eyes": [
-   3836632,
-   4241504,
-   9198138,
-   10377944,
-   14039626,
-   14721072,
-   3195072,
-   16740512,
-   15257680,
-   6318200
+   5086182,
+   5072308,
+   962459,
+   2014323,
+   10372409,
+   16225815,
+   15219515,
+   15748984,
+   11044083,
+   10202034
   ],
   "cloth": [
-   2499630,
-   16052458,
-   4020904,
-   3832394,
-   13123674,
-   15247520,
-   11055296,
-   16299212,
-   4862048,
-   6965808,
-   15255656,
-   8042728,
-   16743080,
-   5925434
+   3023407,
+   4737655,
+   5072308,
+   5086182,
+   9425919,
+   756367,
+   962459,
+   3203513,
+   2330723,
+   2014323,
+   9558889,
+   14016587,
+   16368171,
+   16496980,
+   16225815,
+   13461565,
+   10372409,
+   15219515,
+   15748984,
+   15564953,
+   16632752,
+   7028341,
+   11044083,
+   15379949,
+   10202034,
+   16777215
   ]
  },
  "defaults": {
@@ -429,21 +622,21 @@
   "size": 2,
   "skin": 15251606,
   "eyes": 1,
-  "eyeColor": 3836632,
+  "eyeColor": 5086182,
   "eyeY": 0,
   "eyeGap": 0,
   "mouth": 0,
   "cheeks": 0,
   "hair": 0,
-  "hairColor": 3877408,
+  "hairColor": 8007749,
   "hairAccent": 0,
-  "accentColor": 15253616,
+  "accentColor": 16496980,
   "ears": 0,
   "tail": 0,
   "headwear": 0,
   "outfit": 0,
-  "outfitColor": 3832394,
-  "outfitAccent": 6965808,
+  "outfitColor": 2014323,
+  "outfitAccent": 10372409,
   "bust": 0,
   "bustSep": 30,
   "bustHeight": 50,

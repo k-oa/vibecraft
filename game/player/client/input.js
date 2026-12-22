@@ -5,14 +5,14 @@
 // Two-finger pinch on the right side: zoom in first person; spreading in 3rd person -> 1st person, pinching in 1st -> 3rd.
 // Installed as a system (no update): it only writes components and calls the player systems below.
 export default {
-  name: 'input', order: 1, deps: ['renderer', 'ecs', 'player', 'hotbar', 'flight', 'system:outline', 'system:aim', 'system:emote', 'system:tools'],
-  create({ renderer, ecs, player, hotbar, flight, 'system:outline': sel, 'system:aim': aim, 'system:emote': emotes, 'system:tools': tools }) {
-    installTouchInput({ renderer, ecs, player, hotbar, flight, sel, aim, emotes, tools });
+  name: 'input', order: 1, deps: ['events', 'renderer', 'ecs', 'player', 'hotbar', 'flight', 'system:outline', 'system:aim', 'system:emote', 'system:tools'],
+  create({ events, renderer, ecs, player, hotbar, flight, 'system:outline': sel, 'system:aim': aim, 'system:emote': emotes, 'system:tools': tools }) {
+    installTouchInput({ events, renderer, ecs, player, hotbar, flight, sel, aim, emotes, tools });
     return {};
   },
 };
 
-function installTouchInput({ renderer, ecs, player, hotbar, flight, sel, aim, emotes, tools }) {
+function installTouchInput({ events, renderer, ecs, player, hotbar, flight, sel, aim, emotes, tools }) {
   const c = ecs.c, cv = renderer.R.domElement, i = c.intent.get(player), v = c.view.get(player);
   const $ = id => document.getElementById(id), base = $('stickBase'), knob = $('knob');
   const RAD = 72, SENS = .0055, HOLD = 250, PMAX = 1.56, look = {}, st = { id: null, x: 0, y: 0 };
@@ -36,6 +36,7 @@ function installTouchInput({ renderer, ecs, player, hotbar, flight, sel, aim, em
       c.focus.set(player, { sx: l.n[0], sy: l.n[1], id: e.pointerId });                      // outline the block under this finger
       l.timer = setTimeout(() => {
         if (l.d >= 12) return; if (l.center && !sel.pick(l.n[0], l.n[1])) { l.mode = 'radial'; emotes.open(); return; }   // centre hold: emote menu only when no block is in reach
+        if (hotbar.current().kind === 'sword') { l.mode = 'charge'; events.emit('attack', 'down'); return; }
         const draw = hotbar.current().kind === 'charge'; l.mode = draw ? 'draw' : 'mine';
         if (draw) { aim.begin(); c.drawing.set(player, { t: 0 }); } else c.mining.set(player, { t: 0, key: null, sx: l.n[0], sy: l.n[1] });
       }, HOLD);
@@ -66,6 +67,7 @@ function installTouchInput({ renderer, ecs, player, hotbar, flight, sel, aim, em
     if (l.pinch) return pinchEnd(l);
     const ok = e.type === 'pointerup';
     if (l.mode === 'radial') return emotes.close(ok);
+    if (l.mode === 'charge') return events.emit('attack', 'up');
     if (l.mode === 'mine') c.mining.delete(player);
     else if (l.mode === 'draw') {
       const d = c.drawing.get(player); c.drawing.delete(player);
@@ -76,7 +78,10 @@ function installTouchInput({ renderer, ecs, player, hotbar, flight, sel, aim, em
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   const hold = (el, fn) => { el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ } fn(true); }); for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => fn(false)); };
   let lastJump = 0;
+  // the sword's buttons (shown while it is held): they act on touch, not on release
+  hold($('attack'), d => events.emit('attack', d ? 'press' : 'up')); hold($('dodge'), d => { if (d) events.emit('attack', 'dodge'); }); hold($('target'), d => { if (d) events.emit('attack', 'target'); });
   hold($('jump'), d => {
+    if (d) { const q = { used: false }; events.emit('attack', 'jump', q); if (q.used) return; }
     i.jump = d;
     if (!d || !flight.canFly) return;
     const now = performance.now();

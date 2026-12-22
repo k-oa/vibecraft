@@ -40,7 +40,7 @@ const players = {
     }
     sessions.on('break', (s, { x, y, z }) => {
       if (y <= rules.bedrockY || !validator.canReach(s, x, y, z) || !validator.canBreak(s, x, y, z)) return;
-      world.set(x, y, z, 0);
+      const id = world.id(x, y, z); world.set(x, y, z, 0); if (id) events.emit('broke', s, x, y, z, id);
     });
     sessions.on('place', (s, m) => {
       const it = items.get(m.item); if (!it || it.kind !== 'block') return;

@@ -15,6 +15,10 @@ export const DEFAULTS = {
   showLod: false, showGreedy: false,
   // looks: leaves you can see through (off: opaque leaves, fewer faces), tiles turned per block (grass, sand, snow, stone)
   fancyLeaves: true, variedTextures: true,
+  // sky (render/sky): 3D clouds, their shadows on the ground, lens ghosts and rays, airflow strings (game/weather)
+  clouds: true, cloudShadows: true, sunFlare: true, airflow: true,
+  // sound (audio/Sound.js) and things in the air (game/ambience): particles = how many, 0..1
+  volume: .7, music: true, particles: 1, shake: true,
   smoothLight: true, ao: 1, brightness: .5, dynLight: true, dirSun: false, shadows: true,
 };
 export class Options {
@@ -23,7 +27,8 @@ export class Options {
     try { Object.assign(this.values, JSON.parse(storage.vibecraftOptions)); } catch (e) { /* first run */ }
   }
   save() { try { this.storage.vibecraftOptions = JSON.stringify(this.values); } catch (e) { /* private mode */ } }
-  reset() { try { delete this.storage.vibecraftOptions; } catch (e) { /* ignore */ } }
+  /** back to the defaults, in place: everything holds a reference to `values` */
+  reset() { Object.assign(this.values, DEFAULTS); try { delete this.storage.vibecraftOptions; } catch (e) { /* ignore */ } }
   /** distance (blocks) beyond which LOD level `sc` (2, 4, ... 64 blocks per cell) replaces the finer one */
   lodDistance(sc, fovDeg = 70) {
     const p = PRESETS[this.values.lodPreset];

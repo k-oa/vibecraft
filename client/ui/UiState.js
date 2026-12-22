@@ -2,7 +2,7 @@
 // them; no system touches the DOM. Replacing the UI means writing new widgets for the same keys.
 //   ui.set('crosshair', true)    ui.get('power')    ui.on('radial', value => ...)    ui.say('text')
 // Keys used today: crosshair (bool), power (0..1 or null: bow/throw draw), radial ({items, sel} or null: emote menu),
-// flying (bool: shows the ⤓ button), message (last 'say' text).
+// flying (bool: shows the down button), message (last 'say' text), emotes (list of {icon, label, run}: the social panel).
 export class UiState {
   constructor() { this.values = new Map(); this.listeners = new Map(); }
   get(key) { return this.values.get(key); }

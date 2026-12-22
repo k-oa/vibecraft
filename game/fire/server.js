@@ -90,6 +90,8 @@ const fire = {
       const { x, y, z } = m.hit, v = world.cell(x, y, z), id = cellId(v);
       // blocks that are lit rather than burnt (burners: blocks.json "lit") toggle state bit 4
       if (registry.def(id)?.lit) { world.set(x, y, z, id, cellState(v) ^ 16); s.say(cellState(v) & 16 ? 'Burner out' : 'Burner lit'); return; }
+      if (registry.props(id).explosive) { events.emit('prime', x, y, z); return; }   // TNT (game/tnt)
+      if ((s.soak || 0) > 60) { s.say('Too wet to strike a fire: dry off first'); return; }
       if (!igniteFace(x, y, z, m.hit.face, 1)) s.say('Nothing to burn here (or it is wet)');
     });
     return {

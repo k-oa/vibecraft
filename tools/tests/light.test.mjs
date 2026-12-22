@@ -2,7 +2,7 @@
 import { shared } from './load.mjs';
 import { createLightEngine, lightRegion } from '../../shared/lighting/LightEngine.js';
 import { Shapes } from '../../shared/world/shapes.js';
-const { registry: reg, liquids } = await shared();
+const { registry: reg, liquids } = await shared(null, { layeredSand: true });
 const shapes = new Shapes(reg), E = createLightEngine(reg, liquids, shapes);
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const W = 40, H = 64, n = W * W * H;

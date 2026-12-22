@@ -11,6 +11,7 @@ export default {
     return {
       use(sx, sy) {
         const h = sel.pick(sx, sy), it = hotbar.current(), a = picker.pick(sel.ray.ray, h ? h.t : 10);
+        if (it.kind === 'sword') return events.emit('attack', 'tap');
         if (a) return net.send('interact', { id: a });
         if (it.kind === 'charge') return;
         if (h && h.onUse) {   // a block of a moving grid (game/physics) handles itself

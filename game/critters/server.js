@@ -1,0 +1,195 @@
+// Critter brains (server). Each animal thinks ~4 times a second (staggered) and moves every tick:
+//   idle -> wander -> idle...; bolt from a player who comes running, from explosions and fire; follow an apple; sit or
+//   sleep; happy after being petted. Walkers avoid water and drops, hop over single steps; fliers keep a height over the
+//   Health: hurt() is the one way to damage an animal (sword: game/combat, arrows, fire, lava, explosions, lightning, long
+//   falls). It is knocked back and staggers, then flees or, if it has teeth, turns on the attacker. Hunters wind up before they
+//   strike (state wind): whoever dodges in that moment leaves them stunned.
+//   ground and perch; swimmers stay in water; floaters drift with the wind.
+import { cellLiquid } from '../../shared/world/coords.js';
+export const ST = { idle: 0, move: 1, flee: 2, follow: 3, rest: 4, happy: 5, hunt: 6, wind: 7, dead: 8 };
+
+const critters = {
+  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'cellStates', 'system:weather'],
+  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, cellStates, 'system:weather': weather }) {
+    const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, fire = cellStates.layer('fire'); let spawnT = 0, frame = 0;
+    const rnd = (a, b) => a + Math.random() * (b - a), water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
+    const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; };
+    function floorAt(x, y, z, down = 24) { let h = Math.floor(y); for (let i = 0; i < down; i++, h--) if (solid(x, h, z) || water(x, h, z)) return h + 1; return -1; }
+    function add(name, x, y, z, variant) {
+      const i = byName.get(name), k = K[i]; if (i === undefined) return null;
+      const e = entities.spawn('critter', { x, y, z }, { components: { critter: { kind: i, variant: variant ?? Math.floor(Math.random() * (k.variants || 1)), state: 0, yaw: Math.random() * 6.28, hp: 100, fl: 0 }, transient: {} } });
+      mind.set(e, { k, think: Math.random() * .3, t: rnd(1, 4), yaw: Math.random() * 6.28, sp: 0, ty: y, ground: false, friend: null, friendT: 0, away: 0, hp: k.hp || 10, stun: 0, wind: 0, burn: 0, safe: 0, fireT: Math.random() * .4 }); return e;
+    }
+    ecs.onRemove('critter', e => mind.delete(e));
+    // sky whales: rare, high up, seen from far away; more of them where the sky is the place to be
+    let whaleT = 6; const WH = byName.get('skywhale');
+    function whales(s) {
+      const p = sessions.pos(s); if (terrain.under && terrain.under(p.x, p.y, p.z)) return; for (const [e, m] of mind) if (m.k.sky) { const q = c.pos.get(e); if (q && Math.hypot(q.x - p.x, q.z - p.z) < 260) return; }
+      const b = terrain.biome && terrain.biome(Math.floor(p.x), Math.floor(p.z)); if (Math.random() > (b && (b.open || ['sky_isles', 'star_plains', 'elven_vale', 'cotton_hills', 'ocean'].includes(b.name)) || terrain.height(Math.floor(p.x), Math.floor(p.z)) < terrain.SEA ? .5 : .16)) return;
+      const a = Math.random() * 6.283, r = rnd(95, 140), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = skyAt(x, z) + rnd(...K[WH].alt), yaw = Math.atan2(p.x - x, p.z - z) + rnd(-.7, .7), v = Math.floor(Math.random() * 3); for (let i = 0, n = Math.random() < .4 ? 2 : 1; i < n; i++) { const e = add('skywhale', x + i * 11, Math.min(225, y - i * 5), z + i * 9, v), m = mind.get(e); m.yaw = yaw; c.critter.get(e).yaw = yaw; c.critter.get(e).state = ST.move; m.sp = K[WH].speed; m.ty = c.pos.get(e).y; m.t = rnd(8, 20); }
+    }
+    const skyAt = (x, z) => { let h = 0; for (const [i, j] of [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]]) { const X = Math.floor(x + i), Z = Math.floor(z + j), t = terrain.roofAt && terrain.roofAt(X, Z); h = Math.max(h, terrain.height(X, Z), t ? t.top : 0); } return Math.max(h, terrain.SEA + 12); };
+    function trySpawn(s) {
+      const p = sessions.pos(s), a = Math.random() * 6.283, r = rnd(cfg.near, cfg.far), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, X = Math.floor(x), Z = Math.floor(z); if (!world.isLoaded(X, Z)) return;
+      const cave = terrain.under && terrain.under(p.x, p.y, p.z), hall = cave && terrain.caves.at(X, Z); if (cave && !hall) return; const h = hall ? hall.f : terrain.height(X, Z), b = hall ? hall.b : terrain.biome && terrain.biome(X, Z), level = hall ? terrain.caves.waterLevel : terrain.SEA; let name;
+      if (h < level - 3) name = b?.snow || b?.temp < -9 ? null : Math.random() < .8 ? 'fish' : 'jellyfish'; else if (b) { if (!b.critters?.length) return; name = b.critters[Math.floor(Math.random() * b.critters.length)]; } else name = ['sheep', 'rabbit', 'bird', 'butterfly', 'chicken'][Math.random() * 5 | 0];
+      if (!cave && survival.on && b && !b.nogoblins && h > terrain.SEA + 1) { const L = terrain.landmark && terrain.landmarkCell && terrain.landmark(Math.floor(X / terrain.landmarkCell), Math.floor(Z / terrain.landmarkCell)); if (Math.random() < (night() ? .2 : L && ['camp', 'ruin', 'watchtower', 'desert_ruin', 'broken_bridge', 'aqueduct', 'castle'].includes(L.name) ? .16 : 0)) name = 'goblin'; }
+      const k = name && K[byName.get(name)]; if (!k || (k.day && !cave && night())) return; if (k.bite) { let q = 0; for (const [, m] of mind) if (m.k.bite) q++; if (q >= 5) return; }
+      const n = Math.ceil(Math.random() * (k.group || 1)), variant = k.move === 'swim' || name === 'skyfish' ? Math.floor(Math.random() * k.variants) : undefined;
+      for (let i = 0; i < n; i++) {
+        const gx = x + rnd(-2.5, 2.5), gz = z + rnd(-2.5, 2.5); let y;
+        if (k.move === 'swim') { y = rnd((hall ? h : terrain.height(Math.floor(gx), Math.floor(gz))) + 1.5, level - .5); if (!water(gx, y, gz)) continue; }
+        else { y = hall ? floorAt(gx, h + 5, gz, 14) : floorAt(gx, Math.min(p.y + 30, h + 14), gz, 60); if (y < 0 || Math.abs(y - p.y) > 60 || (water(gx, y - 1, gz) && k.move !== 'float' && k.move !== 'fly') || solid(gx, y + .5, gz)) continue; if (k.alt) y += rnd(...k.alt); }
+        add(name, gx, y, gz, variant);
+      }
+    }
+    const scare = (x, y, z, r) => { for (const [e, m] of mind) { const p = c.pos.get(e); if (p && Math.hypot(p.x - x, p.y - y, p.z - z) < r) flee(e, m, p, x, z); } };
+    function flee(e, m, p, x, z, quiet) { const cr = c.critter.get(e); if (m.k.sky || m.hp <= 0) return; if (cr.state !== ST.flee && !quiet) sessions.broadcast('critter_fx', { id: e, fx: 2 }); cr.state = ST.flee; m.t = rnd(1.6, 3); m.yaw = Math.atan2(p.x - x, p.z - z) + rnd(-.5, .5); m.friend = null; if (m.k.alt) m.ty = p.y + 5; }
+    events.on('explosion', (x, y, z, pw) => scare(x, y, z, pw * 6)); events.on('lightning', (x, y, z) => scare(x, y, z, 22));
+    /**
+     * Damage. from = {x, z} (knockback away from it) or null, opt: {kb, up, by: session, kind: 'sword' | 'arrow' | 'fire' | 'blast' | 'bolt' | 'fall'}
+     * -> the damage done (0 = none: just hurt, dead or proof against it)
+     */
+    function hurt(e, n, from = null, opt = {}) {
+      const m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; const k = m.k, dot = opt.kind === 'fire'; if (dot && k.fireproof) return 0;
+      m.hp -= n; cr.hp = Math.max(0, Math.round(m.hp / (k.hp || 10) * 100)); if (m.hp > 0 && !cr.hp) cr.hp = 1; const mass = k.mass || 1;
+      if (from && opt.kb) { const d = Math.hypot(p.x - from.x, p.z - from.z) || 1; v.x = (p.x - from.x) / d * opt.kb / mass; v.z = (p.z - from.z) / d * opt.kb / mass; if (mass < 3) v.y = Math.max(v.y, opt.up ?? 2.4); }
+      if (!dot) { m.stun = Math.max(m.stun, mass > 3 ? .08 : opt.stun ?? .3); if (mass <= 3 || opt.heavy) m.wind = 0; }
+      sessions.broadcast('critter_fx', { id: e, fx: 4 }); m.friend = null; m.age2 = 0;
+      if (m.hp <= 0) { cr.state = ST.dead; m.dead = .55; m.sp = 0; events.emit('critterDied', e, k, p, opt.by || null); return n; }
+      if (k.sky) { m.ty = Math.min(235, p.y + 14); m.sp = k.run; m.t = 10; cr.state = ST.move; }
+      else if (k.bite && opt.by && survival.on) { cr.state = ST.hunt; m.chase = 14; m.t = 0; if (m.bite > .3) m.bite = .3; }
+      else if (from || dot) { const a = m.yaw; flee(e, m, p, from ? from.x : p.x - Math.sin(a), from ? from.z : p.z - Math.cos(a), true); m.t = rnd(3, 5); }
+      // the others of its kind notice
+      if (k.bite && opt.by) for (const [o, w] of mind) if (o !== e && w.k === k && w.hp > 0) { const q = c.pos.get(o), oc = c.critter.get(o); if (q && Math.hypot(q.x - p.x, q.z - p.z) < 11 && oc.state !== ST.hunt && oc.state !== ST.wind && survival.on) { oc.state = ST.hunt; w.chase = 10; } }
+      return n;
+    }
+    /** burning, lava, water: four times a second */
+    function elements(e, m, p, cr, dt) {
+      const k = m.k; if (k.sky) return; const x = Math.floor(p.x), z = Math.floor(p.z), y0 = Math.floor(p.y - .15), y1 = Math.floor(p.y + k.h * .8); let hot = 0;
+      if (fire.size) for (let y = y0; y <= y1 && !hot; y++) for (const [i, j] of [[0, 0], [k.w + .3, 0], [-k.w - .3, 0], [0, k.w + .3], [0, -k.w - .3]]) if (fire.has(Math.floor(p.x + i), y, Math.floor(p.z + j))) { hot = 1; break; }
+      if (registry.hot[world.id(x, y0, z)] && m.ground !== false) hot = 1; const wet = water(p.x, p.y + .2, p.z) || (m.burn > 0 && weather.state.fallAt(p.x, p.y, p.z) > .4 && weather.state.local(p.x, p.y, p.z) !== 'sand' && weather.openSky(x, Math.floor(p.y + k.h), z));
+      if (hot && !wet && !k.fireproof) m.burn = Math.max(m.burn, 3.5); if (wet) m.burn = 0;
+      if (m.burn > 0) { m.burn -= dt; m.fireT -= dt; if (m.fireT <= 0) { m.fireT = .5; hurt(e, 2, null, { kind: 'fire' }); } }
+      const f = m.burn > 0 ? 1 : 0; if (cr.fl !== f) cr.fl = f;
+    }
+    /** arrows: where one flew during this tick it hits the first animal on the way */
+    const seen = new Map();
+    function arrows() {
+      for (const [e, pf] of c.prefab) {
+        if (pf.name !== 'arrow') continue; const p = c.pos.get(e), v = c.vel.get(e), o = seen.get(e); seen.set(e, { x: p.x, y: p.y, z: p.z }); if (!o || c.stuck.has(e)) continue;
+        const dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, len = Math.hypot(dx, dy, dz), n = Math.max(1, Math.ceil(len / .22)); let hit = null;
+        for (const [m, w] of mind) { const q = c.pos.get(m), k = w.k; if (!q || w.hp <= 0 || Math.hypot(q.x - p.x, q.z - p.z) > len + k.w + 1) continue; for (let i = 0; i <= n; i++) { const x = o.x + dx * i / n, y = o.y + dy * i / n, z = o.z + dz * i / n; if (Math.abs(x - q.x) < k.w + .22 && Math.abs(z - q.z) < k.w + .22 && y > q.y - .15 && y < q.y + k.h + .2) { hit = m; break; } } if (hit !== null) break; }
+        if (hit === null) continue; const sp = Math.hypot(v.x, v.y, v.z), near = sessions.nearest(p.x, p.y, p.z); const lit = fire.size && fire.has(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)); hurt(hit, 3 + sp * .27, { x: p.x - dx * 9, z: p.z - dz * 9 }, { kb: 3 + sp * .06, up: 2, by: near && near.session, kind: 'arrow' }); if (lit) mind.get(hit).burn = 4; entities.remove(e); seen.delete(e);
+      }
+      if (seen.size > 40) for (const e of seen.keys()) if (!c.prefab.has(e)) seen.delete(e);
+    }
+    /** the moment a hunter strikes: hits whoever is still there and not dodging */
+    function strike(e, m, p, cr) {
+      const k = m.k; cr.state = ST.hunt; m.bite = 1.3 + Math.random() * .7; sessions.broadcast('critter_fx', { id: e, fx: 3 }); m.lunge = .12; const v = c.vel.get(e); v.x = Math.sin(cr.yaw) * 5; v.z = Math.cos(cr.yaw) * 5;
+      for (const s of sessions) {
+        const q = sessions.pos(s), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > k.w + 1.75 || Math.abs(q.y - p.y) > 1.9 || (d > .8 && Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - cr.yaw), Math.cos(Math.atan2(dx, dz) - cr.yaw))) > 1.1)) continue;
+        if ((s.dodgeT || 0) > 0) { m.stun = 1.9; m.bite = 2.4; sessions.broadcast('critter_fx', { id: e, fx: 6 }); events.emit('perfectDodge', s, e); continue; }
+        if (survival.busy(s)) continue; const f = 4 + k.bite * 1.6; players.push(s, dx / (d || 1) * f, 3.4, dz / (d || 1) * f); if (k.web) survival.web(s, k.web); survival.hurt(s, k.bite);
+      }
+    }
+    events.on('explosion', (x, y, z, pw) => { for (const [e, m] of [...mind]) { const p = c.pos.get(e); if (!p) continue; const d = Math.hypot(p.x - x, p.y + m.k.h / 2 - y, p.z - z); if (d < pw * 1.7) hurt(e, 34 * (1 - d / (pw * 1.7)) + 2, { x, z }, { kb: 11, up: 7, kind: 'blast' }); } });
+    events.on('lightning', (x, y, z) => { for (const [e] of [...mind]) { const p = c.pos.get(e); if (p && Math.hypot(p.x - x, p.y - y, p.z - z) < 3.2) { hurt(e, 18, { x, z }, { kb: 6, kind: 'bolt' }); const m = mind.get(e); if (m) m.burn = 3; } } });
+    const holding = s => { const a = c.avatar.get(s.e); return a && (a.held === 'throw' || a.held === 'apple' || a.held === 'baked_apple'); };
+
+    const lit = s => { const it = items.byName.get(c.avatar.get(s.e)?.held); return !!(it && it.block && registry.lightEmit[it.block] >> 8 > 9); };
+    /** hunters: run at the player, bite, back off for a moment, again. Light keeps some away; survival off = everyone is friendly */
+    function hunt(e, m, p, cr, s, q, d) {
+      const k = m.k, fast = Math.hypot(c.vel.get(s.e)?.x || 0, c.vel.get(s.e)?.z || 0); m.bite = (m.bite || 0) - m.dt; if (!survival.on || survival.busy(s) || c.abilities.get(s.e)?.fly || Math.abs(q.y - p.y) > 5 || m.friend) { if (cr.state === ST.hunt) { cr.state = ST.idle; m.t = 1; m.sp = 0; } return false; }
+      if (k.fears === 'light' && d < 9 && lit(s)) { if (d < 6) { flee(e, m, p, q.x, q.z); return true; } if (cr.state === ST.hunt) cr.state = ST.idle; m.yaw = Math.atan2(q.x - p.x, q.z - p.z); m.sp = 0; return true; }
+      if (cr.state !== ST.hunt) { if (!(k.hunt ? d < k.hunt : d < k.guard && fast > 3.5)) return false; cr.state = ST.hunt; m.chase = 9; m.bite = Math.max(m.bite, .7); sessions.broadcast('critter_fx', { id: e, fx: 2 }); }
+      if ((m.chase -= m.dt) < 0 || d > (k.hunt || 9) * 1.7) { cr.state = ST.idle; m.t = 5; m.sp = 0; m.bite = 5; return true; }
+      // between two attacks: circle around at a few steps' distance, each to its own side
+      const face = Math.atan2(q.x - p.x, q.z - p.z), gap = d - k.w; m.yaw = m.bite > 0 ? face + (gap < 2.2 ? Math.PI * .75 : gap < 4 ? 1.5 : .5) * (e & 1 ? 1 : -1) : face; m.sp = m.bite > 0 ? k.speed * 1.2 : k.run;
+      if (m.bite <= 0 && (s.turn || 0) > 0 && s.turnOf !== e) m.bite = .45;   // one at a time: the others wait for their turn
+      if (m.bite <= 0 && d < k.w + 1.5) { s.turn = (k.wind || .45) + .55; s.turnOf = e; cr.state = ST.wind; m.wind = k.wind || .45; m.sp = 0; m.yaw = face; }
+      return true;
+    }
+    function think(e, m, p, cr) {
+      if (m.k.sky) { m.t -= m.dt; const near = sessions.nearest(p.x, p.y, p.z), q = near && sessions.pos(near.session); m.away = q ? Math.hypot(q.x - p.x, q.z - p.z) : 999; if (m.t <= 0) { m.t = rnd(9, 22); m.yaw += rnd(-.9, .9); m.sp = m.k.speed * rnd(.8, 1.15); m.ty = Math.min(228, skyAt(p.x, p.z) + rnd(...m.k.alt)); } const g = skyAt(p.x + Math.sin(cr.yaw) * 34, p.z + Math.cos(cr.yaw) * 34) + 24; if (m.ty < g) m.ty = Math.min(238, g); cr.state = ST.move; return; }
+      if (cr.state === ST.wind) return;
+      const k = m.k, near = sessions.nearest(p.x, p.y, p.z); if (!near) return; const s = near.session, q = sessions.pos(s), d = Math.sqrt(near.d2 ?? ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z - p.z) ** 2)), v = c.vel.get(s.e), fast = v ? Math.hypot(v.x, v.z) : 0;
+      m.away = d; m.friendT -= m.dt; if (m.friendT <= 0) m.friend = null;
+      if (k.shy && cr.state !== ST.flee && !m.friend && d < k.shy && fast > 3 && !holding(s)) return flee(e, m, p, q.x, q.z);
+      if (k.bite && cr.state !== ST.flee && cr.state !== ST.happy && hunt(e, m, p, cr, s, q, d)) return;
+      m.t -= m.dt;
+      const lead = m.friend && sessions.pos(m.friend) ? m.friend : k.food && d < 9 && holding(s) ? s : null;
+      if (lead && cr.state !== ST.flee && cr.state !== ST.happy) { const l = sessions.pos(lead), dd = Math.hypot(l.x - p.x, l.z - p.z); cr.state = dd > 2.2 ? ST.follow : ST.idle; m.yaw = Math.atan2(l.x - p.x, l.z - p.z); m.sp = dd > 2.2 ? Math.min(k.run, k.speed * 1.4 + Math.max(0, dd - 5) * .5) : 0; m.ty = l.y + 1.6; if (dd > 26 && m.friend) m.friend = null; return; }
+      if (m.t > 0) return;
+      // choose what to do next
+      const sleepy = night() && !k.glow && k.move !== 'swim', r = Math.random();
+      if (r < (sleepy ? .8 : .42)) { cr.state = (k.sits && r < .22) || sleepy ? ST.rest : ST.idle; m.sp = 0; m.t = rnd(2, sleepy ? 12 : 6); if (k.perch) m.ty = floorAt(p.x, p.y, p.z) + .02; }
+      else { cr.state = ST.move; m.yaw += rnd(-1.6, 1.6); m.sp = k.speed * rnd(.7, 1.1); m.t = rnd(1.5, 5); if (k.alt) { const g = floorAt(p.x, p.y, p.z); m.ty = (g > 0 ? g : p.y) + rnd(...k.alt); } else if (k.move === 'swim') m.ty = p.y + rnd(-1.5, 1.5); }
+      if (cr.state === ST.move && d > 40 && Math.random() < .5) m.yaw = Math.atan2(q.x - p.x, q.z - p.z);   // drift back towards players
+    }
+    function step(p, m, v, dt) {   // axis by axis against the real block shapes; true when something was in the way sideways
+      const k = m.k; let hit = false;
+      for (const [a, d] of [[0, v.x * dt], [2, v.z * dt], [1, v.y * dt]]) {
+        if (!d) continue; min[0] = p.x - k.w; min[1] = p.y; min[2] = p.z - k.w; max[0] = p.x + k.w; max[1] = p.y + k.h; max[2] = p.z + k.w;
+        const mv = physics.sweep(min, max, a, d); p[AX[a]] += mv; if (Math.abs(mv - d) > 1e-6) { if (a === 1) { if (d < 0) m.ground = true; v.y = 0; } else hit = true; }
+      }
+      return hit;
+    }
+    function move(e, m, p, cr, dt) {
+      if (m.k.sky) { const v = c.vel.get(e), sp = m.dead ? 0 : m.sp, d = Math.atan2(Math.sin(m.yaw - cr.yaw), Math.cos(m.yaw - cr.yaw)); cr.yaw += Math.max(-.16 * dt, Math.min(.16 * dt, d)); v.x += (Math.sin(cr.yaw) * sp - v.x) * Math.min(1, dt * .8); v.z += (Math.cos(cr.yaw) * sp - v.z) * Math.min(1, dt * .8); v.y += ((m.dead ? -6 : Math.max(-1.1, Math.min(1.5, (m.ty - p.y) * .12)) + Math.sin(m.age * .5) * .3) - v.y) * Math.min(1, dt); p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt; return; }
+      if (m.stun > 0 || m.dead) {   // knocked back: no steering, only momentum and gravity
+        const v = c.vel.get(e); m.stun -= dt; if (['fly', 'swim', 'float'].includes(m.k.move) && !m.dead) { v.x *= 1 - 3 * dt; v.y *= 1 - 3 * dt; v.z *= 1 - 3 * dt; } else { v.y -= 20 * dt; if (m.was) { v.x *= Math.max(0, 1 - 7 * dt); v.z *= Math.max(0, 1 - 7 * dt); } } m.ground = false; const vy = v.y; step(p, m, v, dt); m.was = m.ground; if (m.ground && vy < -13 && !m.dead) hurt(e, (-vy - 11) * 1.4, null, { kind: 'fall' }); return;
+      }
+      const k = m.k, v = c.vel.get(e), fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), sp = cr.state === ST.flee ? k.run : [ST.move, ST.follow, ST.hunt].includes(cr.state) ? m.sp : 0;
+      if (k.move === 'swim' || k.move === 'fly' || k.move === 'float') {
+        const kk = Math.min(1, dt * (k.move === 'float' ? 1.2 : 3)); v.x += (fx * sp - v.x) * kk; v.z += (fz * sp - v.z) * kk;
+        if (k.move === 'float') { wind.at(p.x, p.y, p.z, air); v.x += air.x * .06 * kk; v.z += air.z * .06 * kk; }
+        const perched = k.perch && sp === 0 && Math.abs(p.y - m.ty) < .3 && solid(p.x, p.y - .1, p.z); let vy = perched ? 0 : Math.max(-3, Math.min(3, (m.ty - p.y) * 1.4)); if (k.move === 'float' || (k.move === 'fly' && !perched)) vy += Math.sin(m.age * 2.1 + e) * .35;
+        if (k.move === 'swim' && !water(p.x, p.y + k.h + vy * dt + .1, p.z)) vy = Math.min(vy, -.4);
+        v.y += (vy - v.y) * Math.min(1, dt * 4); if (k.move === 'swim' && !water(p.x, p.y, p.z)) v.y -= 14 * dt;
+        const x0 = p.x, z0 = p.z; if (step(p, m, v, dt)) { m.yaw += rnd(1.2, 2.4); if (k.alt) m.ty += 1.2; }
+        if (k.move === 'swim' && water(x0, p.y, z0) && !water(p.x, p.y, p.z)) { p.x = x0; p.z = z0; m.yaw += Math.PI * rnd(.7, 1.3); }
+      } else {
+        const wet = water(p.x, p.y + .2, p.z); m.ground = false; v.y -= (wet ? 6 : 20) * dt; if (wet) v.y = Math.min(2, v.y + 14 * dt);
+        const onG = m.was, hop = k.move === 'hop'; let want = sp;
+        if (sp > 0 && onG && !wet) {   // look ahead: no jumping off cliffs, no walking into water unless it swims
+          const ax = p.x + fx * (k.w + .7), az = p.z + fz * (k.w + .7), g = floorAt(ax, p.y + 1.2, az, 6);
+          if (g < 0 || p.y - g > (cr.state === ST.flee ? 5 : 2.2) || (!k.swims && water(ax, g - 1, az))) { m.yaw += rnd(1.5, 2.8) * (e & 1 ? 1 : -1); want = 0; }
+        }
+        if (hop && !wet) { if (onG) { m.hop = (m.hop || 0) - dt; want = 0; v.x *= .6; v.z *= .6; if (sp > 0 && m.hop <= 0) { m.hop = rnd(.12, .45) * (cr.state === ST.flee ? .3 : 1); v.y = cr.state === ST.flee ? 6 : 4.6; v.x = fx * sp * 1.5; v.z = fz * sp * 1.5; } } }
+        else { const kk = Math.min(1, dt * 9); v.x += (fx * want - v.x) * kk; v.z += (fz * want - v.z) * kk; }
+        const fell = v.y, blocked = step(p, m, v, dt); if (m.ground && fell < -13 && !wet) hurt(e, (-fell - 11) * 1.4, null, { kind: 'fall' });
+        if (blocked && (onG || wet) && sp > 0) { if (!solid(p.x + fx * (k.w + .4), p.y + 1.3, p.z + fz * (k.w + .4))) v.y = k.jump || 7.2; else m.yaw += rnd(1, 2.4) * (e & 1 ? 1 : -1); }
+        m.was = m.ground;
+      }
+      cr.yaw += Math.atan2(Math.sin(m.yaw - cr.yaw), Math.cos(m.yaw - cr.yaw)) * Math.min(1, dt * 7);
+    }
+    players.onInteract((s, e) => {
+      const m = mind.get(e), p = c.pos.get(e), q = sessions.pos(s); if (!m || !p || Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > 7) return false;
+      const cr = c.critter.get(e); if (m.hp <= 0 || cr.state === ST.hunt || cr.state === ST.wind || m.k.sky) return true; cr.state = ST.happy; m.t = 2.2; m.sp = 0;
+      if (m.k.food && holding(s) && players.take(s, 'apple', 1) !== false) { m.friend = s; m.friendT = 150; s.say(`The ${m.k.label.toLowerCase()} likes you: it follows you now`); }
+      sessions.broadcast('critter_fx', { id: e, fx: 1 }); return true;
+    });
+    commands.register('critter', { usage: '/critter name', help: 'spawn one: ' + K.map(k => k.name).join(' '), op: true, run(s, a) { const p = sessions.pos(s), v = c.avatar.get(s.e).yaw; if (!add(a[0], p.x + Math.sin(v) * 2.5, p.y + .5, p.z + Math.cos(v) * 2.5)) throw new Error('unknown animal'); } });
+    return {
+      add, hurt, count: () => mind.size, all: mind, kindOf: e => mind.get(e)?.k, stun: (e, t) => { const m = mind.get(e); if (m) { m.stun = Math.max(m.stun, t); m.wind = 0; } },
+      update(dt) {
+        frame++; const n = [...sessions].length;
+        if ((spawnT += dt) > .4 && n) { spawnT = 0; if (mind.size < Math.min(cfg.max, cfg.perPlayer * n)) for (const s of sessions) trySpawn(s); }
+        if ((whaleT -= dt) <= 0 && n) { whaleT = 14; for (const s of sessions) if (terrain.biomeAt) whales(s); }
+        arrows(); for (const s of sessions) if (s.turn > 0) s.turn -= dt;
+        for (const [e, m] of mind) {
+          const p = c.pos.get(e), cr = c.critter.get(e); if (!p || !cr) continue; m.age = (m.age || 0) + dt;
+          if (m.dead) { if ((m.dead -= dt) <= 0) { sessions.broadcast('critter_fx', { id: e, fx: 5 }); entities.remove(e); continue; } move(e, m, p, cr, dt); continue; }
+          if (!m.k.sky && !world.isLoaded(p.x, p.z)) { entities.remove(e); continue; }
+          if (cr.state === ST.wind && (m.wind -= dt) <= 0 && m.stun <= 0) strike(e, m, p, cr); else if (cr.state === ST.wind && m.stun > 0) cr.state = ST.hunt;
+          if ((m.think -= dt) <= 0) { m.dt = .25; m.think += .25; elements(e, m, p, cr, .25); if (m.dead) continue; if (cr.state === ST.flee || cr.state === ST.happy) { m.t -= .25; if (m.t <= 0) { cr.state = ST.idle; m.t = rnd(.5, 2); m.sp = 0; } const near = sessions.nearest(p.x, p.y, p.z), q = near && sessions.pos(near.session); m.away = q ? Math.hypot(q.x - p.x, q.z - p.z) : 999; } else think(e, m, p, cr); if (m.away > (m.k.far || 95) || p.y < -5) { entities.remove(e); continue; } }
+          if (m.away > 48 && (frame + e) % 3) continue;                       // far ones move in bigger, rarer steps
+          move(e, m, p, cr, m.away > 48 ? Math.min(.1, dt * 3) : dt);
+        }
+        void registry;
+      },
+    };
+  },
+};
+export default { systems: [critters] };

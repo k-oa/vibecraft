@@ -2,7 +2,7 @@
 //   browser/worker: loadResources()                                   (fetch, relative to this file)
 //   node:           loadResources(names, name => JSON.parse(fs.readFileSync(...)))   (see nodeReader in tools/ and server/node/)
 // Modules can ask for more resources (module.js "resources": [...]); loadModules() returns those names.
-export const RESOURCE_NAMES = ['blocks', 'liquids', 'items', 'materials', 'entities', 'worldgen', 'rules', 'server'];
+export const RESOURCE_NAMES = ['blocks', 'liquids', 'items', 'materials', 'entities', 'worldgen', 'rules', 'server', 'sky', 'biomes'];
 
 const BASE = new URL('./', import.meta.url);
 export const fetchReader = name => fetch(new URL(name + '.json', BASE)).then(r => {
@@ -13,5 +13,6 @@ export const fetchReader = name => fetch(new URL(name + '.json', BASE)).then(r =
 export async function loadResources(extra = [], read = fetchReader) {
   const out = {}, names = [...new Set([...RESOURCE_NAMES, ...extra])];
   await Promise.all(names.map(async n => { out[n] = await read(n); }));
+  out.worldgen = { ...out.worldgen, biomes: out.biomes };   // the generator, its workers and the server read one object
   return out;
 }

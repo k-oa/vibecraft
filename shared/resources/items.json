@@ -1,26 +1,11 @@
 {
-  "_doc": "Every placeable block (except air) is an item automatically (kind 'block'). Extra items are listed here. kind: tap (use on tap), charge (hold to draw, release), liquid (pours 8/8 of a liquid, infinite), bucket (scoop/pour up to 8/8), food (counted in the inventory, picked up from the world). 'action' names a server action handler (registered by a module: actions.register(name, fn)). 'consumes' = item taken from the inventory per use. 'hotbar' is the default hotbar; everything else is in the inventory (•••).",
-  "hotbar": [
-    "grass",
-    "wood",
-    "iron",
-    "water",
-    "leaves",
-    "wrench",
-    "sand",
-    "torch_orange",
-    "torch_pink",
-    "torch_green",
-    "bow",
-    "fire",
-    "shock",
-    "throw"
-  ],
+  "_doc": "Every placeable block (except air) is an item automatically (kind 'block'). Extra items are listed here. kind: tap (use on tap), charge (hold to draw, release), liquid (pours 8/8 of a liquid, infinite), bucket (scoop/pour up to 8/8), sword (game/combat: tap, hold, dodge), food (counted in the inventory, picked up from the world). 'action' names a server action handler (registered by a module: actions.register(name, fn)). 'consumes' = item taken from the inventory per use. 'hotbar' is the default hotbar; everything else is in the inventory (•••).",
+  "hotbar": ["grass", "sword", "wood", "iron", "water", "leaves", "wrench", "sand", "torch_orange", "torch_green", "bow", "fire", "shock", "throw"],
   "items": [
+    {"name": "sword", "label": "Sword", "image": "sword", "kind": "sword", "pose": -0.45, "model": "sword"},
     {
       "name": "water",
       "label": "Water",
-      "icon": "🟦",
       "tileIcon": "water",
       "kind": "liquid",
       "liquid": "water",
@@ -29,7 +14,6 @@
     {
       "name": "bucket",
       "label": "Bucket",
-      "icon": "🪣",
       "image": "bucket",
       "kind": "bucket",
       "action": "bucket"
@@ -37,7 +21,6 @@
     {
       "name": "bow",
       "label": "Bow",
-      "icon": "🏹",
       "image": "bow",
       "kind": "charge",
       "action": "shoot",
@@ -48,28 +31,27 @@
     {
       "name": "fire",
       "label": "Fire",
-      "icon": "🔥",
+      "image": "fire",
       "kind": "tap",
       "action": "ignite"
     },
     {
       "name": "wrench",
       "label": "Wrench",
-      "icon": "🔧",
+      "image": "wrench",
       "kind": "tap",
       "action": "assemble"
     },
     {
       "name": "shock",
       "label": "Shock",
-      "icon": "⚡",
+      "image": "shock",
       "kind": "tap",
       "action": "shock"
     },
     {
       "name": "throw",
       "label": "Throw",
-      "icon": "🍎",
       "image": "apple",
       "kind": "charge",
       "action": "throw",
@@ -81,7 +63,6 @@
     {
       "name": "apple",
       "label": "Apple",
-      "icon": "🍎",
       "image": "apple",
       "kind": "food",
       "hideInInventory": true
@@ -89,7 +70,7 @@
     {
       "name": "baked_apple",
       "label": "Baked Apple",
-      "icon": "🔥🍎",
+      "image": "baked_apple",
       "kind": "food",
       "hideInInventory": true
     }

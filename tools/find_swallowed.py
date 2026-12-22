@@ -3,7 +3,6 @@ import re,sys,glob
 pat=re.compile(r"(const |let |function |=>|\)\{|;\s*[A-Za-z_$][\w$.]*\s*[=(])")
 bad=0
 for f in glob.glob(sys.argv[1]+'/**/*.js',recursive=True):
-    if 'placeholder' in f:continue
     for n,line in enumerate(open(f),1):
         i=0;q=None
         while i<len(line):                      # find '//' outside of strings/regex-free code

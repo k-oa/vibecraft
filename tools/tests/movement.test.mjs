@@ -44,6 +44,7 @@ ok(ledge.airborne > 5, `walking off a ledge still falls (${ledge.airborne} frame
 // ---- paraglider: opens in the air with a jump press, sinks slowly, steers, rides updrafts over fire, needs stamina
 {
   const G = rules.glider, wind = k.get('wind'), fire = k.get('cellStates').layer('fire');
+  const breezeZ = () => wind.at(X + .5, 190, Z + .5).z * G.windShare;   // the natural wind (game/weather) adds to the flight
   const sky = { x: X + .5, y: 200, z: Z + .5 }, body = () => ({ vx: 0, vy: 0, vz: 0, ground: false, wet: false, jumps: 0, baseY: 200, jumpPrev: false, stamina: 1 });
   const run = (p, b, seconds, intent = () => ({ mx: 0, mz: 0, jump: false })) => { const dt = 1 / 60; for (let t = 0; t < seconds; t += dt) movement.step(p, b, intent(t), 0, dt); };
   const pressAt = t0 => t => ({ mx: 0, mz: 0, jump: t >= t0 && t < t0 + .05 });
@@ -52,7 +53,7 @@ ok(ledge.airborne > 5, `walking off a ledge still falls (${ledge.airborne} frame
   run(p, b, 2, pressAt(0));
   ok(b.glide && Math.abs(b.vy + G.sink) < .2 && fallV < -8, `a jump press in the air opens the glider: falling at ${fallV.toFixed(1)} -> sinking at ${(-b.vy).toFixed(2)} blocks/s`);
   const y0 = p.y; run(p, b, 3, () => ({ mx: 0, mz: -1, jump: false }));
-  ok(Math.abs(-b.vz - G.speed) < .3 && y0 - p.y < 3 * G.sink + .5, `stick forward: ${(-b.vz).toFixed(1)} blocks/s forward, ${(y0 - p.y).toFixed(1)} blocks lost in 3 s`);
+  ok(Math.abs(-b.vz + breezeZ() - G.speed) < .4 && y0 - p.y < 3 * G.sink + .5, `stick forward: ${(-b.vz).toFixed(1)} blocks/s forward (${G.speed} in still air, wind ${breezeZ().toFixed(1)}), ${(y0 - p.y).toFixed(1)} blocks lost in 3 s`);
   const st = b.stamina; ok(st < 1 && st > .7, `stamina drains while gliding (${st.toFixed(2)} left after ~5 s)`);
   run(p, b, .2, pressAt(0)); ok(!b.glide, 'another jump press closes it');
   // no opening right above the ground

@@ -10,9 +10,10 @@ import { loopbackPair, Endpoint } from '../../shared/net/Transport.js';
 const dir = new URL('../../shared/resources/', import.meta.url);
 export const nodeReader = n => JSON.parse(fs.readFileSync(new URL(n + '.json', dir), 'utf8'));
 
-export async function shared(side = null) {
+export async function shared(side = null, { layeredSand = false } = {}) {
   const game = await loadModules(side);
   const res = await loadResources(game.resources, nodeReader);
+  if (layeredSand) res.blocks = { ...res.blocks, layeredSand: true };
   const k = registerContent(new Container(), res);
   const registry = k.get('registry'), liquids = k.get('liquids'), shapes = k.get('shapes'), terrain = createTerrain(res.worldgen, registry, liquids);
   return { res, game, registry, liquids, shapes, terrain, materials: k.get('materials') };
@@ -21,6 +22,8 @@ export async function shared(side = null) {
 /** a real server whose errors fail the test (they are thrown out of tick()) */
 export async function testServer(opts = {}) {
   const game = await loadModules('server'), res = await loadResources(game.resources, nodeReader);
+  if (!opts.biomes) res.worldgen = { ...res.worldgen, biomes: null };   // mechanics tests run on the classic terrain
+  if (opts.layeredSand) res.blocks = { ...res.blocks, layeredSand: true };   // sand in 8 levels is switched off in the game (blocks.json), its code is still tested
   if (opts.patch) opts.patch(res);
   const server = await createServer(res, { game, onError: (where, err) => { err.message = where + ': ' + err.message; throw err; }, ...opts });
   return { server, res, game };

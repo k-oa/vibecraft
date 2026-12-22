@@ -1,8 +1,9 @@
-// Time of day (server). Minecraft's day is 1200 s; the default is a stopped clock at noon (like before /cycle).
+// Time of day (server). Length of a day and the starting hour: rules.json "time". Clients turn the clock into
+// the sun's position (shared/atmosphere: it lingers at the horizon, so dawn and sunset last longer).
 const time = {
-  name: 'time', order: 3, deps: ['sessions', 'events', 'commands'],
-  create({ sessions, events, commands }) {
-    let t = 0, cycle = 0, sinceSync = 0;
+  name: 'time', order: 3, deps: ['sessions', 'events', 'commands', 'rules'],
+  create({ sessions, events, commands, rules }) {
+    let cycle = rules.time.daySeconds, t = ((rules.time.startHour - 12) / 24 % 1 + 1) % 1 * cycle, sinceSync = 0;
     const msg = () => ({ t, cycle });
     const sync = () => { sinceSync = 0; sessions.broadcast('time', msg()); };
     events.on('join', s => s.send('time', msg()));

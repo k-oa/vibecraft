@@ -4,7 +4,7 @@ import { THREE } from '../../lib/three.js';
 
 const PX = 1 / 16;
 export const TORCH = { height: 10 * PX, lean: Math.PI / 8 };   // wall torches lean 22.5 degrees away from the wall
-const STICK = ['#4a321c', '#6b4a2b', '#7d5733', '#8f6639'];
+const STICK = ['#7a3045', '#9e4539', '#cd683d', '#e6904e'];
 export function stickGeometry() {
   const g = new THREE.BoxGeometry(2 * PX, 8 * PX, 2 * PX); g.translate(0, 4 * PX, 0);
   const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
