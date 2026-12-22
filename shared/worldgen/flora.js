@@ -21,6 +21,13 @@ const STYLES = {
   dead: (log) => (set, over, r, k) => { const h = k.ri(5, 10); k.column(0, 0, 1, h, log); for (let i = 0; i < k.ri(3, 6); i++) { const a = r() * 6.3, y = k.ri(3, h - 1), q = 1.5 + r() * 2; k.line(0, y, 0, RD(C(a) * q), y + k.ri(1, 3), RD(S(a) * q), log); } },
   giant: (log, leaf) => (set, over, r, k) => { const h = k.ri(14, 19); for (let y = 1; y <= h; y++) k.disc(0, y, 0, y < 3 ? 2.2 : 1.1, log, .1); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28 + r(), y = h - k.ri(0, 5), x = RD(C(a) * 4.6), z = RD(S(a) * 4.6); k.line(0, y - 3, 0, x, y, z, log); k.blob(x, y + 1, z, 3, 1.7, 3, leaf, .22); } k.blob(0, h + 2, 0, 3.8, 2.2, 3.8, leaf, .2); for (let i = 0; i < 6; i++) { const a = r() * 6.3, x = RD(C(a) * 4.5), z = RD(S(a) * 4.5); k.column(x, z, h - k.ri(4, 8), h - 1, 'vine'); } },
   spiral: (log, leaf) => (set, over, r, k) => { const h = k.ri(9, 13), d = r() < .5 ? 1 : -1; for (let y = 1; y <= h; y++) { const a = y * .55 * d, q = 1.4 * S(y / h * PI); set(RD(C(a) * q), y, RD(S(a) * q), log); set(RD(C(a) * q * .5), y, RD(S(a) * q * .5), log); if (y > 4 && y % 2 === 0) k.disc(RD(C(a) * 2.6), y, RD(S(a) * 2.6), 1.3, leaf, .2); } k.blob(0, h + 1, 0, 2.4, 1.6, 2.4, leaf, .2); },
+  /** an old tree: a thick, leaning trunk on roots, long arms, and clouds of leaves at several heights with air between them */
+  grand: (log, leaf) => (set, over, r, k) => {
+    const h = k.ri(9, 13), a0 = r() * 6.28, bend = 1.2 + r() * 1.3, at = y => { const t = (y / h) ** 1.5; return [RD(C(a0) * bend * t), RD(S(a0) * bend * t)]; };
+    for (let y = 0; y <= h; y++) { const [x, z] = at(y), q = y < 2 ? 1.9 : y < h * .6 ? 1.2 : .7; k.disc(x, y, z, q, log, .1); } for (let i = 0; i < 6; i++) { const a = a0 + i * 1.047 + r() * .5, q = 2.4 + r() * 1.2; k.line(0, 2, 0, RD(C(a) * q), 0, RD(S(a) * q), log); }
+    const arms = k.ri(6, 8); for (let i = 0; i < arms; i++) { const a = a0 + i * 2.4 + r() * .4, y0 = RD(h * (.45 + .5 * i / arms)), [x0, z0] = at(y0), q = 5.2 - 1.9 * i / arms + r() * .6, x = Math.max(-5, Math.min(5, RD(x0 * .6 + C(a) * q))), z = Math.max(-5, Math.min(5, RD(z0 * .6 + S(a) * q))), y = y0 + k.ri(2, 3); k.line(x0, y0, z0, x, y, z, log); const s = 3.2 - .5 * i / arms; k.blob(x, y + 1, z, s, 1.35, s, leaf, .16); k.blob(x, y + 2, z, s * .6, 1.1, s * .6, leaf, .16); }
+    const [tx, tz] = at(h); k.blob(tx, h + 2, tz, 3.7, 1.7, 3.7, leaf, .14); k.blob(tx, h + 4, tz, 2.2, 1.2, 2.2, leaf, .16);
+  },
   arch: (log, leaf) => (set, over, r, k) => { const q = k.ri(4, 6), d = r() < .5; for (let t = 0; t <= 24; t++) { const a = t / 24 * PI, u = RD(C(a) * q), y = 1 + RD(S(a) * (q + 1)); set(d ? u : 0, y, d ? 0 : u, log); if (t % 3 === 1 && y > 3) k.blob(d ? u : 0, y + 1, d ? 0 : u, 1.6, 1.1, 1.6, leaf, .3); } },
 };
 // species: [wood, leaves, styles...]
@@ -52,12 +59,18 @@ const SPECIES = {
 };
 const KEEP = { oak: ['oak', 'oak', 'big_oak'], cotton_pink: [], maple_gold: [], maple_fire: [], lush: [], storm: [], burnt: [], shroomwood: [] };   // the hand-made shapes that stay in the mix
 
-export const FLORA = {}, FAMILY = {};
+/** shapes for looking at from far away; under the open sky a biome uses only these (no stumps, fallen logs, dead or half-grown trees) */
+const FAIR = ['wide', 'tall', 'lean', 'twin', 'layered', 'weeping', 'windswept', 'round', 'giant', 'cone'];
+export const FLORA = {}, FAMILY = {}, OPEN = {};
 for (const [name, [log, leaf, ...styles]] of Object.entries(SPECIES)) {
   FAMILY[name] = [...(KEEP[name] || [name, name])];
   for (const st of styles) { FLORA[name + '_' + st] = { variants: st === 'sapling' || st === 'stump' ? 3 : 5, build: STYLES[st](log, leaf) }; FAMILY[name].push(name + '_' + st); }
 }
+for (const [n, [log, leaf]] of Object.entries(SPECIES)) if (['oak', 'darkoak', 'cherry', 'maple', 'willow', 'acacia', 'auric'].includes(n)) FLORA[n + '_grand'] = { variants: 6, build: STYLES.grand(log, leaf) };
+FLORA.maple_grand = { variants: 6, build(set, over, r, k, v) { STYLES.grand('maple_log', ['maple_leaves', 'maple_orange', 'maple_yellow'][v % 3])(set, over, r, k); } };
 FAMILY.maple = [...FAMILY.maple, ...FAMILY.maple_gold.slice(0, 2), ...FAMILY.maple_fire.slice(0, 2)];
+for (const n in FAMILY) { const F = FAMILY[n].filter(f => { const st = f.startsWith(n + '_') ? f.slice(n.length + 1) : ''; return !st || FAIR.includes(st) || /^(gold|fire)/.test(st); }); OPEN[n] = F.length && n !== 'burnt' ? F : FAMILY[n]; }
+OPEN.birch = OPEN.birch.filter(f => f !== 'birch_cone'); OPEN.bamboo = ['bamboo']; OPEN.star_tree = ['star_tree', 'star_tree_layered', 'star_tree_weeping'];
 
 // ---- small things: rocks, remains, decorations (they share the grid of the trees)
 const rocks = (...ids) => (x, y, z) => ids[((x * 7 + y * 13 + z * 5) % ids.length + ids.length) % ids.length];

@@ -2,7 +2,7 @@
 //   avatars    (re)builds the model of every entity that has an appearance: painted skin + parts (paint.js, parts.js)
 //   faces      expressions and blinking: repaints only the front of the head when they change
 //   secondary  physics of hair, tails, ears, skirts, sleeves and breasts (springs pushed by the body's motion)
-// Expressions: the local player picks one on the emote wheel; it is sent with the movement ('player_state'.face)
+// Expressions: component expression {id, t} (the creator's preview, goblins); a player's is sent with the movement ('player_state'.face)
 // and replicated in other players' avatar component. Any entity can have one: component expression {id, t}.
 import { buildCharacter, disposeCharacter, PX } from '../../../client/render/models/character.js';
 import { paintSkin, paintFace } from './paint.js';
@@ -27,7 +27,7 @@ const avatars = {
       if (old.app && JSON.stringify(old.app) === JSON.stringify(app)) return;
       const m = makeModel(app, opts, old.root.parent);
       m.root.position.copy(old.root.position); m.root.rotation.copy(old.root.rotation); m.root.visible = old.root.visible;
-      for (const k of ['phase', 'lastYaw', 'time']) m[k] = old[k];
+      for (const k of ['phase', 'lastYaw', 'time', 'crouch']) m[k] = old[k];
       disposeCharacter(old); c.model.set(e, m);
       const r = c.remote.get(e); if (r) r.held = null;                    // remotePlayers re-attaches the held item
       if (e === player) character.equip();

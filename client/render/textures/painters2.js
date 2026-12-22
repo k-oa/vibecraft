@@ -6,12 +6,12 @@ export function paintMore({ each, put, get, buf, blobs, cells, field, mix, W }) 
   const copy = (to, from) => { buf[to] = buf[from].slice(); };
 
   // ---- grasses: a soft two-tone lawn with a few bright tufts, and the same colours hanging over the soil
-  const drip = [5, 6, 6, 5, 4, 4, 5, 7, 7, 6, 4, 4, 5, 6, 5, 4];
+  const drip = [11, 13, 14, 12, 10, 11, 13, 15, 14, 12, 10, 11, 13, 14, 12, 10];
   const grass = (n, base, tip, soil = 'dirt', tufts = [[2, 3], [9, 1], [13, 6], [5, 8], [11, 11], [1, 13], [7, 14]], seed = 11) => {
     const mid = dark(base, .10), light = mix(base, tip, .5);
     each(n + '_top', blobs(4, seed, [mid, base, base, mix(base, tip, .22)]));
     for (const [x, y] of tufts) { put(n + '_top', x, y, tip); put(n + '_top', x, y + 1, light); put(n + '_top', x + 1, y + 1, light); }
-    copy(n + '_side', soil); for (let x = 0; x < 16; x++) { const h = drip[(x + seed) % 16]; for (let y = 0; y < h; y++) put(n + '_side', x, y, y === 0 ? tip : y === 1 ? light : y === h - 1 ? mid : base); put(n + '_side', x, h, dark(get(n + '_side', x, h) || base, .35)); }
+    copy(n + '_side', soil); for (let x = 0; x < 16; x++) { const h = drip[(x + seed) % 16]; for (let y = 0; y < h; y++) put(n + '_side', x, y, y === 0 ? tip : y === 1 ? light : y > h - 3 ? mid : (x * 5 + (y >> 2) * 7) % 6 === 0 ? mix(base, light, .6) : base); put(n + '_side', x, h, dark(get(n + '_side', x, h) || base, .35)); }
   };
   // chocolate first: frosting drips over it
   each('chocolate', (x, y) => { const a = x % 8, b = y % 8; return a === 0 || b === 0 ? '#5a2f35' : a === 1 || b === 1 ? '#a4604f' : a === 7 || b === 7 ? '#6e3b3c' : '#87493f'; });

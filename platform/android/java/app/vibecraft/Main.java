@@ -17,6 +17,7 @@ import android.webkit.*;
  *    need a real origin, file:// does not work for them.
  *  - Native.gyro() (Project 2): gyro rotation since the last poll, used to aim the bow.
  *  - Droid.mem() (Project 1): RAM line in the Stats panel.
+ *  - Droid.share(name, text, title): saves a problem report (client/debug/Recorder.js) and opens the share sheet (Reports.java serves it).
  *  - Lan: local network multiplayer (Lan.java; used by client/net/lan.js). Broadcast discovery needs a Wi-Fi
  *    multicast lock (some phones drop broadcasts without it); the host keeps it while the game runs.
  */
@@ -42,6 +43,16 @@ public class Main extends Activity implements SensorEventListener {
         ((android.app.ActivityManager) getSystemService("activity")).getMemoryInfo(m);
         return "Device RAM " + (m.totalMem - m.availMem) / 1048576 + " / " + m.totalMem / 1048576
             + " MB\nApp process " + android.os.Debug.getPss() / 1024 + " MB (without WebView renderer)";
+      }
+      @JavascriptInterface public void share(String name, String text, String title) {
+        try {
+          final android.net.Uri uri = Reports.save(Main.this, name, text);
+          android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+          i.setType("application/json"); i.putExtra(android.content.Intent.EXTRA_STREAM, uri); i.putExtra(android.content.Intent.EXTRA_SUBJECT, title); i.putExtra(android.content.Intent.EXTRA_TEXT, title);
+          i.setClipData(android.content.ClipData.newRawUri(name, uri)); i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          final android.content.Intent chooser = android.content.Intent.createChooser(i, "Send the report"); chooser.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          runOnUiThread(new Runnable() { public void run() { startActivity(chooser); } });
+        } catch (Exception e) { throw new RuntimeException(e.toString()); }
       }
     }, "Droid");
     // no haptic "long press" buzz and no long-click handling: hold gestures belong to the game

@@ -61,7 +61,7 @@ const shoulders = (P, rows, c, trim) => { for (const a of ARMS) { P.sides(a, 'ou
 // legSwing < 1 = smaller steps (long skirts clip less); sleeves: wide sleeves; cape: colour 'A' | 'B'; collar: raised
 // collar; pads: plate | spike | sode shoulder pieces; wings, puff (round tail), scarf, stole, gear, kigu (animal hood), tails (coat tails)
 export const OUTFIT_STYLE = {
-  adventurer: { satchel: true }, maid: { skirt: 'knee', apron: true, tiers: 2 }, mage: { skirt: 'long', legSwing: .6, sleeves: true, trim: true }, ranger: { skirt: 'short', cape: 'A', capeLen: .8 },
+  tribal: { skirt: 'short' }, adventurer: { satchel: true }, maid: { skirt: 'knee', apron: true, tiers: 2 }, mage: { skirt: 'long', legSwing: .6, sleeves: true, trim: true }, ranger: { skirt: 'short', cape: 'A', capeLen: .8 },
   kimono: { skirt: 'long', sleeves: true, legSwing: .5, obi: true }, sweater: { collar: 'roll' }, knight: { pads: 'plate', cape: 'B' }, princess: { skirt: 'gown', legSwing: .5, tiers: 2 },
   idol: { skirt: 'short', tiers: 2, bowBack: true }, witch: { skirt: 'knee', cape: 'A', capeLen: .7 },
   hero: { cape: 'B', pads: 'plate', padOne: true, skirt: 'short' }, demonlord: { cape: 'B', capeLen: 1.7, collar: 'high', pads: 'spike' }, priestess: { skirt: 'long', legSwing: .6, sleeves: true, stole: true }, receptionist: { skirt: 'knee', slim: true },
@@ -69,6 +69,15 @@ export const OUTFIT_STYLE = {
   bunny: { puff: 0xffffff, tails: 'A' }, gothic: { skirt: 'knee', tiers: 2, collar: 'lace' }, swim: {}, steampunk: { tails: 'A', gear: true, collar: 'coat' }, succubus: { wings: true }, kigurumi: { kigu: true }, blazer: { skirtFemale: 'short', collar: 'coat', plaid: true },
 };
 const OUTFITS = {
+  tribal(P, d, A, B, skin, male) {   // hides sewn together: jagged hems, a painted zigzag, a necklace of teeth, wrapped shins
+    const S = d.size, w = waist(S), s = dk(A, .18), l = lt(A, .28), bone = 0xfdf6e6;
+    torso(P, d, A); for (const f of ['front', 'back']) { P.rect('body', 'base', f, 0, w - 2, 8, 1, s); for (let x = 0; x < 8; x++) P.px('body', 'base', f, x, w - 2 + (x % 2), B); for (const [x, y] of [[1, 2], [5, 1], [6, 3], [2, w - 4]]) P.px('body', 'base', f, x, y, l); }
+    if (male) { for (const f of ['front', 'back']) for (let i = 0; i < 4; i++) P.rect('body', 'base', f, f === 'front' ? 5 + i - 1 : 0, i, 4 - i, 1, skin); P.rect('body', 'base', 'left', 0, 0, 4, 3, skin); P.rect('body', 'base', 'top', 4, 0, 4, 4, skin); }   // over one shoulder
+    P.art('body', 'outer', 'front', 1, 0, ['k....k', 'bkbbkb', '..b.b.'], { k: 0x7a3045, b: bone });
+    belt(P, w, 0x7a3045, bone); P.band('body', 'base', w + 1, 1, s); const sl = a => { P.sides(a, 'base', 0, 3, A); P.rect(a, 'base', 'top', 0, 0, 4, 4, l); for (const f of SIDES) for (let x = 0; x < 4; x += 2) P.px(a, 'base', f, x, 3, A); };
+    sl('armR'); if (!male) sl('armL'); for (const a of ARMS) { P.band(a, 'base', S - 4, 1, B); P.band(a, 'base', S - 3, 1, bone); }
+    for (const g of LEGS) { P.sides(g, 'base', 0, Math.round(S * .42), s); P.sides(g, 'base', S - 5, 5, 0x9e6a48); P.band(g, 'base', S - 4, 1, bone); P.band(g, 'base', S - 2, 1, 0x7a4a36); P.band(g, 'outer', S - 5, 1, l); P.rect(g, 'base', 'bottom', 0, 0, 4, 4, 0x7a4a36); }
+  },
   adventurer(P, d, A, B) {
     const S = d.size, w = waist(S);
     torso(P, d, A); skinV(P, [[3, 0], [4, 0]]); P.art('body', 'base', 'front', 2, 0, ['l..l', '.ll.'], { l: lt(A, .45) });
@@ -284,7 +293,7 @@ function paintHair(P, app, opts) {
 export const EYES = {
   dot: ['K', 'K'], round: ['WI', 'WD'], soft: ['KK', 'IH', 'DD'], lashes: ['KKK', '.IH', '.ID'], tall: ['KK', 'IH', 'II', 'DD'],
   sharp: ['KKK', 'WDI'], sleepy: ['KK', 'DI'], sparkle: ['KK', 'HI', 'IH', 'DD'], wide: ['WWW', 'WIH', 'WDD'],
-  gentle: ['.K', 'KI', 'WD'], fierce: ['K..', 'KKK', '.DI'], doll: ['KKK', 'KIH', 'KDD'],
+  gentle: ['.K', 'KI', 'WD'], fierce: ['K..', 'KKK', '.DI'], doll: ['KKK', 'KIH', 'KDD'], puppy: ['KH', 'KK', 'II'],
 };
 const EXPR_EYES = {
   happy: ['.K.', 'K.K'], laugh: ['K..', '.KK', 'K..'], surprised: ['WWW', 'WKW', 'WWW'],

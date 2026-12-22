@@ -43,7 +43,7 @@ export async function connect(schema, { url = new URLSearchParams(location.searc
   return ep;
 }
 export function showError(text) {
-  const d = document.createElement('div'); d.id = 'err'; d.textContent = text; document.body.append(d);
+  const d = document.createElement('div'); d.id = 'err'; d.textContent = text; const send = globalThis.vibecraft?.container.get('debugPanel').openReport; if (send) { const b = document.createElement('button'); b.className = 'btn2'; b.textContent = 'Report this'; b.style.cssText = 'display:block;margin-top:8px'; b.onclick = () => { d.remove(); send(); }; d.append(b); } document.body.append(d);
   console.error(text);
 }
 /** a line in the middle of the loading screen while connecting (null removes it) */

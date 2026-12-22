@@ -1,7 +1,7 @@
 // DOM HUD: hotbar, the panels (inventory, crafting, emotes, door to the character creator) and button icons. It reads the hotbar, the player's
 // inventory component (replicated from the server), UiState and events; other widgets: ui/widgets.js. Slots are built once
 // and then only updated, so presses and transitions are never cut off by a re-render.
-//   'creator:open' event -> character creator (game/avatar)    ui 'emotes' = entries of the emote wheel (game/player emote.js)
+//   'panel' event (tab) when one opens    'creator:open' event -> character creator (game/avatar)    ui 'emotes' = entries of the emote wheel (game/player emote.js)
 import { LIQ_EIGHTH } from '../../shared/world/coords.js';
 import { icon } from './icons.js';
 
@@ -11,9 +11,11 @@ export class Hud {
     Object.assign(this, { hotbar, items, views: itemViews, events, ecs, player, ui });
     const $ = id => document.getElementById(id);
     this.bar = $('bar'); this.picked = $('picked'); this.tab = 'items'; this.cat = 'all'; this.html = [];
-    for (const [id, name] of [['cam', 'camera'], ['dbgBtn', 'graphics'], ['jump', 'jump'], ['down', 'down'], ['attack', 'sword'], ['dodge', 'dodge'], ['target', 'target']]) $(id).innerHTML = icon(name);
+    for (const [id, name] of [['cam', 'camera'], ['dbgBtn', 'graphics'], ['jump', 'jump'], ['down', 'down'], ['attack', 'sword'], ['dodge', 'dodge'], ['target', 'target'], ['runLock', 'sprint']]) $(id).innerHTML = icon(name);
     this.panel = document.createElement('div'); this.panel.id = 'inv'; document.body.append(this.panel);
-    this.bar.onpointerdown = e => { if (e.target.closest('.more')) return this.open('items'); const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };
+    // the bag opens when the finger is lifted: opened by the press, the panel would take the release as a tap on itself and close (or pick an item)
+    this.bar.onclick = e => { if (e.target.closest('.more')) this.open('items'); };
+    this.bar.onpointerdown = e => { const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };
     this.panel.onclick = e => {
       const t = e.target.closest('[data-t]'), k = e.target.closest('[data-k]'), ct = e.target.closest('[data-c]'), em = e.target.closest('[data-e]');
       if (e.target.closest('[data-char]')) { this.close(); events.emit('creator:open'); }   // game/avatar
@@ -54,6 +56,6 @@ export class Hud {
     const p = this.panel.querySelector('.panel');
     if (p) { p.innerHTML = html; p.querySelector('.pane').scrollTop = scroll; } else this.panel.innerHTML = `<div class="panel">${html}</div>`;
   }
-  open(tab) { this.tab = tab; this.panel.innerHTML = ''; this.render(); this.panel.style.display = 'flex'; }
+  open(tab) { this.tab = tab; this.panel.innerHTML = ''; this.render(); this.panel.style.display = 'flex'; this.events.emit('panel', tab); }
   close() { this.panel.style.display = 'none'; }
 }

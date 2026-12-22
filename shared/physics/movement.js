@@ -37,9 +37,13 @@ export function createMovement({ physics, shapes, rules, wind = null, registry =
   // inside a block that holds you: 1 = cobweb, 2 = quicksand (feet or chest in it)
   const heldBy = p => { if (!registry) return 0; const x = Math.floor(p.x), z = Math.floor(p.z), a = cellId(physics.access.cell(x, Math.floor(p.y + .15), z)), b = cellId(physics.access.cell(x, Math.floor(p.y + .95), z)); return registry.mire[a] || registry.mire[b] ? 2 : registry.sticky[a] || registry.sticky[b] ? 1 : 0; };
   const push = { x: 0, z: 0 };
+  // ---- stamina: b.stamina 0..1. Spending it (sprint, glide, a dash in game/combat) sets b.rest: the bar waits that long before it fills.
+  // At nothing left the body is b.tired: it can only walk until the bar is full again.
+  const spend = (b, n, rest = .15) => { b.stamina = Math.max(0, b.stamina - n); b.rest = rest; if (b.stamina <= 0) { b.tired = true; b.rest = 0; } };
+  function recover(b, dt) { if (b.stamina >= 1) { b.tired = false; return; } if (b.stamina <= 0) b.tired = true; if ((b.rest = (b.rest || 0) - dt) > 0) return; b.stamina = Math.min(1, b.stamina + dt / (b.tired ? P.emptySeconds : P.regenSeconds)); if (b.stamina >= 1) b.tired = false; }
 
   /**
-   * One movement step. p: position {x,y,z} (feet), b: body {vx,vy,vz,ground,wet,jumps,baseY,jumpPrev,stepped},
+   * One movement step. p: position {x,y,z} (feet), b: body {vx,vy,vz,ground,wet,jumps,baseY,jumpPrev,stepped, heavy: does not bounce},
    * i: intent {mx,mz,jump}, yaw: camera yaw, hooks.tryClimb(p) -> bool starts a ledge climb.
    * Glider state: b.glide (bool), b.stamina (0..1, starts full).
    */
@@ -49,10 +53,12 @@ export function createMovement({ physics, shapes, rules, wind = null, registry =
     let edge = i.jump && !b.jumpPrev; b.jumpPrev = i.jump;
     if (b.glide && (edge || hold || b.ground || wet || b.stamina <= 0 || !G)) { b.glide = false; edge = false; }
     if (b.glide) { glide(p, b, i, s, c, dt); return; }
-    if (G && b.ground) b.stamina = Math.min(1, b.stamina + dt / G.regenSeconds);
-    const tilt = Math.min(1, Math.hypot(i.mx, i.mz));
+    const tilt = Math.min(1, Math.hypot(i.mx, i.mz)); if (b.stamina <= 0) b.tired = true;
+    b.sprinting = !!(P.sprint && i.sprint && tilt > .6 && !wet && !hold && !b.tired && !b.crouch && !b.drive && !(b.weakSword < 1));
+    if (b.sprinting && Math.hypot(b.vx, b.vz) > P.walkSpeed) spend(b, dt / P.sprintSeconds); else if (b.ground || wet) recover(b, dt);
     const gid = b.ground && !wet ? under(p) : 0, slip = gid ? registry.slip[gid] : 0, heavy = 1 - .08 * (b.wetness || 0); b.on = gid;
     let top = wet ? P.swimSpeed : tilt < .75 ? P.walkSpeed * tilt / .75 : P.walkSpeed + (P.runSpeed - P.walkSpeed) * (tilt - .75) / .25;
+    if (b.sprinting) top = P.runSpeed * P.sprint; else if (b.tired && !wet) top = Math.min(top, P.walkSpeed * .85);
     top *= (hold ? hold === 2 ? .28 : .3 : 1) * (b.web > 0 ? .4 : 1) * (1 - (b.weak || 0)) * (b.weakSword || 1) * heavy * (gid ? registry.slow[gid] : 1) * (slip ? 1.12 : 1); gale(p, push);
     const k = tilt > 0 ? top / tilt : 0;
     const tvx = (i.mx * c + i.mz * s) * k + push.x, tvz = (-i.mx * s + i.mz * c) * k + push.z, dvx = tvx - b.vx, dvz = tvz - b.vz, dl = Math.hypot(dvx, dvz);
@@ -70,8 +76,8 @@ export function createMovement({ physics, shapes, rules, wind = null, registry =
         if (Math.abs(m2) > 1e-4) { const back = move(p, 1, -up); b.stepped = (b.stepped || 0) + up + back; continue; }
         p.x = save.x; p.y = save.y; p.z = save.z;
       }
-      // Project 2 auto-jump: a 1-block step with free headroom
-      if (Math.abs(d) > 1e-4) { const q = { x: p.x, y: p.y + 1.05, z: p.z }; q[AX[axis]] += Math.sign(d) * .35; if (!hits(q)) autoJump = true; }
+      // Project 2 auto-jump: a 1-block step with free headroom (not while a blow carries the body: b.noHop)
+      if (Math.abs(d) > 1e-4 && !b.noHop) { const q = { x: p.x, y: p.y + 1.05, z: p.z }; q[AX[axis]] += Math.sign(d) * .35; if (!hits(q)) autoJump = true; }
     }
     // walking down stairs and slabs: stay on the ground when it is at most a step below (no fall, no bounce)
     if (b.ground && !wet && !i.jump && !autoJump && b.vy <= 0 && P.stepHeight > 0 && (b.vx || b.vz)) {
@@ -82,6 +88,7 @@ export function createMovement({ physics, shapes, rules, wind = null, registry =
     if (b.ground) { b.jumps = 0; b.baseY = p.y; }
     b.vy -= (wet ? P.waterGravity : P.gravity * (hold ? .5 : b.grav || 1)) * dt; b.held = hold;
     if (hold) { b.vy = Math.max(b.vy, hold === 2 ? -.55 : -1.6); if (edge) b.vy = hold === 2 ? 2.7 : 4; b.jumps = 2; } else   // every press of jump pulls you up a little
+    if (wet && b.pitch !== undefined) swim(p, b, i, tilt, dt); else
     if (wet) { b.vy = Math.max(b.vy, -2); if (i.jump) b.vy = P.swimUpSpeed; }
     else if (b.ground && (i.jump || autoJump)) { b.vy = P.jumpSpeed; b.jumps = 1; }
     else if (edge && b.jumps === 1 && hooks.tryClimb && hooks.tryClimb(p)) { b.jumps = 2; return; }
@@ -90,12 +97,22 @@ export function createMovement({ physics, shapes, rules, wind = null, registry =
     b.ground = false;
     if (Math.abs(my - dy) > 1e-6) {
       const hit = b.vy; b.ground = dy < 0; b.vy = 0;
-      if (b.ground && registry && hit < -4) { const id = under(p), spring = id ? registry.bounce[id] : 0; if (spring) { b.vy = Math.min(16, -hit * spring + (i.jump ? 2.5 : 0)); if (b.vy > 2.5) { b.ground = false; b.jumps = 1; b.bounced = b.vy; } else b.vy = 0; } }
+      if (b.ground && registry && hit < -4) { const id = under(p), spring = id && !b.heavy ? registry.bounce[id] : 0; if (spring) { b.vy = Math.min(16, -hit * spring + (i.jump ? 2.5 : 0)); if (b.vy > 2.5) { b.ground = false; b.jumps = 1; b.bounced = b.vy; } else b.vy = 0; } }
     }
+  }
+  /**
+   * Swimming (b.pitch = where the camera looks): the body floats by itself with the head out of the water. Swimming on while looking down
+   * dives, looking up rises; under water one goes exactly where one looks. The jump button always brings you up.
+   */
+  function swim(p, b, i, tilt, dt) {
+    let y = Math.floor(p.y + .4), h = waterHeight(Math.floor(p.x), y, Math.floor(p.z)); while (h >= 1 && y < p.y + 30) { const n = waterHeight(Math.floor(p.x), y + 1, Math.floor(p.z)); if (!n) break; h = n; y++; }
+    const depth = y + h - p.y, k = Math.min(1, dt * 5), under = depth > 1.9; let want;
+    if (i.jump) want = depth < 1.3 ? P.jumpSpeed * .82 : P.swimUpSpeed; else if (tilt > .2 && (under || b.pitch < -.62)) want = Math.sin(Math.abs(b.pitch) < .1 ? 0 : b.pitch) * P.swimSpeed * 1.35 * tilt; else if (depth > 1.26) want = Math.min(under ? 1.5 : 1.1, (depth - 1.25) * 2.6); else { if (depth < 1.22) b.vy = Math.max(b.vy, -2); else b.vy *= Math.exp(-dt * 6); return; }
+    b.vy += P.waterGravity * dt; b.vy += (want - b.vy) * (i.jump ? Math.min(1, dt * 14) : k);
   }
   /** the glider opens in the air, with stamina, when not rising fast and with room below (no opening on a ledge) */
   function canOpen(p, b) {
-    if (!G || b.ground || b.stamina <= .02 || b.vy > 3) return false;
+    if (!G || b.ground || b.tired || b.stamina <= .02 || b.vy > 3) return false;
     const q = { x: p.x, y: p.y, z: p.z }; setBox(q);
     return -physics.sweep(min, max, 1, -G.minOpenHeight) >= G.minOpenHeight - 1e-6;
   }
@@ -111,12 +128,12 @@ export function createMovement({ physics, shapes, rules, wind = null, registry =
     const kh = Math.min(1, G.accel * dt), kv = Math.min(1, G.vAccel * dt);
     b.vx += (tvx + air.x * W - b.vx) * kh; b.vz += (tvz + air.z * W - b.vz) * kh;
     b.vy += (Math.min(G.maxRise, -G.sink * (1 + .5 * (b.wetness || 0)) + air.y) - b.vy) * kv;
-    b.stamina = Math.max(0, b.stamina - dt * (1 + .5 * (b.wetness || 0)) / G.staminaSeconds);
+    spend(b, dt * (1 + .5 * (b.wetness || 0)) / G.staminaSeconds); b.sprinting = false;
     b.wet = false; b.lift = air.y;
     for (const [axis, vel] of [[0, b.vx], [2, b.vz]]) { const d = vel * dt; if (d && Math.abs(move(p, axis, d) - d) > 1e-6) { if (axis === 0) b.vx = 0; else b.vz = 0; } }
     const dy = b.vy * dt, my = move(p, 1, dy);
     b.ground = false;
     if (Math.abs(my - dy) > 1e-6) { b.ground = dy < 0; b.vy = 0; if (b.ground) { b.glide = false; b.jumps = 0; b.baseY = p.y; } }
   }
-  return { hits, isWet, waterHeight, step, canOpen };
+  return { hits, isWet, waterHeight, step, canOpen, spend, recover };
 }

@@ -57,6 +57,64 @@
     "critter": {
       "material": "flesh",
       "components": {}
+    },
+    "goblin_arrow": {
+      "material": "wood",
+      "components": {
+        "phys": {
+          "radius": 0,
+          "gravity": 7,
+          "sticks": true,
+          "substeps": 4
+        },
+        "lifetime": {
+          "seconds": 8,
+          "stuckSeconds": 6
+        }
+      }
+    },
+    "pebble": {
+      "material": "none",
+      "components": {
+        "phys": {
+          "radius": 0.07,
+          "gravity": 14,
+          "bounce": 0.35,
+          "friction": 0.6
+        },
+        "lifetime": {
+          "seconds": 3
+        }
+      }
+    },
+    "goblin_loot": {
+      "material": "wood",
+      "components": {
+        "phys": {
+          "radius": 0.08,
+          "gravity": 16,
+          "bounce": 0.25,
+          "friction": 0.4
+        },
+        "lifetime": {
+          "seconds": 120
+        }
+      }
+    },
+    "goblin_stash": {
+      "material": "none",
+      "components": {}
+    },
+    "goblin_ball": {
+      "material": "wood",
+      "components": {
+        "phys": {
+          "radius": 0.2,
+          "gravity": 15,
+          "bounce": 0.55,
+          "friction": 0.94
+        }
+      }
     }
   }
 }

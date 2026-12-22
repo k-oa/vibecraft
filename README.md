@@ -28,10 +28,9 @@ buildings come down in pieces. Build machines from blocks and assemble them with
 light it with fire and ride it up).
 
 **World:** a new one every start (`?seed=N` or `/seed` to keep one): continents, curved mountain ranges, gorges, mesas, cliff coasts, floating
-islands and natural bridges. 65 biomes above the ground and 13 below it: the familiar ones (forests, taiga, tundra, desert, badlands, jungle, swamp, coasts...), fantasy ones
-(an elven vale, floating isles, dragon graves, star plains, a cherry blossom valley with torii, volcanoes, a steppe where it
-always storms...), 14 with a snowy twin, and odd ones (candy land, a
-giant's garden, a toy box, a chess board, a sketchbook, glitchlands...), each with its own sky, plants, trees, landmarks,
+islands and natural bridges. 50 biomes above the ground and 13 below it: the familiar ones (forests, taiga, tundra, desert, badlands, jungle, swamp, coasts...), fantasy ones
+(an elven vale, floating isles, star plains, a cherry blossom valley with torii, volcanoes, a steppe where it
+always storms...), 12 with a snowy twin, each with its own sky, plants, trees, landmarks,
 animals and things in the air. 13 kinds of wood, ice you slide on, slime that bounces, mud that slows, cacti that sting.
 
 **Caves:** a second layer of world under all land: halls 20 to 50 blocks high that join into one connected space, with their own
@@ -40,16 +39,19 @@ depths, a sunken grotto, a forgotten city...). Go down through shafts with a spi
 
 **Places that push back:** a small thermometer shows how it feels. Cold and heat wear you down (slower, shivering, then you faint
 and wake up at the last safe place); fire, a torch in your hand, shade, water, the right outfit, fire peppers and frost mint
-help. You can drown, sink in quicksand (keep pressing jump), get stuck in cobwebs, and metal in your hand draws lightning.
+help. You can drown (32 s of air), sink in quicksand (keep pressing jump), get stuck in cobwebs; fire burns, and metal in your hand draws lightning.
+Every cause of death has its own way to go down.
 Raptors and spiders attack (spiders avoid torches). `/survival off` turns all of it off.
 
 **Weather that matters:** rain soaks you (heavier, worse gliding, no fire from soaked hands), puts fires out and leaves a rainbow;
-thunderstorms strike high and metal things, start fires and electrify water; sandstorms and gales push you around; snow
+thunderstorms strike high things and above all metal buildings (they crackle first), start fires and electrify water; sandstorms and gales push you around; snow
 piles up in the cold, where auroras light the night. You leave footprints in snow, and in sand when you are wet.
+
+**Moving:** double tap the stick to crouch. Sprint: while running, let go of the stick on the small runner under the thermometer. It is half as fast again and a full stamina bar lasts 10 seconds; a dodge costs half a bar. Rested you are full again in 2 seconds, but run it down completely and you stand there gasping for 5. Touching the stick, attacking, breaking, placing or opening the inventory gives control back. The target lock button is off by default (settings, Controls).
 
 **Combat:** a sword with buffered four-hit combos, a charged spin, a jump slam, lock-on, side hops and back flips. Dodge as an enemy strikes and
 it freezes: a flurry opens. Hits fill the blade; a full one turns the next spin into a whirlwind. Animals have health and are hurt by
-the sword, arrows, fire, lava, explosions, lightning and falls. Goblins come out at night and hold camps and ruins. Sky whales drift overhead.
+the sword, arrows, fire, lava, explosions, lightning and falls. Goblins live in camps: they sit by the fire, eat, sleep, stroll and chat in pixel speech bubbles, dance, drum, wrestle, play ball, fish and prank each other, until they notice you and fight with spears, bows, clubs, torches, fishing rods, sticks, chicken legs, frying pans, pebbles or fists. Their weapons burn, get soaked and conduct like everything else (`/goblins` finds the nearest camp). They also roam at night. Overhead blows and arrows to the head do twice the damage of a hit on the body. Sky whales drift overhead.
 
 **Animals:** 37 kinds that wander, flee, sleep, fly, swim and follow someone holding an apple. Tap to pet. **TNT:** light it.
 
@@ -106,3 +108,7 @@ you mine and build on, apples and arrows, floating, a cart, a balloon, cost), me
 
 Read **ARCHITECTURE.md** before adding features: it explains how the pieces talk and has a "where to change what" table.
 **docs/MODULES.md** walks through writing a module; **docs/CHEMISTRY.md** explains materials, elements and reactions.
+
+**Found a bug?** Settings, Help, *Report a problem* (or type `/report` in the console): the last two minutes of play go into one file that you can send.
+`node tools/dev/vc.mjs info file.json` shows what is in it, `node tools/dev/vc.mjs replay file.json` plays it again. `/debug` in the console
+shows a Debug button: flying, noclip, invincible, hitboxes, time and weather, performance switches.

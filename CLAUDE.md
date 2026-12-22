@@ -1,0 +1,42 @@
+# Working on VibeCraft
+
+Voxel sandbox for Android (WebView) and the browser: plain ES modules, three.js r160, no build step, no dependencies. ARCHITECTURE.md explains
+everything and has a table "to change X, look in Y": read the part you need, not the whole file.
+
+## Where things are
+`shared/` rules both sides use, numbers in `shared/resources/*.json` · `server/` engine · `client/` engine, drawing, HUD · `game/<name>/` one feature
+each: `module.js` (what is sent), `server.js`, `client.js`. Systems are `{name, order, deps, create}`; ask for services by name in `deps`.
+Look in the JSON first: most tuning needs no code.
+
+## Look at the game without clicking
+`node tools/dev/vc.mjs` starts a server and a headless Chrome by itself (about 10 s) and quits. Pictures go to /tmp/vc.
+```
+node tools/dev/vc.mjs shot plains 180            the player from the front in a biome
+node tools/dev/vc.mjs wardrobe headwear --head   sheet of hats (outfit, hair, ears, tail; --female; ids)
+node tools/dev/vc.mjs flicker                    faces of outfits that share a plane (must be 0)
+node tools/dev/vc.mjs deaths                     film of every way to go down
+node tools/dev/vc.mjs info report.json           a player's problem report as text: start here for a bug
+node tools/dev/vc.mjs replay report.json 0       and played again
+node tools/dev/vc.mjs run 'await vc.go("plains"); await vc.select("sword"); await vc.freeze(); await film("a", 8, 1.2)'
+```
+`vc` = `client/debug/TestKit.js` (also in any browser with `?dev`): `cmd(line) go(biome|[x,y,z]) set(dx,dy,dz,block) select(item) wear({outfit,...})
+hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
+errors() report() replay()`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows}) page(fn,arg) print()`. Names for `open`: items craft
+social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
+Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /goblins /go biome /hitbox`.
+
+## Before finishing
+- `sh tools/check.sh` (syntax and all Node tests, 2 to 3 minutes); one test: `node tools/tests/<name>.test.mjs`. Network play:
+  `python3 -m http.server 8123 &` then `node tools/tests/browser/lan.mjs`.
+- Version in `shared/version.js` and AndroidManifest.xml (also versionCode). `./build.sh` makes VibeCraft.apk.
+- Update README.md / ARCHITECTURE.md when behaviour changes.
+
+## Things that have bitten before
+- No graphics card: a drawn frame is slow. Freeze, `vc.step` (draws only the last frame), small pictures. Thousands of drawn frames lose the GPU context.
+- `Math.sin(x) ** .7` is NaN for negative sines and makes characters vanish: wrap it in `Math.max(0, ...)`.
+- Two faces in one plane flicker: use `tbox`/`pbox`/`vox` from parts.js, or give every box its own size.
+- Things in the normal scene are painted over by water: use `decals.afterWater(mesh)`.
+- A panel must open on click (release), not on pointerdown, or the release lands on the panel.
+- Java: anonymous classes only, no lambdas (dx cannot translate them).
+- Terrain must stay the same on every side: `genPacked` and `fill` agree (caves.test.mjs).
+- No emoji in the interface (pixel icons in `client/ui/icons.js`), pixelated effects, no screen shake when building.

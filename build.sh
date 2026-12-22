@@ -5,6 +5,7 @@ set -e
 cd "$(dirname "$0")"
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 A=platform/android
+V=$(sed -n "s/.*VERSION = '\([^']*\)'.*/\1/p" shared/version.js); grep -q "versionName=\"$V\"" $A/AndroidManifest.xml || { echo "error: shared/version.js says $V, the manifest something else"; exit 1; }
 rm -rf build && mkdir -p build/cls build/assets
 cp -r client server shared game build/assets/
 rm -f build/assets/client/render/textures/placeholder_ans.js   # old local test art: never shipped, no longer used

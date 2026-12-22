@@ -2,7 +2,7 @@
 // An emote = {icon, label, dur, pose(m, t, dur)}; pose() runs inside the character system AFTER the base animation.
 // m = model {P:{head,body,armL,armR,legL,legR}, upper, hand, ...}. The player keeps facing and the camera goes 3rd
 // person while an emote plays. Moving or jumping cancels it.
-// Other modules add wheel entries with addRadial({icon, label, run()}) (game/avatar: facial expressions). The wheel
+// Other modules add wheel entries with addRadial({icon, label, run()}) (actions only: no faces). The wheel
 // shows emotes first, then the added entries, in a circle.
 
 const ease = (t, d, a = .3) => { const k = Math.max(0, Math.min(1, t / a, (d - t) / a)); return k * k * (3 - 2 * k); };
@@ -29,7 +29,9 @@ export const EMOTES = [
     arm(m.P.armL, -1.2 - s * .5, .5, -1.3 + s * .3, 0, e); arm(m.P.armR, -1.2 + s * .5, -.5, -1.3 - s * .3, 0, e);
     m.P.legL.rotation.x = -Math.max(0, s2) * .55 * e; m.P.legL.lower.rotation.x = Math.max(0, s2) * .95 * e; m.P.legR.rotation.x = -Math.max(0, -s2) * .55 * e; m.P.legR.lower.rotation.x = Math.max(0, -s2) * .95 * e;
   } },
+  { icon: 'sit', label: 'Sit', dur: 1e9, pose() {} },   // the pose is part of the body's own life (life.js, sitting.js); lasts until one moves
 ];
+export const SIT = EMOTES.length - 1;
 
 export default {
   name: 'emote', order: 66, deps: ['ecs', 'player', 'ui', 'net', 'replica'],

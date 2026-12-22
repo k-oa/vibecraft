@@ -1,7 +1,7 @@
 // Particles: small camera-facing pixels simulated on the CPU, drawn with one instanced call (service 'particles').
 //   particles.add({x, y, z, vx, vy, vz, color: 0xrrggbb, size, life, ...})
 //     size2 end size, g gravity, drag 1/s, a opacity, wind share of the wind, sway side to side (blocks/s), fade in/out times,
-//     kind: 0 square, 1 soft glow (adds light), 2 round puff, 3 leaf (tumbling), 4 heart;  lit: takes the world's light;
+//     kind: 0 square, 1 soft glow (adds light), 2 round puff, 3 leaf (tumbling), 4 heart, 5 Z, 6 note;  lit: takes the world's light;
 //     floor: stop on solid blocks (and `bounce`)
 //   particles.burst(n, base, spread)   n copies with random offsets: spread = {p: position, v: velocity, size, life}; the count follows the player's setting
 import { THREE } from '../../lib/three.js';
@@ -23,6 +23,7 @@ void main(){ float a = floor(col.a * 5. + .6) / 5., add = 1., N = clamp(floor(sz
   if (kind > .5 && kind < 1.5) { a *= r < .3 ? 1. : r < .62 ? .42 : r < .95 ? .14 : 0.; add = 0.; }
   else if (kind > 1.5 && kind < 2.5) { if (r > 1.) discard; a *= r > .8 ? .55 : 1.; }   // a pixel cloud
   else if (kind > 2.5 && kind < 3.5) { vec2 p = floor(uv2 * 2.5 + .5); if (abs(p.x) + abs(p.y) > 2.5 || (p.y < -1.5 && p.x != 0.)) discard; if (p.x == 0.) col2 *= .82; else if (p.x + p.y > .5) col2 *= 1.12; }
+  else if (kind > 5.5) { vec2 p = floor(uv2 * 3.5 + .5); bool n = (p.x == 1. && p.y > -2.5) || (p.x > 0. && p.x < 3.5 && p.y > 1.5 + (p.x - 1.) * -.5 && p.y < 3.5) || (p.x > -2.5 && p.x < 1.5 && p.y < -.5 && p.y > -3.5 && !(p.x < -1.5 && p.y > -1.5)); if (!n) discard; }   // a note
   else if (kind > 4.5) { vec2 p = floor(uv2 * 2.5 + .5); if (max(abs(p.x), abs(p.y)) > 2.5 || (abs(p.y) < 1.5 && p.x != p.y)) discard; }   // a Z
   else if (kind > 3.5) { vec2 p = floor(uv2 * 3.5 + .5); float ok = step(abs(p.x), 3.) * step(-3., p.y) * step(p.y, 3. - step(abs(p.x), .5) - step(2.5, abs(p.x))) * step(abs(p.x) - 3. , p.y + .5 ); if (ok < .5 || abs(p.x) > p.y + 3.5) discard; }
   gl_FragColor = vec4(col2 * a, a * add); }` }));

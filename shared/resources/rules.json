@@ -1,5 +1,5 @@
 {
- "_doc": "Gameplay numbers that are not per-block. Units: metres, seconds. Values marked (P2) are Project 2's originals.",
+ "_doc": "Gameplay numbers that are not per-block. Units: metres, seconds. Values marked (P2) are Project 2's originals. Stamina (one bar for sprinting, dashing and gliding): sprint = times runSpeed, a full bar lasts sprintSeconds of it; at rest it fills in regenSeconds, or in emptySeconds after it ran out completely (tired: only walking until it is full).",
  "player": {
   "halfWidth": 0.3,
   "height": 1.79,
@@ -14,6 +14,10 @@
   "stepHeight": 0.5,
   "reach": 6.5,
   "flySpeed": 12,
+  "sprint": 1.5,
+  "sprintSeconds": 10,
+  "regenSeconds": 2,
+  "emptySeconds": 5,
   "gale": 6.5,
   "galePush": 0.55
  },
@@ -50,8 +54,10 @@
   }
  },
  "shock": {
-  "stepDelay": 0.08,
-  "glowSeconds": 2.5,
+  "stepDelay": 0.045,
+  "glowSeconds": 2.2,
+  "jump": 2.6,
+  "chain": 4.5,
   "maxCells": 600
  },
  "arrows": {
@@ -85,7 +91,7 @@
   "_doc": "cells picked at random per loaded 16x16x16 section per server tick (Minecraft uses 3). A cell is ticked every 4096/perSection/20 s on average (~26 s)."
  },
  "glider": {
-  "_doc": "Paraglider (shared/physics/movement.js): press jump in the air to open, again to close. speed = top horizontal speed (blocks/s) with the stick, idleSpeed = forward drift without it, accel = how fast it turns (1/s), sink = fall speed in still air, vAccel = how fast the vertical speed follows (1/s), maxRise = cap on the climb in an updraft. Stamina lasts staminaSeconds of gliding and refills in regenSeconds on the ground. minOpenHeight = the ground must be at least this far below to open. windShare = share of the horizontal wind added to the flight (gliding with the wind is faster, against it slower).",
+  "_doc": "Paraglider (shared/physics/movement.js): press jump in the air to open, again to close. speed = top horizontal speed (blocks/s) with the stick, idleSpeed = forward drift without it, accel = how fast it turns (1/s), sink = fall speed in still air, vAccel = how fast the vertical speed follows (1/s), maxRise = cap on the climb in an updraft. Stamina lasts staminaSeconds of gliding and refills like after a sprint. minOpenHeight = the ground must be at least this far below to open. windShare = share of the horizontal wind added to the flight (gliding with the wind is faster, against it slower).",
   "speed": 7,
   "idleSpeed": 2.5,
   "accel": 2.6,
@@ -93,7 +99,6 @@
   "vAccel": 3.5,
   "maxRise": 7,
   "staminaSeconds": 30,
-  "regenSeconds": 5,
   "minOpenHeight": 1.5,
   "windShare": 0.6
  },

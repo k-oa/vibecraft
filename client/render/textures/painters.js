@@ -32,10 +32,10 @@ export function paintTiles(names) {
   const D = [['#8c5040', '#99593f', '#a7684b', '#b47755'], ['#8c5040', '#9d5e44', '#ad6e50', '#b97c5a']];
   each('dirt', cells([[3, 3], [9.5, 2], [14.5, 6], [6, 8], [12, 10.5], [2, 12], [8, 14]], D, .95));
   for (const [x, y] of [[5, 4], [13, 13], [10, 7]]) { put('dirt', x, y, '#d9b08c'); put('dirt', x + 1, y, '#c39474'); }
-  // grass side: the lawn hangs over the dirt in rounded scallops with a soft shadow
+  // grass side: long blades hang far down over the dirt, so a hillside of steps still reads as one green slope
   buf.grass_side = buf.dirt.slice();
-  const drip = [5, 6, 6, 5, 4, 4, 5, 7, 7, 6, 4, 4, 5, 6, 5, 4];
-  for (let x = 0; x < 16; x++) { const h = drip[x]; for (let y = 0; y < h; y++) put('grass_side', x, y, y === 0 ? G.tip : y === 1 ? G.light : y === h - 1 ? G.mid : G.base); put('grass_side', x, h, '#6d3a35'); }
+  const drip = [11, 13, 14, 12, 10, 11, 13, 15, 14, 12, 10, 11, 13, 14, 12, 10];
+  for (let x = 0; x < 16; x++) { const h = drip[x]; for (let y = 0; y < h; y++) put('grass_side', x, y, y === 0 ? G.tip : y === 1 ? G.light : y > h - 3 ? G.mid : (x * 5 + (y >> 2) * 7) % 6 === 0 ? G.light : (x * 3 + (y >> 2) * 5) % 7 === 0 ? G.mid : G.base); if (h < 16) put('grass_side', x, h, '#6d3a35'); }
   // log: long soft ridges, bark lit from the left, two knots
   const B = ['#5c3038', '#7a4538', '#95593f', '#ab6e4a'];
   each('wood_side', (x, y) => { const u = W(x + Math.round(Math.sin(y * Math.PI / 8) * .8)) % 5; return W(x) === 15 && u === 0 ? B[1] : [B[0], B[3], B[2], B[2], B[1]][u]; });
@@ -53,10 +53,10 @@ export function paintTiles(names) {
   const L = ['#22895f', '#2a9c66', '#37b169', '#52c46b', '#7ad66c'];
   for (const [cx, cy, r] of [[3, 2, 3.1], [11, 1, 3.2], [7, 6, 3.3], [15, 7, 3.1], [2, 10, 3.2], [10, 11, 3.4], [6, 14.5, 2.9], [14.5, 14, 2.8]])
     for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const d = Math.hypot(x, y + .2); if (d > r) continue; const l = -(x * .7 + y) / r; put('leaves', Math.floor(cx + x), Math.floor(cy + y), d > r - .75 && l < .1 ? L[0] : l > .74 ? L[4] : l > .2 ? L[3] : l > -.45 ? L[2] : L[1]); }
-  // tall grass: a fan of clean tapering blades
+  // tall grass: a fan of clean tapering blades, rooted in the green of the lawn and brighter towards the tips: meadows look soft
   buf.tall_grass = Array(256).fill(null);
   for (const [x0, len, lean] of [[2, 8, -1.2], [4, 13, -.8], [7, 15, .3], [9, 11, -.5], [11, 14, 1.1], [13, 9, 1.5], [6, 9, .8]])
-    for (let j = 0; j < len; j++) { const f = j / len, x = Math.round(x0 + lean * f * f * 2.4), y = 15 - j; if (x < 0 || x > 15) break; const c = f > .82 ? G.tip : f > .5 ? G.light : f > .22 ? G.base : G.dark; put('tall_grass', x, y, c); if (f < .45 && x < 15 && !get('tall_grass', x + 1, y)) put('tall_grass', x + 1, y, f > .22 ? G.mid : G.dark); }
+    for (let j = 0; j < len; j++) { const f = j / len, x = Math.round(x0 + lean * f * f * 2.4), y = 15 - j; if (x < 0 || x > 15) break; const c = f > .85 ? '#e2f7a0' : f > .6 ? '#c0f088' : f > .3 ? '#9de57c' : '#7ddb74'; put('tall_grass', x, y, c); if (f < .45 && x < 15 && !get('tall_grass', x + 1, y)) put('tall_grass', x + 1, y, f > .22 ? '#8adf78' : '#74d670'); }
   // ice: clear pale blue, two wide sheens
   each('ice', (x, y) => { const k = W(x + y); return k === 3 || k === 4 || k === 5 ? '#d3f4ff' : k === 7 ? '#c2ecff' : k > 10 && k < 13 ? '#96d3fb' : '#a9defd'; });
   for (const [x, y] of [[2, 1], [9, 10]]) { put('ice', x, y, '#ffffff'); put('ice', x + 1, y, '#ffffff'); put('ice', x, y + 1, '#ffffff'); }

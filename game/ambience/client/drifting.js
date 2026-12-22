@@ -25,8 +25,8 @@ const KINDS = {
   steam: { rate: 9, day: 1, night: 1, low: true, make: () => ({ color: 0xf4f6ff, size: .4, size2: 1.5, life: R(2.5, 4.5), vy: .55, wind: .3, kind: 2, a: .16, fade: .6 }) },
 };
 export default {
-  name: 'drifting', order: 85.7, deps: ['renderer', 'terrain', 'particles', 'options', 'lighting', 'system:air', 'fall', 'physics', 'wind', 'world', 'registry', 'atlas'],
-  create({ renderer, terrain, particles: P, options, lighting, 'system:air': air, physics, wind, world, registry, atlas }) {
+  name: 'drifting', order: 85.7, deps: ['renderer', 'terrain', 'particles', 'options', 'lighting', 'system:air', 'fall', 'physics', 'wind', 'world', 'registry', 'atlas', 'ecs', 'player'],
+  create({ renderer, terrain, particles: P, options, lighting, 'system:air': air, physics, wind, world, registry, atlas, ecs, player }) {
     const cam = renderer.cam, LV = [0, 0, 0, 0]; let acc = 0, storm = 0, torn = 0; const leaf = new Set(registry.defs.filter(d => d && registry.isCutoutCube(d.id) && d.material === 'foliage').map(d => d.id)); const W = { x: 0, y: 0, z: 0 };
     return { update(dt) {
       if (air.state.sand > .1 && !renderer.stage) { storm += dt * 13 * air.state.sand * options.values.particles; const p = cam.position; wind.at(p.x, p.y, p.z, W); const w = Math.hypot(W.x, W.z) || 1; while (storm >= 1) { storm--; const o = R(-16, 16), back = R(6, 15); P.add({ x: p.x - W.x / w * back - W.z / w * o, y: p.y + R(-2, 7), z: p.z - W.z / w * back + W.x / w * o, vx: W.x * .8, vz: W.z * .8, color: pick([0xf2cf96, 0xd9a866, 0xe6bb7c]), size: R(1.5, 3), size2: R(3, 5), life: 1.6, wind: .9, kind: 2, a: .1, fade: .7, lit: true }); } }
@@ -37,7 +37,7 @@ export default {
         torn = Math.min(torn, 24);
       }
       const b = air.state.biome, k = b && KINDS[b.ambient]; if (!k || air.state.under || renderer.stage || air.state.sand > .3) { acc = 0; return; }
-      const day = Math.min(1, lighting.dayLight * 1.3), p = cam.position; acc += dt * k.rate * options.values.particles * (k.night + (k.day - k.night) * day) * (1 + (P.n > 900 ? -1 : 0));
+      const day = Math.min(1, lighting.dayLight * 1.3), p = cam.position; acc += dt * k.rate * (1 + (ecs.c.view.get(player)?.calm || 0)) * options.values.particles * (k.night + (k.day - k.night) * day) * (1 + (P.n > 900 ? -1 : 0));
       while (acc >= 1) {
         acc--; const a = Math.random() * 6.283, r = 2 + Math.sqrt(Math.random()) * 15, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; const cave = air.state.cave; if ((terrain.zone ? terrain.zone(x, p.y, z) : b).ambient !== b.ambient) continue;
         const hall = cave && terrain.caves.at(Math.floor(x), Math.floor(z)); if (cave && !hall) continue; const g = hall ? hall.f + 1 : terrain.height(Math.floor(x), Math.floor(z)) + 1, y = k.low ? Math.max(g, cave ? terrain.caves.waterLevel + 1 : terrain.SEA) + Math.random() * 2.2 : p.y + (k.high ? R(1, 8) : R(-3, 4)); if (Math.abs(y - p.y) > 14 || physics.pointSolid(x, y, z) || !cave && lighting.levels(x, y, z, LV)[3] < 4) continue;

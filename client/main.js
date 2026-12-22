@@ -22,7 +22,9 @@ import { TerrainRenderer } from './render/terrain/TerrainRenderer.js';
 import { Lighting } from './render/lighting/Lighting.js';
 import { Sky } from './render/sky/Sky.js';
 import { Particles } from './render/fx/Particles.js';
+import { Arcs } from './render/fx/Arcs.js';
 import { Decals } from './render/fx/Decals.js';
+import { Splashes } from './render/fx/Splashes.js';
 import { Fall } from './render/fx/Fall.js';
 import { Sound } from './audio/Sound.js';
 import { ItemViews } from './render/models/ItemViews.js';
@@ -31,6 +33,7 @@ import { Hud } from './ui/Hud.js';
 import { installWidgets } from './ui/widgets.js';
 import { DebugPanel } from './ui/DebugPanel.js';
 import { Console } from './debug/Console.js';
+import { Recorder, reportDialog } from './debug/Recorder.js';
 import { terrainSystem, renderSystem } from './systems/render.js';
 import lighting from './systems/lighting.js';
 
@@ -70,8 +73,10 @@ async function start() {
     .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world'), registry: k.get('registry') }))
     .register('sky', k => new Sky({ renderer: k.get('renderer'), options, resources, terrain: k.get('terrain') }))
     .register('lighting', k => new Lighting({ sky: k.get('sky'), renderer: k.get('renderer'), terrainRenderer: k.get('terrainRenderer'), options, registry: k.get('registry'), world: k.get('world') }))
+    .register('arcs', k => new Arcs(k.pick(['renderer'])))
     .register('particles', k => new Particles(k.pick(['renderer', 'wind', 'physics', 'lighting', 'options'])))
     .register('decals', k => new Decals(k.pick(['renderer'])))
+    .register('splashes', k => new Splashes(k.pick(['renderer', 'lighting', 'decals', 'options'])))
     .register('fall', k => new Fall(k.pick(['renderer', 'lighting'])))
     .register('sound', k => new Sound(k.pick(['options', 'renderer'])))
     .register('itemViews', k => new ItemViews(k.pick(['atlas', 'registry'])))
@@ -86,19 +91,22 @@ async function start() {
   installWidgets(k.get('ui'));
   if (net.mode === 'lan-host') k.get('ui').say('Hosting on your Wi-Fi: friends who start VibeCraft on the same network join your world');
   else if (net.mode === 'lan-guest') k.get('ui').say(`Joined ${net.host.name}'s world`);
-  new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui']));
+  const hud = new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui']));
+  k.value('recorder', new Recorder(k)); k.get('debugPanel').openReport = () => reportDialog(k.get('recorder'), t => k.get('ui').say(t));
+  k.get('console').register('report', { usage: '/report', help: 'report a problem: the last two minutes as a file', run() { k.get('console').toggle(false); k.get('debugPanel').openReport(); } });
   k.get('events').emit('tool');   // equip the first item
   net.release();
 
   // loading screen until the ground under the player is meshed
   const loading = document.getElementById('loading'), tr = k.get('terrainRenderer'), pos = k.get('ecs').c.transform.get(k.get('player')).pos;
   let last = performance.now();
-  globalThis.vibecraft = { container: k, scheduler, THREE, net };   // handle for debugging and automated tests
+  const recorder = k.get('recorder'), V = globalThis.vibecraft = { container: k, scheduler, THREE, net, hud, paused: false };   // handle for debugging and automated tests
+  if (new URLSearchParams(location.search).has('dev')) import('./debug/TestKit.js').then(m => m.installTestKit(V));   // globalThis.vc, see tools/dev
   (function frame(now) {
     // the first rAF timestamp can be earlier than `last` on Android, so dt is clamped to [0, 0.05]
-    const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
+    const real = now - last, dt = Math.max(0, Math.min(.05, real / 1000)); last = now;
     if (loading && !loading.done && tr.readyAt(pos.x, pos.z)) { loading.done = true; loading.style.opacity = 0; setTimeout(() => { loading.style.display = 'none'; }, 500); }
-    scheduler.update(dt);
+    if (!V.paused) { scheduler.update(dt); recorder.frame(dt, real); }
     requestAnimationFrame(frame);
   })(last);
 }

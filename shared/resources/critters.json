@@ -1,5 +1,5 @@
 {
- "_doc": "Animals (game/critters). move = how it gets about; w / h = half width and height; speed / run in blocks/s; shy = distance at which it bolts from a player who comes fast; food = follows someone holding an apple; group = how many appear together; alt = height above the ground for fliers; perch / sits / swims / side(ways) / day (sleeps at night); voice = [pitch, sound]; hunt = goes for players this close (guard: only when they run past), bite = how much it counts towards knocking you out (game/survival), web = seconds of silk on your legs, fears light = keeps away from a held torch; flap = wing speed; hp = health (a plain sword blow is 6), mass = how hard to push, wind = seconds it winds up before a bite (dodge then), fireproof; sky = never lands and flies over everything (spawned by itself, far = where it leaves, view = how far it is drawn). Which ones live where: biomes.json critters; water gets fish. order is sent over the network: add at the end. perPlayer / max = how many live around players, near / far = where they appear.",
+ "_doc": "Animals (game/critters). move = how it gets about; w / h = half width and height; speed / run in blocks/s; shy = distance at which it bolts from a player who comes fast; food = follows someone holding an apple; group = how many appear together; alt = height above the ground for fliers; perch / sits / swims / side(ways) / day (sleeps at night); voice = [pitch, sound]; hunt = goes for players this close (guard: only when they run past), bite = how much it counts towards knocking you out (game/survival), web = seconds of silk on your legs, fears light = keeps away from a held torch; flap = wing speed; hp = health (a plain sword blow is 6), mass = how hard to push, wind = seconds it winds up before a bite (dodge then), fireproof; sky = never lands and flies over everything (spawned by itself, far = where it leaves, view = how far it is drawn). Which ones live where: biomes.json critters; water gets fish. order is sent over the network: add at the end. perPlayer / max = how many live around players, near / far = where they appear. head = [forward, height, radius] of the ball in which a blow or an arrow counts as a hit on the head.",
  "perPlayer": 16,
  "max": 70,
  "near": 22,
@@ -20,7 +20,12 @@
     300,
     "baa"
    ],
-   "hp": 14
+   "hp": 14,
+   "head": [
+    0.51,
+    0.93,
+    0.2
+   ]
   },
   {
    "name": "rabbit",
@@ -38,7 +43,12 @@
     1500,
     "squeak"
    ],
-   "hp": 5
+   "hp": 5,
+   "head": [
+    0.18,
+    0.38,
+    0.12
+   ]
   },
   {
    "name": "butterfly",
@@ -56,7 +66,12 @@
    "group": 4,
    "variants": 5,
    "day": true,
-   "hp": 1
+   "hp": 1,
+   "head": [
+    0.06,
+    0.13,
+    0.12
+   ]
   },
   {
    "name": "bird",
@@ -79,7 +94,12 @@
     2600,
     "chirp"
    ],
-   "hp": 4
+   "hp": 4,
+   "head": [
+    0.11,
+    0.26,
+    0.12
+   ]
   },
   {
    "name": "parrot",
@@ -102,7 +122,12 @@
     1700,
     "chirp"
    ],
-   "hp": 5
+   "hp": 5,
+   "head": [
+    0.04,
+    0.44,
+    0.12
+   ]
   },
   {
    "name": "cat",
@@ -121,7 +146,12 @@
     700,
     "meow"
    ],
-   "hp": 10
+   "hp": 10,
+   "head": [
+    0.31,
+    0.48,
+    0.13
+   ]
   },
   {
    "name": "fox",
@@ -140,7 +170,12 @@
     900,
     "yip"
    ],
-   "hp": 10
+   "hp": 10,
+   "head": [
+    0.35,
+    0.54,
+    0.14
+   ]
   },
   {
    "name": "deer",
@@ -154,7 +189,12 @@
    "food": true,
    "group": 2,
    "variants": 2,
-   "hp": 14
+   "hp": 14,
+   "head": [
+    0.42,
+    1.28,
+    0.2
+   ]
   },
   {
    "name": "goat",
@@ -172,7 +212,12 @@
     420,
     "baa"
    ],
-   "hp": 16
+   "hp": 16,
+   "head": [
+    0.48,
+    0.97,
+    0.15
+   ]
   },
   {
    "name": "squirrel",
@@ -190,7 +235,12 @@
     2200,
     "squeak"
    ],
-   "hp": 4
+   "hp": 4,
+   "head": [
+    0.13,
+    0.33,
+    0.12
+   ]
   },
   {
    "name": "chicken",
@@ -208,7 +258,12 @@
     900,
     "cluck"
    ],
-   "hp": 6
+   "hp": 6,
+   "head": [
+    0.18,
+    0.51,
+    0.12
+   ]
   },
   {
    "name": "penguin",
@@ -226,7 +281,12 @@
     620,
     "honk"
    ],
-   "hp": 9
+   "hp": 9,
+   "head": [
+    0.01,
+    0.71,
+    0.13
+   ]
   },
   {
    "name": "frog",
@@ -244,7 +304,12 @@
     260,
     "croak"
    ],
-   "hp": 4
+   "hp": 4,
+   "head": [
+    0.1,
+    0.23,
+    0.12
+   ]
   },
   {
    "name": "turtle",
@@ -257,7 +322,12 @@
    "group": 1,
    "variants": 2,
    "swims": true,
-   "hp": 14
+   "hp": 14,
+   "head": [
+    0.4,
+    0.19,
+    0.12
+   ]
   },
   {
    "name": "crab",
@@ -272,7 +342,12 @@
    "group": 3,
    "variants": 3,
    "swims": true,
-   "hp": 7
+   "hp": 7,
+   "head": [
+    0.08,
+    0.32,
+    0.12
+   ]
   },
   {
    "name": "lizard",
@@ -285,7 +360,12 @@
    "shy": 5,
    "group": 1,
    "variants": 4,
-   "hp": 6
+   "hp": 6,
+   "head": [
+    0.31,
+    0.15,
+    0.12
+   ]
   },
   {
    "name": "capybara",
@@ -300,7 +380,12 @@
    "variants": 2,
    "sits": true,
    "swims": true,
-   "hp": 18
+   "hp": 18,
+   "head": [
+    0.54,
+    0.69,
+    0.18
+   ]
   },
   {
    "name": "mushling",
@@ -317,7 +402,12 @@
     1200,
     "squeak"
    ],
-   "hp": 9
+   "hp": 9,
+   "head": [
+    0.07,
+    0.29,
+    0.12
+   ]
   },
   {
    "name": "gummy",
@@ -334,7 +424,12 @@
     800,
     "boing"
    ],
-   "hp": 10
+   "hp": 10,
+   "head": [
+    0.01,
+    0.56,
+    0.14
+   ]
   },
   {
    "name": "slime",
@@ -351,7 +446,12 @@
     200,
     "boing"
    ],
-   "hp": 16
+   "hp": 16,
+   "head": [
+    0.21,
+    0.37,
+    0.21
+   ]
   },
   {
    "name": "wisp",
@@ -370,7 +470,12 @@
    "variants": 4,
    "glow": true,
    "hp": 6,
-   "fireproof": true
+   "fireproof": true,
+   "head": [
+    0.07,
+    0.16,
+    0.12
+   ]
   },
   {
    "name": "jelly",
@@ -387,7 +492,12 @@
    "group": 3,
    "variants": 4,
    "glow": true,
-   "hp": 8
+   "hp": 8,
+   "head": [
+    0.18,
+    0.82,
+    0.17
+   ]
   },
   {
    "name": "skyfish",
@@ -404,7 +514,12 @@
    ],
    "group": 6,
    "variants": 4,
-   "hp": 5
+   "hp": 5,
+   "head": [
+    0.16,
+    0.23,
+    0.12
+   ]
   },
   {
    "name": "fish",
@@ -417,7 +532,12 @@
    "shy": 4,
    "group": 5,
    "variants": 6,
-   "hp": 3
+   "hp": 3,
+   "head": [
+    0.11,
+    0.17,
+    0.12
+   ]
   },
   {
    "name": "jellyfish",
@@ -430,7 +550,12 @@
    "group": 3,
    "variants": 3,
    "glow": true,
-   "hp": 5
+   "hp": 5,
+   "head": [
+    0.11,
+    0.51,
+    0.12
+   ]
   },
   {
    "name": "raptor",
@@ -449,7 +574,12 @@
     "growl"
    ],
    "hp": 22,
-   "wind": 0.42
+   "wind": 0.42,
+   "head": [
+    0.54,
+    1.25,
+    0.23
+   ]
   },
   {
    "name": "longneck",
@@ -467,7 +597,12 @@
     "horn"
    ],
    "hp": 90,
-   "mass": 9
+   "mass": 9,
+   "head": [
+    1.05,
+    2.74,
+    0.54
+   ]
   },
   {
    "name": "trike",
@@ -488,7 +623,12 @@
    ],
    "hp": 60,
    "wind": 0.65,
-   "mass": 4
+   "mass": 4,
+   "head": [
+    0.68,
+    1.11,
+    0.37
+   ]
   },
   {
    "name": "ptero",
@@ -510,7 +650,12 @@
     900,
     "squeak"
    ],
-   "hp": 12
+   "hp": 12,
+   "head": [
+    0.35,
+    0.49,
+    0.12
+   ]
   },
   {
    "name": "spider",
@@ -531,7 +676,12 @@
     "hiss"
    ],
    "hp": 18,
-   "wind": 0.48
+   "wind": 0.48,
+   "head": [
+    0.31,
+    0.38,
+    0.12
+   ]
   },
   {
    "name": "bat",
@@ -553,7 +703,12 @@
     3200,
     "squeak"
    ],
-   "hp": 4
+   "hp": 4,
+   "head": [
+    0.04,
+    0.26,
+    0.12
+   ]
   },
   {
    "name": "moth",
@@ -571,7 +726,12 @@
    "group": 3,
    "variants": 3,
    "glow": true,
-   "hp": 2
+   "hp": 2,
+   "head": [
+    0.09,
+    0.18,
+    0.12
+   ]
   },
   {
    "name": "axolotl",
@@ -589,7 +749,12 @@
     1250,
     "squeak"
    ],
-   "hp": 8
+   "hp": 8,
+   "head": [
+    0.29,
+    0.18,
+    0.12
+   ]
   },
   {
    "name": "salamander",
@@ -608,7 +773,12 @@
     "squeak"
    ],
    "hp": 9,
-   "fireproof": true
+   "fireproof": true,
+   "head": [
+    0.31,
+    0.16,
+    0.12
+   ]
   },
   {
    "name": "crystal_deer",
@@ -622,14 +792,19 @@
    "group": 2,
    "variants": 3,
    "glow": true,
-   "hp": 18
+   "hp": 18,
+   "head": [
+    0.42,
+    1.28,
+    0.2
+   ]
   },
   {
    "name": "goblin",
    "label": "Goblin",
    "move": "walk",
-   "w": 0.36,
-   "h": 1.45,
+   "w": 0.32,
+   "h": 1.4,
    "speed": 1.5,
    "run": 4.3,
    "group": 3,
@@ -641,6 +816,11 @@
    "voice": [
     210,
     "growl"
+   ],
+   "head": [
+    0,
+    1.13,
+    0.25
    ]
   },
   {
@@ -665,6 +845,11 @@
    "voice": [
     52,
     "song"
+   ],
+   "head": [
+    3.31,
+    2.63,
+    1.15
    ]
   }
  ]

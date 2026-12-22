@@ -12,11 +12,14 @@ export const DEFAULTS = {
   radius: 5000, res: 1.5, lodPreset: 'balanced', d2: 100, d4: 200, d8: 400, d16: 800, d32: 1600, d64: 3200, stats: false,
   // lighting (render/lighting/Lighting.js): smooth light + AO per vertex, AO strength, Minecraft's brightness slider
   // (0 = moody, 1 = bright), torches in hand light the world, sky light shaded by the sun's direction
-  showLod: false, showGreedy: false,
+  // debug: the Debug button is shown (/debug)
+  debug: false, showLod: false, showGreedy: false,
   // looks: leaves you can see through (off: opaque leaves, fewer faces), tiles turned per block (grass, sand, snow, stone)
   fancyLeaves: true, variedTextures: true,
   // sky (render/sky): 3D clouds, their shadows on the ground, lens ghosts and rays, airflow strings (game/weather)
   clouds: true, cloudShadows: true, sunFlare: true, airflow: true,
+  // controls: the target button next to the sword's (off: you aim by looking, moves still find the nearest enemy)
+  targetButton: false,
   // sound (audio/Sound.js) and things in the air (game/ambience): particles = how many, 0..1
   volume: .7, music: true, particles: 1, shake: true,
   smoothLight: true, ao: 1, brightness: .5, dynLight: true, dirSun: false, shadows: true,

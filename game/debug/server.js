@@ -10,12 +10,13 @@ const debugCommands = {
       usage: '/' + name + ' [on|off]', help: label, op: true,
       run(s, a) {
         const ab = c.abilities.get(s.e), on = a[0] === 'on' ? true : a[0] === 'off' ? false : !ab[name];
-        ab[name] = on; if (on) ab[other] = false;
+        ab[name] = on; if (on && other) ab[other] = false; if (name === 'god' && on) events.emit('healed', s);
         return label.split(' (')[0] + ': ' + (on ? 'ON' : 'OFF');
       },
     });
     commands.register('fly', ability('fly', 'noclip', 'Flight with collision (double-tap jump: fly/walk; jump = up, ⤓ = down)'));
     commands.register('noclip', ability('noclip', 'fly', 'Noclip flight through blocks (double-tap jump: fly/walk)'));
+    commands.register('god', ability('god', null, 'Invincible (nothing hurts, no heat, cold or drowning, stamina never ends)'));
     commands.register('tp', {
       usage: '/tp x y z', help: 'teleport (~ = relative, e.g. /tp ~ ~10 ~)', op: true,
       run(s, a) {

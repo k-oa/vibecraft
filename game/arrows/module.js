@@ -2,6 +2,7 @@
 // the power bar while drawing.
 export default {
   name: 'arrows',
-  requires: ['core', 'player', 'entities'],
+  requires: ['core', 'player', 'entities', 'fire'],
+  components: { flame: { sync: 'all', fields: {} } },   // an arrow that flew through fire (or was shot from a burning bow) burns and lights what it hits
   sides: ['server', 'client'],
 };

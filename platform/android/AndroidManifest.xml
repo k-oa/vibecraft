@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.vibecraft" android:versionCode="11" android:versionName="0.21.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.vibecraft" android:versionCode="18" android:versionName="0.26.0">
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
@@ -9,4 +9,6 @@
 <application android:label="VibeCraft" android:hardwareAccelerated="true">
 <activity android:name=".Main" android:exported="true" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-</activity></application></manifest>
+</activity>
+<provider android:name=".Reports" android:authorities="app.vibecraft.reports" android:exported="false" android:grantUriPermissions="true"/>
+</application></manifest>

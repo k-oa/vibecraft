@@ -1,6 +1,7 @@
 // Structures (landmarks): villages' houses, temples, towers, wrecks, skeletons, underground cities... Used by biomes.json
 // "marks" like the ones in features.js. y = 0 is the ground block, y = 1 stands on it; radius at most 16.
 // down: true = the lowest pieces reach down to the ground on a slope.
+import { goblin_camp } from './goblincamp.js';
 const S = Math.sin, C = Math.cos, PI = Math.PI, RD = Math.round;
 const mix = (r, a, b, p) => r() < p ? b : a;
 
@@ -26,6 +27,7 @@ const tower = (set, k, r, q, h, wall, moss, X = 0, Z = 0, gap = 0) => { for (let
 
 export const STRUCTURES = {
   // ---- meadows, farms, villages
+  goblin_camp,
   hamlet: { down: true, build(set, over, r, k) { house(set, over, r, k, { x: -7, z: -3, w: 3, d: 3, wall: 'birch_planks', post: 'wood', floor: 'cobblestone', roof: 'maple_planks', stair: 'maple_stairs' }); house(set, over, r, k, { x: 6, z: -5, w: 2, d: 3, wall: 'cotton_white', post: 'darkoak_log', floor: 'oak_planks', roof: 'spruce_planks', stair: 'spruce_stairs' }); for (let i = -9; i <= 9; i++) { set(i, 0, 3, 'gravel'); set(i, 0, 4, 'gravel'); } for (const [x, z] of [[-1, 6], [1, 6], [-1, 8], [1, 8], [0, 6], [0, 8], [-1, 7], [1, 7]]) set(x, 1, z, 'cobblestone'); over(0, 0, 7, '#water'); for (const x of [-4, 3]) { k.column(x, 5, 1, 3, 'beam'); set(x, 4, 5, 'paper_lantern'); } for (let x = 4; x <= 9; x++) for (let z = 6; z <= 9; z++) set(x, 1, z, x % 3 ? 'wheat' : 'sunflower'); set(-6, 1, 7, 'hay'); set(-7, 1, 7, 'hay'); set(-6, 2, 7, 'hay'); } },
   windmill: { down: true, build(set, over, r, k) { for (let y = 0; y <= 10; y++) { const q = 3.3 - y * .12; for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) { const d = Math.hypot(x, z); if (d <= q && (d > q - 1.2 || !y || y === 5)) if (!(z === 3 && !x && y > 0 && y < 3)) set(x, y, z, y < 3 ? 'cobblestone' : 'cotton_white'); } } for (let q = 0; q < 4; q++) k.disc(0, 11 + q, 0, 3.6 - q, 'terracotta_red'); const a0 = r(); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + a0; for (let t = 1; t <= 7; t++) { set(RD(C(a) * t), 9 + RD(S(a) * t), 4, 'beam'); if (t > 2) set(RD(C(a) * t - S(a)), 9 + RD(S(a) * t + C(a)), 4, 'cotton_white'); } } set(0, 9, 4, 'darkoak_log'); set(0, 4, 0, 'lamp'); } },
   barn: { down: true, build(set, over, r, k) { house(set, over, r, k, { w: 4, d: 5, h: 4, wall: 'terracotta_red', post: 'birch_log', floor: 'oak_planks', roof: 'spruce_planks', stair: 'spruce_stairs', win: 'cotton_white' }); over(-1, 1, 5, null); over(1, 1, 5, null); over(-1, 2, 5, null); over(1, 2, 5, null); for (const [x, z] of [[-3, -4], [-2, -4], [-3, -3], [3, -4]]) { set(x, 1, z, 'hay'); if (z < -3) set(x, 2, z, 'hay'); } for (let i = 6; i <= 11; i++) for (const z of [-4, 4]) set(i, 1, z, 'beam', i % 3 ? 1 : 0); for (let z = -4; z <= 4; z++) set(11, 1, z, 'beam', z % 3 ? 2 : 0); } },

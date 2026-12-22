@@ -58,8 +58,6 @@ export default {
   deps: ['ecs', 'events', 'renderer', 'resources', 'net', 'player', 'ui', 'system:avatars', 'system:emote'],
   create({ ecs, events, renderer, resources, net, player, ui, 'system:avatars': avatars, 'system:emote': emotes }) {
     const c = ecs.c, opts = resources.appearance, EX = opts.expressions;
-    // expressions on the emote wheel (the local player's face; sent with the movement, see models.js)
-    EX.forEach((x, i) => { if (i) emotes.addRadial({ icon: x.icon, label: x.label, run: () => c.expression.set(player, { id: i, t: 10 }) }); });
     // apply the saved look as soon as we are in the world
     const saved = loadSaved(opts);
     if (saved) net.send('set_appearance', saved);

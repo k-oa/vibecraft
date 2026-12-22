@@ -3,6 +3,8 @@
 // (bow, throw), aim mode: first-person + crosshair, hold time = power, release = shoot along the crosshair. Dragging still
 // rotates the camera in both modes. Holding the screen centre with no block in reach opens the emote menu.
 // Two-finger pinch on the right side: zoom in first person; spreading in 3rd person -> 1st person, pinching in 1st -> 3rd.
+// Double tap on the stick: crouch or stand up (b.crouch). Running shows a small sprint button under the thermometer: let go of the stick on it and
+// the player keeps sprinting (i.sprint: faster than a run, costs stamina) where the camera looks, until you take the stick, attack, break or use something, or open a panel.
 // Installed as a system (no update): it only writes components and calls the player systems below.
 export default {
   name: 'input', order: 1, deps: ['events', 'renderer', 'ecs', 'player', 'hotbar', 'flight', 'system:outline', 'system:aim', 'system:emote', 'system:tools'],
@@ -17,7 +19,16 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, sel,
   const $ = id => document.getElementById(id), base = $('stickBase'), knob = $('knob');
   const RAD = 72, SENS = .0055, HOLD = 250, PMAX = 1.56, look = {}, st = { id: null, x: 0, y: 0 };
   const ndc = e => [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2];
-  let pz = null; const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  // ---- run lock
+  const lock = $('runLock'), run = { on: false, over: false }, MARGIN = 6;
+  const onLock = e => { const r = lock.getBoundingClientRect(); return r.width > 0 && e.clientX > r.left - MARGIN && e.clientX < r.right + MARGIN && e.clientY > r.top - MARGIN && e.clientY < r.bottom + MARGIN; };
+  const showLock = (show, over = false) => { lock.classList.toggle('show', show || run.on); lock.classList.toggle('over', over); lock.classList.toggle('on', run.on); run.over = over; };
+  const setRun = on => { if (run.on === on) return; run.on = on; i.sprint = on; if (on) { i.mx = 0; i.mz = -1; c.body.get(player).crouch = false; } else if (st.id === null) i.mx = i.mz = 0; showLock(false); };
+  const stopRun = () => setRun(false);
+  lock.addEventListener('pointerdown', stopRun);
+  events.on('attack', k => { if (['tap', 'press', 'down'].includes(k)) stopRun(); }); for (const ev of ['use', 'release', 'panel', 'creator:open', 'teleported']) events.on(ev, stopRun); $('dbgBtn').addEventListener('pointerdown', stopRun);
+  let tapT = 0, pz = null;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const pinchStart = (a, b) => { clearTimeout(a.timer); clearTimeout(b.timer); a.pinch = b.pinch = true; pz = { a, b, d0: dist(a, b), sw: false, base: 0 }; c.zoom.set(player, { target: 1, cx: innerWidth / 2, cy: innerHeight / 2 }); };
   const pinchMove = () => {
     if (!pz) return; const s = dist(pz.a, pz.b) - pz.d0, z = c.zoom.get(player), THR = 70;
@@ -29,16 +40,16 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, sel,
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId);
     if (e.clientX < innerWidth / 3 && st.id == null) {
-      st.id = e.pointerId; st.x = e.clientX; st.y = e.clientY; base.style.display = 'flex';
+      stopRun(); st.id = e.pointerId; st.t = e.timeStamp; st.far = 0; st.x = e.clientX; st.y = e.clientY; base.style.display = 'flex';
       base.style.left = st.x - RAD + 'px'; base.style.top = st.y - RAD + 'px'; knob.style.transform = '';
     } else {
       const l = look[e.pointerId] = { x: e.clientX, y: e.clientY, d: 0, t: performance.now(), mode: null, n: ndc(e), center: Math.hypot(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2) < 60 };
       c.focus.set(player, { sx: l.n[0], sy: l.n[1], id: e.pointerId });                      // outline the block under this finger
       l.timer = setTimeout(() => {
-        if (l.d >= 12) return; if (l.center && !sel.pick(l.n[0], l.n[1])) { l.mode = 'radial'; emotes.open(); return; }   // centre hold: emote menu only when no block is in reach
+        if (l.d >= 12) return; if (l.center && !sel.pick(l.n[0], l.n[1])) { l.mode = 'radial'; stopRun(); emotes.open(); return; }   // centre hold: emote menu only when no block is in reach
         if (hotbar.current().kind === 'sword') { l.mode = 'charge'; events.emit('attack', 'down'); return; }
         const draw = hotbar.current().kind === 'charge'; l.mode = draw ? 'draw' : 'mine';
-        if (draw) { aim.begin(); c.drawing.set(player, { t: 0 }); } else c.mining.set(player, { t: 0, key: null, sx: l.n[0], sy: l.n[1] });
+        stopRun(); if (draw) { aim.begin(); c.drawing.set(player, { t: 0 }); } else c.mining.set(player, { t: 0, key: null, sx: l.n[0], sy: l.n[1] });
       }, HOLD);
       const o = Object.values(look).find(m => m !== l && !m.mode && !m.pinch); if (o) pinchStart(o, l);
     }
@@ -48,7 +59,7 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, sel,
       let dx = e.clientX - st.x, dy = e.clientY - st.y; const l = Math.hypot(dx, dy);
       if (l > RAD) { const k = (l - RAD) / l; st.x += dx * k; st.y += dy * k; dx -= dx * k; dy -= dy * k; base.style.left = st.x - RAD + 'px'; base.style.top = st.y - RAD + 'px'; }
       knob.style.transform = `translate(${dx}px,${dy}px)`;
-      const m = Math.hypot(dx, dy) / RAD; i.mx = m < .12 ? 0 : dx / RAD; i.mz = m < .12 ? 0 : dy / RAD;
+      const m = Math.hypot(dx, dy) / RAD; st.far = Math.max(st.far, m); if (m > .75) { if (!lock.classList.contains('show')) showLock(true); showLock(true, onLock(e)); } else showLock(false); i.mx = m < .12 ? 0 : dx / RAD; i.mz = m < .12 ? 0 : dy / RAD;
     } else if (look[e.pointerId]) {
       const l = look[e.pointerId];
       if (l.mode === 'radial') return emotes.aim(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2);
@@ -61,7 +72,11 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, sel,
     }
   });
   const up = e => {
-    if (e.pointerId === st.id) { st.id = null; i.mx = i.mz = 0; base.style.display = 'none'; }
+    if (e.pointerId === st.id) { 
+      const keep = e.type === 'pointerup' && run.over, now = e.timeStamp;   // when the finger moved, not when a slow frame got to it
+      st.id = null; i.mx = i.mz = 0; base.style.display = 'none'; showLock(false); if (keep) return setRun(true);
+      if (e.type === 'pointerup' && st.far < .2 && now - st.t < 300) { if (now - tapT < 500) { const b = c.body.get(player); b.crouch = !b.crouch; tapT = 0; } else tapT = now; } else tapT = 0;
+    }
     const l = look[e.pointerId]; if (!l) return; delete look[e.pointerId]; clearTimeout(l.timer);
     if (c.focus.get(player)?.id === e.pointerId) c.focus.delete(player);
     if (l.pinch) return pinchEnd(l);

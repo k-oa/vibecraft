@@ -27,13 +27,13 @@ void main(){ vec2 px = floor(w2 * 16.), q = (px + .5) / 16. - vCtr; float hz = m
     // marks on water must be drawn after the water itself (the terrain's transparent pass)
     this.water = m.clone(); this.waterScene = new THREE.Scene(); this.waterScene.add(this.water); this.water.frustumCulled = false; this.wmat = this.mat.clone(); this.wmat.fragmentShader = this.mat.fragmentShader.replace('void main(){', 'void main(){ if (kind < .5 || (kind > 2.5 && kind < 3.5)) discard;'); this.water.material = this.wmat; this.mat.fragmentShader = this.mat.fragmentShader.replace('void main(){', 'void main(){ if ((kind > .5 && kind < 2.5) || kind > 3.5) discard;');
   }
-  /** something else drawn after the water (light shafts) */
-  afterWater(o) { this.waterScene.add(o); this.extra = o; }
+  /** something else drawn after the water (light shafts, splashes) */
+  afterWater(o) { this.waterScene.add(o); (this.extra ||= []).push(o); }
   add({ x, y, z, yaw = 0, size = 1, size2 = size, life = 1, a = .5, color = 0xffffff, kind = 0 }) {
     const i = this.i; this.i = (i + 1) % MAX; this.count = Math.min(MAX, this.count + 1); const { p, s, c } = this.A, f = ((yaw / 6.28319) % 1 + 1) % 1 * .999;
     p.setXYZW(i, x, y, z, this.t); s.setXYZW(i, size, size2, life, kind + f); c.setXYZW(i, (color >> 16 & 255) / 255, (color >> 8 & 255) / 255, (color & 255) / 255, a);
     p.needsUpdate = s.needsUpdate = c.needsUpdate = true; this.geo.instanceCount = this.count; this.r.bump();
   }
   update(dt, light) { this.t += dt; for (const m of [this.mat, this.wmat]) { m.uniforms.t.value = this.t; m.uniforms.light.value = light; } }
-  drawWater(R, cam) { if (this.count || this.extra?.visible) R.render(this.waterScene, cam); }
+  drawWater(R, cam) { if (this.count || this.extra?.some(o => o.visible)) R.render(this.waterScene, cam); }
 }
