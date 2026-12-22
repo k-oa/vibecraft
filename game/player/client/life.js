@@ -101,7 +101,7 @@ export default {
       if (Math.random() < dt * 7) P.add({ x: p.x + S(t.yaw) * .35 + R(-.25, .25), y: p.y + 1.5, z: p.z + C(t.yaw) * .35 + R(-.25, .25), vx: R(-.6, .6), vy: R(.6, 1.6), vz: R(-.6, .6), color: 0x8fd3ff, size: .08, size2: .05, life: .6, g: 9, floor: true });
     }
     character.addPose((e, m, t, b, dt) => {
-      if (m.goblin || c.studio.has(e) || !(e === player || c.player.has(e)) || c.climb.has(e) || m.dead) return; const s = of(m), q = rig(m), me = e === player, p = t.pos, seat = c.emote.get(e)?.id === SIT, em = c.emote.has(e) && !seat, k5 = Math.min(1, dt * 5), sp = Math.hypot(b.vx, b.vz); q.mirror = false;
+      if (m.goblin || c.studio.has(e) || !(e === player || c.player.has(e)) || c.climb.has(e) || m.dead || b.cling) return; const s = of(m), q = rig(m), me = e === player, p = t.pos, seat = c.emote.get(e)?.id === SIT, em = c.emote.has(e) && !seat, k5 = Math.min(1, dt * 5), sp = Math.hypot(b.vx, b.vz); q.mirror = false;
       if (me) { act += dt; b.fly = flight.isFlying; } else b.wet = movement.isWet(p); s.hs += (sp - s.hs) * Math.min(1, dt * 6); s.vs += (b.vy - s.vs) * Math.min(1, dt * 6); const ax = (b.vx - (s.px || 0)) / Math.max(dt, .001), az = (b.vz - (s.pz || 0)) / Math.max(dt, .001); s.px = b.vx; s.pz = b.vz; void ax; void az;
       const sf = b.wet ? surface(p) : null, depth = sf === null ? 0 : sf - p.y; s.surf = sf; const deep = b.wet && !b.fly && (depth > 1.05 && !b.ground || depth > 1.6); s.under = mix(s.under || 0, depth > 2.05 ? 1 : 0, k5); s.swim += ((deep ? 1 : 0) - s.swim) * Math.min(1, dt * 6); s.fly += ((b.fly ? 1 : 0) - s.fly) * Math.min(1, dt * 5);
       // body angle: along the way it moves; banking into turns

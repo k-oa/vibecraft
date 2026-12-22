@@ -7,12 +7,12 @@ const R = (a, b) => a + Math.random() * (b - a);
 const survivalView = {
   name: 'survivalView', order: 61, deps: ['ecs', 'net', 'player', 'ui', 'events', 'renderer', 'particles', 'sound', 'atlas', 'registry', 'terrain', 'system:lighting', 'movement', 'world', 'resources', 'system:air'],
   create({ ecs, net, player, ui, events, renderer, particles: P, sound, atlas, registry, terrain, 'system:lighting': light, world, 'system:air': air }) {
-    const c = ecs.c, fx = renderer.frame.fx, ice = new Map(), geo = new THREE.BoxGeometry(1.15, 2.05, 1.15), cam = renderer.cam; const tips = new Map(), FIRE = [0xfff2b0, 0xffd34d, 0xff9a2e, 0xf0531f]; let dead = 0, beat = 0, shown = '', haze = 0, puff = 0; const st = { edge: [1, 1, 1, 0] }; air.air.edge = () => st.edge; void atlas; void registry; void world;
+    const c = ecs.c, fx = renderer.frame.fx, ice = new Map(), geo = new THREE.BoxGeometry(1.15, 2.05, 1.15), cam = renderer.cam; const FIRE = [0xfff2b0, 0xffd34d, 0xff9a2e, 0xf0531f]; let dead = 0, beat = 0, shown = '', haze = 0, puff = 0; const st = { edge: [1, 1, 1, 0] }; air.air.edge = () => st.edge; void atlas; void registry; void world;
     net.on('faint', m => { const b = c.body.get(player); if (b) b.stun = 3.6; dead = 3.6; sound.play(m.kind === 1 ? 'glass' : 'thud', { gap: 0 }); });
     const iceMat = new THREE.MeshLambertMaterial({ color: 0x9fdcff, transparent: true, opacity: .5, depthWrite: false });
     ui.on('bubble', () => { sound.play('burst', { vol: .7, gap: 0, pitch: .9 + Math.random() * .3 }); const t = c.transform.get(player); if (t) P.burst(8, { x: t.pos.x - Math.sin(c.view.get(player).yaw) * .5, y: t.pos.y + 1.7, z: t.pos.z - Math.cos(c.view.get(player).yaw) * .5, vy: 1.5, color: [0xd8f6ff, 0xffffff], size: .06, size2: .12, life: 1, kind: 2, a: .7, sway: .4 }, { p: .2, v: .5 }); });
     return {
-      state: st, tips,   // tips: ice blocks that fall over with whoever is inside (deaths.js)
+      state: st,
       update(dt) {
         const v = c.vitals.get(player), t = c.transform.get(player), b = c.body.get(player); if (!v || !t || !b) return;
         const zone = terrain.zone ? terrain.zone(t.pos.x, t.pos.y + .5, t.pos.z) : null; b.grav = zone && zone.gravity || 1; b.web = v.web / 10;
@@ -30,7 +30,7 @@ const survivalView = {
         for (const [en, pl] of c.plight) {
           const m = c.model.get(en), q = c.transform.get(en); if (!m || !q || !m.root) continue; const x = q.pos.x, y = q.pos.y, z = q.pos.z, me = en === player, first = me && c.view.get(player)?.first;
           m.shiver = pl.k === 1 ? 1 : 0; let I = ice.get(en);
-          const tip = tips.get(en); if (pl.k === 3 && (!tip || tip.on)) { if (!I) { I = new THREE.Mesh(geo, iceMat.clone()); I.userData.noTint = true; renderer.scene.add(I); ice.set(en, I); P.burst(16, { x, y: y + 1, z, color: [0xffffff, 0x9fdcff], size: .12, life: .8, g: 6 }, { p: .7, v: 2 }); } const tx = tip?.x || 0, tz = tip?.z || 0, yw = m.root.rotation.y, f = Math.sin(tx), s = -Math.sin(tz), h = Math.cos(tx) * Math.cos(tz), o = .5 * (Math.abs(f) + Math.abs(s)); I.rotation.set(tx, yw, tz, 'YXZ'); I.position.set(x + Math.sin(yw) * f + Math.cos(yw) * s, y + h + o, z + Math.cos(yw) * f - Math.sin(yw) * s); I.visible = !first; }
+          if (pl.k === 3) { if (!I) { I = new THREE.Mesh(geo, iceMat.clone()); I.userData.noTint = true; renderer.scene.add(I); ice.set(en, I); P.burst(16, { x, y: y + 1, z, color: [0xffffff, 0x9fdcff], size: .12, life: .8, g: 6 }, { p: .7, v: 2 }); } I.rotation.y = m.root.rotation.y; I.position.set(x, y + 1.02, z); I.visible = !first; }
           else if (I) { renderer.scene.remove(I); ice.delete(en); }
           if (puff === .22 && Math.hypot(x - cam.position.x, z - cam.position.z) < 40) {
             const yaw = q.yaw || 0, fxx = Math.sin(yaw), fz = Math.cos(yaw), cold = me ? v.felt < 0 : terrain.zone && (terrain.zone(x, y + .5, z)?.temp ?? 10) < 0;
