@@ -94,8 +94,8 @@ const count = (x0, x1, y0, y1, z0, z1, b) => { let n = 0; for (let x = x0; x <= 
 // ---- a block placed in mid-air falls; a slab hanging under a held block stays
 {
   const [hx, g1, hz] = flat(X - 10, Z + 10, 6, 1), hy = g1 + 12;
-  world.set(hx, hy, hz, id('wood')); settle();
-  ok(blk(hx, hy, hz) === 0 && blk(hx, g1 + 1, hz) === id('wood'), 'a log placed in mid-air fell and landed on the ground');
+  world.set(hx, hy, hz, id('stone')); settle();   // (there is water below: wood would float, chemistry.test.mjs)
+  ok(blk(hx, hy, hz) === 0 && blk(hx, g1 + 1, hz) === id('stone'), 'a stone placed in mid-air fell and landed on the ground');
   for (let y = g1 + 1; y <= hy; y++) world.set(hx + 3, y, hz, id('stone'));
   world.set(hx + 4, hy, hz, id('stone')); world.set(hx + 4, hy - 1, hz, id('wood_slab')); settle();
   ok(blk(hx + 4, hy, hz) === id('stone') && blk(hx + 4, hy - 1, hz) === id('wood_slab'), 'a slab hanging under a held block stays');

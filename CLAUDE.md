@@ -7,6 +7,8 @@ everything and has a table "to change X, look in Y": read the part you need, not
 `shared/` rules both sides use, numbers in `shared/resources/*.json` · `server/` engine · `client/` engine, drawing, HUD · `game/<name>/` one feature
 each: `module.js` (what is sent), `server.js`, `client.js`. Systems are `{name, order, deps, create}`; ask for services by name in `deps`.
 Look in the JSON first: most tuning needs no code.
+Everything has a material (`materials.json`): burning, conducting, wetness, floating follow from it for blocks, machine blocks, things and creatures alike
+(`docs/CHEMISTRY.md`). Never test a block, item or prefab name for that; give it a material or `props`, or ask `system:matter`.
 
 ## Look at the game without clicking
 `node tools/dev/vc.mjs` starts a server and a headless Chrome by itself (about 10 s) and quits. Pictures go to /tmp/vc.
@@ -23,7 +25,7 @@ node tools/dev/vc.mjs run 'await vc.go("plains"); await vc.select("sword"); awai
 hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
 errors() report() replay()`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows}) page(fn,arg) print()`. Names for `open`: items craft
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
-Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /goblins /go biome /hitbox`.
+Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /chem fire|wet|dry|shock /goblins /go biome /hitbox`.
 
 ## Before finishing
 - `sh tools/check.sh` (syntax and all Node tests, 2 to 3 minutes); one test: `node tools/tests/<name>.test.mjs`. Network play:

@@ -1,13 +1,13 @@
 // Weather (client): mirrors the server's state into the sky (client/render/sky) and the wind service, draws lightning,
-// and tells the body it is wet or stunned. What the weather looks and sounds like around you: game/ambience.
+// and tells the body it is stunned (wet: game/chemistry). What the weather looks and sounds like around you: game/ambience.
 import { THREE } from '../../client/lib/three.js';
 import { WeatherState } from './state.js';
 import { airflow } from './airflow.js';
 
 const weather = {
-  name: 'weather', order: 3, deps: ['net', 'sky', 'wind', 'resources', 'console', 'terrain', 'ecs', 'player', 'ui', 'events'],
-  create({ net, sky, wind, resources, console: con, terrain, ecs, player, ui, events }) {
-    const st = new WeatherState(resources.weather, 0, terrain), c = ecs.c; st.here = { ...st.v }; sky.weather = st.here; let local = 0; wind.addSource(st.source()); let shown = -1;
+  name: 'weather', order: 3, deps: ['net', 'sky', 'wind', 'resources', 'console', 'terrain', 'ecs', 'player', 'events'],
+  create({ net, sky, wind, resources, console: con, terrain, ecs, player, events }) {
+    const st = new WeatherState(resources.weather, 0, terrain), c = ecs.c; st.here = { ...st.v }; sky.weather = st.here; let local = 0; wind.addSource(st.source());
     net.on('weather', m => st.load(m));
     net.on('jolt', m => { const b = c.body.get(player); if (b) b.stun = Math.max(b.stun || 0, m.t); events.emit('jolt', player); events.emit('flash', [.8, .9, 1], .5, 5); events.emit('shake', .8); });
     con.register('sky', { usage: '/sky [profile]', help: 'show a biome sky here (sky.json profiles; no name = back to normal)', run(a) { sky.force(a[0] || null); return a[0] ? `Sky: ${a[0]}` : 'Sky: by biome. Profiles: ' + Object.keys(sky.palette.profiles).join(', '); } });
@@ -15,8 +15,6 @@ const weather = {
       state: st,
       update(dt) {
         st.update(dt); const tp = c.transform.get(player)?.pos, bi = tp && terrain.biome ? terrain.biome(Math.floor(tp.x), Math.floor(tp.z)) : null; local += ((bi && bi.always ? 1 : 0) - local) * Math.min(1, dt * .5); Object.assign(st.here, st.v); if (local > .01) { const H = st.here; H.cover = Math.max(H.cover, .3 + .7 * local); H.gloom = Math.max(H.gloom, .9 * local); H.fall = Math.max(H.fall, .85 * Math.max(0, local * 2 - 1)); }   // the sky over a place that is always stormy
-        for (const [e, w] of c.wet) { const b = c.body.get(e), m = c.model.get(e), v = w.v / 100; if (b) b.wetness = v; if (m) m.wetness = v; }
-        const mine = Math.round((c.wet.get(player)?.v || 0) / 4); if (mine !== shown) { shown = mine; ui.set('wet', mine < 4 ? null : mine / 25); }
       },
     };
   },

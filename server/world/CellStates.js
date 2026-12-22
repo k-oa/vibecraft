@@ -66,6 +66,8 @@ export class CellStates {
     });
   }
   layer(name) { const L = this.layers.get(name); if (!L) throw new Error('Unknown cell state layer ' + name + ' (is its module loaded?)'); return L; }
+  /** names of the layers that have something at a cell (what a block takes along when it leaves its place) */
+  at(x, y, z) { const out = []; for (const L of this.layers.values()) if (L.size && L.has(x, y, z)) out.push(L.name); return out; }
   _colAdd(ck) { this.cols.set(ck, (this.cols.get(ck) || 0) + 1); }
   _colRemove(ck) { const n = (this.cols.get(ck) || 1) - 1; if (n) this.cols.set(ck, n); else this.cols.delete(ck); }
   /** changes since the last call: [{layer, keys: [cellKey...], values: [...]}] (Replication sends them) */

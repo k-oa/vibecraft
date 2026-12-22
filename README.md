@@ -43,7 +43,7 @@ help. You can drown (32 s of air), sink in quicksand (keep pressing jump), get s
 Every cause of death has its own way to go down.
 Raptors and spiders attack (spiders avoid torches). `/survival off` turns all of it off.
 
-**Weather that matters:** rain soaks you (heavier, worse gliding, no fire from soaked hands), puts fires out and leaves a rainbow;
+**Weather that matters:** rain soaks you (heavier, worse gliding, no fire from soaked hands), puts fires out and leaves a rainbow; animals and goblins get just as wet, drip and leave trails;
 thunderstorms strike high things and above all metal buildings (they crackle first), start fires and electrify water; sandstorms and gales push you around; snow
 piles up in the cold, where auroras light the night. You leave footprints in snow, and in sand when you are wet.
 
@@ -53,7 +53,7 @@ piles up in the cold, where auroras light the night. You leave footprints in sno
 it freezes: a flurry opens. Hits fill the blade; a full one turns the next spin into a whirlwind. Animals have health and are hurt by
 the sword, arrows, fire, lava, explosions, lightning and falls. Goblins live in camps: they sit by the fire, eat, sleep, stroll and chat in pixel speech bubbles, dance, drum, wrestle, play ball, fish and prank each other, until they notice you and fight with spears, bows, clubs, torches, fishing rods, sticks, chicken legs, frying pans, pebbles or fists. Their weapons burn, get soaked and conduct like everything else (`/goblins` finds the nearest camp). They also roam at night. Overhead blows and arrows to the head do twice the damage of a hit on the body. Sky whales drift overhead.
 
-**Animals:** 37 kinds that wander, flee, sleep, fly, swim and follow someone holding an apple. Tap to pet. **TNT:** light it.
+**Animals:** 37 kinds that wander, flee, sleep, fly, swim and follow someone holding an apple. Tap to pet. **TNT:** light it. **Chemistry:** everything is made of something: machines, goblins, arrows and dropped clubs burn, conduct, get wet, float or sink by the same rules as blocks (`/chem fire`, `docs/CHEMISTRY.md`).
 
 ![Weather and places](docs/images/world.jpg)
 

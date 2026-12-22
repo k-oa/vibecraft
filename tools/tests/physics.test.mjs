@@ -3,7 +3,7 @@
 // a hot-air balloon, the wrench, and how long a tick takes.
 import { testServer, fakeClient } from './load.mjs';
 import RAPIER from '../../shared/lib/rapier/rapier.mjs';
-import { unpack, kx, ky, kz } from '../../game/physics/cells.js';
+import { unpack, stateCells, kx, ky, kz } from '../../game/physics/cells.js';
 let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
 
 // ---- Rapier itself: a ball against voxels panics in 0.21; the game uses a tiny capsule for balls. If this starts
@@ -105,7 +105,7 @@ let log = 0;
   // fire: light a block, it burns away (and can spread along the log)
   const piece = logs.find(e => e !== log) || log, pk = [...cellsOf(piece).keys()][0];
   cl.send('grid_use', { e: piece, item: items.byName.get('fire').id, x: kx(pk), y: ky(pk), z: kz(pk), face: 2 }); ticks(2);
-  ok(c.gridFire.has(piece) && c.gridFire.get(piece).cells.length >= 1, 'the fire item lights a block of the log (replicated burning cells)');
+  ok((stateCells(c.gridState.get(piece), 'fire') || []).length >= 1, 'the fire item lights a block of the log (replicated burning cells)');
   ticks(20 * 40);
   ok(!c.grid.has(piece) || !cellsOf(piece).has(pk), 'the burning block burns away');
 }

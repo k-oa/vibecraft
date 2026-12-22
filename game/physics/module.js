@@ -9,7 +9,7 @@
 // it back into the world as blocks.
 export default {
   name: 'physics',
-  requires: ['core', 'player', 'entities', 'structure'],
+  requires: ['core', 'player', 'entities', 'chemistry', 'fire', 'structure'],
   sides: ['server', 'client'],
   messages: {
     // a block of a grid (local cell coordinates): break it, place against its face, use an item on it
@@ -21,7 +21,8 @@ export default {
     rot: { sync: 'all', persist: true, fields: { x: 'f32', y: 'f32', z: 'f32', w: 'f32' } },
     // cells: pairs [x | y << 8 | z << 16, id | state << 12]; rev changes whenever cells change (cheap change detection)
     grid: { sync: 'all', persist: true, revision: 'rev', fields: { rev: 'u32', cells: 'u32[]' } },
-    gridFire: { sync: 'all', fields: { cells: 'u32[]' } },   // burning cells (x | y << 8 | z << 16)
+    // elements on its blocks (x | y << 8 | z << 16), by cell-state layer: which burn, which are live...
+    gridState: { sync: 'all', fields: { layers: { $list: { name: 'str', cells: 'u32[]' } } } },
     wheels: { sync: 'all', fields: { a: 'f32[]' } },          // wheel angles (radians), in the grid's wheel order
   },
 };

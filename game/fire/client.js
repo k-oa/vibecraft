@@ -31,9 +31,10 @@ const fireView = {
     const sideGeo = new THREE.PlaneGeometry(1, 1.1); sideGeo.translate(0, .55, 0);
     const lowGeo = new THREE.PlaneGeometry(1, .5); lowGeo.translate(0, -.25, 0);
     const SIDE = { 0: [1, 0, Math.PI / 2], 1: [-1, 0, -Math.PI / 2], 4: [0, 1, 0], 5: [0, -1, Math.PI] };   // face -> outward x, z, plane yaw
-    function build(x, y, z, mask) {
-      const info = physics.infoAt(x, y, z), top = info ? info.top : 1;
-      const g = new THREE.Group(); g.position.set(x + .5, y, z + .5);
+    const build = (x, y, z, mask) => { const info = physics.infoAt(x, y, z), g = flames(info ? info.top : 1, mask); g.position.set(x + .5, y, z + .5); return g; };
+    /** the flames of one block: a group whose origin is the middle of its bottom. Also for burning blocks of machines (game/physics) */
+    function flames(top, mask) {
+      const g = new THREE.Group();
       if (mask & 4) {                                                  // top
         const t = new THREE.Group(); t.position.y = top;
         for (let i = 0; i < 4; i++) {
@@ -62,6 +63,7 @@ const fireView = {
     });
     let clock = 0;
     return {
+      flames,
       update(dt) {
         clock += dt; mats.forEach((m, i) => m.map.offset.y = 1 - ((Math.floor(clock * 20) + i * 11) % 32 + 1) / 32);   // flipbook frame
         if (fires.size) renderer.bump();

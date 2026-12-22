@@ -1,5 +1,5 @@
 {
- "_doc": "Character appearance options (game/avatar). The server validates every field against these lists (a choice is an index into its list), clients paint and build the model from them (game/avatar/client/paint.js, parts.js know each id). Colors are 0xRRGGBB. Sliders are 0..100. Add an option: an entry here + its painter / part in the client (look for the id). Order matters: indexes are stored and sent. An outfit's headwear / tail are put on with it when it is picked in the creator; tall = cut for the tallest body only (picking it sets that height).",
+ "_doc": "Character appearance options (game/avatar). The server validates every field against these lists (a choice is an index into its list), clients paint and build the model from them (game/avatar/client/paint.js, parts.js know each id). Colors are 0xRRGGBB. Sliders are 0..100. Add an option: an entry here + its painter / part in the client (look for the id). Order matters: indexes are stored and sent. An outfit's headwear / tail are put on with it when it is picked in the creator; material = what it is made of when that matters (materials.json: metal draws lightning, rubber keeps shocks out); tall = cut for the tallest body only (picking it sets that height).",
  "genders": [
   {
    "id": "male",
@@ -359,7 +359,8 @@
    "colors": [
     10202034,
     5072308
-   ]
+   ],
+   "material": "metal"
   },
   {
    "id": "princess",
@@ -428,7 +429,8 @@
     12788820,
     3289939
    ],
-   "headwear": "kabuto"
+   "headwear": "kabuto",
+   "material": "metal"
   },
   {
    "id": "ninja",
@@ -445,7 +447,8 @@
    "colors": [
     4737655,
     15219515
-   ]
+   ],
+   "material": "metal"
   },
   {
    "id": "pirate",

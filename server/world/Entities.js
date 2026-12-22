@@ -3,6 +3,8 @@
 //   entities.remove(e)
 // A spawned entity gets: prefab {name}, pos, vel, and the prefab's components (deep copies, overridden per field by
 // options.components). Its material (chemistry) is the prefab's: entities.props(e).
+// `matter` (server only) = what the thing is made of and how big it is: {props, w, h, y0, alive}. Chemistry, buoyancy and electricity read only
+// that, so whoever spawns something unusual says so: spawn('fallingBlock', pos, { matter: { props: registry.props(id) } }).
 // Persistence: when a column unloads, entities standing in it are removed; those whose prefab has "persist" (and no
 // `transient` component) are saved with the column as encoded components (schema "persist" components only) and
 // spawned again when it loads. The encoding is the same binary format as the network, so saving to disk later is
@@ -39,17 +41,18 @@ export class Entities {
       }
     });
   }
-  spawn(name, pos, { vel = null, components = {} } = {}) {
+  spawn(name, pos, { vel = null, components = {}, matter = null } = {}) {
     const pf = this.prefabs.get(name), e = this.ecs.spawn(), c = this.ecs.c;
     c.prefab.set(e, { name });
     c.pos.set(e, { x: pos.x, y: pos.y, z: pos.z });
     c.vel.set(e, vel ? { x: vel.x, y: vel.y, z: vel.z } : { x: 0, y: 0, z: 0 });
     for (const [k, v] of Object.entries(pf.components)) c[k].set(e, { ...clone(v), ...(components[k] || {}) });
     for (const [k, v] of Object.entries(components)) if (!(k in pf.components)) c[k].set(e, clone(v));
+    if (matter || pf.material !== 'none') c.matter.set(e, { props: pf.props, w: pf.size[0], h: pf.size[1], y0: pf.size[2], alive: pf.alive, ...matter });
     this.events.emit('entitySpawned', e, name);
     return e;
   }
   remove(e) { this.ecs.destroy(e); }
-  /** chemistry properties of an entity (its prefab's material), or null */
-  props(e) { const p = this.ecs.c.prefab.get(e); return p ? this.prefabs.get(p.name).props : null; }
+  /** what an entity is made of (materials.json properties), or null */
+  props(e) { const m = this.ecs.c.matter.get(e); return m ? m.props : null; }
 }

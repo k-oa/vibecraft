@@ -10,6 +10,8 @@ export function unpack(cells) {
   for (let i = 0; i + 1 < cells.length; i += 2) m.set(cells[i], { id: cells[i + 1] & 4095, state: (cells[i + 1] >>> 12) & 255 });
   return m;
 }
+/** cells of a grid that carry an element ('fire', 'charge'), from its replicated gridState */
+export const stateCells = (gs, name) => { if (gs) for (const l of gs.layers) if (l.name === name) return l.cells; return null; };
 /** Map -> Uint32Array pairs (sorted by key, so the same blocks always give the same array) */
 export function pack(map) {
   const ks = [...map.keys()].sort((a, b) => a - b), out = new Uint32Array(ks.length * 2);

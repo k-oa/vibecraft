@@ -32,8 +32,6 @@ const survivalView = {
           m.shiver = pl.k === 1 ? 1 : 0; let I = ice.get(en);
           const tip = tips.get(en); if (pl.k === 3 && (!tip || tip.on)) { if (!I) { I = new THREE.Mesh(geo, iceMat.clone()); I.userData.noTint = true; renderer.scene.add(I); ice.set(en, I); P.burst(16, { x, y: y + 1, z, color: [0xffffff, 0x9fdcff], size: .12, life: .8, g: 6 }, { p: .7, v: 2 }); } const tx = tip?.x || 0, tz = tip?.z || 0, yw = m.root.rotation.y, f = Math.sin(tx), s = -Math.sin(tz), h = Math.cos(tx) * Math.cos(tz), o = .5 * (Math.abs(f) + Math.abs(s)); I.rotation.set(tx, yw, tz, 'YXZ'); I.position.set(x + Math.sin(yw) * f + Math.cos(yw) * s, y + h + o, z + Math.cos(yw) * f - Math.sin(yw) * s); I.visible = !first; }
           else if (I) { renderer.scene.remove(I); ice.delete(en); }
-          // on fire: little flames climb up the body, and it lights the surroundings
-          if (pl.k === 6 && !pl.d) { light.addSource(x, y + 1, z, [13, 8, 2]); if (Math.random() < dt * 38) P.add({ x: x + R(-.35, .35), y: y + R(.1, first ? .9 : 1.7), z: z + R(-.35, .35), vx: R(-.3, .3), vy: R(1.2, 2.4), vz: R(-.3, .3), color: FIRE[Math.random() * 4 | 0], size: R(.12, .22), size2: .04, life: R(.3, .55) }); sound.play('fizz', { x, y, z, vol: .22, gap: 350 }); }
           if (puff === .22 && Math.hypot(x - cam.position.x, z - cam.position.z) < 40) {
             const yaw = q.yaw || 0, fxx = Math.sin(yaw), fz = Math.cos(yaw), cold = me ? v.felt < 0 : terrain.zone && (terrain.zone(x, y + .5, z)?.temp ?? 10) < 0;
             if (cold && Math.sin(performance.now() / 700 + en) > .8 && !first) P.add({ x: x + fxx * .35, y: y + 1.5, z: z + fz * .35, vx: fxx * .5, vy: .15, vz: fz * .5, color: 0xffffff, size: .1, size2: .4, life: 1, kind: 2, a: .4, fade: .6 });
