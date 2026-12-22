@@ -1,64 +1,103 @@
 # Chemistry
 
-Breath of the Wild's chemistry engine is a small set of **elements** acting on **materials** through **rules**, the
-same way for terrain and for objects. VibeCraft now has that structure; the existing interactions (fire spreading
-and burning out, water putting fire out, ice melting, apples cooking, shock waves through iron and water) run on it.
-No new gameplay was added yet: the design questions at the end come first.
+Breath of the Wild's chemistry engine is a small set of **elements** acting on **materials** through **rules**. In VibeCraft there is one such system
+and everything takes part in it, because everything is made of something:
+
+| What | Where its material is written |
+|---|---|
+| blocks, in the world and on machines, logs and falling trees | `blocks.json` `material` |
+| liquids | `liquids.json` |
+| arrows, apples, dropped and thrown things, TNT, the player's body | `entities.json` prefab `material` |
+| animals and goblins | `critters.json` `material` (default flesh) |
+| what one holds | `items.json` `material` (a block in the hand: the block's) |
+| what one wears | `appearance.json` outfits `material` |
+| goblin weapons | `WEAPONS` in `game/goblins/shared.js` |
+
+Each of them can override single properties with `"props"` (merged over the material; `null` removes one). `materials.json` lists the properties.
+
+## Adding something: no code
+
+- **A wooden door**: a block with `"material": "wood"`. It burns, on a wall and on a machine; it floats; it does not conduct until it is wet.
+- **An electric eel**: a kind in `critters.json` with `"props": { "electric": { "every": 3, "reach": 5 } }`. It is flesh, so it conducts, burns, gets
+  wet; `electric` makes it shock what comes near, through the water it swims in.
+- **Rubber armor**: an outfit with `"material": "rubber"`. `insulates` beats everything: being wet, metal in the hand, even lightning.
+- **Dynamite, a sausage, a snowman**: `explosive`, `meat`, `snow`.
+
+`tools/tests/chemistry.test.mjs` adds the first three as data only and checks that they behave. In the game, `/chem fire|wet|dry|shock [radius]`
+does it to everything around you.
 
 ## The pieces
 
 | Piece | Where | What it is |
 |---|---|---|
-| Materials | `shared/resources/materials.json` | What things are made of: `flammable`, `conducts`, `extinguishes`, `melts`, `cooks`. Blocks, liquids and entity prefabs name a material; a block can override single properties (`"props"`: wood slabs burn faster). Code reads `registry.props(id)`, `liquids.def(t).props`, `entities.props(e)`. |
-| Elements | one module each: `game/fire`, `game/electricity` | Element state lives in a **cell-state layer** (`fire` = burning face mask, `charge` = electrified), replicated to clients. The element's own system decides how it spreads and ends, and reports to chemistry (`chemistry.emit('fire', x, y, z)` every fire tick, `'charge'` when a cell becomes live). |
-| Reactions | `shared/resources/reactions.json` | When `on` happens, for every target `around` it whose material has the property `if`, run effect `do` (after `after` seconds, if `require` still holds). |
-| Effects | code, registered by name | `chemistry.effect('melt', fn)`. Built in (`game/chemistry`): `melt` (block → its `melts.liquid`), `cook` (entity gets `cooked`). Modules add more. |
-| Engine | `game/chemistry/server.js` | Runs reactions for cell events, random ticks, and entity touches. |
+| Matter | `game/chemistry/matter.js` (`system:matter`) | What a thing is made of, what it carries, how wet it is, what it touches. One question for every kind of thing. |
+| Reactions | `reactions.json`, run by `game/chemistry/server.js` | When `on` happens, for every target `around` it whose material has the property `if`, run effect `do` (after `after` seconds, if `require` still holds). |
+| Fire | `game/fire` | `server.js`: faces of world blocks. `things.js`: blocks of machines, things, creatures. |
+| Electricity | `game/electricity` | Waves through everything that conducts and touches; bolts; shocked bodies. |
+| Looks | `game/chemistry/client.js` | Flames, drips, wet spots, arcs on every entity that is burning, wet or live. Blocks: the element's own client. |
+
+### Three kinds of targets
+
+An effect gets a target and need not care which kind it is:
+
+- `{kind: 'block' | 'liquid', x, y, z, props}`: a cell of the world
+- `{kind: 'grid', e, k, id, state, props, x, y, z}`: a block of a machine, log or falling tree (`game/physics`)
+- `{kind: 'entity', e, props}`: a thing or creature
+
+`chemistry.turn(target, blockId, state, liquid)` replaces any of them (0 = gone), `chemistry.where(target)` is its middle.
+
+### Where the state of an element lives
+
+| | world blocks | blocks of machines | things and creatures |
+|---|---|---|---|
+| fire | layer `fire` (burning faces) | `gridState` `fire` | component `burning` |
+| electricity | layer `charge` (number of the wave) | `gridState` `charge` | component `charged` |
+| wet | (water is a liquid) | - | component `wet` 0..100 |
+
+A module declares an element once and `matter` finds it everywhere:
+
+```js
+matter.element('fire', { layer: 'fire', body: 'burning', level: 3, max: 3, min: 2, stays: true, cell: (v, under) => ... });
+matter.touching(e, 'fire')          // does this entity touch any: cells, machine blocks, other bodies?
+matter.near('fire', x, y, z, r)     // is there any around a point?
+```
+
+`cell` = other blocks that count as it (magma is fire). `stays` = it goes along when a block comes loose, floats away or breaks off.
 
 ### Triggers
 
-- `<event>` (e.g. `fire`, `charge`): emitted by an element at a cell. Targets are cells `around` it (`self`, `faces`,
-  `cube`); a cell matches through its block's material, or else its liquid's material.
-- `randomTick`: every loaded cell whose block material matches `if`, slowly and irregularly (~every 26 s per cell).
-- `touch:<layer>`: an entity with a material (from its prefab) overlapping a cell where that layer is set. Checked
-  every tick, only while the layer has cells.
+- `fire`: a fire tick (~1.5 s) of anything that burns, wherever it is. `charge`: something becomes live. `lightning`: a strike.
+- `heat`, `embers`: a hot block and one that minds it have just become neighbours, or a machine stands on one. Heat comes in levels
+  (`BlockRegistry` `HEAT`): FLAME (torch: lights and cooks what is in it, nothing else), STOVE (a lit burner: also melts around it), EMBERS (magma, `hot`: also
+  sets blocks on fire and burns who stands on it). A burner does not light the balloon above it.
+- `wet`: an entity gets soaked, or a liquid reaches a cell (only looked for if a reaction asks for it).
+- `touch:<element>`: an entity is in contact with the element (five times a second).
+- `randomTick`: every loaded cell whose block material matches, about every 26 s.
 
-### Today's reactions
+### Events for whoever knows about health, looks or minds
 
-```json
-{ "on": "fire", "around": "cube", "if": "melts", "after": "melts.after", "require": { "layer": "fire", "around": "cube" }, "do": "melt" }
-{ "on": "randomTick", "if": "melts", "require": { "layer": "fire", "around": "cube" }, "do": "melt" }
-{ "on": "touch:fire", "if": "cooks", "require": { "not": ["cooked", "anchor"] }, "do": "cook" }
-```
+`caughtFire` (e), `burns` (e, seconds): creatures, every half second; `burntOut` (e), `quenched` (e), `soaked` (e), `shocked` (e, {by, power}),
+`cooked` (e). `game/survival` and `game/critters` turn them into damage, `game/goblins` drops its weapon.
 
-Fire's own rules (what burns, how it spreads, water putting it out, burning out) stay in `game/fire/server.js` because
-they are how the element behaves; they read material properties (`flammable`, `extinguishes`), never block names.
+## Rules worth knowing
 
-## Adding things
+- **Fire.** World blocks burn by faces (`rules.fire`). Things burn for `flammable.time` × `fire.things.scale` seconds and are gone if `consumed`; creatures
+  burn for `flammable.time` seconds after the last contact and are hurt. All pass it on by touch, light the ground now and then, and go out in water, in hard rain or
+  when soaked; what is wet above `rules.wet.noFire` does not catch fire.
+- **Electricity.** An entity conducts when its material does, when it is wet, or when it carries something that does; never when anything on it
+  `insulates`. A shocked body passes the wave on to what it touches. A wave never visits the same place twice, so nothing feeds itself.
+- **Wet.** Everything with a material gets wet in rain and water (`rules.wet`) and dries, faster by a fire. Blocks have no wetness.
+- **Weight.** `density` decides what floats: machines, single blocks that fall into water, arrows, dropped weapons.
 
-- **Make something burn / conduct / melt:** give it the property in its material, or a `props` override on the block.
-- **A new interaction:** a line in `reactions.json`; if it needs a new effect, register it in a server system:
-  `chemistry.effect('freeze', t => world.setCell(t.x, t.y, t.z, registry.id('ice'), 0, 0))`.
-- **A new element** (wet, cold, heat, wind): a module with a `cellStates` layer (see `docs/MODULES.md`, whose example
-  is exactly "wet"), a server system that sets and clears it and calls `chemistry.emit(name, x, y, z)`, and a client
-  view drawing from the layer. Entities react through `touch:<layer>` reactions.
-- **Objects:** an entity prefab with a `material` takes part automatically (touches). Arrows are already `wood`.
+## Adding a new element (cold, poison, wind...)
 
-## Not built yet (the next steps)
+1. A module with a `cellStates` layer and, for bodies, a replicated component.
+2. In its server system: `matter.element(name, { layer, body, max: 1 })`, how it spreads and ends, `chemistry.emit(name, x, y, z)` when it acts.
+3. What it does to materials: lines in `reactions.json` (`"on": "touch:cold"`, `"if": "freezes"`), effects with `chemistry.effect(...)`.
+4. A client view for its cells; for bodies, a few lines in `game/chemistry/client.js`.
 
-1. **Entity element state.** Entities can be `cooked`; burning / wet / shocked entities (and the player) need the
-   same as components (`burning {seconds}`...), damage and health. Players are server entities now, so the server can
-   set these and replicate them.
-2. **Fields.** Wind, updrafts and temperature want a coarse field (e.g. 4×4×4-block cells), probably one more kind of
-   layer.
-3. **Entity → world.** A burning arrow lighting the block it hits: an event from the bodies system (`'hit'`) and a
-   reaction trigger for it.
+## Not there yet
 
-## Design questions to answer before building more
-
-- Which elements exist (fire, water/wet, cold/ice, electricity, wind, explosions...)? Which combine (fire + wet =
-  steam? cold + water = ice)?
-- What burns, and does fire spread through grass fields like BotW (updrafts)? Does rain exist?
-- What do players take from elements: damage, status effects, a health system?
-- Does metal held by a player attract lightning or conduct a shock to them?
-- How much of this is deterministic (puzzles) versus random (fire spreading chances)?
+- Blocks have no wetness (rain on a wooden wall only puts fires out).
+- Temperature is a player matter (`game/survival`); animals do not freeze.
+- Water does not freeze, and steam does not exist.

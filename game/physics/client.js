@@ -9,7 +9,7 @@ import { THREE } from '../../client/lib/three.js';
 import { tintObject } from '../../client/render/lighting/Lighting.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
-import { key, kx, ky, kz, N6, unpack } from './cells.js';
+import { key, kx, ky, kz, N6, unpack, stateCells } from './cells.js';
 
 const SHADE = [.8, .8, 1, .55, .65, .65];   // per face (+x -x +y -y +z -z), like the terrain's fixed face shades
 
@@ -132,10 +132,10 @@ const grids = {
           g.p.lerp(v3, k); g.q.slerp(q0.set(r.x, r.y, r.z, r.w), k);
           g.m.compose(g.p, g.q, v4.set(1, 1, 1)); g.inv.copy(g.m).invert();
           // heat aboard (lit burners, burning blocks): the same list as on the server, so predicted gliders feel it too
-          let n = 0; v4.set(0, 0, 0); const gf = c.gridFire.get(e);
+          let n = 0; v4.set(0, 0, 0); const gf = stateCells(c.gridState.get(e), 'fire');
           const add = k => { v4.x += kx(k) + .5; v4.y += ky(k) + .5; v4.z += kz(k) + .5; n++; };
           if (g.burnRev !== g.rev) { g.burnRev = g.rev; g.lit = [...g.cells].filter(([, b]) => registry.def(b.id).machine?.burner && b.state & 16).map(([k]) => k); }
-          for (const k of g.lit) add(k); if (!n && gf) for (const k of gf.cells) add(k);
+          for (const k of g.lit) add(k); if (!n && gf) for (const k of gf) add(k);
           if (n) { v4.multiplyScalar(1 / n).applyMatrix4(g.m); wind.hot.set(e, { x: v4.x, y: v4.y, z: v4.z, n }); } else wind.hot.delete(e);
         }
         // standing on a moving grid: move with it (the foot point follows the grid's motion this frame)
@@ -209,16 +209,14 @@ const wheelBlocks = {
 };
 
 const gridView = {
-  name: 'gridView', order: 61, deps: ['ecs', 'renderer', 'atlas', 'registry', 'shapes', 'lighting', 'system:grids', 'rules'],
-  create({ ecs, renderer, atlas, registry, shapes, lighting, 'system:grids': grids, rules }) {
-    const c = ecs.c, views = new Map(), LC = new THREE.Color(), LC2 = new THREE.Color(), WR = rules.physics.wheelRadius;
+  name: 'gridView', order: 61, deps: ['ecs', 'renderer', 'atlas', 'registry', 'shapes', 'lighting', 'arcs', 'system:lighting', 'system:grids', 'system:fireView', 'rules'],
+  create({ ecs, renderer, atlas, registry, shapes, lighting, arcs, 'system:lighting': light, 'system:grids': grids, 'system:fireView': fire, rules }) {
+    const c = ecs.c, MAX_FLAMES = 48, views = new Map(), LC = new THREE.Color(), LC2 = new THREE.Color(), P3 = new THREE.Vector3(), WR = rules.physics.wheelRadius;
     const mat = new THREE.MeshBasicMaterial({ map: atlas.canvasTex, vertexColors: true, alphaTest: .5 }); /* leaves: cutout */
     const tread = new THREE.MeshBasicMaterial({ color: 0x5d6066 }), face = new THREE.MeshBasicMaterial({ map: atlas.canvasTex }), wheelTile = registry.tile(registry.id('wheel'), 0);
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: .85, depthWrite: false });
-    const flameGeo = new THREE.ConeGeometry(.28, .7, 6); flameGeo.translate(0, .35, 0);
     const leafMat = new THREE.MeshBasicMaterial({ color: 0x52c46b }), leafGeo = new THREE.BoxGeometry(.18, .18, .18);
     const puffs = [];
-    const dispose = v => { v.root.removeFromParent(); v.mesh.geometry.dispose(); };
+    const dispose = v => { for (const f of v.burn) f.removeFromParent(); v.root.removeFromParent(); v.mesh.geometry.dispose(); };
     ecs.onRemove('grid', e => { const v = views.get(e); if (v) { dispose(v); views.delete(e); renderer.bump(); } });
     function wheelMesh(axis) {
       const g = wheelGeometry(atlas, wheelTile, WR);
@@ -235,7 +233,7 @@ const gridView = {
       for (const [k, b] of g.cells) {
         const def = registry.def(b.id);
         if (def.machine?.wheel) { const w = wheelMesh(b.state % 3 === 2 ? 2 : 1); w.holder.position.set(kx(k) + .5, ky(k) + .5, kz(k) + .5); v.root.add(w.holder); v.wheels.push(w); }
-        if (def.lit && b.state & 16) { const f = new THREE.Mesh(flameGeo, flameMat); f.position.set(kx(k) + .5, ky(k) + 1, kz(k) + .5); v.root.add(f); v.fireMeshes.push(f); }
+        if (def.lit && b.state & 16) { const f = fire.flames(1, 4); f.scale.setScalar(.62); f.position.set(kx(k) + .5, ky(k) + .38, kz(k) + .5); v.root.add(f); v.fireMeshes.push(f); }
       }
       // leaves that came off: a short puff of leaf bits where they were
       if (old) {
@@ -257,12 +255,18 @@ const gridView = {
           v.root.matrix.copy(g.m); v.root.matrixWorldNeedsUpdate = true;
           const wa = c.wheels.get(e);
           v.wheels.forEach((w, i) => { const a = wa && wa.a[i] || 0; if (w.axis === 2) w.spin.rotation.set(0, 0, a); else w.spin.rotation.set(a, 0, 0); });
-          // burning cells: flames that flicker
-          const gf = c.gridFire.get(e), want = gf ? gf.cells.length : 0;
-          while (v.burn.length < want) { const f = new THREE.Mesh(flameGeo, flameMat); v.root.add(f); v.burn.push(f); }
+          // burning cells: the same flames as in the world. They stand upright however the block lies; of a big fire as many as fit
+          const gf = stateCells(c.gridState.get(e), 'fire'), want = gf ? Math.min(MAX_FLAMES, gf.length) : 0, skip = want ? gf.length / want : 1;
+          while (v.burn.length < want) { const f = fire.flames(.5, 4 | 1 | 2 | 16 | 32); renderer.scene.add(f); v.burn.push(f); }
           while (v.burn.length > want) v.burn.pop().removeFromParent();
-          for (let i = 0; i < want; i++) { const k = gf.cells[i], f = v.burn[i]; f.position.set(kx(k) + .5, ky(k) + 1, kz(k) + .5); f.scale.setScalar(.8 + Math.random() * .5); }
-          for (const f of v.fireMeshes) f.scale.set(1, .8 + Math.random() * .4, 1);
+          for (let i = 0; i < want; i++) { const k = gf[Math.floor(i * skip)], f = v.burn[i]; f.position.set(kx(k) + .5, ky(k) + .5, kz(k) + .5).applyMatrix4(g.m); }   // from the block's middle
+          if (want) { const k = gf[Math.random() * gf.length | 0], w = P3.set(kx(k) + .5, ky(k) + 1, kz(k) + .5).applyMatrix4(g.m); light.addSource(w.x, w.y, w.z, [13, 8, 3]); }
+          // live metal: arcs crawl over its blocks
+          const live = stateCells(c.gridState.get(e), 'charge');
+          if (live) for (let i = Math.min(18, 4 + live.length * .5) * dt * 9; i > 0; i--) {
+            if (Math.random() > i) break; const k = live[Math.random() * live.length | 0], f = Math.random() * 6 | 0, on = () => { const p = [Math.random(), Math.random(), Math.random()]; p[f >> 1] = f & 1 ? -.03 : 1.03; const q = P3.set(kx(k) + p[0], ky(k) + p[1], kz(k) + p[2]).applyMatrix4(g.m); return [q.x, q.y, q.z]; }, a = on(), b = on();
+            arcs.add({ a, b, w: .03, life: .07 + Math.random() * .09, jag: .2, color: Math.random() < .3 ? 0xfbff86 : 0x8ff8e2, fork: Math.random() < .25 ? 1 : 0 }); light.addSource(a[0], a[1], a[2], [5, 9, 11]);
+          }
           // light: the brighter of the centre and above the top (the centre of a solid machine is inside blocks: dark)
           const w = g.center.clone().applyMatrix4(g.m); lighting.lightColor(w.x, w.y, w.z, LC); lighting.lightColor(w.x, w.y + g.r, w.z, LC2);
           if (LC2.r + LC2.g + LC2.b > LC.r + LC.g + LC.b) LC.copy(LC2);

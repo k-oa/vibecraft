@@ -1,5 +1,5 @@
 {
- "_doc": "Animals (game/critters). move = how it gets about; w / h = half width and height; speed / run in blocks/s; shy = distance at which it bolts from a player who comes fast; food = follows someone holding an apple; group = how many appear together; alt = height above the ground for fliers; perch / sits / swims / side(ways) / day (sleeps at night); voice = [pitch, sound]; hunt = goes for players this close (guard: only when they run past), bite = how much it counts towards knocking you out (game/survival), web = seconds of silk on your legs, fears light = keeps away from a held torch; flap = wing speed; hp = health (a plain sword blow is 6), mass = how hard to push, wind = seconds it winds up before a bite (dodge then), fireproof; sky = never lands and flies over everything (spawned by itself, far = where it leaves, view = how far it is drawn). Which ones live where: biomes.json critters; water gets fish. order is sent over the network: add at the end. perPlayer / max = how many live around players, near / far = where they appear. head = [forward, height, radius] of the ball in which a blow or an arrow counts as a hit on the head.",
+ "_doc": "Animals (game/critters). move = how it gets about; w / h = half width and height; speed / run in blocks/s; shy = distance at which it bolts from a player who comes fast; food = follows someone holding an apple; group = how many appear together; alt = height above the ground for fliers; perch / sits / swims / side(ways) / day (sleeps at night); voice = [pitch, sound]; hunt = goes for players this close (guard: only when they run past), bite = how much it counts towards knocking you out (game/survival), web = seconds of silk on your legs, fears light = keeps away from a held torch; flap = wing speed; hp = health (a plain sword blow is 6), mass = how hard to push, wind = seconds it winds up before a bite (dodge then), material / props = what it is made of (flammable.spread = chance per second that it lights what it runs over while it burns; materials.json, default flesh: burns, conducts, gets wet; an electric eel is props {\"electric\": {\"every\": 3, \"reach\": 5}}); sky = never lands and flies over everything (spawned by itself, far = where it leaves, view = how far it is drawn). Which ones live where: biomes.json critters; water gets fish. order is sent over the network: add at the end. perPlayer / max = how many live around players, near / far = where they appear. head = [forward, height, radius] of the ball in which a blow or an arrow counts as a hit on the head.",
  "perPlayer": 16,
  "max": 70,
  "near": 22,
@@ -407,7 +407,8 @@
     0.07,
     0.29,
     0.12
-   ]
+   ],
+   "material": "fungus"
   },
   {
    "name": "gummy",
@@ -429,7 +430,8 @@
     0.01,
     0.56,
     0.14
-   ]
+   ],
+   "material": "candy"
   },
   {
    "name": "slime",
@@ -451,7 +453,8 @@
     0.21,
     0.37,
     0.21
-   ]
+   ],
+   "material": "slime"
   },
   {
    "name": "wisp",
@@ -470,12 +473,12 @@
    "variants": 4,
    "glow": true,
    "hp": 6,
-   "fireproof": true,
    "head": [
     0.07,
     0.16,
     0.12
-   ]
+   ],
+   "material": "spirit"
   },
   {
    "name": "jelly",
@@ -773,12 +776,14 @@
     "squeak"
    ],
    "hp": 9,
-   "fireproof": true,
    "head": [
     0.31,
     0.16,
     0.12
-   ]
+   ],
+   "props": {
+    "flammable": null
+   }
   },
   {
    "name": "crystal_deer",
@@ -797,10 +802,16 @@
     0.42,
     1.28,
     0.2
-   ]
+   ],
+   "material": "crystal"
   },
   {
    "name": "goblin",
+   "props": {
+    "flammable": {
+     "spread": 0.06
+    }
+   },
    "label": "Goblin",
    "move": "walk",
    "w": 0.32,

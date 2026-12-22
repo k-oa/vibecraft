@@ -168,7 +168,7 @@ view while seated: the HUD fades (`body.calm`), `vista()` picks an open angle, m
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
 time 3 → weather 3 → debugCommands 4 → physicsCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → chemistry 35 → fire 40 → updraft 41 → attachments 46 → structure 48 → shock 50 → bolts 51 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → lifetimes 56 →
+liquidItems 31 → matter 34 → chemistry 35 → updraft 41 → attachments 46 → structure 48 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → fire 55.5 → shock 55.6 → lifetimes 56 →
 pickups 57 → critters 58 → apples 60 → bow 65 → **replication 900**.
 
 Client frame: input 1 → debugCommands 2 → sky 3 → weather 3 → creator 4 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
@@ -180,7 +180,7 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
 `hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
 `blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
 `correct` · time: `time` · weather: `weather` `lightning` `jolt` `crackle` · tnt: `explosion` · critters: `critter_fx` · avatar: `set_appearance` · physics: `grid_break` `grid_place` `grid_use`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
-`inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `fallingBlock` (structure), `rot` `grid` `gridFire` `wheels` (physics), `appearance` (avatar), `wet` (weather), `primed` (tnt), `critter` (critters). Layers: `fire`, `charge`.
+`inventory` `abilities` (player), `stuck` (entities), `cooked` `wet` `burning` `charged` (chemistry), `fallingBlock` (structure), `rot` `grid` `gridState` `wheels` (physics), `appearance` (avatar), `primed` (tnt), `critter` (critters). Layers: `fire`, `charge`.
 
 ## 6. Simulation rules (server)
 
@@ -189,7 +189,7 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   - **scheduled ticks** (`server/systems/scheduler.js`): `schedule(kind, x, y, z, seconds)` runs a handler at a cell later;
     for reactions that must happen within seconds (fire, melting, chemistry `after` delays)
   - **random ticks** (`server/systems/randomTick.js`): `rules.randomTick.perSection` random cells of every loaded 16³ section
-    per tick (~every 26 s per cell) for slow, irregular changes (melting fallback; later grass, crops, leaf decay)
+    per tick (~every 26 s per cell) for slow, irregular changes (snow; later grass, crops, leaf decay)
 - **Automaton budget**: at most `rules.fluids.maxCellsPerStep` active cells per step, oldest first, 70% reserved for
   cells within `nearRadius` of a player (a far cascade never freezes the water next to you, and the backlog never starves),
   and `levelCellsPerStep` for lake leveling; bodies too big to level (the sea) are skipped for ~6 s. A worst case
@@ -212,17 +212,20 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   faces of the neighbours, inside corners, and the touching face of the block in front. Burn progress per second =
   `0.5 + 0.5 × burning faces`; at the material's `flammable.time` it is gone (grass: the fire goes out). Water puts out the faces it
   touches.
-- **Melting** is a reaction, not code (`reactions.json`, run by `game/chemistry`): every fire tick, ice in the 3×3×3
-  cube around the burning cell becomes a full cell of water after its material's `melts.after` seconds, if a cell
-  around it still burns then; random ticks catch ice placed next to a fire later.
+- **Everything is made of something** (`docs/CHEMISTRY.md`): `system:matter` knows the material of blocks in the world, blocks of machines (`matter.grids`, offered by
+  `game/physics`), things and creatures (component `matter`, made by `Entities.spawn`), and what they hold and wear. Fire, electricity, wetness and reactions ask it and treat all of them alike.
+- **Fire on things** (`game/fire/things.js`): blocks of machines burn one by one, things burn up, creatures burn for a while and are hurt (`burns`
+  event). They light, melt, cook and set off TNT like world fire, and keep burning when a block comes loose, falls or lands.
+- **Melting** is a reaction, not code (`reactions.json`, run by `game/chemistry`): every fire tick, ice and snow in the 3×3×3 cube around what burns (or next
+  to magma) turn into water after their material's `melts.after` seconds, if something hot is still there.
 - **Cooking**: an entity whose material `cooks` (apples) touching a burning cell gets the `cooked` component
   (reaction `touch:fire`); `game/apples` makes a cooked apple pop towards the nearest player.
 - **Discharge** (`shock.discharge`): the shock item and lightning are the same thing. It charges the conductor it hits or the nearest within
   `rules.shock.jump`, tells everybody (`zap` message, `'zap'` event) and leaps to bodies within `chain`. Cells are not tinted: arcs
   (service `arcs`, `client/render/fx/Arcs.js`) crawl along their open faces.
-- **Shock** (`game/electricity`): a breadth-first wave through conducting cells (material `conducts`: iron, water),
-  capped at `rules.shock.maxCells`. Each cell is set in the `charge` layer `stepDelay × distance` after the shock and
-  cleared `glowSeconds` later, so the server knows what is live (clients draw the glow from the same layer).
+- **Shock** (`game/electricity`): a breadth-first wave through whatever conducts and touches: world cells, blocks of machines and, by contact,
+  bodies (flesh, wet things, metal carried; never through `insulates`). At most `rules.shock.maxCells`; each cell is live for `glowSeconds`; a wave never visits a place
+  twice. `shocked` (e) tells `game/weather` (players are thrown) and `game/critters`.
 - **Bodies** (`game/entities`): apples bounce, arrows stick; parameters per prefab in `entities.json`.
 - **Wind** (`shared/physics/Wind.js`, service `wind` on both sides): the air's velocity at a point, summed from sources
   modules register (`wind.addSource((x, y, z, out) => …)`). It is computed on demand from replicated state, so client
@@ -250,6 +253,9 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
     world); a grid that falls apart splits into several bodies. Colliders: hard blocks greedy-merged into cuboids
     (a log is one box), real shapes for beams/slabs/stairs, leaves as a voxel shape that only meets players and
     small things; one collider set per density, so mass follows the blocks (`materials.json` `density`).
+  - A block lighter than water that falls into it floats as a grid of one (`structure.onFloat`); arrows and dropped things float or sink by density too
+    (`game/entities` bodies). Buoyancy counts the volume a block really has (slab, beam). Colliders are `SKIN` smaller than their cells: flush with a terrain
+    voxel, Rapier shoved machines aside. Animals, goblins and thrown things collide with grids (`physics.extraBoxes`, `movingSolid`, server too).
   - **Rigid entities** (prefab `rigid`: apples): a ball body (a capsule with no middle: a Rapier ball panics against
     voxel shapes). An arrow knocks them (even a hanging apple off its branch) and sticks in grids (riding with them).
   - **Terrain**: voxel colliders per 16³ section around awake bodies (shaped blocks as cuboids merged in runs; loose
@@ -486,7 +492,7 @@ Movement (`movement.js`): `sticky` and `mire` blocks, `b.web`, `b.weak`, `b.grav
 **Ground feel** (`blocks.json` `slip`, `bounce`, `slow`, `hot`, `thorns` → typed arrays in BlockRegistry → `movement.js`): predicted, no server work.
 
 **Weather in the world** (`game/weather/server.js`): `WeatherState.local(x, y, z)` says what falls at a place (rain, snow, sand, ash) from biome and
-height. Rain soaks (`wet` 0..100 on every player: heavier, faster stamina loss, no fire above 60, shocks from further away) and puts
+height. Rain soaks (`wet` 0..100 on everybody and everything: heavier, faster stamina loss, no fire above 60, shocks from further away) and puts
 fires out; snow lays layers; lightning picks high places, and `metal` (every conducting block somebody placed) draws it: `call()` sends `crackle` and strikes 1.7 s later. It emits `lightning` (fire, shock and TNT listen; sand becomes
 glass); a sandstorm is an extra gust in the wind source, and `movement.js` lets wind above `rules.player.gale` shove walkers.
 
@@ -535,7 +541,9 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
 | Make something burn, conduct, melt, cook | its material in `materials.json` (or a block's `props` override) |
 | A new interaction between an element and a material | an entry in `reactions.json`; a new effect = `chemistry.effect(name, fn)` in a server system (`docs/CHEMISTRY.md`) |
-| A new element (wet, cold, wind…) | a module with a `cellStates` layer, a server system that writes it and emits chemistry events, a client view |
+| A new element (cold, poison…) | a module with a `cellStates` layer and a body component, `matter.element(...)`, a client view (`docs/CHEMISTRY.md`) |
+| What an animal, item, outfit or weapon is made of | `material` / `props` in `critters.json`, `items.json`, `appearance.json`, `game/goblins/shared.js` |
+| Try chemistry on whatever is around | `/chem fire\|wet\|dry\|shock [radius]` |
 | A new kind of thrown / dropped / flying thing | a prefab in `entities.json` (`phys`, `pickup`, `lifetime`, `material`) + a client view if it needs a model |
 | State the clients must see | a replicated component (`components` with `sync`) or a cell-state layer, never a custom sync message |
 | A one-off event for clients | a message in the module's `messages` |
@@ -621,7 +629,7 @@ binary-size tuning of `entities` (it sends whole components).
 
 ## 11. Seams for what comes next
 
-**Chemistry (BotW).** Materials, reactions, element layers and entity touches exist (`docs/CHEMISTRY.md`). New
+**Chemistry (BotW).** One system for blocks, machines, things and creatures (`docs/CHEMISTRY.md`). New
 elements are modules; new interactions are JSON. Open design questions are listed in that doc.
 
 **Physics and transport (Create Aeronautics).** Done: grids (moving block structures), wheels on joints, balloons,

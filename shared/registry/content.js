@@ -12,7 +12,7 @@ export function registerContent(k, resources) {
     .register('materials', () => new MaterialRegistry(resources.materials))
     .register('registry', k => new BlockRegistry(resources.blocks, k.get('materials')))
     .register('liquids', k => new LiquidRegistry(resources.liquids, k.get('registry'), k.get('materials')))
-    .register('items', k => new ItemRegistry(resources.items, k.get('registry')))
+    .register('items', k => new ItemRegistry(resources.items, k.get('registry'), k.get('materials')))
     .register('prefabs', k => new PrefabRegistry(resources.entities, k.get('materials')))
     .register('shapes', k => new Shapes(k.get('registry')));
   return k;

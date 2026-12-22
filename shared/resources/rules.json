@@ -30,8 +30,9 @@
   "nearRadius": 48
  },
  "fire": {
-  "_doc": "Burning cells tick every tickSeconds (+- jitter fraction). Burn progress per second = progress.base + progress.perFace x burning faces; the block burns out when progress reaches its blocks.json fire.time. spread = chance per tick per candidate face.",
+  "_doc": "Burning cells tick every tickSeconds (+- jitter fraction). Burn progress per second = progress.base + progress.perFace x burning faces; the block burns out when progress reaches its blocks.json fire.time. spread = chance per tick per candidate face. rain = chance per tick to go out in heavy rain.",
   "tickSeconds": 1.5,
+  "rain": 0.7,
   "jitter": 0.5,
   "progress": {
    "base": 0.25,
@@ -44,6 +45,10 @@
    "corner": 0.25,
    "touching": 0.35
   },
+  "things": {
+   "_doc": "Fire on things and creatures (game/fire/things.js). scale x material flammable.time = seconds a thing burns until it is used up; lightBlocks / lightOthers = chance per second to set fire to the ground it is on and to whoever touches it; harmEvery = seconds between two burns (survival, critters decide how much that hurts); margin = how close (blocks) flames reach.",
+   "scale": 2, "lightBlocks": 0.15, "lightOthers": 0.7, "harmEvery": 0.5, "margin": 0.22
+  },
   "updraft": {
    "_doc": "Hot air above burning cells (game/fire/updraft.js): rises at speed (blocks/s) right above the fire, fading to 0 at height blocks, in a column radius cells around each burning cell; strength x min(1, base + perCell x burning cells in that square).",
    "speed": 9,
@@ -53,12 +58,21 @@
    "radius": 2
   }
  },
+ "wet": {
+  "_doc": "Being wet, 0..100, for everything that has a material (game/chemistry/matter.js). Seconds of rain to get soaked, seconds to dry (hot / fire / dryAir = times faster on hot ground, by a fire, in dry biomes), per second in water. conducts = from here on wet things conduct and shocks reach further; noFire = too wet to catch fire; out = puts a fire out; rainOut = rain this hard puts burning things out.",
+  "soak": 14, "dry": 45, "hot": 12, "fire": 6, "dryAir": 2.5, "water": 260, "conducts": 40, "noFire": 60, "out": 80, "rainOut": 0.25
+ },
  "shock": {
+  "_doc": "Electricity (game/electricity). A wave runs through what conducts, stepDelay per block, and each cell stays live for glowSeconds, at most maxCells. A bolt runs into a conductor within jump blocks and leaps chain blocks from body to body (at most hops; x wetReach when wet or carrying metal). A body is shocked at most every again seconds and stays live for body seconds, so it passes it on to what it touches.",
   "stepDelay": 0.045,
   "glowSeconds": 2.2,
   "jump": 2.6,
   "chain": 4.5,
-  "maxCells": 600
+  "maxCells": 600,
+  "hops": 6,
+  "wetReach": 1.7,
+  "again": 1.5,
+  "body": 0.8
  },
  "arrows": {
   "speedMin": 14,
@@ -103,7 +117,7 @@
   "windShare": 0.6
  },
  "physics": {
-  "_doc": "Rigid-body physics (game/physics, Rapier). gravity in blocks/s^2; substeps per 20 Hz tick. Grids (falling trees, machines): at most maxGrids, maxGridCells blocks each. sectionBudget = terrain sections (16^3) built per tick. Damping: airDrag, angularDrag (+balloonDrag for balloons), rollingDrag (balls: apples stop rolling down terraced hills). Water: waterDensity (1 = materials float below 1), waterDrag, buoyancySamples (cells tested per grid). Balloons: balloonLift = mass each hot balloon block carries (x gravity), heatRate / coolRate per second, balloonCeiling [full lift below, none above], balloonFill = updraft speed (blocks/s) at the cloth that fills it completely, windPush = share of the wind's speed a flying balloon drifts at. treeTip = rad/s a falling tree starts tipping with, away from the nearest player; leaves come off once it moves slower than shedSpeed (or after shedAfter s). arrowImpulse = share of an arrow's velocity given to what it hits. burnScale x material flammable.time = seconds a grid block burns; fireSpread = chance per second to light a neighbour. wheelRadius in blocks. wheelDrag = rolling resistance of wheels. balloonMaxRise = climb speed (blocks/s) at which a balloon's lift has eased off completely.",
+  "_doc": "Rigid-body physics (game/physics, Rapier). gravity in blocks/s^2; substeps per 20 Hz tick. bodyWaterDrag = how fast water slows arrows and dropped things. Grids (falling trees, machines): at most maxGrids, maxGridCells blocks each. sectionBudget = terrain sections (16^3) built per tick. Damping: airDrag, angularDrag (+balloonDrag for balloons), rollingDrag (balls: apples stop rolling down terraced hills). Water: waterDensity (1 = materials float below 1), waterDrag, buoyancySamples (cells tested per grid). Balloons: balloonLift = mass each hot balloon block carries (x gravity), heatRate / coolRate per second, balloonCeiling [full lift below, none above], balloonFill = updraft speed (blocks/s) at the cloth that fills it completely, windPush = share of the wind's speed a flying balloon drifts at. treeTip = rad/s a falling tree starts tipping with, away from the nearest player; leaves come off once it moves slower than shedSpeed (or after shedAfter s). arrowImpulse = share of an arrow's velocity given to what it hits. burnScale x material flammable.time = seconds a grid block burns; fireSpread = chance per second to light a neighbour. wheelRadius in blocks. wheelDrag = rolling resistance of wheels; slower than parkSpeed (blocks/s) a cart stands on its parkBrake (a slope still gets it going). balloonMaxRise = climb speed (blocks/s) at which a balloon's lift has eased off completely.",
   "gravity": 16,
   "substeps": 2,
   "maxGrids": 64,
@@ -113,7 +127,7 @@
   "angularDrag": 0.15,
   "balloonDrag": 0.6,
   "waterDensity": 1,
-  "waterDrag": 1.6,
+  "waterDrag": 2.6,
   "buoyancySamples": 160,
   "balloonLift": 0.45,
   "heatRate": 0.35,
@@ -128,11 +142,14 @@
   "shedSpeed": 1.0,
   "shedAfter": 5,
   "arrowImpulse": 0.05,
+  "bodyWaterDrag": 3,
   "burnScale": 2.5,
   "fireSpread": 0.35,
   "wheelRadius": 0.5,
   "rollingDrag": 2.5,
   "wheelDrag": 0.6,
+  "parkSpeed": 0.25,
+  "parkBrake": 4,
   "balloonMaxRise": 3
  }
 }

@@ -3,6 +3,6 @@
 // borders). /fly and /noclip set the player's abilities component (game/player).
 export default {
   name: 'debug',
-  requires: ['core', 'player'],
+  requires: ['core', 'player', 'chemistry', 'fire', 'electricity'],
   sides: ['server', 'client'],
 };

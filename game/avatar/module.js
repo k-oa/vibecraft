@@ -5,7 +5,7 @@
 import { FIELDS } from './appearance.js';
 export default {
   name: 'avatar',
-  requires: ['core', 'player'],
+  requires: ['core', 'player', 'chemistry'],
   sides: ['server', 'client'],
   resources: ['appearance'],
   components: {

@@ -15,8 +15,8 @@ const N6 = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]
 const MAX_CELLS = 4096, CHECKS_PER_TICK = 6, MAX_FALLING = 400;
 
 const structure = {
-  name: 'structure', order: 48, deps: ['world', 'registry', 'events', 'rules', 'entities', 'ecs', 'physics'],
-  create({ world, registry, events, rules, entities, ecs, physics }) {
+  name: 'structure', order: 48, deps: ['world', 'registry', 'events', 'rules', 'entities', 'ecs', 'physics', 'cellStates'],
+  create({ world, registry, events, rules, entities, ecs, physics, cellStates }) {
     const span = new Uint8Array(4096), ground = new Uint8Array(4096), brittle = new Uint8Array(4096), weak = new Uint8Array(4096), c = ecs.c;
     const matOf = new Array(4096).fill('');
     for (const d of registry.defs) if (d) {
@@ -82,10 +82,11 @@ const structure = {
       keys.sort((a, b) => (a % 256) - (b % 256));
       for (const k of keys) {
         cellFromKey(k, p); const [x, y, z] = p, v = world.cell(x, y, z), id = cellId(v); if (!span[id]) continue;
-        world.set(x, y, z, 0);
-        if (fallingCount() < MAX_FALLING)
-          entities.spawn('fallingBlock', { x: x + .5, y: y + .5, z: z + .5 }, { vel: { x: 0, y: 0, z: 0 }, components: { fallingBlock: { id, state: cellState(v) }, transient: {} } });
-        else drop(x, y, z, id, cellState(v));   // too many in the air already: land it at once
+        const states = cellStates.at(x, y, z); world.set(x, y, z, 0);
+        if (fallingCount() < MAX_FALLING) {   // it is made of what the block is made of, and what burns goes on burning
+          const e = entities.spawn('fallingBlock', { x: x + .5, y: y + .5, z: z + .5 }, { vel: { x: 0, y: 0, z: 0 }, matter: { props: registry.props(id), w: .5, h: 1, y0: -.5 }, components: { fallingBlock: { id, state: cellState(v) }, transient: {} } });
+          if (states.length) events.emit('loose', e, states);
+        } else drop(x, y, z, id, cellState(v));   // too many in the air already: land it at once
       }
       events.emit('collapse', keys.length);
     }
@@ -95,7 +96,7 @@ const structure = {
       const x = Math.floor(pos.x), z = Math.floor(pos.z); let y = Math.floor(pos.y);
       while (y > 0 && !physics.solidCell(x, y - 1, z) && y > pos.y - 2) y--;
       const here = world.id(x, y, z);
-      if (!brittle[fb.id] && (!here || registry.replaceable[here])) world.set(x, y, z, fb.id, fb.state);
+      if (!brittle[fb.id] && (!here || registry.replaceable[here])) { world.set(x, y, z, fb.id, fb.state); events.emit('landed', e, x, y, z); }
       entities.remove(e);
     }
     sys.cellOf = k => cellFromKey(k, [0, 0, 0]); sys.keyOf = cellKey;
@@ -130,6 +131,8 @@ const structure = {
           }
         }
         for (const [e, fb, pos, vel] of ecs.query('fallingBlock', 'pos', 'vel')) {
+          // a block lighter than water does not go down: it floats as a body of its own (game/physics takes it: onFloat)
+          if (sys.onFloat && !brittle[fb.id] && (registry.props(fb.id).density ?? 1) < rules.physics.waterDensity && physics.liquidHeight(Math.floor(pos.x), Math.floor(pos.y), Math.floor(pos.z)) > .3 && sys.onFloat(e, fb, pos, vel)) continue;
           vel.y = Math.max(-40, vel.y - G * dt);
           const ny = pos.y + vel.y * dt;
           if (physics.pointSolid(pos.x, ny - .5, pos.z) && crush(pos.x, ny - .5, pos.z)) { pos.y = ny; continue; }

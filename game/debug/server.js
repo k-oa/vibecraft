@@ -3,8 +3,8 @@ import { inWorld, makeLiq, LIQ_EIGHTH } from '../../shared/world/coords.js';
 // Operator commands (server). Flight is an ability the server grants (abilities component, sent to the player's own
 // client); the anticheat can then check movement against it (server/anticheat/Validator.js).
 const debugCommands = {
-  name: 'debugCommands', order: 4, deps: ['ecs', 'events', 'sessions', 'commands', 'world', 'registry', 'liquids', 'terrain', 'seed', 'system:players'],
-  create({ ecs, events, sessions, commands, world, registry, liquids, terrain, seed: worldSeed, 'system:players': players }) {
+  name: 'debugCommands', order: 4, deps: ['ecs', 'events', 'sessions', 'commands', 'world', 'registry', 'liquids', 'terrain', 'seed', 'system:players', 'system:matter', 'system:fire', 'system:shock'],
+  create({ ecs, events, sessions, commands, world, registry, liquids, terrain, seed: worldSeed, 'system:players': players, 'system:matter': matter, 'system:fire': fire, 'system:shock': shock }) {
     const c = ecs.c;
     const ability = (name, other, label) => ({
       usage: '/' + name + ' [on|off]', help: label, op: true,
@@ -67,6 +67,16 @@ const debugCommands = {
         const e = Math.max(1, Math.min(8, +(a[box ? 6 : 3] || 8))); let done = 0;
         for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) for (let z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) if (world.setLiquid(x, y, z, makeLiq(liquids.WATER, e * LIQ_EIGHTH))) done++;
         return `${done} cells of water`;
+      },
+    });
+    // trying out chemistry: does a new animal, block or thing burn, conduct, get wet?
+    commands.register('chem', {
+      usage: '/chem fire|wet|dry|shock [radius]', help: 'set fire to, soak, dry or shock every creature, thing and machine around you (not yourself). Says what took part', op: true,
+      run(s, a) {
+        const r = +(a[1] || 8), p = sessions.pos(s), done = []; if (!['fire', 'wet', 'dry', 'shock'].includes(a[0])) throw new Error('usage: /chem fire|wet|dry|shock [radius]');
+        for (const [e] of [...c.matter]) { const q = c.pos.get(e); if (e === s.e || !q || Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) > r) continue; const ok = a[0] === 'fire' ? fire.igniteBody(e) : a[0] === 'shock' ? shock.zap(e, { by: s }) : (matter.setWet(e, a[0] === 'wet' ? 100 : 0), true); if (ok) done.push(matter.props(e).material); }
+        const seen = new Set(); matter.grids.near(p.x, p.y, p.z, r, b => { if (a[0] === 'fire' && fire.igniteBlock(b.e, b.k, 1)) done.push('block'); if (a[0] === 'shock' && !seen.has(b.e) && shock.shockBlock(b.e, b.k, s)) { seen.add(b.e); done.push('machine'); } });
+        return `${a[0]}: ${done.length} (${[...new Set(done)].join(', ')})`;
       },
     });
     commands.register('who', { usage: '/who', help: 'players online', run: () => [...sessions].map(o => `${o.id} ${o.name}${o.op ? ' (op)' : ''}`).join('\n') });

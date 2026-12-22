@@ -1,6 +1,8 @@
 // Critter brains (server). Each animal thinks ~4 times a second (staggered) and moves every tick:
 //   idle -> wander -> idle...; bolt from a player who comes running, from explosions and fire; follow an apple; sit or
 //   sleep; happy after being petted. Walkers avoid water and drops, hop over single steps; fliers keep a height over the
+//   What fire, water and electricity do to their bodies is the same as for everybody else (game/chemistry, fire, electricity): the events 'burns' and
+//   'shocked' arrive here and cost health. What an animal is made of: critters.json material / props.
 //   Health: hurt() is the one way to damage an animal (sword: game/combat, arrows, fire, lava, explosions, lightning, long
 //   falls). It is knocked back and staggers, then flees or, if it has teeth, turns on the attacker. Hunters wind up before they
 //   strike (state wind): whoever dodges in that moment leaves them stunned.
@@ -10,16 +12,16 @@ import { BODY, HEAD, headOf } from '../combat/shared.js';
 export const ST = { idle: 0, move: 1, flee: 2, follow: 3, rest: 4, happy: 5, hunt: 6, wind: 7, dead: 8 };
 
 const critters = {
-  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'cellStates', 'system:weather', 'system:fire'],
-  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, cellStates, 'system:weather': weather, 'system:fire': fires }) {
-    const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, fire = cellStates.layer('fire'), charge = cellStates.layer('charge'); let spawnT = 0, frame = 0;
+  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire'],
+  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire }) {
+    const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let spawnT = 0, frame = 0;
     const rnd = (a, b) => a + Math.random() * (b - a), water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; };
     function floorAt(x, y, z, down = 24) { let h = Math.floor(y); for (let i = 0; i < down; i++, h--) if (solid(x, h, z) || water(x, h, z)) return h + 1; return -1; }
     function add(name, x, y, z, variant) {
       const i = byName.get(name), k = K[i]; if (i === undefined) return null;
-      const e = entities.spawn('critter', { x, y, z }, { components: { critter: { kind: i, variant: variant ?? Math.floor(Math.random() * (k.variants || 1)), state: 0, yaw: Math.random() * 6.28, hp: 100, fl: 0 }, transient: {} } });
-      mind.set(e, { k, think: Math.random() * .3, t: rnd(1, 4), yaw: Math.random() * 6.28, sp: 0, ty: y, ground: false, friend: null, friendT: 0, away: 0, hp: k.hp || 10, stun: 0, wind: 0, burn: 0, safe: 0, fireT: Math.random() * .4 }); return e;
+      const e = entities.spawn('critter', { x, y, z }, { matter: { props: made[i], w: k.w, h: k.h }, components: { critter: { kind: i, variant: variant ?? Math.floor(Math.random() * (k.variants || 1)), state: 0, yaw: Math.random() * 6.28, hp: 100 }, transient: {} } });
+      mind.set(e, { k, think: Math.random() * .3, t: rnd(1, 4), yaw: Math.random() * 6.28, sp: 0, ty: y, ground: false, friend: null, friendT: 0, away: 0, hp: k.hp || 10, stun: 0, wind: 0, safe: 0 }); return e;
     }
     ecs.onRemove('critter', e => mind.delete(e));
     // sky whales: rare, high up, seen from far away; more of them where the sky is the place to be
@@ -53,7 +55,7 @@ const critters = {
      * -> the damage done (0 = none: just hurt, dead or proof against it)
      */
     function hurt(e, n, from = null, opt = {}) {
-      const m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; const k = m.k, dot = opt.kind === 'fire'; if (dot && k.fireproof) return 0;
+      const m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; const k = m.k, dot = opt.kind === 'fire'; if (dot && !matter.props(e)?.flammable) return 0;
       m.hp -= n; cr.hp = Math.max(0, Math.round(m.hp / (k.hp || 10) * 100)); if (m.hp > 0 && !cr.hp) cr.hp = 1; const mass = opt.push ? Math.min(1.8, k.mass || 1) : k.mass || 1;
       if (from && opt.kb) { const d = Math.hypot(p.x - from.x, p.z - from.z) || 1; v.x = (p.x - from.x) / d * opt.kb / mass; v.z = (p.z - from.z) / d * opt.kb / mass; if (mass < 3) v.y = Math.max(v.y, opt.up ?? 2.4); }
       if (!dot) { m.stun = Math.max(m.stun, mass > 3 ? .08 : opt.stun ?? .3); if (mass <= 3 || opt.heavy) m.wind = 0; }
@@ -67,28 +69,12 @@ const critters = {
       if (k.bite && opt.by) for (const [o, w] of mind) if (o !== e && w.k === k && w.hp > 0) { const q = c.pos.get(o), oc = c.critter.get(o); if (q && Math.hypot(q.x - p.x, q.z - p.z) < 11 && oc.state !== ST.hunt && oc.state !== ST.wind && survival.on) { oc.state = ST.hunt; w.chase = 10; } }
       return n;
     }
-    /** electricity went through it: rigid for a moment, whatever it held falls down (game/goblins) */
-    function zap(e, m, by = null, n = 5) {
-      if (m.k.sky || m.hp <= 0 || (m.zapT || 0) > 0) return false; m.zapT = 1.5; const p = c.pos.get(e); events.emit('critterShocked', e, by); hurt(e, n, { x: p.x + rnd(-1, 1), z: p.z + rnd(-1, 1) }, { kind: 'shock', by, kb: 1.4, up: 3, stun: 1.25 }); sessions.broadcast('critter_fx', { id: e, fx: 8 }); return true;
-    }
-    // a discharge jumps from body to body: further when they are wet or carry metal
-    events.on('zap', (x, y, z, r, s, pts) => {
-      let at = { x, y, z }; const hit = new Set(); for (let hop = 0; hop < 6; hop++) {
-        let best = null, bd = 9; for (const [e, m] of mind) { if (hit.has(e) || m.hp <= 0 || m.k.sky) continue; const p = c.pos.get(e); if (!p) continue; const d = Math.hypot(p.x - at.x, p.y + m.k.h * .5 - at.y, p.z - at.z) - m.k.w, wet = water(p.x, p.y + .2, p.z) || weather.state.fallAt(p.x, p.y, p.z) > .4, lim = (hop ? r * .6 : 1.5) * (wet || m.metal ? 1.7 : 1); if (d < lim && d < bd) { bd = d; best = [e, m, p]; } }
-        if (!best) break; const [e, m, p] = best; hit.add(e); at = { x: p.x, y: p.y + m.k.h * .55, z: p.z }; pts.push(at.x, at.y, at.z); zap(e, m, s, hop ? 4 : 6);
-      }
+    // electricity went through it: rigid for a moment, whatever it held falls down (game/goblins)
+    events.on('shocked', (e, { by, power }) => {
+      const m = mind.get(e); if (!m || m.hp <= 0) return; const p = c.pos.get(e); events.emit('critterShocked', e, by);
+      hurt(e, power, { x: p.x + rnd(-1, 1), z: p.z + rnd(-1, 1) }, { kind: 'shock', by, kb: 1.4, up: 3, stun: 1.25 }); sessions.broadcast('critter_fx', { id: e, fx: 8 });
     });
-    /** burning, lava, water: four times a second */
-    function elements(e, m, p, cr, dt) {
-      const k = m.k; if (k.sky) return; const x = Math.floor(p.x), z = Math.floor(p.z), y0 = Math.floor(p.y - .15), y1 = Math.floor(p.y + k.h * .8); let hot = 0;
-      if (fire.size) for (let y = y0; y <= y1 && !hot; y++) for (const [i, j] of [[0, 0], [k.w + .3, 0], [-k.w - .3, 0], [0, k.w + .3], [0, -k.w - .3]]) if (fire.has(Math.floor(p.x + i), y, Math.floor(p.z + j))) { hot = 1; break; }
-      if (registry.hot[world.id(x, y0, z)] && m.ground !== false) hot = 1; const wet = water(p.x, p.y + .2, p.z) || (m.burn > 0 && weather.state.fallAt(p.x, p.y, p.z) > .4 && weather.state.local(p.x, p.y, p.z) !== 'sand' && weather.openSky(x, Math.floor(p.y + k.h), z));
-      if ((m.zapT || 0) > 0) m.zapT -= dt; else if (charge.size) for (let y = Math.floor(p.y - .15); y <= y1; y++) if (charge.has(x, y, z)) { zap(e, m); break; }
-      m.wet = wet; if (m.burn > 0 && Math.random() < (m.own ? .015 : .05)) fires.ignite(x, y0, z, 2);   // who burns sets fire to what it runs over
-      if (hot && !wet && !k.fireproof) m.burn = Math.max(m.burn, 3.5); if (wet) m.burn = 0;
-      if (m.burn > 0) { m.burn -= dt; m.fireT -= dt; if (m.fireT <= 0) { m.fireT = .5; hurt(e, 2, null, { kind: 'fire' }); } }
-      const f = m.burn > 0 ? 1 : 0; if (cr.fl !== f) cr.fl = f;
-    }
+    events.on('burns', (e, sec) => { if (mind.has(e)) hurt(e, 4 * sec, null, { kind: 'fire' }); });
     /** arrows: where one flew during this tick it hits the first animal on the way */
     const seen = new Map();
     function arrows() {
@@ -96,7 +82,7 @@ const critters = {
         if (pf.name !== 'arrow') continue; const p = c.pos.get(e), v = c.vel.get(e), o = seen.get(e); seen.set(e, { x: p.x, y: p.y, z: p.z }); if (!o || c.stuck.has(e)) continue;
         const dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, len = Math.hypot(dx, dy, dz), n = Math.max(1, Math.ceil(len / .22)); let hit = null, head = false; const HD = { x: 0, y: 0, z: 0, r: 0 };
         for (const [m, w] of mind) { const q = c.pos.get(m), k = w.k; if (!q || w.hp <= 0 || Math.hypot(q.x - p.x, q.z - p.z) > len + Math.max(k.w, Math.abs(k.head?.[0] || 0) + (k.head?.[2] || 0)) + 1) continue; const H = k.head && headOf(k, q, c.critter.get(m).yaw, HD); for (let i = 0; i <= n; i++) { const x = o.x + dx * i / n, y = o.y + dy * i / n, z = o.z + dz * i / n; if (H && Math.hypot(x - H.x, y - H.y, z - H.z) < H.r + .1) { hit = m; head = true; break; } if (Math.abs(x - q.x) < k.w + .22 && Math.abs(z - q.z) < k.w + .22 && y > q.y - .15 && y < q.y + k.h + .2) { hit = m; for (let j = i; j <= n + 4 && H && !head; j++) if (Math.hypot(o.x + dx * j / n - H.x, o.y + dy * j / n - H.y, o.z + dz * j / n - H.z) < H.r + .06) head = true; break; } } if (hit !== null) break; }
-        if (hit === null) continue; const sp = Math.hypot(v.x, v.y, v.z), near = sessions.nearest(p.x, p.y, p.z); const lit = c.flame.has(e) || fire.size && fire.has(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)); const W = mind.get(hit); if (W.deflect && !head && W.stun <= 0 && Math.random() < .65 && Math.sin(c.critter.get(hit).yaw) * v.x + Math.cos(c.critter.get(hit).yaw) * v.z < -sp * .5) { v.x *= -.25; v.z *= -.25; v.y = 4; Object.assign(p, { x: o.x, y: o.y, z: o.z }); seen.set(e, { x: o.x, y: o.y, z: o.z }); W.deflected = .4; sessions.broadcast('critter_fx', { id: hit, fx: 9 }); continue; } hurt(hit, (3 + sp * .27) * (head ? HEAD : BODY), { x: p.x - dx * 9, z: p.z - dz * 9 }, { kb: 3 + sp * .06, up: 2, by: near && near.session, kind: 'arrow', head }); if (lit && !W.k.fireproof) W.burn = 4; entities.remove(e); seen.delete(e);
+        if (hit === null) continue; const sp = Math.hypot(v.x, v.y, v.z), near = sessions.nearest(p.x, p.y, p.z); const lit = fire.burns(e); const W = mind.get(hit); if (W.deflect && !head && W.stun <= 0 && Math.random() < .65 && Math.sin(c.critter.get(hit).yaw) * v.x + Math.cos(c.critter.get(hit).yaw) * v.z < -sp * .5) { v.x *= -.25; v.z *= -.25; v.y = 4; Object.assign(p, { x: o.x, y: o.y, z: o.z }); seen.set(e, { x: o.x, y: o.y, z: o.z }); W.deflected = .4; sessions.broadcast('critter_fx', { id: hit, fx: 9 }); continue; } hurt(hit, (3 + sp * .27) * (head ? HEAD : BODY), { x: p.x - dx * 9, z: p.z - dz * 9 }, { kb: 3 + sp * .06, up: 2, by: near && near.session, kind: 'arrow', head }); if (lit) fire.igniteBody(hit); entities.remove(e); seen.delete(e);
       }
       if (seen.size > 40) for (const e of seen.keys()) if (!c.prefab.has(e)) seen.delete(e);
     }
@@ -110,7 +96,7 @@ const critters = {
       }
     }
     events.on('explosion', (x, y, z, pw) => { for (const [e, m] of [...mind]) { const p = c.pos.get(e); if (!p) continue; const d = Math.hypot(p.x - x, p.y + m.k.h / 2 - y, p.z - z); if (d < pw * 1.7) hurt(e, 34 * (1 - d / (pw * 1.7)) + 2, { x, z }, { kb: 11, up: 7, kind: 'blast' }); } });
-    events.on('lightning', (x, y, z) => { for (const [e] of [...mind]) { const p = c.pos.get(e); if (p && Math.hypot(p.x - x, p.y - y, p.z - z) < 3.2) { hurt(e, 18, { x, z }, { kb: 6, kind: 'bolt' }); const m = mind.get(e); if (m) m.burn = 3; } } });
+    events.on('lightning', (x, y, z) => { for (const [e] of [...mind]) { const p = c.pos.get(e); if (p && !matter.insulated(e) && Math.hypot(p.x - x, p.y - y, p.z - z) < 3.2) { hurt(e, 18, { x, z }, { kb: 6, kind: 'bolt' }); fire.igniteBody(e); } } });
     const holding = s => { const a = c.avatar.get(s.e); return a && (a.held === 'throw' || a.held === 'apple' || a.held === 'baked_apple'); };
 
     const lit = s => { const it = items.byName.get(c.avatar.get(s.e)?.held); return !!(it && it.block && registry.lightEmit[it.block] >> 8 > 9); };
@@ -191,7 +177,7 @@ const critters = {
     });
     commands.register('critter', { usage: '/critter name', help: 'spawn one: ' + K.map(k => k.name).join(' '), op: true, run(s, a) { const p = sessions.pos(s), v = c.avatar.get(s.e).yaw; if (!add(a[0], p.x + Math.sin(v) * 2.5, p.y + .5, p.z + Math.cos(v) * 2.5)) throw new Error('unknown animal'); } });
     return {
-      add, hurt, zap, count: () => mind.size, all: mind, kindOf: e => mind.get(e)?.k, stun: (e, t) => { const m = mind.get(e); if (m) { m.stun = Math.max(m.stun, t); m.wind = 0; } },
+      add, hurt, count: () => mind.size, all: mind, kindOf: e => mind.get(e)?.k, stun: (e, t) => { const m = mind.get(e); if (m) { m.stun = Math.max(m.stun, t); m.wind = 0; } },
       update(dt) {
         frame++; const n = [...sessions].length;
         if ((spawnT += dt) > .4 && n) { spawnT = 0; if (mind.size < Math.min(cfg.max, cfg.perPlayer * n)) for (const s of sessions) trySpawn(s); }
@@ -202,7 +188,7 @@ const critters = {
           if (m.dead) { if ((m.dead -= dt) <= 0) { sessions.broadcast('critter_fx', { id: e, fx: 5 }); entities.remove(e); continue; } move(e, m, p, cr, dt); continue; }
           if (!m.k.sky && !world.isLoaded(p.x, p.z)) { entities.remove(e); continue; }
           if (m.own) { /* game/goblins moves it by its own mind */ } else if (cr.state === ST.wind && (m.wind -= dt) <= 0 && m.stun <= 0) strike(e, m, p, cr); else if (cr.state === ST.wind && m.stun > 0) cr.state = ST.hunt;
-          if ((m.think -= dt) <= 0) { m.dt = .25; m.think += .25; elements(e, m, p, cr, .25); if (m.dead) continue; if (m.own) { const near = sessions.nearest(p.x, p.y, p.z), q = near && sessions.pos(near.session); m.away = q ? Math.hypot(q.x - p.x, q.z - p.z) : 999; } else if (cr.state === ST.flee || cr.state === ST.happy) { m.t -= .25; if (m.t <= 0) { cr.state = ST.idle; m.t = rnd(.5, 2); m.sp = 0; } const near = sessions.nearest(p.x, p.y, p.z), q = near && sessions.pos(near.session); m.away = q ? Math.hypot(q.x - p.x, q.z - p.z) : 999; } else think(e, m, p, cr); if (m.away > (m.k.far || 95) || p.y < -5) { entities.remove(e); continue; } }
+          if ((m.think -= dt) <= 0) { m.dt = .25; m.think += .25; if (m.own) { const near = sessions.nearest(p.x, p.y, p.z), q = near && sessions.pos(near.session); m.away = q ? Math.hypot(q.x - p.x, q.z - p.z) : 999; } else if (cr.state === ST.flee || cr.state === ST.happy) { m.t -= .25; if (m.t <= 0) { cr.state = ST.idle; m.t = rnd(.5, 2); m.sp = 0; } const near = sessions.nearest(p.x, p.y, p.z), q = near && sessions.pos(near.session); m.away = q ? Math.hypot(q.x - p.x, q.z - p.z) : 999; } else think(e, m, p, cr); if (m.away > (m.k.far || 95) || p.y < -5) { entities.remove(e); continue; } }
           if (m.away > 48 && (frame + e) % 3) continue;                       // far ones move in bigger, rarer steps
           move(e, m, p, cr, m.away > 48 ? Math.min(.1, dt * 3) : dt);
         }

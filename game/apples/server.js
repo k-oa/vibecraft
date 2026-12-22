@@ -23,13 +23,13 @@ const apples = {
     const forget = e => { const g = c.genApple.get(e); if (g) { removed.add(g.key); c.genApple.delete(e); c.transient.delete(e); } };
     events.on('unanchored', forget);
     events.on('pickedUp', forget);
-    // a cooked apple pops towards the nearest player
+    // food that has cooked pops towards the nearest player
     events.on('cooked', e => {
-      if (c.prefab.get(e)?.name !== 'apple') return;
+      if (!c.pickup.get(e)?.cookedItem) return;
       const p = c.pos.get(e), v = c.vel.get(e), near = sessions.nearest(p.x, p.y, p.z); if (!near) return;
       const q = sessions.pos(near.session); v.x = (q.x - p.x) * .4; v.y = 4; v.z = (q.z - p.z) * .4;
       if (c.pickup.has(e)) c.pickup.get(e).age = 0;
-      near.session.say('The apple is baked!');
+      near.session.say(c.prefab.get(e).name === 'apple' ? 'The apple is baked!' : 'It is cooked!');
     });
     actions.register('throw', (s, m) => {
       if (!m.dir || m.dir.length !== 3 || !players.take(s, 'apple')) return;

@@ -1,5 +1,5 @@
 // Water you can feel (looks and sounds only): splashes when something falls in, rings and a wake behind swimmers, bubbles
-// under water, rain drawing circles on lakes and small crowns on the ground, drops running off wet people.
+// under water, rain drawing circles on lakes and small crowns on the ground (drops running off whoever is wet: game/chemistry).
 export default {
   name: 'waterFx', order: 85.5, deps: ['ecs', 'player', 'movement', 'particles', 'splashes', 'decals', 'fall', 'renderer', 'system:weather', 'system:air', 'physics', 'sound', 'events', 'wind'],
   create({ ecs, player, movement, particles: P, splashes, decals, fall, renderer, 'system:weather': weather, 'system:air': air, physics, sound, events }) {
@@ -16,7 +16,7 @@ export default {
       update(dt) {
         splashes.update(dt);
         for (const [e, t, b] of ecs.query('transform', 'body')) {
-          if (!c.model.has(e)) continue; const p = t.pos, w = was.get(e) || { wet: !!b.wet, d: 0, vy: 0, drip: 0 }; if (!was.has(e)) was.set(e, w); const wet = movement.isWet(p), sp = Math.hypot(b.vx, b.vz);
+          if (!c.model.has(e)) continue; const p = t.pos, w = was.get(e) || { wet: !!b.wet, d: 0, vy: 0 }; if (!was.has(e)) was.set(e, w); const wet = movement.isWet(p), sp = Math.hypot(b.vx, b.vz);
           if (wet && !w.wet) splash(p.x, air.surfaceAt(p.x, p.y + .4, p.z), p.z, Math.max(1.5, -w.vy + sp * .4)); if (!wet && w.wet && b.vy > 1) { const sy = p.y + .1; splashes.crown(p.x, sy, p.z, .3, .6, .35, .45); splashes.drops(14, { x: p.x, y: sy + .3, z: p.z, vx: b.vx * .4, vz: b.vz * .4, vy: 1.8, surface: sy }, { p: .3, v: 1.1, vy: 1 }); }
           w.wet = wet; w.vy = b.vy;
           if (wet) {
@@ -26,7 +26,7 @@ export default {
                 if (sp > .8) { decals.add({ x: p.x - Math.sin(yaw) * .5, y: s + .014, z: p.z - Math.cos(yaw) * .5, yaw: yaw + Math.PI, size: 1.1, size2: 2.6, life: 1.5, a: .55, kind: 2 }); decals.add({ x: p.x - Math.sin(yaw) * .7, y: s + .01, z: p.z - Math.cos(yaw) * .7, size: .5, size2: 1.3, life: 1.8, a: .4, kind: 4 }); splashes.drops(4, { x: p.x + Math.sin(yaw) * .35, y: s, z: p.z + Math.cos(yaw) * .35, vx: b.vx * .5, vz: b.vz * .5, vy: 1.5, size: .07 }, { p: .2, v: .6 }); sound.play('swim', { x: p.x, y: s, z: p.z, vol: .8, gap: 260 }); }
                 else decals.add({ x: p.x, y: s + .012, z: p.z, size: .5, size2: 1.9, life: 1.6, a: .4, kind: 1 }); }
             } else if (Math.random() < dt * (1.2 + sp)) P.burst(2, { x: p.x, y: p.y + 1.5, z: p.z, color: 0xd8f6ff, size: .06, size2: .1, life: 1.6, vy: 1.3, sway: .25, kind: 2, a: .6 }, { p: .15, v: .15 });
-          } else { const wt = c.wet.get(e)?.v || 0; if (wt > 20 && (w.drip -= dt) <= 0) { w.drip = .5 - wt * .004; const m = c.model.get(e), top = m.dims ? m.dims.height * .8 : 1.4; P.add({ x: p.x + (Math.random() - .5) * .5, y: p.y + Math.random() * top, z: p.z + (Math.random() - .5) * .4, vx: b.vx * .5, vz: b.vz * .5, color: 0xbfe9ff, size: .05, life: .7, g: 12, floor: true, a: .85 }); } }
+          }
         }
         // animals, apples, arrows, lit TNT: a small splash each time they go in
         for (const [e, r] of ecs.query('rpos')) { if (c.grid.has(e)) continue; const w = movement.waterHeight(Math.floor(r.x), Math.floor(r.y), Math.floor(r.z)) > 0, o = was.get(e); if (o === undefined) { was.set(e, w); continue; } if (w && o === false && r.vy < -2) splash(r.x, air.surfaceAt(r.x, r.y, r.z), r.z, -r.vy * .7, .5); if (o !== w) was.set(e, w); }

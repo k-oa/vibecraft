@@ -16,6 +16,9 @@ const TILE_NAMES = { rotate: 1, mirror: 2, cutout: 4 };
 /** packed block light: r << 8 | g << 4 | b (4 bits each) */
 export const packRGB = (r, g, b) => (r & 15) << 8 | (g & 15) << 4 | (b & 15);
 export const MAX_BLOCKS = 256;
+/** how hot a block is (registry.heat): FLAME = a small open flame (torch): lights and cooks what touches it. STOVE = a lit burner: also melts and
+ * cooks around it. EMBERS = glowing (magma): also sets blocks on fire and burns whoever stands on it */
+export const HEAT = { NONE: 0, FLAME: 1, STOVE: 2, EMBERS: 3 };
 const EMPTY = Object.freeze({});
 
 export class BlockRegistry {
@@ -46,6 +49,7 @@ export class BlockRegistry {
     // feel underfoot (shared/physics/movement.js): slip 0..1, bounce 0..1, slow = speed multiplier; hot, thorns; aquatic = lives in water
     this.slip = new Float32Array(MAX_BLOCKS); this.bounce = new Float32Array(MAX_BLOCKS); this.slow = new Float32Array(MAX_BLOCKS).fill(1); this.hot = new Uint8Array(MAX_BLOCKS); this.thorns = new Uint8Array(MAX_BLOCKS); this.aquatic = new Uint8Array(MAX_BLOCKS);
     this.sticky = new Uint8Array(MAX_BLOCKS); this.mire = new Uint8Array(MAX_BLOCKS); this.magnet = new Uint8Array(MAX_BLOCKS);   // inside it: cobweb holds you, quicksand swallows you slowly; magnet = pulls metal
+    this._heat = new Uint8Array(MAX_BLOCKS);   // HEAT level, or 16 = a stove while its state bit 4 is set
     this.faceTile = new Uint16Array(MAX_BLOCKS * 6);
     for (let d of json.blocks) {
       // SAND LAYERS ARE OFF FOR NOW (blocks.json "layeredSand": true brings them back). Nothing was deleted: partial sand is the
@@ -71,7 +75,7 @@ export class BlockRegistry {
       this.lightOpacity[d.id] = Math.max(0, Math.min(15, L.opacity ?? (fullOpaque ? 15 : 0)));
       if (L.emit) this.lightEmit[d.id] = packRGB(L.emit[0], L.emit[1], L.emit[2]);
       this.breaksInLiquid[d.id] = d.breaksInLiquid ? 1 : 0; this.attached[d.id] = d.attached ? 1 : 0;
-      this.slip[d.id] = d.slip || 0; this.bounce[d.id] = d.bounce || 0; this.slow[d.id] = d.slow ?? 1; this.hot[d.id] = d.hot ? 1 : 0; this.thorns[d.id] = d.thorns ? 1 : 0; this.aquatic[d.id] = d.aquatic ? 1 : 0; this.sticky[d.id] = d.sticky ? 1 : 0; this.mire[d.id] = d.mire ? 1 : 0; this.magnet[d.id] = d.magnet ? 1 : 0;
+      this.slip[d.id] = d.slip || 0; this.bounce[d.id] = d.bounce || 0; this.slow[d.id] = d.slow ?? 1; this.hot[d.id] = d.hot || def.props.hot ? 1 : 0; this._heat[d.id] = this.hot[d.id] ? HEAT.EMBERS : d.lit ? 16 : def.shapeId === SHAPE.TORCH ? HEAT.FLAME : 0; this.thorns[d.id] = d.thorns ? 1 : 0; this.aquatic[d.id] = d.aquatic ? 1 : 0; this.sticky[d.id] = d.sticky ? 1 : 0; this.mire[d.id] = d.mire ? 1 : 0; this.magnet[d.id] = d.magnet ? 1 : 0;
       const t = d.textures || {};
       const pick = f => t[f] ?? (f === 'top' || f === 'bottom' ? t.all ?? t.side : t.all) ?? t.top;
       const names = [pick('side'), pick('side'), pick('top'), pick('bottom'), pick('side'), pick('side')];
@@ -95,6 +99,8 @@ export class BlockRegistry {
   def(id) { return this.defs[id]; }
   /** resolved chemistry properties of a block id (materials.json merged with the block's props) */
   props(id) { const d = this.defs[id]; return d ? d.props : EMPTY; }
+  /** HEAT level of a packed cell (id | state << 12) */
+  heat(v) { const h = this._heat[v & 4095]; return h === 16 ? (v >>> 16 & 1 ? HEAT.STOVE : 0) : h; }
   tile(id, face) { return this.faceTile[id * 6 + face]; }
   /** blocks that take part in collision (player, apples, arrows, camera) */
   hasCollision(id) { return this.collision[id] === 1; }

@@ -18,16 +18,24 @@ const anchors = {
 
 // Bodies: gravity + collision against the real block shapes. A body is a point with `radius` probes along each axis
 // (bounce: velocity * -bounce on contact, horizontal * friction on landing) or, with `sticks`, a point that stops at
-// the first solid cell it enters (arrows, `substeps` per tick so fast ones do not tunnel).
+// the first solid cell it enters (arrows, `substeps` per tick so fast ones do not tunnel). Water carries them like it carries machines: what is
+// lighter than water (its material's density) comes up and floats, the rest sinks slowly. Machines and logs are solid for them too.
 const bodies = {
-  name: 'bodies', order: 55, deps: ['ecs', 'world', 'physics'],
-  create({ ecs, world, physics }) {
-    const c = ecs.c, AX = ['x', 'y', 'z'];
+  name: 'bodies', order: 55, deps: ['ecs', 'world', 'physics', 'rules'],
+  create({ ecs, world, physics, rules }) {
+    const c = ecs.c, AX = ['x', 'y', 'z'], P = rules.physics, F = Math.floor, solid = (x, y, z) => physics.pointSolid(x, y, z) || !!(physics.movingSolid && physics.movingSolid(x, y, z));
+    /** share (0..1) of a body around p that is under water */
+    function sunk(p, r) {
+      const lo = p.y - r, hi = p.y + r, x = F(p.x), z = F(p.z); let wet = 0;
+      for (let y = F(lo); y <= F(hi); y++) { const h = physics.liquidHeight(x, y, z); if (h) wet += Math.max(0, Math.min(hi, y + h) - Math.max(lo, y)); }
+      return Math.min(1, wet / (hi - lo));
+    }
     return {
       update(dt) {
         for (const [e, b, p, v] of ecs.query('phys', 'pos', 'vel')) {
           if (c.anchor.has(e) || c.stuck.has(e) || !world.isLoaded(p.x, p.z)) continue;
-          v.y -= b.gravity * dt;
+          const f = sunk(p, Math.max(.1, b.radius || 0)); v.y -= b.gravity * dt;
+          if (f > 0) { const d = c.matter.get(e)?.props.density ?? 1, k = Math.exp(-P.bodyWaterDrag * f * dt); v.y += b.gravity * Math.min(4, P.waterDensity / d) * f * dt; v.x *= k; v.y *= k; v.z *= k; }
           if (b.sticks) {
             const n = b.substeps || 1;
             for (let k = 0; k < n; k++) {
@@ -40,7 +48,7 @@ const bodies = {
           for (const ax of AX) {
             const old = p[ax]; p[ax] += v[ax] * dt;
             const qx = p.x + (ax === 'x' ? Math.sign(v.x) * r : 0), qy = p.y + (ax === 'y' ? Math.sign(v.y) * r : 0), qz = p.z + (ax === 'z' ? Math.sign(v.z) * r : 0);
-            if (physics.pointSolid(qx, qy, qz)) {
+            if (solid(qx, qy, qz)) {
               p[ax] = old;
               if (ax === 'y') { v.x *= b.friction ?? 1; v.z *= b.friction ?? 1; }
               v[ax] *= -(b.bounce ?? 0);
