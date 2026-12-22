@@ -12,8 +12,8 @@ import { BODY, HEAD, headOf } from '../combat/shared.js';
 export const ST = { idle: 0, move: 1, flee: 2, follow: 3, rest: 4, happy: 5, hunt: 6, wind: 7, dead: 8 };
 
 const critters = {
-  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire'],
-  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire }) {
+  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire'],
+  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire }) {
     const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let spawnT = 0, frame = 0;
     const rnd = (a, b) => a + Math.random() * (b - a), water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; };
@@ -152,7 +152,8 @@ const critters = {
         const perched = k.perch && sp === 0 && Math.abs(p.y - m.ty) < .3 && solid(p.x, p.y - .1, p.z); let vy = perched ? 0 : Math.max(-3, Math.min(3, (m.ty - p.y) * 1.4)); if (k.move === 'float' || (k.move === 'fly' && !perched)) vy += Math.sin(m.age * 2.1 + e) * .35;
         if (k.move === 'swim' && !water(p.x, p.y + k.h + vy * dt + .1, p.z)) vy = Math.min(vy, -.4);
         v.y += (vy - v.y) * Math.min(1, dt * 4); if (k.move === 'swim' && !water(p.x, p.y, p.z)) v.y -= 14 * dt;
-        const x0 = p.x, z0 = p.z; if (step(p, m, v, dt)) { m.yaw += rnd(1.2, 2.4); if (k.alt) m.ty += 1.2; }
+        const x0 = p.x, z0 = p.z; if (k.move === 'swim') { current.at(p.x, p.y, p.z, air); v.x += air.x * .3 * kk; v.z += air.z * .3 * kk; }   // fish mostly hold their place
+        if (step(p, m, v, dt)) { m.yaw += rnd(1.2, 2.4); if (k.alt) m.ty += 1.2; }
         if (k.move === 'swim' && water(x0, p.y, z0) && !water(p.x, p.y, p.z)) { p.x = x0; p.z = z0; m.yaw += Math.PI * rnd(.7, 1.3); }
       } else {
         const wet = water(p.x, p.y + .2, p.z); m.ground = false; v.y -= (wet ? 6 : 20) * dt; if (wet) v.y = Math.min(2, v.y + 14 * dt);
@@ -162,7 +163,7 @@ const critters = {
           if (g < 0 || p.y - g > (cr.state === ST.flee ? 5 : 2.2) || (!k.swims && water(ax, g - 1, az))) { m.yaw += rnd(1.5, 2.8) * (e & 1 ? 1 : -1); want = 0; }
         }
         if (hop && !wet) { if (onG) { m.hop = (m.hop || 0) - dt; want = 0; v.x *= .6; v.z *= .6; if (sp > 0 && m.hop <= 0) { m.hop = rnd(.12, .45) * (cr.state === ST.flee ? .3 : 1); v.y = cr.state === ST.flee ? 6 : 4.6; v.x = fx * sp * 1.5; v.z = fz * sp * 1.5; } } }
-        else { const kk = Math.min(1, dt * 9); v.x += (fx * want - v.x) * kk; v.z += (fz * want - v.z) * kk; }
+        else { const kk = Math.min(1, dt * 9); if (wet) current.at(p.x, p.y + .2, p.z, air); else air.x = air.z = 0; v.x += (fx * want + air.x * .8 - v.x) * kk; v.z += (fz * want + air.z * .8 - v.z) * kk; }
         const fell = v.y, blocked = step(p, m, v, dt); if (m.ground && fell < -13 && !wet) hurt(e, (-fell - 11) * 1.4, null, { kind: 'fall' });
         if (blocked && (onG || wet) && sp > 0) { m.bump = .3; if (!solid(p.x + fx * (k.w + .4), p.y + 1.3, p.z + fz * (k.w + .4))) v.y = k.jump || 7.2; else m.yaw += rnd(1, 2.4) * (e & 1 ? 1 : -1); }
         m.was = m.ground;

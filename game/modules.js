@@ -10,8 +10,10 @@ export const MODULES = [
   'structure',     // structural integrity: unsupported blocks fall (7 Days to Die)
   'physics',       // rigid bodies (Rapier): falling trees, machines, rolling apples, buoyancy, balloons
   'fluids',        // water and sand automaton, bucket
+  'currents',      // rivers push: swimmers, things, machines, water wheels
   'fire',          // fire on block faces
   'electricity',   // shock waves through conductors
+  'rotation',      // water wheels, shafts, generators
   'piston',        // pistons: electricity pushes blocks, machines and creatures
   'torches',       // attached blocks, torch models
   'apples',        // apples on trees, throwing

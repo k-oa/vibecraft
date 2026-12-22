@@ -9,7 +9,7 @@
 import RAPIER from '../../shared/lib/rapier/rapier.mjs';
 import { cellId, cellState, cellLiquid, liqAmount, LIQ_FULL } from '../../shared/world/coords.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
-import { AXIS_OF_FACE, addPiece } from '../../shared/world/placement.js';
+import { AXIS_OF_FACE, addPiece, axleFor } from '../../shared/world/placement.js';
 import { maskOf, pieceAhead, piecesMeet, turnPieces, piecesOf, pieceMid } from '../../shared/world/pieces.js';
 import { key, kx, ky, kz, N6, unpack, pack, components, qrot, qinv } from './cells.js';
 
@@ -37,8 +37,8 @@ const S = 16, AXES = [{ x: 0, y: 1, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 0, 
 
 const physicsWorld = {
   name: 'physicsWorld', order: 52,
-  deps: ['ecs', 'world', 'registry', 'shapes', 'rules', 'events', 'entities', 'sessions', 'wind', 'system:structure', 'system:players', 'items', 'validator', 'actions', 'cellStates', 'physics', 'system:matter'],
-  create({ ecs, world, registry, shapes, rules, events, entities, sessions, wind, 'system:structure': structure, 'system:players': players, items, validator, actions, cellStates, physics, 'system:matter': matter }) {
+  deps: ['ecs', 'world', 'registry', 'shapes', 'rules', 'events', 'entities', 'sessions', 'wind', 'current', 'system:structure', 'system:players', 'items', 'validator', 'actions', 'cellStates', 'physics', 'system:matter'],
+  create({ ecs, world, registry, shapes, rules, events, entities, sessions, wind, current, 'system:structure': structure, 'system:players': players, items, validator, actions, cellStates, physics, 'system:matter': matter }) {
     const P = rules.physics, c = ecs.c, G = P.gravity;
     const rw = new RAPIER.World({ x: 0, y: -G, z: 0 });
     rw.timestep = 1 / (20 * P.substeps);
@@ -362,7 +362,7 @@ const physicsWorld = {
       if (tiny) { const was = map.get(nk), n = addPiece(registry, it.block, x, y, z, was ? was.id : 0, was ? was.state : 0, tiny.i); if (n) { map.set(nk, { id: n.id, state: n.state }); setCells(m.e, map); } return; }
       if (map.has(nk)) return;
       const def = registry.def(it.block); if (registry.attached[it.block]) return s.say('Torches only go on the world, for now');
-      const state = registry.shape[it.block] === SHAPE.POST || def.axis ? AXIS_OF_FACE[m.face] : registry.shape[it.block] === SHAPE.PISTON ? m.face : 0;
+      const state = registry.shape[it.block] === SHAPE.POST || def.axis ? axleFor(def, AXIS_OF_FACE[m.face], { z: 1 }) : registry.shape[it.block] === SHAPE.PISTON ? m.face : 0;
       map.set(nk, { id: it.block, state }); setCells(m.e, map);
     });
     // using an item on a machine is using it: the same handlers as in the world (services/Actions), which get `grid` {e, k} (the block) beside `hit` (the
@@ -545,7 +545,8 @@ const physicsWorld = {
       }
       // wheels that barely turn stick: a parked cart stays where it is (the contacts of a wheel with the ground are never quite even, and it would creep)
       let brake = 0; if (b.wheels?.length) { const lv = rb.linvel(), parked = Math.hypot(lv.x, lv.y, lv.z) < P.parkSpeed; if (parked) brake = P.parkBrake; if (b.parked !== parked) { b.parked = parked; for (const w of b.wheels) w.body.setAngularDamping(P.wheelDrag + brake * 3); } }
-      const damp = (b.linDamp ?? .1) + brake + wet / Math.max(1, b.kind === 'grid' ? b.cells.size : 1) * P.waterDrag;
+      const soak = wet / Math.max(1, b.kind === 'grid' ? b.cells.size : 1) * P.waterDrag, damp = (b.linDamp ?? .1) + brake + soak;
+      if (soak) { const t = b.kind === 'grid' ? cellWorldCenter(b) : rb.translation(); for (let d = 0; d < 3; d++) { current.at(t.x, t.y - d * .7, t.z, wv); if (wv.x || wv.z) { const f = rb.mass() * soak; rb.addForce({ x: wv.x * f, y: 0, z: wv.z * f }, true); break; } } }   // the drag of water is towards the river's speed
       rb.setLinearDamping(damp); rb.setAngularDamping((b.kind === 'grid' ? P.angularDrag + (b.lift.length ? P.balloonDrag : 0) : P.rollingDrag) + (wet ? P.waterDrag * .5 : 0));
     }
 

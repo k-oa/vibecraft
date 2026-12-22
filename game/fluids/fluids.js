@@ -127,7 +127,7 @@ export default {
         const uv = world.cell(x, y - 1, z), ui = info(uv), ul = cellLiquid(uv);
         if (!ui.full[2] && (!ul || liqType(ul) === T)) {
           const room = ui.liquid.cap - liqAmount(ul);
-          if (room > 0) { const m = Math.min(L, room); L -= m; world.setLiquid(x, y, z, makeLiq(T, L)); world.setLiquid(x, y - 1, z, makeLiq(T, liqAmount(ul) + m)); if (!L) return; }
+          if (room > 0) { const m = Math.min(L, room); L -= m; if (self.fell.size) { const f = self.fell.get(k); if (f !== undefined) self.fell.set(k, f + m); } world.setLiquid(x, y, z, makeLiq(T, L)); world.setLiquid(x, y - 1, z, makeLiq(T, liqAmount(ul) + m)); if (!L) return; }
         }
       }
       // connected water at a different height in this layer -> level the whole body at once
@@ -212,9 +212,12 @@ export default {
       }
     }
     let acc = 0;
-    return {
+    const self = {
       active, near, far, pending, displace,
+      /** cell key -> how much fell out of that cell into the one below since somebody put it there (only these cells are counted: game/rotation, water wheels) */
+      fell: new Map(),
       update(dt) { if ((acc += dt) >= rules.fluids.tickSeconds) { acc = 0; step(); } },
     };
+    return self;
   },
 };

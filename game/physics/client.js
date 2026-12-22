@@ -170,7 +170,7 @@ function buildMesh(cells, registry, shapes, atlas) {
   const pos = [], uv = [], col = [], idx = [], NT = atlas.NT;
   const solid = k => { const b = cells.get(k); return b && registry.isOpaqueCube(b.id) && !registry.def(b.id).machine?.wheel; };
   for (const [k, b] of cells) {
-    const def = registry.def(b.id); if (def.machine?.wheel || registry.shape[b.id] === SHAPE.TORCH) continue;
+    const def = registry.def(b.id); if (def.machine?.wheel || def.rotor && def.render === 'model' || registry.shape[b.id] === SHAPE.TORCH) continue;   // drawn by their own views
     const x = kx(k), y = ky(k), z = kz(k), cube = registry.isOpaqueCube(b.id);
     const bs = cube ? [[0, 0, 0, 1, 1, 1]] : shapes.info(b.id, b.state).boxes;
     for (const bx of bs) for (let f = 0; f < 6; f++) {

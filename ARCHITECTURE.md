@@ -181,12 +181,12 @@ adds the difference of `shift`. World blocks are never taken along by a machine'
 ## 5. Systems and frame order
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
-time 3 → weather 3 → debugCommands 4 → physicsCommands 4 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → matter 34 → chemistry 35 → updraft 41 → attachments 46 → structure 48 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → fire 55.5 → shock 55.6 → lifetimes 56 →
+time 3 → weather 3 → debugCommands 4 → physicsCommands 4 → currents 4.5 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
+liquidItems 31 → matter 34 → chemistry 35 → updraft 41 → attachments 46 → structure 48 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → fire 55.5 → rotation 55.55 → shock 55.6 → lifetimes 56 →
 pickups 57 → critters 58 → apples 60 → bow 65 → **replication 900**.
 
-Client frame: input 1 → debugCommands 2 → sky 3 → weather 3 → creator 4 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
-entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → gridView 61 → wheelBlocks 61 → torches 62 → tntView 62 → critterView 62 → lightning 63 → tools 64 →
+Client frame: input 1 → debugCommands 2 → sky 3 → weather 3 → creator 4 → currents 17 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
+entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → gridView 61 → wheelBlocks 61 → rotorView 61.5 → torches 62 → tntView 62 → critterView 62 → lightning 63 → tools 64 →
 arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → life 69.5 → character 70 → faces 71 → secondary 72 → glider 72.5 → goblinThings 73 → aim 79 → camera 80 → airflow 82 → building 84 → feet 85 → waterFx 85.5 → drifting 85.7 → air 86 → zoom 86 → viewmodel 87 →
 outline 88 → sounds 89 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
@@ -241,6 +241,14 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   bodies (flesh, wet things, metal carried; never through `insulates`). At most `rules.shock.maxCells`; each cell is live for `glowSeconds`; a wave never visits a place
   twice. `shocked` (e) tells `game/weather` (players are thrown) and `game/critters`.
 - **Bodies** (`game/entities`): apples bounce, arrows stick; parameters per prefab in `entities.json`.
+- **Rivers** (`game/currents`, service `current`, `shared/physics/Current.js`, both sides; `rules.json` "current"): the water of a river does not move (it is finite and has
+  settled), but it pushes. `terrain.river(x, z)` gives direction and strength from the noise that carved the river: its middle is a contour line of that noise, which is
+  taken as a stream function, so the flow follows every bend. It counts only in cells that still hold water and where a walk through the river water gets `reach` blocks
+  both up- and downstream, looked up again every `look` seconds: a dam or a closed gate stops it. Players, animals, bodies, machines and water wheels ask the service.
+- **Rotation** (`game/rotation`; `rules.json` "rotation"): blocks with `"rotor"`. Rotors in one line along their axle turn together. The torque of a wheel is the sum over the 8
+  cells around its axle: water there drags the paddle towards its own speed (`current`), and what the automaton moved from such a cell into the one below
+  (`system:fluids`.`fell`, counted only for cells that ask) pushes by its weight. Overshot, undershot, stuck or drowned wheels follow from that. Generators call `shock.feed` again
+  before the last wave has faded, which is a steady current; the faster they turn, the more blocks they reach. Same code for machines (`matter.grids`). Layer / gridState `spin`.
 - **Wind** (`shared/physics/Wind.js`, service `wind` on both sides): the air's velocity at a point, summed from sources
   modules register (`wind.addSource((x, y, z, out) => …)`). It is computed on demand from replicated state, so client
   prediction and the server agree. Sources: the **breeze** (`game/weather`: turns and swells over minutes, 0.5x at the sea to
@@ -553,6 +561,7 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 |---|---|
 | Add a feature / system | a module: `game/<name>/module.js` + `server.js` and/or `client.js`, one line in `game/modules.js` (`docs/MODULES.md`) |
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
+| How strong rivers, water wheels and generators are | `rules.json` "current", "rotation" |
 | Whether a piston can move a block, sticky blocks | `blocks.json`: `"push": "never"`, `"glue": true` |
 | A small (1/8) version of a block | `blocks.json`: `"shape": "chunks"`, the same `material` and textures, `fullBlock` |
 | Make something burn, conduct, melt, cook | its material in `materials.json` (or a block's `props` override) |

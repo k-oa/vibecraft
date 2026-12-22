@@ -10,7 +10,7 @@
 // and refills on the ground (b.stamina 0..1). Numbers in rules.glider.
 import { cellId, cellState, cellLiquid, liqAmount } from '../world/coords.js';
 
-export function createMovement({ physics, shapes, rules, wind = null, registry = null }) {
+export function createMovement({ physics, shapes, rules, wind = null, current = null, registry = null }) {
   const P = rules.player, G = rules.glider, W = G ? G.windShare ?? 1 : 1, air = { x: 0, y: 0, z: 0 }, HW = P.halfWidth, HT = P.height;
   const min = [0, 0, 0], max = [0, 0, 0];
   const setBox = p => { min[0] = p.x - HW; min[1] = p.y; min[2] = p.z - HW; max[0] = p.x + HW; max[1] = p.y + HT; max[2] = p.z + HW; };
@@ -60,6 +60,7 @@ export function createMovement({ physics, shapes, rules, wind = null, registry =
     let top = wet ? P.swimSpeed : tilt < .75 ? P.walkSpeed * tilt / .75 : P.walkSpeed + (P.runSpeed - P.walkSpeed) * (tilt - .75) / .25;
     if (b.sprinting) top = P.runSpeed * P.sprint; else if (b.tired && !wet) top = Math.min(top, P.walkSpeed * .85);
     top *= (hold ? hold === 2 ? .28 : .3 : 1) * (b.web > 0 ? .4 : 1) * (1 - (b.weak || 0)) * (b.weakSword || 1) * heavy * (gid ? registry.slow[gid] : 1) * (slip ? 1.12 : 1); gale(p, push);
+    if (wet && current) { current.at(p.x, p.y + .4, p.z, air); const s = b.ground ? .5 : 1; push.x += air.x * s; push.z += air.z * s; }   // a river carries whoever is in it; feet on the ground hold half of it
     const k = tilt > 0 ? top / tilt : 0;
     const tvx = (i.mx * c + i.mz * s) * k + push.x, tvz = (-i.mx * s + i.mz * c) * k + push.z, dvx = tvx - b.vx, dvz = tvz - b.vz, dl = Math.hypot(dvx, dvz);
     const acc = (b.ground || wet ? (tilt > 0 ? 24 : 30) * (slip ? Math.max(.03, (1 - slip) * (tilt > 0 ? 1.7 : .9)) : 1) : 7) * dt, sc = dl > acc && dl > 1e-6 ? acc / dl : 1;

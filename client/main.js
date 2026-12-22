@@ -10,6 +10,7 @@ import { createTerrain } from '../shared/worldgen/Terrain.js';
 import { VoxelPhysics } from '../shared/physics/VoxelPhysics.js';
 import { createMovement } from '../shared/physics/movement.js';
 import { Wind } from '../shared/physics/Wind.js';
+import { Current } from '../shared/physics/Current.js';
 import { connect, showError } from './net/connect.js';
 import { deviceName } from './net/lan.js';
 import { Options } from './config/Options.js';
@@ -67,7 +68,8 @@ async function start() {
     .register('cellStates', k => new CellStateMirror({ net, schema: game.schema }))
     .register('physics', k => new VoxelPhysics(k.get('registry'), k.get('shapes'), k.get('world')))
     .register('wind', () => new Wind())
-    .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind'])))
+    .register('current', () => new Current())
+    .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind', 'current'])))
     .register('renderer', () => createRenderer(options))
     .register('atlas', k => new Atlas(k.pick(['registry', 'shapes', 'events'])))
     .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world'), registry: k.get('registry') }))

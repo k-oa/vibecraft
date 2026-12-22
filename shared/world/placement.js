@@ -22,6 +22,8 @@ const TORCH_STATE_OF_FACE = [2, 1, 0, -1, 4, 3];
 export const AXIS_OF_FACE = [1, 1, 0, 0, 2, 2];
 
 /** the face that looks back at somebody who looks along (x, y, z) */
+/** a water wheel put on the ground turns like one that stands there: its axle lies, along the way one looks */
+export const axleFor = (def, axis, { x = 0, z = 0 } = {}) => def.rotor === 'wheel' && axis === 0 ? Math.abs(x) > Math.abs(z) ? 1 : 2 : axis;
 export function faceBack({ x = 0, y = 0, z = 0 }) { const a = Math.abs(x), b = Math.abs(y), c = Math.abs(z); return b > a && b > c ? (y > 0 ? 3 : 2) : a > c ? (x > 0 ? 1 : 0) : z > 0 ? 5 : 4; }
 export function facingFromLook(lx, lz) { return Math.abs(lx) > Math.abs(lz) ? (lx > 0 ? 1 : 3) : (lz > 0 ? 0 : 2); }
 
@@ -67,7 +69,7 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
   else if (shape === SHAPE.LAYER) state = 1;
   else if (shape === SHAPE.PISTON) state = faceBack(look);
   else if (shape === SHAPE.FLUID) state = LEVELS;
-  else if (shape === SHAPE.POST || def.axis) state = AXIS_OF_FACE[hit.face];   // along the tapped face's axis
+  else if (shape === SHAPE.POST || def.axis) state = axleFor(def, AXIS_OF_FACE[hit.face], look);   // along the tapped face's axis
   return { x, y, z, id: blockId, state };
 }
 

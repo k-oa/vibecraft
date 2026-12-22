@@ -40,7 +40,7 @@ const shock = {
       w ||= newWave(by); const q = [], push = (n, d) => { const key = (n.k === undefined ? cellKey(n.x, n.y, n.z) : n.e + ':' + n.k) + (n.m ? '/' + n.m : ''); if (w.seen.has(key)) return; w.seen.add(key); q.push({ ...n, d, sh: n.k === undefined ? 0 : G().shift(n.e) }); };
       const onGrid = b => masks(b.id, b.state).map(m => ({ e: b.e, k: b.k, m }));
       for (const n of nodes) push(n, 0);
-      for (let i = 0; i < q.length && w.n < R.maxCells; i++) {
+      for (let i = 0; i < q.length && w.n < (w.max || R.maxCells); i++) {
         const n = q[i], t = n.d * R.stepDelay; w.n++; w.left += 2;
         scheduler.schedule('charge', n.x | 0, n.y | 0, n.z | 0, t, { on: true, w, n }); scheduler.schedule('charge', n.x | 0, n.y | 0, n.z | 0, t + R.glowSeconds, { on: false, w, n });
         if (n.k === undefined) {
@@ -73,6 +73,20 @@ const shock = {
     const only = (list, piece) => piece === undefined || piece < 0 ? list : list.filter(n => !n.m || n.m >> piece & 1);
     const shockAt = (x, y, z, by = null, piece = -1) => { const l = only(placesIn(world.cell(x, y, z)).map(m => ({ x, y, z, m })), piece); return l.length > 0 && !!flow(l, null, by); };
     const shockBlock = (e, k, by = null, piece = -1) => { const b = G().block(e, k), l = b ? only(masks(b.id, b.state).map(m => ({ e, k, m })), piece) : []; return l.length > 0 && !!flow(l, null, by); };
+
+    /** a source of electricity (a generator: a block of the world {x, y, z} or of a machine {e, k}) feeds the solid conductors that touch it: a wave of at most `max` blocks. Again
+     *  and again before the glow of the last one ends, that is a steady current. Water beside it is not fed (it is only reached through wet metal) */
+    function feed(n, max) {
+      const to = [], me = { ...n, m: 0 }; if (n.k === undefined) {
+        for (let f = 0; f < 6; f++) { const x = n.x + N6[f][0], y = n.y + N6[f][1], z = n.z + N6[f][2], v = world.cell(x, y, z); for (const m of masks(cellId(v), cellState(v))) if (!m || piecesMeet(255, m, f)) to.push({ x, y, z, m: wetCell(v) ? 0 : m }); }
+        if (G().size) G().near(n.x + .5, n.y + .5, n.z + .5, 1.2, b => { for (const m of masks(b.id, b.state)) if (meet(me, { e: b.e, k: b.k, m })) to.push({ e: b.e, k: b.k, m }); });
+      } else {
+        const b = G().block(n.e, n.k); if (!b) return false;
+        for (const k of G().neighbours(n.e, n.k)) { const o = G().block(n.e, k), f = FACE_OF.get(k - n.k); if (o) for (const m of masks(o.id, o.state)) if (!m || piecesMeet(255, m, f)) to.push({ e: n.e, k, m }); }
+        for (const d of N6) { const x = F(b.x + d[0] * .7), y = F(b.y + d[1] * .7), z = F(b.z + d[2] * .7), v = world.cell(x, y, z); for (const m of masks(cellId(v), cellState(v))) if (meet(me, { x, y, z, m })) to.push({ x, y, z, m: wetCell(v) ? 0 : m }); }
+      }
+      if (!to.length) return false; const w = newWave(null); w.max = max; flow(to, w); return true;
+    }
 
     // ---- bodies
     /** is one of these pieces of a cell at (or within margin of) a body? */
@@ -134,7 +148,7 @@ const shock = {
       eels.set(e, .25);
     }
     return {
-      shock: shockAt, shockBlock, discharge, chain, zap, nearestConductor, isCharged: (x, y, z) => layer.has(x, y, z), /** seconds until it can be shocked again */ resting: e => Math.max(0, rest.get(e) || 0),
+      shock: shockAt, shockBlock, feed, discharge, chain, zap, nearestConductor, isCharged: (x, y, z) => layer.has(x, y, z), /** seconds until it can be shocked again */ resting: e => Math.max(0, rest.get(e) || 0),
       update(dt) {
         tick++; for (const [e, t] of rest) if (t > dt) rest.set(e, t - dt); else rest.delete(e);
         for (const [e, s] of [...c.charged]) if ((s.t -= dt) <= 0) c.charged.delete(e);
