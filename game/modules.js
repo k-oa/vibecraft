@@ -20,6 +20,7 @@ export const MODULES = [
   'tnt',           // explosions
   'critters',      // ambient animals
   'ambience',      // what you see and hear around you: particles, footprints, splashes, under water, sounds
+  'goblins',       // camps, spears, bows and pebbles: the goblins' minds and looks
   'combat',        // the sword: combos, charged spins, dodges, targeting
   'survival',      // heat, cold, breath, quicksand, sparks: the thermometer
   'avatar',        // character appearance, creator, expressions

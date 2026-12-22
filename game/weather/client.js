@@ -9,7 +9,7 @@ const weather = {
   create({ net, sky, wind, resources, console: con, terrain, ecs, player, ui, events }) {
     const st = new WeatherState(resources.weather, 0, terrain), c = ecs.c; st.here = { ...st.v }; sky.weather = st.here; let local = 0; wind.addSource(st.source()); let shown = -1;
     net.on('weather', m => st.load(m));
-    net.on('jolt', m => { const b = c.body.get(player); if (b) b.stun = m.t; events.emit('jolt', player); events.emit('flash', [.8, .9, 1], .5, 5); events.emit('shake', .8); });
+    net.on('jolt', m => { const b = c.body.get(player); if (b) b.stun = Math.max(b.stun || 0, m.t); events.emit('jolt', player); events.emit('flash', [.8, .9, 1], .5, 5); events.emit('shake', .8); });
     con.register('sky', { usage: '/sky [profile]', help: 'show a biome sky here (sky.json profiles; no name = back to normal)', run(a) { sky.force(a[0] || null); return a[0] ? `Sky: ${a[0]}` : 'Sky: by biome. Profiles: ' + Object.keys(sky.palette.profiles).join(', '); } });
     return {
       state: st,

@@ -29,7 +29,9 @@ export const EMOTES = [
     arm(m.P.armL, -1.2 - s * .5, .5, -1.3 + s * .3, 0, e); arm(m.P.armR, -1.2 + s * .5, -.5, -1.3 - s * .3, 0, e);
     m.P.legL.rotation.x = -Math.max(0, s2) * .55 * e; m.P.legL.lower.rotation.x = Math.max(0, s2) * .95 * e; m.P.legR.rotation.x = -Math.max(0, -s2) * .55 * e; m.P.legR.lower.rotation.x = Math.max(0, -s2) * .95 * e;
   } },
+  { icon: 'sit', label: 'Sit', dur: 1e9, pose() {} },   // the pose is part of the body's own life (life.js, sitting.js); lasts until one moves
 ];
+export const SIT = EMOTES.length - 1;
 
 export default {
   name: 'emote', order: 66, deps: ['ecs', 'player', 'ui', 'net', 'replica'],

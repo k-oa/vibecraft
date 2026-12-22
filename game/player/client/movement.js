@@ -20,16 +20,18 @@ export default {
     const P = rules.player, min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'];
     function fly(p, b, i, yaw, dt) {
       const s = Math.sin(yaw), co = Math.cos(yaw), sp = P.flySpeed;
-      b.vx = (i.mx * co + i.mz * s) * sp; b.vz = (-i.mx * s + i.mz * co) * sp; b.vy = ((i.jump ? 1 : 0) - (i.down ? 1 : 0)) * sp; b.ground = false; b.wet = false;
+      // speed builds up and dies away: flying has weight
+      const go = Math.hypot(i.mx, i.mz) > .1 || i.jump || i.down, k = 1 - Math.exp(-dt * (go ? 5 : 6.5)), k2 = 1 - Math.exp(-dt * 8);
+      b.vx += ((i.mx * co + i.mz * s) * sp - b.vx) * k; b.vz += ((-i.mx * s + i.mz * co) * sp - b.vz) * k; b.vy += (((i.jump ? 1 : 0) - (i.down ? 1 : 0)) * sp - b.vy) * k2; b.ground = false; b.wet = false;
       for (const [a, v] of [[0, b.vx], [1, b.vy], [2, b.vz]]) {
         let d = v * dt; if (!d) continue;
         if (!flight.noclip) { min[0] = p.x - P.halfWidth; min[1] = p.y; min[2] = p.z - P.halfWidth; max[0] = p.x + P.halfWidth; max[1] = p.y + P.height; max[2] = p.z + P.halfWidth; d = physics.sweep(min, max, a, d); }
-        p[AX[a]] += d;
+        if (d !== v * dt) { if (a === 0) b.vx = 0; else if (a === 1) b.vy = 0; else b.vz = 0; } p[AX[a]] += d;
       }
     }
     net.on('correct', m => {
       const t = c.transform.get(player), b = c.body.get(player);
-      if (m.set) { t.pos.set(m.x, m.y, m.z); b.vx = m.vx; b.vy = m.vy; b.vz = m.vz; c.climb.delete(player); }
+      if (m.set) { t.pos.set(m.x, m.y, m.z); b.vx = m.vx; b.vy = m.vy; b.vz = m.vz; c.climb.delete(player); events.emit('teleported'); }
       else { b.vx += m.vx; b.vy += m.vy; b.vz += m.vz; }
     });
     // cactus and brambles push you off, hot ground makes you hop
@@ -43,21 +45,22 @@ export default {
     return {
       update(dt) {
         const t = c.transform.get(player), b = c.body.get(player), i = b.stun > 0 ? (b.stun -= dt, STILL) : c.intent.get(player), v = c.view.get(player);
-        if (flight.isFlying) fly(t.pos, b, i, v.yaw, dt);
+        b.pitch = v.pitch;   // swimming goes where you look
+        if (flight.isFlying) { fly(t.pos, b, i, v.yaw, dt); b.stamina = 1; b.tired = b.sprinting = false; }
         else if (!c.climb.has(player)) { movement.step(t.pos, b, i, v.yaw, dt, hooks); sting(t.pos, b, dt); }   // climb.js drives the position while climbing
-        if (flight.isFlying || c.climb.has(player)) b.glide = false;
+        if (flight.isFlying || c.climb.has(player)) b.glide = b.sprinting = false; if (b.sprinting && b.crouch) b.crouch = false;
         if (!!b.glide !== wasGlide) {   // third person while gliding, back to first person afterwards if that is where we were
           wasGlide = !!b.glide;
           if (wasGlide) { firstBefore = v.first; v.first = false; } else if (firstBefore) { v.first = true; firstBefore = false; }
         }
         const st = b.glide || b.stamina < 1 ? Math.round(b.stamina * 100) / 100 : -1;
-        if (st !== lastStamina) { lastStamina = st; ui.set('stamina', st < 0 ? null : { value: st, glide: !!b.glide }); }
+        if (st !== lastStamina) { lastStamina = st; ui.set('stamina', st < 0 ? null : { value: st, glide: !!b.glide || !!b.sprinting, tired: !!b.tired }); }
         if (b.stepped) { t.stepOffset = Math.max(-1, Math.min(1, (t.stepOffset || 0) - b.stepped)); b.stepped = 0; }
         if (t.stepOffset) { t.stepOffset *= Math.exp(-dt * STEP_EASE); if (Math.abs(t.stepOffset) < 1e-3 || flight.isFlying || c.climb.has(player)) t.stepOffset = 0; }
         if (t.pos.y < -10 && !flight.isFlying) { const s = c.spawnPoint.get(player); t.pos.set(s[0], s[1] + 2, s[2]); b.vy = 0; }
         if ((acc += dt) >= every) {
           acc = 0; const em = c.emote.get(player);
-          net.send('player_state', { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1, held: hotbar.current()?.name || '', face: c.expression.get(player)?.id || 0, glide: !!b.glide });
+          net.send('player_state', { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1, held: hotbar.current()?.name || '', face: c.expression.get(player)?.id || 0, glide: !!b.glide, crouch: !!b.crouch, fly: flight.isFlying, sprint: !!b.sprinting, tired: !!b.tired });
         }
       },
     };

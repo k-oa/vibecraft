@@ -27,7 +27,7 @@ const avatars = {
       if (old.app && JSON.stringify(old.app) === JSON.stringify(app)) return;
       const m = makeModel(app, opts, old.root.parent);
       m.root.position.copy(old.root.position); m.root.rotation.copy(old.root.rotation); m.root.visible = old.root.visible;
-      for (const k of ['phase', 'lastYaw', 'time']) m[k] = old[k];
+      for (const k of ['phase', 'lastYaw', 'time', 'crouch']) m[k] = old[k];
       disposeCharacter(old); c.model.set(e, m);
       const r = c.remote.get(e); if (r) r.held = null;                    // remotePlayers re-attaches the held item
       if (e === player) character.equip();

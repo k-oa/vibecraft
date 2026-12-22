@@ -73,8 +73,16 @@ ok(ledge.airborne > 5, `walking off a ledge still falls (${ledge.airborne} frame
   // stamina runs out: the glider closes and the body falls; on the ground stamina refills
   p = { ...sky }; b = body(); b.glide = true; b.stamina = .01; run(p, b, 1);
   ok(!b.glide && b.vy < -5, 'out of stamina, the glider closes and you fall');
-  const lp = { x: X + .5, y: Y + N, z: Z - N - 4 }, lb = body(); lb.ground = true; lb.stamina = 0; run(lp, lb, G.regenSeconds + .2);
-  ok(lb.stamina === 1, `stamina refills on the ground in ${G.regenSeconds} s`);
+  // ---- stamina: a full bar is ten seconds of sprinting; it fills in 2 s at rest, in 5 s after it ran out, and until then one only walks
+  const R = rules.player, flat = 40; for (let x = -flat; x <= flat; x++) for (let z = -3; z <= 3; z++) { world.set(X + x, 170, Z + z, id('stone')); for (let y = 171; y < 175; y++) world.set(X + x, y, Z + z, 0); }
+  const go = { mx: 1, mz: 0, jump: false, sprint: true }, still = { mx: 0, mz: 0, jump: false }, lane = () => ({ x: X + .5, y: 171, z: Z + .5 }), back = q => { if (q.x > X + 30) q.x -= 50; };
+  const sprintFor = (q, o, sec, i) => { for (let n = Math.round(sec * 60); n--;) { back(q); movement.step(q, o, i, 0, 1 / 60); } };
+  let q = lane(), o = body(); o.ground = true; o.stamina = 1; sprintFor(q, o, 2, go); ok(Math.abs(Math.hypot(o.vx, o.vz) - R.runSpeed * 1.5) < .2 && o.sprinting, `sprinting is 50 % faster than running: ${Math.hypot(o.vx, o.vz).toFixed(2)} blocks/s`);
+  let T = 2; while (!o.tired && T < 20) { sprintFor(q, o, .1, go); T += .1; } ok(Math.abs(T - 10) < .5, `a full bar lasts ${T.toFixed(1)} s of sprinting`);
+  sprintFor(q, o, 1, go); ok(o.tired && !o.sprinting && Math.hypot(o.vx, o.vz) < R.walkSpeed, 'out of stamina one can neither sprint nor run'); ok(!movement.canOpen({ x: X + .5, y: 190, z: Z + .5 }, { ...o, ground: false, vy: -2 }), 'nor open the glider');
+  T = 1; while (o.tired && T < 20) { sprintFor(q, o, .1, still); T += .1; } ok(o.stamina === 1 && Math.abs(T - 5) < .4, `run out completely it takes ${T.toFixed(1)} s to fill`);
+  o.stamina = .02; o.rest = 0; T = 0; while (o.stamina < 1 && T < 20) { sprintFor(q, o, .1, still); T += .1; } ok(!o.tired && T <= 2.1, `otherwise it is full after ${T.toFixed(1)} s`);
+  sprintFor(q, o, 1, { mx: 1, mz: 0, jump: false }); ok(o.stamina === 1 && Math.abs(Math.hypot(o.vx, o.vz) - R.runSpeed) < .2, 'running costs nothing');
 }
 
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

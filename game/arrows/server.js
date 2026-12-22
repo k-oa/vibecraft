@@ -16,4 +16,24 @@ const bow = {
   },
 };
 
-export default { systems: [bow] };
+// Fire arrows: whatever flies through a burning cell or over embers catches fire; it lights the block it ends up in, water puts it out.
+const hot = {
+  name: 'hotArrows', order: 55.5, deps: ['ecs', 'world', 'registry', 'cellStates', 'system:fire'],
+  create({ ecs, world, registry, cellStates, 'system:fire': fire }) {
+    const c = ecs.c, burning = cellStates.layer('fire'), done = new Set(), last = new Map(), KINDS = new Set(['arrow', 'goblin_arrow']);
+    ecs.onRemove('prefab', e => { done.delete(e); last.delete(e); });
+    return {
+      update() {
+        for (const [e, pf] of c.prefab) {
+          if (!KINDS.has(pf.name)) continue; const p = c.pos.get(e), v = c.vel.get(e), X = Math.floor(p.x), Y = Math.floor(p.y), Z = Math.floor(p.z); if (!world.isLoaded(p.x, p.z)) continue;
+          if (world.liquid(X, Y, Z)) { if (c.flame.has(e)) c.flame.delete(e); continue; }
+          if (!c.flame.has(e) && !c.stuck.has(e)) { const o = last.get(e) || p, n = Math.max(1, Math.ceil(Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) / .5)); for (let i = 0; i <= n; i++) { const x = Math.floor(o.x + (p.x - o.x) * i / n), y = Math.floor(o.y + (p.y - o.y) * i / n), z = Math.floor(o.z + (p.z - o.z) * i / n); if ((burning.size && (burning.has(x, y, z) || burning.has(x, y - 1, z))) || registry.hot[world.id(x, y - 1, z)] || registry.hot[world.id(x, y, z)]) { c.flame.set(e, {}); break; } } }
+          last.set(e, { x: p.x, y: p.y, z: p.z }); if (!c.flame.has(e) || !c.stuck.has(e) || done.has(e)) continue;
+          done.add(e); let lit = false; for (const [x, y, z] of [[X, Y, Z], [X, Y - 1, Z], [X, Y + 1, Z], [X + 1, Y, Z], [X - 1, Y, Z], [X, Y, Z + 1], [X, Y, Z - 1]]) { for (let f = 0; f < 6 && !lit; f++) lit = fire.ignite(x, y, z, f); if (lit) break; } void v;
+        }
+      },
+    };
+  },
+};
+
+export default { systems: [bow, hot] };

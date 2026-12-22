@@ -10,6 +10,7 @@ export default {
     // t = weather clock (s), kind = index into weather.json kinds, cover / gloom / wind / fall / rainbow = current (easing) values, ox/oz = cloud drift
     weather: { dir: 's2c', fields: { t: 'f64', kind: 'u8', cover: 'f32', gloom: 'f32', wind: 'f32', fall: 'f32', rainbow: 'f32', ox: 'f32', oz: 'f32' } },
     lightning: { dir: 's2c', fields: { x: 'f32', y: 'f32', z: 'f32' } },
+    crackle: { dir: 's2c', fields: { x: 'f32', y: 'f32', z: 'f32', t: 'f32' } },   // metal that is about to be struck
     // something happened to the player's body: kind 1 = electric shock (stunned for `t` seconds)
     jolt: { dir: 's2c', fields: { kind: 'u8', t: 'f32' } },
   },

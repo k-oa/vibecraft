@@ -19,7 +19,7 @@ function legCurve(u,front,back,lift){
   const s=(u-.6)/.4,e=s*s*(3-2*s);return [back+(front-back)*e,Math.sin(Math.PI*s)*lift];
 }
 export function locomotion(m,b,dt){
-  const P=m.P,run=smooth(2.6,4.4,m.sp),move=smooth(.1,.9,m.sp),stride=lerp(.72,1.1,run),G=(w,r)=>lerp(w,r,run);
+  const P=m.P,run=smooth(2.6,4.4,m.sp),move=smooth(.1,.9,m.sp),stride=lerp(.72,1.1,run)*(m.strideK||1),G=(w,r)=>lerp(w,r,run);
   m.phase+=m.sp*dt/stride*Math.PI;
   const u=m.phase/(2*Math.PI),c=Math.cos(2*Math.PI*u),s1=Math.sin(2*Math.PI*u),c2=Math.cos(4*Math.PI*(u-.05));
   const ls=m.legSwing??1,front=G(-26,-36)*D*ls,back=G(30,44)*D*ls,lift=G(1.6,3);   // legSwing < 1: small steps (long dresses)
@@ -64,6 +64,25 @@ function headLook(m,t,v){
   const rel=wrap(v.yaw+Math.PI-t.yaw),k=1-smooth(1.2,1.9,Math.abs(rel));
   m.P.head.rotation.y+=Math.max(-1,Math.min(1,rel))*.8*k;m.P.head.rotation.x+=-v.pitch*.5*k;
 }
+// ---- Layer 3: crouching (double tap on the stick: input.js sets b.crouch). Only a look so far: knees bent, back low, small steps.
+function crouchPose(m,k){
+  const P=m.P,s=m.dims.size/12,L=(o,a,to)=>{o[a]=lerp(o[a],to,k)};
+  for(const [leg,th,kn] of [[P.legL,-1.15,1.75],[P.legR,-.7,1.65]]){leg.rotation.x=lerp(leg.rotation.x,th+leg.rotation.x*.55,k);L(leg.lower.rotation,'x',kn);}
+  m.hips.position.y-=.25*s*k;m.hips.position.z-=.05*k;m.upper.rotation.x+=.5*k;P.head.rotation.x-=.42*k;
+  P.armL.rotation.x-=.45*k;P.armR.rotation.x-=.3*k;P.armL.lower.rotation.x-=.5*k;P.armR.lower.rotation.x-=.3*k;
+}
+// ---- Last layer: flow. Every joint follows its target like a weight on a short spring arm, fast ones quicker than the trunk, so changes of
+// pose never snap and hands trail a little behind the shoulders. (Not over sword moves: combat sets m.noFlow; whole-body flips stay sharp.)
+function flow(m,dt){
+  const P=m.P,F=m.fl||(m.fl=new Map()),skip=m.noFlow||dt<=0;let n=0;
+  // a pose that is not a number must not stay: the joint keeps its last place instead
+  const val=(o,k,p)=>{const v=o[k];return Number.isFinite(v)?v:(o[k]=p??0)};
+  const f=(o,k,rate)=>{const id=n++,p=F.get(id),v=val(o,k,p);if(p===undefined||skip){F.set(id,v);return}const r=p+wrap(v-p)*(1-Math.exp(-dt*rate));F.set(id,r);o[k]=r};
+  const g=(o,k,rate)=>{const id=n++,p=F.get(id),v=val(o,k,p);if(p===undefined||skip||Math.abs(v-p)>.8){F.set(id,v);return}const r=p+(v-p)*(1-Math.exp(-dt*rate));F.set(id,r);o[k]=r};
+  for(const a of [P.armR,P.armL]){f(a.rotation,'x',26);f(a.rotation,'z',24);f(a.lower.rotation,'x',21);f(a.lower.rotation,'z',21)}
+  for(const l of [P.legR,P.legL]){f(l.rotation,'x',34);f(l.rotation,'z',28);f(l.lower.rotation,'x',30)}
+  const u=m.upper.rotation,h=P.head.rotation,q=m.hips;f(u,'x',22);f(u,'y',20);f(u,'z',20);f(h,'x',16);f(h,'y',14);f(h,'z',14);f(q.rotation,'y',20);f(q.rotation,'z',20);g(q.position,'x',18);g(q.position,'y',30);g(q.position,'z',24);
+}
 export default {
   name: 'character', order: 70, deps: ['ecs', 'events', 'player', 'hotbar', 'itemViews', 'system:emote', 'system:climb', 'renderer'],
   create({ ecs, events, player, hotbar, itemViews, 'system:emote': emotes, 'system:climb': climb, renderer }) {
@@ -96,15 +115,17 @@ export default {
     m.air+=((grounded?0:1)-m.air)*Math.min(1,dt*(grounded?16:6));m.land=Math.max(0,m.land-dt*3.2);
     m.bank+=(Math.max(-.12,Math.min(.12,-yawRate*.03*smooth(1,4,m.sp)))-m.bank)*Math.min(1,dt*6);
     m.swing=Math.max(0,m.swing-dt*3.5);m.armPose+=(m.pose-m.armPose)*k;
-    for(const a of [m.P.armL,m.P.armR,m.P.armL.lower,m.P.armR.lower,m.P.legL,m.P.legR])a.rotation.z=0;
-    m.hips.position.y=0;m.hips.rotation.z=0;for(const g of [m.P.legL,m.P.legR])g.position.y=g.userData.y;
+    for(const a of [m.P.armL,m.P.armR,m.P.armL.lower,m.P.armR.lower,m.P.legL,m.P.legR,m.P.legL.lower,m.P.legR.lower])a.rotation.z=0;
+    m.hips.position.set(0,0,0);m.hips.rotation.set(0,0,0);for(const g of [m.P.legL,m.P.legR])g.position.y=g.userData.y;
     locomotion(m,b,dt);itemLayer(m);
+    m.crouch=(m.crouch||0)+((b.crouch&&grounded&&!b.wet&&!cl&&!em?1:0)-(m.crouch||0))*Math.min(1,dt*14);if(m.crouch>.01)crouchPose(m,m.crouch);
     if(!em&&!cl&&v)headLook(m,t,v);
     m.hand.visible=!cl;
     if(cl){m.hips.position.y=0;m.hips.rotation.z=0;m.root.scale.set(1,1,1);for(const g of [m.P.legL,m.P.legR])g.position.y=g.userData.y;m.upper.rotation.set(0,0,0);m.P.head.rotation.set(0,0,0);
       for(const a of [m.P.armL,m.P.armR,m.P.legL,m.P.legR])a.rotation.z=0;climbPose(m,cl)}
     else if(em)emotes.list[em.id].pose(m,em.t,em.dur);
     for(const f of poses)f(e,m,t,b,dt);
+    flow(m,dt);
     if(m.shiver){const j=Math.sin(m.time*46)*.035;m.upper.rotation.z+=j;m.P.head.rotation.z-=j*1.4;m.P.armL.rotation.x=lerp(m.P.armL.rotation.x,-.7,.7);m.P.armR.rotation.x=lerp(m.P.armR.rotation.x,-.7,.7);m.P.armL.rotation.z=-.25+j;m.P.armR.rotation.z=.25-j}   // cold: hugging itself
     for(const k of ['armL','armR','legL','legR'])updateJoint(m.P[k]);
     m.root.position.copy(t.pos);m.root.position.y+=t.stepOffset||0;m.root.rotation.y=t.yaw+(m.spin||0);m.root.visible=v?v.cur>.8:true;

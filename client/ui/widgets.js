@@ -12,14 +12,24 @@ export function installWidgets(ui) {
   ui.on('stamina', st => {
     stamina.style.display = st ? 'block' : 'none'; if (!st) return;
     ring.style.strokeDasharray = `${Math.max(0, st.value * 100)} 100`;
-    stamina.classList.toggle('low', st.value < .25); stamina.classList.toggle('idle', !st.glide);
+    stamina.classList.toggle('low', st.value < .25); stamina.classList.toggle('idle', !st.glide && !st.tired); stamina.classList.toggle('tired', !!st.tired); if (st.no) { stamina.classList.remove('no'); void stamina.offsetWidth; stamina.classList.add('no'); }
   });
   // wet: 0..1, null when dry
   const wet = $('wet'); ui.on('wet', v => { wet.style.display = v ? 'block' : 'none'; if (v) wet.style.setProperty('--w', v); });
   // the thermometer (after Zelda): a small dial from blue to red with a needle; it shakes when it gets dangerous. Under water: bubbles
   const vc = $('vitals'), vg = vc.getContext('2d'), bc = $('breath'), bg = bc.getContext('2d'), px = (g, x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  // breath: six bubbles. The last one swells and trembles while its air is used, bursts into droplets, and only then is gone
+  let air = 1, shownAir = 1, bubbling = false, seen = 6, last = 0; const pops = [];
+  const ball = (g, cx, cy, r, big) => { for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = Math.hypot(x + .5, y + .5); if (d > r) continue; const edge = d > r - 1.05, lit = x < -r * .15 && y < -r * .15 && !edge && x > -r * .8; px(g, Math.round(cx + x), Math.round(cy + y), edge ? (big ? '#bfe9ff' : '#4d9be6') : lit ? '#ffffff' : y > r * .3 ? '#5fb0f0' : '#8fd3ff'); } };
+  function bubbles(now) {
+    const dt = Math.min(.1, (now - last) / 1000), g = bg; last = now; shownAir += (air - shownAir) * Math.min(1, dt * (air > shownAir ? 9 : 5)); g.clearRect(0, 0, 60, 12); const n = shownAir * 6, whole = Math.ceil(n - .04);
+    while (seen > whole && seen > 0) { seen--; pops.push({ i: seen, t: 0 }); ui.set('bubble', now); } if (whole > seen) seen = whole;
+    for (let i = 0; i < whole; i++) { const f = Math.min(1, n - i), lastOne = i === whole - 1 && air <= shownAir + .01, k = lastOne ? Math.max(0, 1 - f / .55) : 0, j = k > .35 ? Math.sin(now * .05) * k * 1.1 : 0; ball(g, 5 + i * 10 + j, 6 + Math.sin(now * .003 + i) * .5, 3.3 + k * 1.5, k > .6 && Math.sin(now * .03) > 0); }
+    for (let i = pops.length; i--;) { const p = pops[i], x = 5 + p.i * 10; p.t += dt; const u = p.t / .34; if (u >= 1) { pops.splice(i, 1); continue; } if (u < .2) ball(g, x, 6, 5.4, true); else for (let a = 0; a < 8; a++) { const r = 3 + u * 4.5; if (u > .7 && a & 1) continue; px(g, Math.round(x + Math.cos(a * .785) * r - .5), Math.round(6 + Math.sin(a * .785) * r * .8 + u * u * 2 - .5), a & 1 ? '#ffffff' : '#8fd3ff', u < .45 ? 2 : 1, u < .45 ? 2 : 1); } }
+    bc.style.display = 'block'; if (air >= .99 && shownAir > .985 && !pops.length || vc.style.display === 'none') { bubbling = false; shownAir = air; bc.style.display = 'none'; return; } requestAnimationFrame(bubbles);
+  }
   ui.on('vitals', v => {
-    vc.style.display = v ? 'block' : 'none'; if (!v) { bc.style.display = 'none'; return; }
+    vc.style.display = v ? 'block' : 'none'; if (!v) return;
     const g = vg, S = 30, m = 14.5; g.clearRect(0, 0, S, S); const pos = Math.max(0, Math.min(1, (v.felt + 30) / 100));   // -30 .. 70 degrees
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const dx = x - m, dy = y - m, d = Math.hypot(dx, dy); if (d > 14.4) continue; if (d > 13.2) { px(g, x, y, '#1a1626'); continue; }
@@ -32,7 +42,7 @@ export function installWidgets(ui) {
     if (v.spark > .05) { const c = '#fbff86'; for (const [x, y, w] of [[15, 4, 3], [14, 5, 3], [13, 6, 3], [12, 7, 6], [15, 8, 2], [14, 9, 2], [13, 10, 2]]) px(g, x, y, c, w); }
     if (v.buff) px(g, 22, 22, v.buff > 0 ? '#e83b3b' : '#8ff8e2', 5, 5);
     vc.classList.toggle('bad', Math.abs(e) > .55 || v.spark > .3 || v.air < .4);
-    bc.style.display = v.air < .99 ? 'block' : 'none'; if (v.air < .99) { bg.clearRect(0, 0, 48, 8); const n = v.air * 6; for (let i = 0; i < 6; i++) { const f = n - i; if (f <= .05) continue; const X = i * 8, big = f > .5; bg.fillStyle = '#4d9be6'; if (big) { bg.fillRect(X + 2, 1, 3, 6); bg.fillRect(X + 1, 2, 5, 4); bg.fillStyle = '#8fd3ff'; bg.fillRect(X + 2, 2, 3, 4); bg.fillStyle = '#fff'; bg.fillRect(X + 2, 2, 1, 1); } else { bg.fillRect(X + 2, 3, 3, 3); bg.fillStyle = '#fff'; bg.fillRect(X + 3, 3, 1, 1); } } }
+    air = v.air; if (air < .99 && !bubbling) { bubbling = true; seen = 6; last = performance.now(); requestAnimationFrame(bubbles); }
   });
   // the sword: its buttons, the charge ring, the blade's energy
   const atk = $('attack'); ui.on('combat', v => { document.body.classList.toggle('sword', !!v); if (!v) return; atk.style.setProperty('--c', v.charge); atk.style.setProperty('--e', v.energy); atk.style.setProperty('--ch', v.charge >= 1 ? '#fbff86' : '#8ff8e2'); atk.classList.toggle('full', v.energy >= 1); atk.classList.toggle('rage', v.rage); $('target').classList.toggle('on', v.lock); });

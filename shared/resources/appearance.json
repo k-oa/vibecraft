@@ -67,6 +67,10 @@
   {
    "id": "doll",
    "label": "Doll"
+  },
+  {
+   "id": "puppy",
+   "label": "Puppy"
   }
  ],
  "mouths": [
@@ -277,6 +281,26 @@
   {
    "id": "goggles",
    "label": "Goggles"
+  },
+  {
+   "id": "feathers",
+   "label": "Feathers"
+  },
+  {
+   "id": "skull",
+   "label": "Skull"
+  },
+  {
+   "id": "fur",
+   "label": "Fur cap"
+  },
+  {
+   "id": "leaf",
+   "label": "Leaf"
+  },
+  {
+   "id": "bone",
+   "label": "Bone"
   }
  ],
  "outfits": [
@@ -491,6 +515,14 @@
    "label": "School blazer",
    "colors": [
     5072308,
+    15219515
+   ]
+  },
+  {
+   "id": "tribal",
+   "label": "Tribal",
+   "colors": [
+    11565128,
     15219515
    ]
   }

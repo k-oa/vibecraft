@@ -69,7 +69,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `shared/atmosphere/` | The sun's path, the breeze and the cloud map: pure functions of replicated numbers, the same on both sides (§7c) |
 | `client/render/` | Terrain renderer, mesher/occlusion/shadow workers, lighting, sky (`sky/`, §7c), textures, models |
 | `platform/android/` | WebView host (`Main.java`) and the local network layer (`Lan.java`: UDP discovery, TCP connections) |
-| `tools/tests/` | `codec`, `server`, `multiplayer` (incl. glider replication and stamina), `structure`, `movement` (stairs, glider, updrafts), `mesher`, `light`, `shadow`, `stress` tests (`tools/check.sh` runs all) |
+| `tools/tests/` | `codec`, `server`, `multiplayer` (incl. glider replication and stamina), `structure`, `movement` (stairs, glider, updrafts), `mesher`, `light`, `shadow`, `hazards` (lightning on metal, damage, deaths), `stress` tests (`tools/check.sh` runs all) |
 
 ## 3. Patterns used everywhere
 
@@ -115,7 +115,15 @@ failures. The client shows the first error of each system in the red box, naming
 `client/ui/` render them. No game system touches the DOM, except the touch controls (`game/player/client/input.js`).
 
 **Character poses.** `system:character`.`addPose(fn(e, m, t, b, dt))` blends a pose over the animation every frame
-(the paraglider's hanging pose, `game/player/client/glider.js`).
+(the paraglider's hanging pose, `game/player/client/glider.js`). After all poses `flow()` low-passes every joint, so nothing snaps; set
+`m.noFlow` while a pose is a finished curve of its own (sword moves). Small one-off motions (yawn, sneeze, cartwheel ...) are shared by
+players and goblins: `client/render/models/gestures.js`, `gesture(m, name, seconds, strength, mirror)`.
+**What a body does by itself** is `game/player/client/life.js`: swimming, flying, jumping, landing, skidding, edges, walls, idle fidgets.
+Sprinting and being out of breath are poses there too.
+**Going down** is `game/survival/deaths.js`: one table entry per cause (`WAYS`), started by `plight.d` = cause + 16 * a die, so everybody sees the same
+fall; its pose comes last and `m.dead` tells the other pose systems to stay out. `m.soot` (0..1) blackens a character, `m.flash` whitens it.
+**Sitting** (`sitting.js`): hands and feet are placed by two-bone reach on ground, knees or the rim of a ledge. `view.calm` (0..1) is the quiet
+view while seated: the HUD fades (`body.calm`), `vista()` picks an open angle, music and drifting petals thicken.
 
 **Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'blockChanged' (x,y,z,id,oldId)` when the block itself changed, `'columnLoaded'`, `'columnUnloading'`,
 `'join'`, `'leave'`, `'unanchored'`, `'pickedUp'`, `'cooked'`, `'entitySpawned'`. Client: `'tool'` (selection changed),
@@ -161,13 +169,13 @@ pickups 57 → critters 58 → apples 60 → bow 65 → **replication 900**.
 
 Client frame: input 1 → debugCommands 2 → sky 3 → weather 3 → creator 4 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
 entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → gridView 61 → wheelBlocks 61 → torches 62 → tntView 62 → critterView 62 → lightning 63 → tools 64 →
-arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → character 70 → faces 71 → secondary 72 → glider 72 → aim 79 → camera 80 → airflow 82 → building 84 → feet 85 → waterFx 85.5 → drifting 85.7 → air 86 → zoom 86 → viewmodel 87 →
+arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → life 69.5 → character 70 → faces 71 → secondary 72 → glider 72.5 → goblinThings 73 → aim 79 → camera 80 → airflow 82 → building 84 → feet 85 → waterFx 85.5 → drifting 85.7 → air 86 → zoom 86 → viewmodel 87 →
 outline 88 → sounds 89 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
 Protocol today (29 messages, 18 replicated components, 2 layers):
 `hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
 `blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
-`correct` · time: `time` · weather: `weather` `lightning` `jolt` · tnt: `explosion` · critters: `critter_fx` · avatar: `set_appearance` · physics: `grid_break` `grid_place` `grid_use`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
+`correct` · time: `time` · weather: `weather` `lightning` `jolt` `crackle` · tnt: `explosion` · critters: `critter_fx` · avatar: `set_appearance` · physics: `grid_break` `grid_place` `grid_use`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
 `inventory` `abilities` (player), `stuck` (entities), `cooked` (chemistry), `fallingBlock` (structure), `rot` `grid` `gridFire` `wheels` (physics), `appearance` (avatar), `wet` (weather), `primed` (tnt), `critter` (critters). Layers: `fire`, `charge`.
 
 ## 6. Simulation rules (server)
@@ -205,6 +213,9 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   around it still burns then; random ticks catch ice placed next to a fire later.
 - **Cooking**: an entity whose material `cooks` (apples) touching a burning cell gets the `cooked` component
   (reaction `touch:fire`); `game/apples` makes a cooked apple pop towards the nearest player.
+- **Discharge** (`shock.discharge`): the shock item and lightning are the same thing. It charges the conductor it hits or the nearest within
+  `rules.shock.jump`, tells everybody (`zap` message, `'zap'` event) and leaps to bodies within `chain`. Cells are not tinted: arcs
+  (service `arcs`, `client/render/fx/Arcs.js`) crawl along their open faces.
 - **Shock** (`game/electricity`): a breadth-first wave through conducting cells (material `conducts`: iron, water),
   capped at `rules.shock.maxCells`. Each cell is set in the `charge` layer `stepDelay × distance` after the shock and
   cleared `glowSeconds` later, so the server knows what is live (clients draw the glow from the same layer).
@@ -220,8 +231,11 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   ledge-climb try; not within `minOpenHeight` of the ground), another closes it; landing, water or empty stamina close
   it. Gliding sinks at `sink` blocks/s, the stick steers at up to `speed` (no stick: a slow drift forward), and the
   wind carries the body (it climbs in an updraft, up to `maxRise`, and drifts with `windShare` of the breeze). Stamina (`body.stamina`) lasts `staminaSeconds` of
-  gliding and refills in `regenSeconds` on the ground. The client predicts it; the server counts stamina from the
+  gliding. The client predicts it; the server counts stamina from the
   replicated `avatar.glide` flag (`Validator.acceptGlide`) and pulls down a player who glides longer than that.
+- **Stamina** (`body.stamina` 0..1, `movement.spend/recover`, numbers in `rules.player`): one bar for sprinting (`intent.sprint`, `sprintSeconds`), gliding
+  and dodging (`DODGE.cost`). `body.rest` = wait before it fills (`regenSeconds`); at 0 the body is `tired`: only walking until the bar is full
+  (`emptySeconds`). `avatar.sprint` and `avatar.tired` show it to the others.
 - **Rigid-body physics** (`game/physics`, Rapier 0.21 in `shared/lib/rapier`, server only; clients draw and collide):
   - **Grids**: a set of blocks moving as one body (`grid.cells` in local coordinates, `pos` = local origin, `rot`).
     Collapses (`game/structure`) of 2+ connected blocks become grids instead of falling blocks; single blocks still fall
@@ -447,6 +461,10 @@ player whose `dodgeT` runs is missed and gets `perfect`. Hearts: `vitals.hp` in 
 
 **Sand layers are off** (`blocks.json` `layeredSand: false`): sand is a plain cube; the automaton, shapes and tests are kept, the switch brings them back.
 
+**What may stand in a landscape.** Under the open sky a biome lists only what makes the view better: trees, a rare grand old tree (`*_grand`), a
+boulder, and few landmarks (`landmarks.chance`, or `markChance` per biome). `flora.js` `OPEN` drops stumps, fallen logs, dead and half-grown trees
+there; caves still use the full `FAMILY`. `grove()` gathers trees in groves with glades between; `plantOf` gives every flower its own broad drifts.
+
 **Caves** (`shared/worldgen/caves.js`, `biomes.json` `caves`): a second world of columns: each has a floor and a ceiling (nothing where they meet) from 2D
 noise that opens up around the middle of every cave biome cell, so the halls are large and joined and generating them is cheap.
 `T.caves.at(x, z)` → `{f, k, b}`, `T.under(x, y, z)` → cave biome or null, `T.zone(x, y, z)` → the biome of a point on either layer. Entrances
@@ -457,14 +475,15 @@ or near an entrance, and skips the surface from below. The occlusion worker only
 
 **Survival** (`game/survival`, `survival.json`): the server works out the felt temperature (biome, height, hour, weather, wetness, shade, fire, held
 light, outfit, eaten plants), exposure, breath, sparks → component `vitals` (owner only) and `plight` (everyone: shivering, ice, sparks).
-Faint → `faint` message → back to the last safe place. `system:survival` offers `hurt`, `web` to other systems (hunters in `game/critters`).
+Faint → `faint` message → 3.5 s of falling over (deaths.js) → back to the last safe place. Lightning hurts by distance, flames and hot blocks set
+you alight (`V.burn`, half a heart per second). `system:survival` offers `hurt(s, n, cause)`, `web` to other systems (hunters in `game/critters`).
 Movement (`movement.js`): `sticky` and `mire` blocks, `b.web`, `b.weak`, `b.grav` (low gravity).
 
 **Ground feel** (`blocks.json` `slip`, `bounce`, `slow`, `hot`, `thorns` → typed arrays in BlockRegistry → `movement.js`): predicted, no server work.
 
 **Weather in the world** (`game/weather/server.js`): `WeatherState.local(x, y, z)` says what falls at a place (rain, snow, sand, ash) from biome and
 height. Rain soaks (`wet` 0..100 on every player: heavier, faster stamina loss, no fire above 60, shocks from further away) and puts
-fires out; snow lays layers; lightning picks high and conducting places and emits `lightning` (fire, shock and TNT listen; sand becomes
+fires out; snow lays layers; lightning picks high places, and `metal` (every conducting block somebody placed) draws it: `call()` sends `crackle` and strikes 1.7 s later. It emits `lightning` (fire, shock and TNT listen; sand becomes
 glass); a sandstorm is an extra gust in the wind source, and `movement.js` lets wind above `rules.player.gale` shove walkers.
 
 **TNT** (`game/tnt`): `prime` turns the block into a body with a `primed` fuse, `explode` removes blocks by distance and hardness, chains, burns,
@@ -481,6 +500,28 @@ Events any module may emit: `shake` (0..1), `flash` ([r,g,b], amount, fade), `ki
 
 **Frame** (`client/render/Frame.js`): the world is drawn into an own framebuffer when antialiasing or a screen effect needs it, so antialiasing is a live
 setting. Effects are plain numbers in `renderer.frame.fx`; with none active and antialiasing off there is no extra pass.
+
+### Goblins (`game/goblins`)
+- **Body and mind are apart.** Health, collisions and being hurt belong to the animal (`game/critters`, kind `goblin`). `game/goblins/server.js`
+  adopts every goblin (`m.own`), so critters skips its own brain and only moves the body. Modes: idle (one job at a time: sit, eat, sleep,
+  stroll, dance, chat in pairs), alert, fight. Component `goblin {look, weapon, act, say}` is all a client needs.
+- **Camps** are the landmark `goblin_camp` (`shared/worldgen/goblincamp.js`: the blocks, and the beds, seats and fire the server uses).
+  `Terrain.goblinCamp` picks the flattest of five places in a cell; `biomes.json` `landmarks.camps` is how many cells try.
+  The stash is an entity (`stash {items}`, a count per weapon kind); a dead goblin's weapon is an entity too (`loot`).
+- **Looks** come from the seed `look` (odd = female): an ordinary appearance record on the players' character model, so hair, skirts and chest
+  use the same springs. `looks.js` `bake()` melts the small boxes into about 18 meshes per goblin.
+- **Damage** (`game/combat/shared.js`): `BODY` .5 and `HEAD` 1 multiply every sword blow and arrow. `critters.json` `head` = [forward, height,
+  radius]. Arrows hit the head by geometry, the sword by moves with `over` (chop and slam: they come from above).
+- **What it does** is one byte, `act`: an ACT, or GEST + a gesture, + SITTING. **What it holds** is one byte, `weapon`: kind + STOWED, LIT, DONE.
+  Kinds and numbers are the `WEAPONS` table in `shared.js` (a new weapon = a row there, a model in `client/things.js`, a stance in `client.js`).
+- **Weapons obey chemistry** (twice a second): wood catches fire from flames, embers and lava, burns down and is gone; rain and water put it
+  out; a burning weapon sets you alight; metal (the pan) draws a shock; a shock makes a goblin drop what it holds; a chicken leg roasts.
+- **Walking through a camp** (`paths.js`): a waypoint graph around tents, fence and fire, computed once because all camps of a kind share one plan. `PLANS` (`goblincamp.js`): four kinds (hides, war,
+  shaman, trappers) turned four ways; the landmark's variant is the plan's number, and the `stash` component tells it to clients.
+- **Fear**: below 38% health those with `brave` < .45 run (`panic`), often dropping their weapon, and stay `scared` for a while.
+- **Room and heat** (`server.js`): `apart` pushes goblins off each other (whoever has a seat or bed keeps it), `spare`/`clear` pick free places,
+  `wary` steers around flames, hot blocks and burning weapons; about one in twelve is `clumsy` and does not look.
+- **Sword poses** (`game/combat/poses.js`): key poses joined by one smooth curve, starting from the pose the body is in.
 
 ## 8. Where to change what
 
@@ -605,7 +646,7 @@ already smoothed by their position lerp. Covered by `tools/tests/movement.test.m
 rust panels on cords above the hands, unfolding as it opens, tilting with turns and rocking more in an updraft. While
 the glider is open the camera goes to third person, like an emote or the bow, and returns to first person when it
 closes (`game/player/client/movement.js`). The stamina wheel (UiState key `stamina`) shows beside the player while
-gliding and while it refills.
+gliding, sprinting and while it refills; it turns red and throbs when one is tired.
 
 ## 12. Characters
 

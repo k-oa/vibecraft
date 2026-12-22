@@ -52,12 +52,16 @@ void main(){
   fl = (tag >> 12) & 15; axo = ax;
   if (ax == 3) {   // plant plane: from the origin along (sign(w), 0, 1) * |w|, up by h
     float wq = float(qb.x) * .125;
-    P = O + vec3(sign(wq), 0., 1.) * abs(wq) * k.x + vec3(0., float(qb.y) * .125 * k.y, 0.);
+    float lens = clamp(length(feet) - 1.6, 0., 2.8), duck = lens > .3 ? smoothstep(lens * .55, lens, length(O + vec3(sign(wq) * .5, .4, .5) + origin)) : 1.;   // third person: plants right in front of the camera duck away, and those between it and the player
+    if (lens > .3) { vec3 c = O + vec3(sign(wq) * .5, .5, .5) + origin, f = feet + vec3(0., .6, 0.); float u = dot(c, f) / dot(f, f); if (u > 0. && u < .97) duck = min(duck, smoothstep(.55, 1.15, length(c - f * u) + max(0., (u - .8) * 3.))); }
+    P = O + vec3(sign(wq), 0., 1.) * abs(wq) * k.x + vec3(0., float(qb.y) * .125 * k.y * duck, 0.);
     if (k.y > .5) {   // the top sways in the wind and leans away from someone walking through
       vec2 q = O.xz + vec2(wo); float g = breeze * (.5 + .5 * sin(q.x * .13 + q.y * .09 - waveT * 1.1)); P.xz += vec2(sin(waveT * 1.9 + q.x * .8 + q.y * .5), cos(waveT * 1.5 + q.x * .4 - q.y * .9)) * (.022 + .06 * g) + bdir * (.02 + .16 * g) * (.7 + .3 * sin(waveT * 3.1 + q.x * .9 + q.y * .6));
       vec3 away = O + vec3(.5, 0., .5) + origin - feet; float fd = length(away.xz); if (abs(away.y) < 1.3 && fd < 1.15) P.xz += away.xz / max(fd, .05) * (1.15 - fd) * .42;
     }
-    v = k; s = .9; nrm = vec3(0., 1., 0.);
+    // gusts run over a meadow as long bright waves; the tips catch the light
+    vec2 g2 = O.xz + vec2(wo); vec2 wd = normalize(bdir + vec2(.001)); float along = dot(g2, wd), side = dot(g2, vec2(-wd.y, wd.x)), wv = sin(along * .16 - waveT * 1.5 + sin(side * .07 + waveT * .2) * 1.6) * .6 + sin(along * .37 - waveT * 2.3 + side * .11) * .4;
+    v = k; s = (.97 + .05 * k.y) * (1. + smoothstep(.15, .95, wv) * (.1 + .3 * min(breeze, 1.)) * (.35 + .65 * k.y)); nrm = vec3(0., 1., 0.);
     hc = ivec3(floor(O.x), floor(O.y), floor(O.z)) + ivec3(wo.x, 0, wo.y);
   } else {
     P = O + U * (float(qb.x) * .125 * k.x) + V * (float(qb.y) * .125 * k.y);
@@ -128,7 +132,7 @@ void main(){
   if ((fl & 4) != 0 && c4.a < .5 ${lit ? '' : '&& d < 420.'}) discard;
   if (m <= 0.) c = c4.rgb; else if (m >= 1.) c = textureLod(t, tc, 4.).rgb; else c = mix(c4.rgb, textureLod(t, tc, 4.).rgb, m);
   bool isW = abs(l - waterTile) < .5, water = isW && (alpha < 1. || nrm.y > .5);   // far water is opaque but looks the same
-  if (alpha >= 1.) c *= mix(.3, 1., c4.a);   // leaf holes with fancy leaves off (or far LOD): a darker leaf colour
+  if (alpha >= 1. && axo != 3) c *= mix(.3, 1., c4.a);   // leaf holes with fancy leaves off (or far LOD): a darker leaf colour
   mediump vec3 bl = lv.rgb;
   ${lit ? `if (dynOn > 0.) {
     vec3 q = wp + nrm * .5 - dynOrigin;

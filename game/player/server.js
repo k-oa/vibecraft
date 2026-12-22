@@ -22,7 +22,7 @@ const players = {
       if (!validator.acceptMove(s, m)) return;
       const p = c.pos.get(s.e), v = c.vel.get(s.e), a = c.avatar.get(s.e);
       p.x = m.x; p.y = m.y; p.z = m.z; v.x = m.vx; v.y = m.vy; v.z = m.vz;
-      a.yaw = m.yaw; a.ground = m.ground; a.anim = m.anim; a.held = m.held.slice(0, 32); a.face = m.face;
+      a.yaw = m.yaw; a.ground = m.ground; a.anim = m.anim; a.held = m.held.slice(0, 32); a.face = m.face; a.crouch = m.crouch; a.fly = m.fly && !!c.abilities.get(s.e)?.fly; a.sprint = m.sprint; a.tired = m.tired;
       // the glider: the server keeps its own stamina count (update below); gliding without stamina is not shown and the
       // player is pulled down
       a.glide = m.glide && validator.acceptGlide(s, s.stamina);
@@ -71,7 +71,7 @@ const players = {
         for (const s of sessions) {
           const a = c.avatar.get(s.e); if (!a) continue;
           if (a.glide) s.stamina -= dt / (G.staminaSeconds * 1.1);
-          else if (a.ground) s.stamina = Math.min(1, s.stamina + dt / G.regenSeconds);
+          else if (a.ground) s.stamina = Math.min(1, s.stamina + dt / P.regenSeconds);
           s.cheatT -= dt;
         }
       },

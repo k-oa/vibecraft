@@ -36,7 +36,7 @@ const tntView = {
     return { update(dt) {
       for (const [e, p, r] of ecs.query('primed', 'rpos')) {
         let m = lit.get(e); if (!m) { const g = new THREE.Group(), b = atlas.blockModel(ID, .98, 0), w = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); w.userData.noTint = true; g.add(b, w); renderer.scene.add(g); m = { g, w, b, left: p.fuse, hiss: 0 }; lit.set(e, m); }
-        m.left -= dt; const near = Math.max(0, 1 - m.left / .45), k = Math.sin(m.left * m.left * 5) * .5 + .5; m.g.position.set(r.x, r.y, r.z); m.g.scale.setScalar(1 + near * near * .28 + .03 * k); m.w.material.opacity = Math.max(k > .6 ? .55 : 0, near * .9); tintObject(m.b, lighting.lightColor(r.x, r.y, r.z, col));
+        m.left -= dt; const near = Math.max(0, Math.min(1, 1 - m.left / .45)), k = Math.sin(m.left * m.left * 5) * .5 + .5; m.g.position.set(r.x, r.y, r.z); m.g.scale.setScalar(1 + near * near * .28 + .03 * k); m.w.material.opacity = Math.max(k > .6 ? .55 : 0, near * .9); tintObject(m.b, lighting.lightColor(r.x, r.y, r.z, col));
         light.addSource(r.x, r.y + .6, r.z, [12, 8, 3]); if (Math.random() < dt * 60) P.add({ x: r.x, y: r.y + .55, z: r.z, vx: (Math.random() - .5) * 2.4, vy: 1.5 + Math.random() * 2.2, vz: (Math.random() - .5) * 2.4, color: Math.random() < .5 ? 0xfff1b8 : 0xffa94d, size: .1, size2: .02, life: .4, g: 7, kind: 1 });
         if (Math.random() < dt * 9) P.add({ x: r.x, y: r.y + .6, z: r.z, vy: 1, color: 0x9babb2, size: .12, size2: .4, life: .9, kind: 2, a: .4, wind: .5 }); if ((m.hiss -= dt) <= 0) { m.hiss = .09; sound.play('fuse', { x: r.x, y: r.y, z: r.z }); }
         renderer.bump();

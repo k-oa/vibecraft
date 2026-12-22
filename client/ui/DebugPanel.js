@@ -43,6 +43,7 @@ export class DebugPanel {
     const sk = section('graphics', 'Sky and weather', true);
     row(sk, 'clouds', '3D clouds'); row(sk, 'cloudShadows', 'Cloud shadows'); row(sk, 'sunFlare', 'Sun rays and lens ghosts'); row(sk, 'airflow', 'Airflow strings');
     row(sk, 'particles', 'Particles', 0, 1, .25); row(sk, 'shake', 'Camera shake');
+    const ct = section('jump', 'Controls', true); row(ct, 'targetButton', 'Target lock button (sword)');
     const so = section('console', 'Sound');
     row(so, 'volume', 'Volume', 0, 1, .1); row(so, 'music', 'Soft music');
     const li = section('bulb', 'Light');
@@ -70,6 +71,7 @@ export class DebugPanel {
   }
   apply() {
     document.getElementById('stats').style.display = this.options.values.stats ? 'block' : 'none';
+    document.body.classList.toggle('lockbtn', !!this.options.values.targetButton);
     this.terrain.applyOptions(); this.renderer.resize(); this.scheduler.profile = this.options.values.stats;
   }
   gpuBegin() {

@@ -56,7 +56,8 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
       vm.bowHolder.visible=vm.kind=='bow';vmRoot.scale.x=vm.kind=='bow'?-1:1;
     }
     events.on('tool',()=>{setHeldItem();S_.eq.x.set(0,-.38,.05);S_.eq.v.set(0,0,0)});   // equip: dip out and come back up
-    events.on('use',()=>{if(vm.kind=='hand')vm.swing=1e-4});
+    events.on('use',()=>{if(vm.kind=='hand'&&!(vm.put>0))vm.swing=1e-4});
+    events.on('placing',(it,at)=>{if(at)vm.put=1e-4});   // placing: a push forward with the open palm; the block leaves, the next one pops into the hand
     events.on('release',(t,power)=>{vm.rel={t:0,power,kind:vm.kind,from:S_.rh.x.clone()}});
     // target pose for the current tool. Returns {rh, lh, lhShow, bowPos, bowRot, nock, arrow}
     function vmPose(d){
@@ -91,6 +92,7 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
       }
       vm.rel=null;return null;
     }
+    const back=u=>1+2.7*(u-1)**3+1.7*(u-1)**2;   // overshoots, then settles at 1
     const ZAX=V3(0,0,1);   // arm orientation in vmRoot space (lookAt would work in world space and break under the mirror)
     function placeArm(arm,sh,hand){const d=hand.clone().sub(sh).normalize();arm.position.copy(hand).addScaledVector(d,-ARM);arm.quaternion.setFromUnitVectors(ZAX,d)}
     
@@ -108,7 +110,7 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
         vmScene.visible=show;vm.t+=dt;
         if(!vm.kind)setHeldItem();
         // camera FOV narrows while drawing the bow (and eases back)
-        const want=70-(vm.kind=='bow'&&d?10*ease(Math.min(1,Math.max(0,(d.t-.1)/.9))):0);
+        const want=70+(c.body.get(player).sprinting?8:0)-(vm.kind=='bow'&&d?10*ease(Math.min(1,Math.max(0,(d.t-.1)/.9))):0);
         if(Math.abs(cam.fov-want)>.01){cam.fov+=(want-cam.fov)*Math.min(1,dt*(want<cam.fov?6:4));cam.updateProjectionMatrix()}
         if(!show)return;
         const holdAim=!d&&vm.rel&&vm.rel.kind=='bow'&&vm.rel.t<.45,P=holdAim?{...vmPose({t:.2}),arrow:false,nock:0}:vmPose(d);   // keep the bow up right after a shot
@@ -148,6 +150,10 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
         let swingRot=0;
         if(vm.swing>0){vm.swing+=dt/.3;const s=Math.sin(Math.PI*Math.min(1,Math.pow(vm.swing,.7)));
           hand.add(V3(-.1*s,-.06*s+.05*Math.sin(Math.PI*2*Math.min(1,vm.swing)),-.12*s));swingRot=s;if(vm.swing>=1)vm.swing=0}
+        let ps=1;
+        if(vm.put>0){vm.put+=dt;const t=vm.put,k=t/.36,push=t<.07?t/.07:Math.max(0,1-(t-.07)/.2),e=push*push*(3-2*push);hand.add(V3(-.09*e,.075*e,-.2*e));
+          const u=Math.max(0,Math.min(1,(t-.13)/.22));ps=t<.05?1:u<=0?.001:back(u);if(k>=1){vm.put=0;ps=1}}
+        vm.item.scale.setScalar(ps);
         placeArm(vm.r,SH.r,hand);
         vm.item.position.copy(hand);vm.item.rotation.set(-.9*swingRot,0,0);
         if(vm.apple)vm.apple.visible=count(c.inventory.get(player),'apple')>0;if(vm.bucket)vm.bucket.userData.setLevel((c.inventory.get(player).bucket||0)/30)&&!(vm.rel&&vm.rel.kind=='throw');

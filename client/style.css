@@ -43,16 +43,19 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none}
 #stamina{display:none;left:50%;top:50%;width:42px;height:42px;margin:-72px 0 0 46px;transition:opacity .4s}
 #stamina svg{width:100%;height:100%;transform:rotate(-90deg)}#stamina circle{fill:none;stroke-width:6}
 #stamina .bg{stroke:#241b3699}#stamina .fg{stroke:#7ee04c;stroke-linecap:round;stroke-dasharray:100 100;transition:stroke .3s}
-#stamina.low .fg{stroke:var(--red)}#stamina.idle{opacity:.6}
+#stamina.low .fg,#stamina.tired .fg{stroke:var(--red)}#stamina.tired{animation:breathe .8s ease-in-out infinite}@keyframes breathe{50%{transform:scale(1.14)}}#stamina.no{animation:shake .12s steps(2) 3}#stamina.idle{opacity:.6}
 /* the sword's buttons and the hearts */
 .cb{display:none;border-radius:50%}body.sword .cb{display:flex}body.sword #jump{width:68px;height:68px;right:calc(20px + var(--sr));bottom:178px}
 #attack{right:calc(22px + var(--sr));bottom:74px;width:92px;height:92px}#attack .ic{width:48px;height:48px}#attack::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(var(--ch,#8ff8e2) calc(var(--c,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
 #attack::after{content:"";position:absolute;inset:3px;border-radius:50%;background:conic-gradient(#b48cff calc(var(--e,0)*360deg),#ffffff14 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}#attack.full{background:#5a3f9ae6}#attack.rage{background:#1d7f86e6}
 #dodge{right:calc(128px + var(--sr));bottom:70px;width:66px;height:66px}#target{right:calc(118px + var(--sr));bottom:146px;width:58px;height:58px}#target.on{background:#7a5a12e6;box-shadow:inset 0 0 0 2px var(--acc)}
 #hearts{display:none;left:calc(78px + env(safe-area-inset-left));top:calc(44px + env(safe-area-inset-top));pointer-events:none;filter:drop-shadow(0 1px 1px #0008)}#hearts i{display:inline-block;width:22px;height:22px;margin-right:-1px;background-size:22px;image-rendering:pixelated;position:relative;vertical-align:top}#hearts i.e{filter:brightness(0);opacity:.55}#hearts i b{position:absolute;left:0;top:0;height:22px;width:11px;background-size:22px;image-rendering:pixelated;filter:none}#hearts.hurt{animation:shake .12s steps(2) 3}
+body.sword:not(.lockbtn) #target{display:none}
+/* sprint lock: let go of the stick on it and you keep sprinting (game/player/client/input.js) */
+#runLock{display:none;z-index:1;left:calc(26px + var(--sl));top:calc(82px + env(safe-area-inset-top));width:28px;height:28px;border-radius:50%;pointer-events:none}#runLock .ic{width:20px;height:20px}#runLock.show{display:flex;animation:pop .14s cubic-bezier(.2,1.3,.4,1)}#runLock.over{background:#7a5a12;box-shadow:inset 0 0 0 2px var(--acc);transform:scale(1.18)}#runLock.on{background:#1d7f3fe6;box-shadow:inset 0 0 0 2px #8ff8a2;pointer-events:auto}
 /* thermometer and breath */
 #vitals{display:none;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));width:60px;height:60px;image-rendering:pixelated;pointer-events:none;filter:drop-shadow(0 1px 2px #0006)}#vitals.bad{animation:shake .28s steps(2) infinite}@keyframes shake{0%{transform:translate(-1px,1px)}50%{transform:translate(2px,-1px)}}
-#breath{display:none;left:50%;top:calc(50% + 58px);margin-left:-72px;width:144px;height:24px;image-rendering:pixelated;pointer-events:none}
+#breath{display:none;left:50%;top:calc(50% + 52px);margin-left:-90px;width:180px;height:36px;image-rendering:pixelated;pointer-events:none}
 /* wet: a drop that fills up */
 #wet{display:none;left:calc(76px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:27px;height:30px;pointer-events:none;filter:drop-shadow(0 1px 2px #0006)}
 #wet svg{width:100%;height:100%}#wet .o{fill:#241b36cc}#wet .w{fill:#4d9be6;clip-path:inset(calc(100% - var(--w,0)*100%) 0 0 0);transition:clip-path .5s}#wet .s{fill:#fff}
@@ -103,3 +106,6 @@ input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#fff
 /* a full-screen menu is open (client/ui/widgets.js 'creator') */
 body.menu-open .u,body.menu-open #stats,body.menu-open #loading,body.menu-open #menu{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+
+/* sitting and looking (game/player/client/life.js): everything but the world fades; a touch still works and brings it back by moving */
+body.calm .u:not(#radial) { opacity: 0 !important; transition: opacity 2.4s; }

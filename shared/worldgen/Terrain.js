@@ -12,13 +12,14 @@
 // New on top of Project 1: seed, temperature map (cold areas: snow surface, frozen sea surface), iron ore veins in stone,
 // apples hanging under generated trees, tall grass in patches (worldgen.json grass). With seed 0 the terrain shape is exactly Project 1's.
 import { hash3 } from '../util/math.js';
-import { TREES, LANDMARKS, FAMILY, features } from './features.js';
+import { TREES, LANDMARKS, FAMILY, OPEN, features } from './features.js';
 import { createCaves } from './caves.js';
 import { packCell, makeLiq, LIQ_FULL } from '../world/coords.js';
 
 // things that carry no snow
 const NO_SNOW = new Set(['ice_spike', 'ice_boulder', 'frozen_tree', 'snow_fort', 'snowman', 'sky_isle', 'floating_ruin', 'frozen_ship', 'geyser']);
 
+const GRASSY = new Set(['tall_grass', 'dry_grass', 'fern', 'giant_fern', 'wheat', 'reeds', 'frost_flower', 'brown_mushroom', 'red_mushroom', 'dead_bush', 'ember_flower']);   // spread evenly; all else grows in drifts
 export function createTerrain(cfg, reg, liquids) {
   const H = cfg.height, SEA = cfg.seaLevel, SEED = Math.imul(cfg.seed | 0, 0x9E3779B1) | 0;
   const B = {
@@ -111,13 +112,13 @@ export function createTerrain(cfg, reg, liquids) {
     const id = n => n ? reg.id(n) : 0;
     return { ...b, index, topId: id(b.top), soilId: b.soil ? id(b.soil) : B.DIRT, bodyId: b.body && b.body !== 'bands' ? id(b.body) : 0, bands: b.body === 'bands', checkId: id(b.checker), lift: b.lift || 0,
       sandy: ['sand', 'red_sand', 'pink_sand', 'star_sand'].includes(b.top), wet: b.shape === 'puddles', cliffId: b.cliff ? id(b.cliff) : b.body && b.body !== 'bands' ? id(b.body) : ['sand', 'red_sand', 'pink_sand', 'star_sand'].includes(b.top) ? reg.idOr('sandstone', B.STONE) : B.STONE, mireId: reg.idOr('quicksand', 0),
-      treeList: expand(b.trees || [], null, b.snow), plantList: (b.plants || []).map(p => ({ id: id(p.b), p: p.p })),
+      treeList: expand(b.trees || [], OPEN, b.snow), plantList: (b.plants || []).map(p => ({ id: id(p.b), p: p.p, grass: GRASSY.has(p.b) })), plantMax: (b.plants || []).reduce((t, p) => t + p.p * (GRASSY.has(p.b) ? 1.75 : 6), 0),
       markList: [...(b.marks || []), ...(b.markChance || b.alone ? [] : BC.landmarks.common)] };
   }
   /** [[name, weight]...] -> [[feature, cumulative share]...]: a species becomes all its shapes (features.js FAMILY), '~' = under snow */
-  function expand(list, _, snow) {
+  function expand(list, kinds, snow) {
     const out = [], sum = list.reduce((t, x) => t + x[1], 0) || 1; let acc = 0;
-    for (const [n, k] of list) { const F = FAMILY[n] || [n]; for (const f of F) { if (!TREES[f]) throw new Error('biomes.json: no feature ' + f); acc += k / sum / F.length; out.push([snow && !NO_SNOW.has(n) ? f + '~' : f, acc]); } }
+    for (const [n, k] of list) { const F = (kinds || FAMILY)[n] || [n]; for (const f of F) { if (!TREES[f]) throw new Error('biomes.json: no feature ' + f); acc += k / sum / F.length; out.push([snow && !NO_SNOW.has(n) ? f + '~' : f, acc]); } }
     return out;
   }
   const BANDS = BC ? ['terracotta_orange', 'terracotta_orange', 'terracotta_red', 'terracotta_orange', 'terracotta_yellow', 'terracotta_brown', 'terracotta_red', 'terracotta_white', 'terracotta_orange', 'terracotta_red', 'terracotta_red', 'terracotta_yellow'].map(n => reg.id(n)) : null;
@@ -228,8 +229,21 @@ export function createTerrain(cfg, reg, liquids) {
   const LAVA = reg.idOr('magma', B.STONE);
   const CV = BC ? createCaves({ cfg: BC, reg, noise, hash, step, height, SEA, H, TREES_F: FT, MARKS_F: FL, expand, pack: packCell, liq: SEA_LIQ, AQUA, stateOf: genState }) : null;
   const treeCache = new Map(), markCache = new Map(), LC = BC ? BC.landmarks.cell : 0;
+  const campRoll = (cx, cz) => hash(cx * 29 + 11, cz * 31 - 7);
+  /** goblins look for level ground: of a few places in the cell they take the flattest one, if it is flat enough */
+  function goblinCamp(cx, cz) {
+    const r = campRoll(cx, cz); if (r >= (BC.landmarks.camps || 0)) return null; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if ((i || j) && campRoll(cx + i, cz + j) < r) return null;   // never two next to each other
+    let best = null, bd = 3.5;
+    for (let n = 0; n < 5; n++) {
+      const x = cx * LC + 15 + Math.floor(hash(cx * 5 + n * 71, cz * 3 - n) * (LC - 30)), z = cz * LC + 15 + Math.floor(hash(cx * 11 - n, cz * 7 + n * 53) * (LC - 30)), b = biome(x, z), h = height(x, z); if (b.alone && !b.open || h <= SEA + 1 || h > 165) continue;
+      let lo = h, hi = h; for (let i = 0; i < 12 && hi - lo < bd; i++) { const r = i & 1 ? 12 : 6, q = height(x + Math.round(Math.cos(i * .5236) * r), z + Math.round(Math.sin(i * .5236) * r)); lo = Math.min(lo, q); hi = Math.max(hi, q); }
+      if (hi - lo >= bd || CV.mouthNear(x, z, 14)) continue; bd = hi - lo; const L = FL(b.snow ? 'goblin_camp~' : 'goblin_camp'); best = { x, h: Math.round((lo + hi) / 2), z, vi: Math.floor(hash(cx + 501, cz - 77) * L.length), name: 'goblin_camp', sky: false }; best.v = L[best.vi]; if (bd < 1) break;
+    }
+    return best;
+  }
   function landmark(cx, cz) {
     const k = cx * 67108864 + cz; let t = markCache.get(k); if (t !== undefined) return t; if (markCache.size > 5000) markCache.clear(); t = null;
+    const g = goblinCamp(cx, cz); if (g) { markCache.set(k, g); return g; }
     const x = cx * LC + 18 + Math.floor(hash(cx * 3 - 8, cz * 5 + 2) * (LC - 36)), z = cz * LC + 18 + Math.floor(hash(cx * 7 + 4, cz * 11 - 6) * (LC - 36)), b = biome(x, z), h = height(x, z), near8 = Math.floor(hash(cx * 19 - 1, cz * 23 + 8) * 89) + cx * 2 + cz * 3 + 30000;
     if (hash(cx * 13 + 3, cz * 17 + 5) < (b.markChance || BC.landmarks.chance) && b.markList.length) {
       const name = b.markList[near8 % b.markList.length], L = FL(b.snow && !NO_SNOW.has(name) ? name + '~' : name);
@@ -239,11 +253,13 @@ export function createTerrain(cfg, reg, liquids) {
     }
     markCache.set(k, t); return t;
   }
+  /** trees stand in groves with glades between them: how much of a biome's density there is here (about 1 on average) */
+  function grove(b, x, z) { const n = noise(x / 58 + 913.1, z / 58 - 407.7) * .7 + noise(x / 23 - 55.3, z / 23 + 81.9) * .3; return b.density > .5 ? .08 + 1.25 * step(.3, .46, n) : .05 + 2.6 * step(.48, .66, n); }
   function treeB(cx, cz) {
     const k = cx * 67108864 + cz; let t = treeCache.get(k); if (t !== undefined) return t; if (treeCache.size > 60000) treeCache.clear(); t = null;
     const x = cx * TC.cell + 2 + (hash(cx, cz + 99) * 3 | 0), z = cz * TC.cell + 2 + (hash(cx + 57, cz) * 3 | 0), kc = column(x, z), up = CO1[kc] && hash(cx - 5, cz + 71) < .8 ? CO1[kc] : 0, h = up || CH[kc], b = BL[CB[kc]], r = hash(cx * 7 + 1, cz * 13 + 5); let name = null;
     if (h < SEA - 3) { const T = CT[column(x, z)]; if (!b.snow && r < (T > .6 ? .34 : .2)) name = T > .6 && h > SEA - 24 ? 'coral' : 'kelp_tuft'; }
-    else if (h > SEA + (b.wet ? 0 : 1) + (b.sandy ? -1 : 0) && (up || h < (b.peaks ? 128 : 176)) && r < b.density * (up ? 1.3 : 1) && (up || steep(x, z, h) < 2) && b.treeList.length) { const q = hash(cx * 31 + 9, cz * 37 - 3); name = b.treeList.find(e => q < e[1])?.[0] || b.treeList[0][0]; }
+    else if (h > SEA + (b.wet ? 0 : 1) + (b.sandy ? -1 : 0) && (up || h < (b.peaks ? 128 : 176)) && r < b.density * (up ? 1.3 : grove(b, x, z)) && (up || steep(x, z, h) < 2) && b.treeList.length) { const q = hash(cx * 31 + 9, cz * 37 - 3); name = b.treeList.find(e => q < e[1])?.[0] || b.treeList[0][0]; }
     if (name && !up && (CV.mouthNear(x, z, 3) || CL[column(x, z)])) name = null;
     if (name && !up) { const L = landmark(Math.floor(x / LC), Math.floor(z / LC)); if (L && !L.sky && Math.max(Math.abs(L.x - x), Math.abs(L.z - z)) <= L.v.radius + 2) name = null; }
     if (name) { const V = FT(name), v = V[Math.floor(hash(cx - 91, cz + 43) * V.length)]; if (h + v.top < H - 2 && !(h < SEA && name === 'kelp_tuft' && h + v.top >= SEA)) t = { x, h, z, v, name }; }
@@ -352,8 +368,9 @@ export function createTerrain(cfg, reg, liquids) {
   }
   function plantOf(b, x, z) {
     if (!b.plantList.length) return 0;
-    let r = hash(x + 91711, z - 31337) / (.25 + 1.5 * step(.35, .7, noise(x / 19 + 311.7, z / 19 - 97.3)));
-    for (let i = 0; i < b.plantList.length; i++) { const p = b.plantList[i], k = p.p; if (r < k) return i && hash(x >> 2, z >> 2) < .5 ? b.plantList[(i + (hash((x >> 3) + i, z >> 3) * b.plantList.length | 0)) % b.plantList.length].id : p.id; r -= k; }
+    // grass is thicker in patches; every flower has its own drifts: broad patches of one colour, almost nothing in between
+    let r = hash(x + 91711, z - 31337); if (r > b.plantMax) return 0; const thick = .25 + 1.5 * step(.35, .7, noise(x / 19 + 311.7, z / 19 - 97.3));
+    for (let i = 0; i < b.plantList.length; i++) { const p = b.plantList[i], k = p.p * (p.grass ? thick : .06 + 5.9 * step(.6, .74, noise(x / 27 + i * 91.7, z / 27 - i * 57.3))); if (r < k) return p.id; r -= k; }
     return 0;
   }
   function gen(x, y, z) {

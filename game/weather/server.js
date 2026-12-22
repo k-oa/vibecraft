@@ -22,7 +22,7 @@ const weather = {
 
     /** nothing solid above a cell? (y = the cell itself) */
     function openSky(x, y, z) { for (let h = y + 1, top = Math.min(world.H - 1, Math.max(y + 24, terrain.height(x, z) + 60)); h <= top; h++) { const v = world.cell(x, h, z), id = cellId(v); if ((id && registry.lightOpacity[id] > 0) || cellLiquid(v)) return false; } return true; }
-    const topOf = (x, z) => { let y = Math.min(world.H - 2, terrain.height(x, z) + 60); while (y > 1 && !(registry.collision[world.id(x, y, z)] || world.liquid(x, y, z))) y--; return y; };
+    const topOf = (x, z, from = 0) => { let y = Math.min(world.H - 2, Math.max(from, terrain.height(x, z) + 60)); while (y > 1 && !(registry.collision[world.id(x, y, z)] || world.liquid(x, y, z))) y--; return y; };
 
     // ---- lightning
     function strike(x, y, z) {
@@ -31,8 +31,18 @@ const weather = {
       events.emit('lightning', x, y, z);                                       // fire, electricity and TNT listen (below)
       for (const s of sessions) { const p = sessions.pos(s), d = Math.hypot(p.x - x - .5, p.y - y, p.z - z - .5); if (d < 5) jolt(s, 1.2, (p.x - x - .5) / (d + .3) * 6, 6, (p.z - z - .5) / (d + .3) * 6); }
     }
+    // metal that was built (by anybody) calls the lightning: iron roofs, towers, rods, whatever stands free under the sky
+    const metal = new Map(), note = (x, y, z, id) => { const k = x + ',' + y + ',' + z; if (id && registry.conducts[id] && registry.collision[id]) { if (metal.size < 30000) metal.set(k, [x, y, z]); } else metal.delete(k); };
+    events.on('blockChanged', note); events.on('columnLoaded', col => { for (const i of col.changed) { const id = cellId(col.cell(i)); if (id && registry.conducts[id]) note(col.cx * 16 + (i & 15), i >> 8, col.cz * 16 + (i >> 4 & 15), id); } });
+    /** a random metal column around p that is open to a stormy sky, or null */
+    function rod(p) {
+      if (!metal.size) return null; const near = []; for (const q of metal.values()) if (Math.hypot(q[0] - p.x, q[2] - p.z) < 80) near.push(q);
+      for (let i = 0; i < 14 && near.length; i++) { const [x, h, z] = near[Math.random() * near.length | 0]; if (!world.isLoaded(x, z) || st.local(x, p.y, z) !== 'rain') continue; const y = topOf(x, z, h + 40); if (registry.conducts[world.id(x, y, z)]) return [x, y, z]; } return null;
+    }
+    const due = [];   // strikes that announce themselves: the metal crackles first
+    function call(p) { const q = rod(p); if (!q) return false; sessions.broadcast('crackle', { x: q[0] + .5, y: q[1] + 1, z: q[2] + .5, t: 1.7 }); due.push({ q, t: 1.7 }); return true; }
     function thunder(p = null) {
-      const list = [...sessions]; if (!list.length) return; p = p || sessions.pos(list[Math.random() * list.length | 0]); let best = null, bs = -1;
+      const list = [...sessions]; if (!list.length) return; p = p || sessions.pos(list[Math.random() * list.length | 0]); if (Math.random() < .55 && call(p)) return; let best = null, bs = -1;
       for (let i = 0; i < 16; i++) {
         const a = Math.random() * 6.283, r = 10 + Math.random() * 74, x = Math.floor(p.x + Math.cos(a) * r), z = Math.floor(p.z + Math.sin(a) * r); if (!world.isLoaded(x, z) || st.local(x, p.y, z) !== 'rain') continue;
         const y = topOf(x, z), sc = y + (registry.conducts[world.id(x, y, z)] ? 60 : 0) + Math.random() * 12; if (sc > bs) { bs = sc; best = [x, y, z]; }
@@ -51,7 +61,7 @@ const weather = {
       else s.soak = Math.max(0, s.soak - 100 / W.dry * (hot ? 12 : near ? 6 : biome?.dry ? 2.5 : 1) * dt);
       const v = Math.round(s.soak / 4) * 4, w = c.wet.get(s.e); if (w && w.v !== v) w.v = v;
       s.joltT -= dt;
-      if (charge.size && s.joltT <= 0) for (const [i, j, k] of [[0, 0, 0], [0, -1, 0], [0, 1, 0], ...(s.soak > 40 ? [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [1, -1, 0], [-1, -1, 0], [0, -1, 1], [0, -1, -1]] : [])]) if (charge.has(x + i, y + j, z + k)) { jolt(s, .9, (Math.random() - .5) * 5, 5.5, (Math.random() - .5) * 5); break; }
+      if (charge.size && s.joltT <= 0) for (const [i, j, k] of [[0, 0, 0], [0, -1, 0], [0, 1, 0], ...(s.soak > 40 ? [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [1, -1, 0], [-1, -1, 0], [0, -1, 1], [0, -1, -1]] : [])]) if (charge.has(x + i, y + j, z + k)) { jolt(s, .9, (Math.random() - .5) * 5, 5.5, (Math.random() - .5) * 5); events.emit('jolted', s); break; }
     }
     // ---- snow lies down and melts
     const layer = registry.idOr('snow_layer', 0); let budget = 0;
@@ -80,6 +90,9 @@ const weather = {
         if (tick % 4 === 0) for (const s of sessions) body(s, dt * 4);
         const K = cfg.kinds[st.v.kind]; if (K.bolts && st.v.fall > .5 && (bolt -= dt) <= 0) { bolt = K.bolts * (.4 + Math.random() * 1.2); thunder(); }
         for (const s of sessions) { const p = sessions.pos(s), b = terrain.biome && terrain.biome(Math.floor(p.x), Math.floor(p.z)); if (b && b.always === 'storm' && (s.bolt = (s.bolt ?? 4) - dt) <= 0) { s.bolt = 4 + Math.random() * 8; thunder(p); } }   // storms that never end
+        for (let i = due.length; i--;) if ((due[i].t -= dt) <= 0) { const [x, h, z] = due.splice(i, 1)[0].q; if (world.isLoaded(x, z)) strike(x, topOf(x, z, h + 40), z); }
+        // a metal building near somebody is struck again and again while the storm lasts
+        for (const s of sessions) { const p = sessions.pos(s), b = terrain.biome && terrain.biome(Math.floor(p.x), Math.floor(p.z)); if (!metal.size || !(K.bolts && st.v.fall > .5 || b && b.always === 'storm')) { s.rod = Math.max(s.rod || 0, 3); continue; } if ((s.rod = (s.rod ?? 3) - dt) <= 0) s.rod = call(p) ? 7 + Math.random() * 8 : 2; }
         if (st.v.fall > .1) {
           snowfall(dt);
           if (fire.size && tick % 10 === 0) { let n = 0; for (const k of [...fire.cells.keys()]) { if (n++ > 60) break; if (Math.random() > .35 * st.v.fall) continue; cellFromKey(k, tmp); const [x, y, z] = tmp; if (['rain', 'snow'].includes(st.local(x, y, z)) && openSky(x, y, z)) fire.set(x, y, z, 0); } }
@@ -93,7 +106,7 @@ const weather = {
 const bolts = {
   name: 'bolts', order: 51, deps: ['events', 'world', 'system:fire', 'system:shock', 'registry'],
   create({ events, world, 'system:fire': fire, 'system:shock': shock }) {
-    events.on('lightning', (x, y, z) => { if (!world.isLoaded(x, z)) return; shock.shock(x, y, z); for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = -1; k <= 1; k++) if (!i && !j || Math.random() < .5) fire.ignite(x + i, y + k, z + j, 2); });
+    events.on('lightning', (x, y, z) => { if (!world.isLoaded(x, z)) return; shock.discharge(x + .5, y + 1, z + .5, [x, y, z], null, 0, 1); for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = -1; k <= 1; k++) if (!i && !j || Math.random() < .5) fire.ignite(x + i, y + k, z + j, 2); });
     return {};
   },
 };

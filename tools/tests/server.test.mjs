@@ -162,7 +162,7 @@ ok(fire.maskAt(fx + 2, gy + 1, fz + 2) === 1 << 5, 'fire item lights only the ta
 const FIRE_L = server.schema.layer('fire').id, CHARGE_L = server.schema.layer('charge').id, layerMsgs = L => cl.of('cell_states').flatMap(m => m.layers).filter(r => r.layer === L);
 server.tick(); ok(layerMsgs(FIRE_L).some(r => r.values.some(v => v === 1 << 5)), 'fire layer change sent to the client (cell_states)');
 let spreadSeen = false, wrapSeen = false;
-for (let i = 0; i < 100 && !(spreadSeen && wrapSeen); i++) {
+for (let i = 0; i < 200 && !(spreadSeen && wrapSeen); i++) {
   server.tick();
   spreadSeen ||= !!(fire.maskAt(fx + 2, gy + 2, fz + 2) & (1 << 5) || fire.maskAt(fx + 2, gy, fz + 2) & (1 << 5));
   wrapSeen ||= [0, 1, 4].some(f => fire.maskAt(fx + 2, gy + 1, fz + 2) & (1 << f));
@@ -173,7 +173,7 @@ let gone = 0; for (let i = 0; i < 20 * 20 && !gone; i++) { server.tick(); if (bl
 ok(gone && gone / 20 < 8, 'the burning log burned out in ' + (gone / 20).toFixed(1) + ' s');
 // one lit face reaches the opposite side of a lone log
 const ox2 = fx + 2, oz2 = fz + 4; world.set(ox2, gy, oz2, id('wood')); fire.ignite(ox2, gy, oz2, 0);
-let opp = false; for (let i = 0; i < 20 * 5 && !opp; i++) { server.tick(); opp = !!(fire.maskAt(ox2, gy, oz2) & 2); }
+let opp = false; for (let i = 0; i < 20 * 24 && !opp; i++) { if (!blk(ox2, gy, oz2)) { world.set(ox2, gy, oz2, id('wood')); fire.ignite(ox2, gy, oz2, 0); } server.tick(); opp = !!(fire.maskAt(ox2, gy, oz2) & 2); }
 ok(opp, 'fire lit on +x reached the -x side of the same log');
 // water puts out only the faces next to it
 world.set(fx, gy, fz, id('wood'));

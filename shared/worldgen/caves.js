@@ -12,7 +12,7 @@ export function createCaves({ cfg, reg, noise, hash, step, height, SEA, H, TREES
   const E = cfg.caveEntrances, CW = cfg.caveWater, CELL = cfg.caveCell, TC = 7, HC = 6, MC = 52, EC = E.cell, id = n => n ? reg.id(n) : 0;
   const list = cfg.caves.map((b, i) => {
     const w = (b.plants || []).map(p => ({ id: id(p.b), p: p.p }));
-    return { ...b, index: i, cave: true, topId: id(b.top), soilId: id(b.soil) || reg.id('stone'), wallId: id(b.wall) || reg.id('stone'), ceilId: id(b.ceil || b.wall) || reg.id('stone'), plantList: w, treeList: expand(b.trees || [], TREES_F), hangList: expand(b.hang || [], TREES_F), markList: b.marks || [] };
+    return { ...b, index: i, cave: true, topId: id(b.top), soilId: id(b.soil) || reg.id('stone'), wallId: id(b.wall) || reg.id('stone'), ceilId: id(b.ceil || b.wall) || reg.id('stone'), plantList: w, treeList: expand(b.trees || [], null), hangList: expand(b.hang || [], null), markList: b.marks || [] };
   });
   const total = list.reduce((t, b) => t + (b.w || 1), 0), cells = new Map(), MAG = reg.id('magma'), STONE = reg.id('stone'), BED = reg.idOr('gravel', STONE);
   function cellAt(i, j) {

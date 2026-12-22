@@ -127,7 +127,7 @@ ok(arrow && A.ecs.has(arrow[0], 'stuck'), 'and sees it stuck in the log');
   ticks(1);
   ok(B.ecs.c.avatar.get(eb).glide === false && A.of('correct').length > n0, `after ${Math.round(G.staminaSeconds * 1.1)} s of gliding her stamina is gone on the server: the glide is not shown and she is pulled down`);
   A.send('player_state', { x: sp.x, y: sp.y, z: sp.z, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '', face: 0, glide: false });
-  for (let i = 0; i < 20 * (G.regenSeconds + 1); i++) server.tick();
+  for (let i = 0; i < 20 * (k.get('rules').player.emptySeconds + 1); i++) server.tick();
   st(true); ticks(2);
   ok(B.ecs.c.avatar.get(eb).glide === true, 'after resting on the ground she can glide again');
   A.send('player_state', { x: sp.x, y: sp.y, z: sp.z, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: -1, held: '', face: 0, glide: false }); ticks(2);

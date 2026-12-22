@@ -1,7 +1,7 @@
 {
   "_doc": "Heat, cold, breath and sparks (game/survival). There is no health: what gets too much makes you faint, and you wake up at the last safe place. Felt temperature = the biome's temp (biomes.json, night) + height + weather + wet clothes + shade, water, fire, a held light + outfit (degrees added in the cold; heatwise the same number counts against you when positive and helps when it is in `cool`) + eaten plants. comfort = [low, high]: outside it exposure grows by (base + slope * degrees) percent per second up to 100, inside it falls by `recover`. breath = seconds of air under water, mire = in quicksand. eat = seconds a fire pepper or frost mint works and its degrees. spark = seconds of holding metal until lightning (thunder_steppe, any storm in the open) or a magnetic cave strikes. metal = held items and outfits that attract it.",
   "comfort": [-2, 38], "base": 0.55, "slope": 0.11, "recover": 14,
-  "breath": 16, "mire": 7, "breathBack": 2,
+  "breath": 32, "mire": 7, "breathBack": 2,
   "eat": { "seconds": 100, "degrees": 24 },
   "spark": { "seconds": 6, "cool": 3 },
   "warm": { "sweater": 16, "kigurumi": 20, "blazer": 6, "gothic": 7, "darkknight": 8, "knight": 5, "steampunk": 7, "witch": 6, "demonlord": 12, "samurai": 6, "pirate": 5, "mage": 6, "ranger": 6, "adventurer": 4, "ninja": 4, "maid": 5, "receptionist": 4 },

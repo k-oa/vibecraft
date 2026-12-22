@@ -22,6 +22,7 @@ import { TerrainRenderer } from './render/terrain/TerrainRenderer.js';
 import { Lighting } from './render/lighting/Lighting.js';
 import { Sky } from './render/sky/Sky.js';
 import { Particles } from './render/fx/Particles.js';
+import { Arcs } from './render/fx/Arcs.js';
 import { Decals } from './render/fx/Decals.js';
 import { Fall } from './render/fx/Fall.js';
 import { Sound } from './audio/Sound.js';
@@ -70,6 +71,7 @@ async function start() {
     .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world'), registry: k.get('registry') }))
     .register('sky', k => new Sky({ renderer: k.get('renderer'), options, resources, terrain: k.get('terrain') }))
     .register('lighting', k => new Lighting({ sky: k.get('sky'), renderer: k.get('renderer'), terrainRenderer: k.get('terrainRenderer'), options, registry: k.get('registry'), world: k.get('world') }))
+    .register('arcs', k => new Arcs(k.pick(['renderer'])))
     .register('particles', k => new Particles(k.pick(['renderer', 'wind', 'physics', 'lighting', 'options'])))
     .register('decals', k => new Decals(k.pick(['renderer'])))
     .register('fall', k => new Fall(k.pick(['renderer', 'lighting'])))

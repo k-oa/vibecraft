@@ -3,9 +3,9 @@
 // variant at start (deterministic: seeded by name and variant), so generating the world only copies lists.
 //   set(x, y, z, 'block', state)   first write wins      over(...) replaces       r() random 0..1
 // "down": true pieces reach down to the ground on slopes (foundations).
-import { FLORA, FAMILY } from './flora.js';
+import { FLORA, FAMILY, OPEN } from './flora.js';
 import { STRUCTURES } from './structures.js';
-export { FAMILY };
+export { FAMILY, OPEN };
 const S = Math.sin, C = Math.cos, PI = Math.PI, RD = Math.round;
 
 const kit = (set, over, r) => {
