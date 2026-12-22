@@ -23,9 +23,9 @@ node tools/dev/vc.mjs run 'await vc.go("plains"); await vc.select("sword"); awai
 ```
 `vc` = `client/debug/TestKit.js` (also in any browser with `?dev`): `cmd(line) go(biome|[x,y,z]) set(dx,dy,dz,block) select(item) wear({outfit,...})
 hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
-errors() report() replay()`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows}) page(fn,arg) print()`. Names for `open`: items craft
+errors() report() replay() watch('troll',{side,dist,h})`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
-Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /chem fire|wet|dry|shock /goblins /go biome /hitbox`.
+Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /troll forest hungry|neutral|playful|stone|angry|friend /clear /chem fire|wet|dry|shock /goblins /go biome /hitbox`.
 
 ## Before finishing
 - `sh tools/check.sh` (syntax and all Node tests, 2 to 3 minutes); one test: `node tools/tests/<name>.test.mjs`. Network play:
@@ -39,6 +39,7 @@ Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather stor
 - Two faces in one plane flicker: use `tbox`/`pbox`/`vox` from parts.js, or give every box its own size.
 - Things in the normal scene are painted over by water: use `decals.afterWater(mesh)`.
 - A panel must open on click (release), not on pointerdown, or the release lands on the panel.
+- In a browser film the server goes on in real time: use a `stone` troll and set `troll.act` / `n` in the page to film one act.
 - Java: anonymous classes only, no lambdas (dx cannot translate them).
 - Terrain must stay the same on every side: `genPacked` and `fill` agree (caves.test.mjs).
 - No emoji in the interface (pixel icons in `client/ui/icons.js`), pixelated effects, no screen shake when building.

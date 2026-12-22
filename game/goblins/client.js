@@ -7,7 +7,8 @@ import { disposeCharacter, PX } from '../../client/render/models/character.js';
 import { gesture, GNAMES, GESTURES, rig, sm, mix } from '../../client/render/models/gestures.js';
 import { tintObject } from '../../client/render/lighting/Lighting.js';
 import { goblinModel, SCALE } from './client/looks.js';
-import { tool, arrow, pebble, meat, stash, campfire, ball, bubble } from './client/things.js';
+import { tool, arrow, pebble, meat, stash, campfire, ball } from './client/things.js';
+import { bubble } from '../../client/render/models/bubble.js';
 import { PLANS } from '../../shared/worldgen/goblincamp.js';
 import { ACT, SPEAR, BOW, CLUB, TORCH, ROD, LEG, PAN, STOWED, LIT, WEAPONS, kind, actOf, gest, isFemale, SAY } from './shared.js';
 const VIEW = 64, FIRE = [0xfbff86, 0xf9c22b, 0xfb6b1d, 0xe83b3b], G = Object.fromEntries(GNAMES.map((n, i) => [n, i])), S = Math.sin;
@@ -21,7 +22,7 @@ const goblinView = {
     function drop(e) { const g = view.get(e); if (!g) return; view.delete(e); const m = c.model.get(e); if (m === g.m) { c.model.delete(e); c.transform.delete(e); c.body.delete(e); c.expression.delete(e); } g.bubble.dispose(); if (g.line) renderer.scene.remove(g.line, g.bob); if (g.m.baked) g.m.baked.tex.dispose(); disposeCharacter(g.m); }
     ecs.onRemove('goblin', drop); elements.own(e => c.loot.has(e));   // a burning weapon has its flames at the tip (show)
     function make(e, D, r) {
-      const m = goblinModel(D.look, opts, renderer.scene), g = { m, act: 0, at: 0, key: -1, w: 0, bubble: bubble(renderer.scene), female: isFemale(D.look), size: SCALE * (.94 + (D.look >>> 8 & 15) / 15 * .12), fall: 0, chat: Math.random() * 9, ear: 2 + Math.random() * 5, lefty: (D.look >>> 5 & 7) === 0, poi: null, poiT: Math.random(), hx: 0, hy: 0, beat: 0, sweat: 0 };
+      const m = goblinModel(D.look, opts, renderer.scene), g = { m, act: 0, at: 0, key: -1, w: 0, bubble: bubble(renderer.scene, SAY), female: isFemale(D.look), size: SCALE * (.94 + (D.look >>> 8 & 15) / 15 * .12), fall: 0, chat: Math.random() * 9, ear: 2 + Math.random() * 5, lefty: (D.look >>> 5 & 7) === 0, poi: null, poiT: Math.random(), hx: 0, hy: 0, beat: 0, sweat: 0 };
       g.food = meat(); g.food.visible = false; m.hand.add(g.food); g.stone = pebble(); g.stone.visible = false; m.hand.add(g.stone); g.back = new THREE.Group(); g.back.position.set(0, -4 * PX, -3.4 * PX); g.back.rotation.set(0, 0, .6); m.attach.body.add(g.back); g.stones = [0, 1, 2].map(() => { const s = pebble(); s.visible = false; m.upper.add(s); return s; });
       const yaw = c.critter.get(e).yaw; c.transform.set(e, { pos: new THREE.Vector3(r.x, r.y, r.z), yaw }); c.body.set(e, { vx: 0, vy: 0, vz: 0, ground: true, wet: false, face: yaw }); m.goblin = g; c.model.set(e, m); view.set(e, g); return g;
     }

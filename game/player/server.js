@@ -10,7 +10,7 @@ const players = {
     const c = ecs.c, P = rules.player;
     events.on('join', s => {
       c.player.set(s.e, { name: s.name });
-      c.avatar.set(s.e, { yaw: 0, ground: true, anim: -1, held: '', face: 0, glide: false });
+      c.avatar.set(s.e, { yaw: 0, ground: true, anim: -1, held: '', face: 0, glide: false, cling: false });
       s.stamina = 1; s.cheatT = 0;
       c.inventory.set(s.e, { items: [], bucket: 0 });
       c.abilities.set(s.e, { fly: false, noclip: false, god: false });
@@ -22,7 +22,7 @@ const players = {
       if (!validator.acceptMove(s, m)) return;
       const p = c.pos.get(s.e), v = c.vel.get(s.e), a = c.avatar.get(s.e);
       p.x = m.x; p.y = m.y; p.z = m.z; v.x = m.vx; v.y = m.vy; v.z = m.vz;
-      a.yaw = m.yaw; a.ground = m.ground; a.anim = m.anim; a.held = m.held.slice(0, 32); a.face = m.face; a.crouch = m.crouch; a.fly = m.fly && !!c.abilities.get(s.e)?.fly; a.sprint = m.sprint; a.tired = m.tired;
+      a.yaw = m.yaw; a.ground = m.ground; a.anim = m.anim; a.held = m.held.slice(0, 32); a.face = m.face; a.crouch = m.crouch; a.fly = m.fly && !!c.abilities.get(s.e)?.fly; a.sprint = m.sprint; a.tired = m.tired; a.cling = m.cling;
       // the glider: the server keeps its own stamina count (update below); gliding without stamina is not shown and the
       // player is pulled down
       a.glide = m.glide && validator.acceptGlide(s, s.stamina);

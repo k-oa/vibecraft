@@ -23,6 +23,7 @@ node tools/tests/caves.test.mjs
 node tools/tests/hazards.test.mjs
 node tools/tests/combat.test.mjs
 node tools/tests/goblins.test.mjs
+node tools/tests/trolls.test.mjs
 node tools/tests/chemistry.test.mjs
 node tools/tests/stress.test.mjs
 # the Android LAN layer on a desktop JVM (discovery, join, messages, disconnect); needs a JDK

@@ -32,6 +32,8 @@ export function installTestKit(V) {
     hold(o) { held = o ? { ...idle, ...o } : null; Object.assign(c.intent.get(P), held || idle); },
     /** camera: side = degrees around the player (0 from behind, 180 the face), or yaw; dist, pitch, first */
     cam({ side, yaw, pitch = -.2, dist = 4, first = false } = {}) { const v = view(); v.yaw = side !== undefined ? c.transform.get(P).yaw + Math.PI + side * Math.PI / 180 : yaw ?? v.yaw; v.pitch = pitch; v.dist = dist; v.first = first; v.cur = first ? 0 : dist; },
+    /** one picture of the newest animal of a kind (critters.json), from `side` degrees around it (0 = its face): await vc.watch('troll', {side: 30, dist: 7, h: 2}) */
+    watch(kind, { side = 30, dist = 6, h = 1.5, up = 1.2 } = {}) { let e = null; for (const [i, cr] of c.critter) if (g('resources').critters.kinds[cr.kind].name === kind) e = i; if (e === null) throw new Error('no ' + kind + ' here'); const r = c.rpos.get(e), a = c.critter.get(e).yaw + side * Math.PI / 180, cam = g('renderer').cam; V.paused = true; cam.position.set(r.x + Math.sin(a) * dist, r.y + h + up, r.z + Math.cos(a) * dist); cam.lookAt(r.x, r.y + h, r.z); cam.updateMatrixWorld(); g('renderer').bump(); g('system:render').update(0); },
     select(name) { const it = g('items').byName.get(name); if (!it) throw new Error('no item ' + name); g('hotbar').choose(it.id); },
     /** a flat dry spot (biome name optional), or coordinates; waits until the ground is there */
     async go(where = 'plains', up = 0) {
