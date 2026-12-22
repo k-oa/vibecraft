@@ -327,7 +327,7 @@ const physicsWorld = {
       if (tiny) { const was = map.get(nk), n = addPiece(registry, it.block, x, y, z, was ? was.id : 0, was ? was.state : 0, tiny.i); if (n) { map.set(nk, { id: n.id, state: n.state }); setCells(m.e, map); } return; }
       if (map.has(nk)) return;
       const def = registry.def(it.block); if (registry.attached[it.block]) return s.say('Torches only go on the world, for now');
-      const state = registry.shape[it.block] === SHAPE.POST || def.axis ? AXIS_OF_FACE[m.face] : 0;
+      const state = registry.shape[it.block] === SHAPE.POST || def.axis ? AXIS_OF_FACE[m.face] : registry.shape[it.block] === SHAPE.PISTON ? m.face : 0;
       map.set(nk, { id: it.block, state }); setCells(m.e, map);
     });
     // using an item on a machine is using it: the same handlers as in the world (services/Actions), which get `grid` {e, k} (the block) beside `hit` (the
@@ -380,7 +380,7 @@ const physicsWorld = {
     }
     // quarter turns around y change x and z axes (beams, wheels)
     function rotState(blk, turns) {
-      const def = registry.def(blk.id); if (small(blk.id)) return turnPieces(maskOf(blk.state), turns);
+      const def = registry.def(blk.id), sh = registry.shape[blk.id]; if (sh === SHAPE.PISTON || sh === SHAPE.PISTON_HEAD) { let f = blk.state & 7; for (let t = (turns % 4 + 4) % 4; t > 0; t--) f = [5, 4, 2, 3, 0, 1][f]; return f | blk.state & 8; } if (small(blk.id)) return turnPieces(maskOf(blk.state), turns);
       if ((registry.shape[blk.id] === SHAPE.POST || def.axis) && (turns & 1) && blk.state % 3) return (blk.state % 3 === 1 ? 2 : 1) | (blk.state & ~3);
       return blk.state;
     }
@@ -564,9 +564,22 @@ const physicsWorld = {
       }
     }
 
+    // ---- things that push: a body that goes its way whatever stands in it (game/piston: the head and the blocks it moves)
+    /** boxes: [[x0, y0, z0, x1, y1, z1], ...] in the world. -> {to(dx, dy, dz): where it is at the end of this tick, from its start; free(dir, speed)} */
+    function pusher(boxes) {
+      const rb = rw.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()), cols = [], met = new Set();
+      for (const b of boxes) cols.push(rw.createCollider(RAPIER.ColliderDesc.cuboid((b[3] - b[0]) / 2 - SKIN, (b[4] - b[1]) / 2 - SKIN, (b[5] - b[2]) / 2 - SKIN).setTranslation((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2).setFriction(.6).setCollisionGroups(GROUPS.terrain), rb));
+      const look = () => { for (const col of cols) rw.contactPairsWith(col, o => { const e = byHandle.get(o.parent()?.handle); if (e !== undefined) met.add(e); }); };
+      return {
+        to(x, y, z) { look(); for (const b of bodies.values()) if (b.body.isSleeping()) { const t = b.kind === 'grid' ? cellWorldCenter(b) : b.body.translation(); if (boxes.some(q => Math.hypot((q[0] + q[3]) / 2 - t.x, (q[1] + q[4]) / 2 - t.y, (q[2] + q[5]) / 2 - t.z) < b.r + 2.5)) b.body.wakeUp(); } rb.setNextKinematicTranslation({ x, y, z }); },
+        /** done: what it pushed keeps at most `speed` in that direction (exactly that much when it is flung) */
+        free(d, speed, fling) { look(); rw.removeRigidBody(rb); for (const e of met) { const b = bodies.get(e); if (!b) continue; for (const q of [b.body, ...(b.wheels || []).map(w => w.body)]) { const v = q.linvel(), a = v.x * d[0] + v.y * d[1] + v.z * d[2]; if (a > speed || fling && a > .5) q.setLinvel({ x: v.x + d[0] * (speed - a), y: v.y + d[1] * (speed - a), z: v.z + d[2] * (speed - a) }, true); } } },
+      };
+    }
+
     // ---- the tick ------------------------------------------------------------------------------------------------------
     return {
-      gridFromWorld, setCells, bodies, cellWorld, cellAt, world: rw,
+      gridFromWorld, setCells, pusher, bodies, cellWorld, cellAt, world: rw,
       /** debug: counts for /physics */
       stats: () => ({ bodies: bodies.size, sections: sections.size, colliders: rw.colliders.len(), awake: [...bodies.values()].filter(b => !b.body.isSleeping()).length }),
       update(dt) {

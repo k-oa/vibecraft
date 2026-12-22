@@ -7,6 +7,7 @@
 //   Beams (post) and axis blocks (wheels): along the normal of the tapped face.
 //   Chunks: one small piece (hit.sub = the piece of the tapped cell under the finger) in front of the tapped face; the eighth
 //           makes the cell its full block. The result says which piece is new (`add`).
+//   Pistons: look at whoever places them (up when one looks down at the ground).
 //   Flowing blocks are placed full (level 8). Other blocks go into the cell in front of the tapped face.
 //   Torches: on the top of a block (standing) or on its side (on the wall); never on a ceiling, never into a liquid, and
 //            only on a face the block fills completely (Minecraft: no torch on a bottom slab's top or a snow layer).
@@ -20,6 +21,8 @@ const TORCH_STATE_OF_FACE = [2, 1, 0, -1, 4, 3];
 // tapped face -> axis state (0 y, 1 x, 2 z): beams and wheels point along the face's normal
 export const AXIS_OF_FACE = [1, 1, 0, 0, 2, 2];
 
+/** the face that looks back at somebody who looks along (x, y, z) */
+export function faceBack({ x = 0, y = 0, z = 0 }) { const a = Math.abs(x), b = Math.abs(y), c = Math.abs(z); return b > a && b > c ? (y > 0 ? 3 : 2) : a > c ? (x > 0 ? 1 : 0) : z > 0 ? 5 : 4; }
 export function facingFromLook(lx, lz) { return Math.abs(lx) > Math.abs(lz) ? (lx > 0 ? 1 : 3) : (lz > 0 ? 0 : 2); }
 
 /** hit: raycast result (x,y,z, face, py, prev); look: horizontal look direction {x,z} */
@@ -62,6 +65,7 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
   if (shape === SHAPE.SLAB) state = upper ? 1 : 0;
   else if (shape === SHAPE.STAIRS) state = facingFromLook(look.x, look.z) | (upper ? 4 : 0);
   else if (shape === SHAPE.LAYER) state = 1;
+  else if (shape === SHAPE.PISTON) state = faceBack(look);
   else if (shape === SHAPE.FLUID) state = LEVELS;
   else if (shape === SHAPE.POST || def.axis) state = AXIS_OF_FACE[hit.face];   // along the tapped face's axis
   return { x, y, z, id: blockId, state };

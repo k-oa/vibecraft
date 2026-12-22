@@ -141,7 +141,15 @@ view while seated: the HUD fades (`body.calm`), `vista()` picks an open angle, m
   State meaning depends on the shape: slab bit0 = top; stairs bits0-1 = facing of the tall half, bit2 = upside-down;
   layer 1–8 = height in eighths; fluid 1–8 = level. chunks (small blocks, 2×2×2 to a cell) = one bit per piece
   (`shared/world/pieces.js`; 0 = all): placed and mined one by one (`hit.sub`), all of one block, the eighth makes `fullBlock`. A small version of another block
-  = one entry in `blocks.json` with `"shape": "chunks"`.
+  = one entry in `blocks.json` with `"shape": "chunks"`. piston bits 0–2 = the face it looks at (VoxelPhysics `FACE_N`), bit 3 = out;
+  piston_head the same, bit 3 = sticky. Their boxes carry a part number and `parts` in `blocks.json` gives each a tile (`registry.boxTile`).
+
+**Pistons** (`game/piston/`, after Minecraft's; numbers in `rules.json` "piston"). Out while the layer `charge` is set on their cell. `plan()` collects
+what goes along (limit 12, `push: "never"` stops it, plants, leaves and thin layers break, `glue` blocks bring their neighbours), `start()` puts `moving_block` into
+the cells for the 3 ticks of the push, `finish()` puts the blocks down. In between the head and the blocks are boxes that travel: a kinematic
+body for machines and rolling things (`physicsWorld.pusher`), `shove()` for animals and dropped things, and the same `shove()` on the client for the own player,
+who moves by prediction. `physics.extraBoxes` makes them solid on both sides; `world.quiet` keeps building dust and noise away. Pistons that are part of
+a machine do not work (they need a cell of the world).
 - **Shapes** (`shared/world/shapes.js`) turn (id, state) into boxes and pre-compute, per face, which part of the cell
   boundary the shape covers. The mesher, physics, raycasts, outline, fire and shock overlays all use them, so a new
   shape only needs a case in `shapeBoxes()`.
@@ -541,6 +549,7 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 |---|---|
 | Add a feature / system | a module: `game/<name>/module.js` + `server.js` and/or `client.js`, one line in `game/modules.js` (`docs/MODULES.md`) |
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
+| Whether a piston can move a block, sticky blocks | `blocks.json`: `"push": "never"`, `"glue": true` |
 | A small (1/8) version of a block | `blocks.json`: `"shape": "chunks"`, the same `material` and textures, `fullBlock` |
 | Make something burn, conduct, melt, cook | its material in `materials.json` (or a block's `props` override) |
 | A new interaction between an element and a material | an entry in `reactions.json`; a new effect = `chemistry.effect(name, fn)` in a server system (`docs/CHEMISTRY.md`) |

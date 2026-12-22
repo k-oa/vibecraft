@@ -90,6 +90,10 @@
   "daySeconds": 600,
   "startHour": 8.5
  },
+ "piston": {
+  "_doc": "Pistons (game/piston, after Minecraft). ticks = how long a push takes (20 a second), limit = blocks it moves at most, carry = speed (blocks/s) things keep when it stops, fling = speed a slime block throws with.",
+  "ticks": 3, "limit": 12, "carry": 1.5, "fling": 13
+ },
  "tnt": {
   "_doc": "fuse = seconds, power = blast radius in blocks, resist = blocks of radius each point of hardness costs, burn = chance to light dry things at the rim, throw = push at the centre (blocks/s).",
   "fuse": 2.6,

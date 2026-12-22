@@ -5,9 +5,10 @@
 // RENDER.MODEL: not meshed with the terrain, drawn by its own client system (torches: client/systems/torches.js)
 // RENDER.CUTOUT: drawn with the opaque terrain, but texels with alpha < .5 are holes (leaves, grass): neighbours' faces
 // behind it stay visible. SHAPE.CROSS: two crossed diagonal planes (plants), no collision box. SHAPE.CHUNKS: 2 x 2 x 2 small pieces (shared/world/pieces.js).
-export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5, TORCH: 6, POST: 7, CROSS: 8, CHUNKS: 9 };
+// SHAPE.PISTON, PISTON_HEAD: boxes made of parts with a tile each (blocks.json "parts", boxTile), so that they can look any way.
+export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5, TORCH: 6, POST: 7, CROSS: 8, CHUNKS: 9, PISTON: 10, PISTON_HEAD: 11 };
 export const RENDER = { NONE: 0, OPAQUE: 1, TRANSPARENT: 2, MODEL: 3, CUTOUT: 4 };
-const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5, torch: 6, post: 7, cross: 8, chunks: 9 };
+const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5, torch: 6, post: 7, cross: 8, chunks: 9, piston: 10, piston_head: 11 };
 const RENDER_NAMES = { none: 0, opaque: 1, transparent: 2, model: 3, cutout: 4 };
 /** per-tile flags (blocks.json "tileFlags"): rotate = random 90 degree turn + mirror per block, mirror = random left/right
  * flip per block (side tiles with an up direction), cutout = alpha holes */
@@ -85,6 +86,7 @@ export class BlockRegistry {
         this.faceTile[d.id * 6 + f] = tileIndex.get(n);
       });
     }
+    for (const def of this.defs) if (def && def.parts) def.partTiles = def.parts.map(n => { if (!tileIndex.has(n)) throw new Error(`Block ${def.name}: unknown tile ${n}`); return tileIndex.get(n); });
     for (const def of this.defs) if (def && def.fullBlock) def.fullBlockId = this.id(def.fullBlock);
     // tiles of blocks that give light shine by themselves, also in full darkness (tile flag 8; terrain shader)
     // (only tiles that no unlit block shares: glowing grass has plain dirt below it)
@@ -101,6 +103,10 @@ export class BlockRegistry {
   props(id) { const d = this.defs[id]; return d ? d.props : EMPTY; }
   /** HEAT level of a packed cell (id | state << 12) */
   heat(v) { const h = this._heat[v & 4095]; return h === 16 ? (v >>> 16 & 1 ? HEAT.STOVE : 0) : h; }
+  /** tile of face f of one box of a shape: boxes of pistons know which part they are (shapes.js: [..6 numbers, part, the way it looks, sticky]) */
+  boxTile(id, b, f) { const P = b.length > 6 && this.defs[id].partTiles; return !P ? this.faceTile[id * 6 + f] : b[6] === 1 && b[7] === f ? P[b[8] ? 4 : 2] : P[b[6] === 2 ? 3 : b[6]]; }
+  /** the state in which a block is shown in the hand and in icons */
+  shownState(id) { const s = this.shape[id]; return s === SHAPE.LAYER ? 4 : s === SHAPE.CHUNKS ? 1 : s === SHAPE.PISTON ? 2 : 0; }
   tile(id, face) { return this.faceTile[id * 6 + face]; }
   /** blocks that take part in collision (player, apples, arrows, camera) */
   hasCollision(id) { return this.collision[id] === 1; }
@@ -108,5 +114,5 @@ export class BlockRegistry {
   /** full cube with alpha holes (leaves) */
   isCutoutCube(id) { return this.shape[id] === SHAPE.CUBE && this.render[id] === RENDER.CUTOUT; }
   /** every block except air can be held and placed */
-  placeable() { return this.defs.filter(d => d && d.id !== 0); }
+  placeable() { return this.defs.filter(d => d && d.id !== 0 && !d.hidden); }
 }

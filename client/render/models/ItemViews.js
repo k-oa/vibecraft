@@ -20,7 +20,7 @@ export class ItemViews {
   /** Object3D for the right hand, or null */
   held(it) {
     if (it.kind === 'block') {
-      const st = this.reg.shape[it.block] === SHAPE.LAYER ? 4 : this.reg.shape[it.block] === SHAPE.CHUNKS ? 1 : 0;   // layers: show a few levels so they are visible
+      const st = this.reg.shownState(it.block);   // layers: show a few levels so they are visible
       const m = this.atlas.blockModel(it.block, .3, st); m.position.set(0, 0, .17); m.rotation.y = .6; return m;
     }
     if (it.kind === 'liquid') { const m = this.atlas.tileCube(this.reg.tiles.indexOf(it.tileIcon), .3, .8); m.position.set(0, 0, .17); m.rotation.y = .6; return m; }

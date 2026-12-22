@@ -61,6 +61,7 @@ export class Atlas {
     if (shape === SHAPE.SLAB) part(side, 0, 8, 16, 8);
     else if (shape === SHAPE.STAIRS) { part(side, 0, 8, 16, 8); part(side, 8, 0, 8, 8); }
     else if (shape === SHAPE.POST) { g.drawImage(this.canvas, side * 16 + 4, 0, 8, 16, 4, 0, 8, 16); g.fillStyle = '#9e5a42'; g.fillRect(4, 0, 1, 16); g.fillRect(11, 0, 1, 16); }
+    else if (shape === SHAPE.PISTON) { const P = this.reg.def(id).partTiles; part(P[0], 0, 4, 16, 12); part(P[1], 0, 0, 16, 4); if (this.reg.def(id).sticky_head) { g.fillStyle = '#7ad667'; g.fillRect(0, 0, 16, 2); } }
     else if (shape === SHAPE.LAYER) part(top, 0, 12, 16, 4);
     else if (shape === SHAPE.CHUNKS) g.drawImage(this.canvas, side * 16, 0, 16, 16, 4, 4, 8, 8);
     return c.toDataURL();
@@ -90,7 +91,7 @@ export class Atlas {
     for (const b of boxes) {
       const geo = new THREE.BoxGeometry((b[3] - b[0]) * size, (b[4] - b[1]) * size, (b[5] - b[2]) * size), uv = geo.attributes.uv;
       for (let f = 0; f < 6; f++) {
-        const k = reg.tile(id, f), ax = f >> 1;
+        const k = reg.boxTile(id, b, f), ax = f >> 1;
         // u/v ranges of this box face inside the tile: sides show the box's height range, top/bottom its x/z range
         const ur = ax === 0 ? [b[2], b[5]] : [b[0], b[3]], vr = ax === 1 ? [b[2], b[5]] : [b[1], b[4]];
         for (let j = 0; j < 4; j++) {

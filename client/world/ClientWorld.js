@@ -8,6 +8,7 @@ export class ClientWorld {
   constructor({ terrain, net }) {
     this.terrain = terrain; this.H = terrain.H;
     this.edits = new Map(); this.listeners = []; this.changes = [];
+    this.quiet = new Map();   // cellKey -> time left: cells whose changes somebody else shows (game/piston), without dust and noise
     this.genCache = new Map();
     net.on('column_edits', m => {
       for (const c of m.cols) {

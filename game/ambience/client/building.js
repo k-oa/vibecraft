@@ -4,7 +4,7 @@
 // higher. Blocks of others pop in the same way. A broken one bursts into chips of its own colours; mining throws crumbs; every material has
 // its sound.
 import { THREE } from '../../../client/lib/three.js';
-import { cellId, cellState } from '../../../shared/world/coords.js';
+import { cellId, cellState, cellKey } from '../../../shared/world/coords.js';
 import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
 import { maskOf, pieceMid, piecesOf } from '../../../shared/world/pieces.js';
 import { tintObject } from '../../../client/render/lighting/Lighting.js';
@@ -29,6 +29,7 @@ export default {
       const st = at.add ?? at.state, id = at.add ? it.block : at.id, g = atlas.blockModel(id, 1, st), q = new THREE.Group(); q.add(g); q.position.copy(from); renderer.scene.add(q); const d = Math.hypot(at.x + .5 - from.x, at.y + .5 - from.y, at.z + .5 - from.z); flying.push({ m: q, x: at.x, y: at.y, z: at.z, id, st, from: from.clone(), t: 0, T: .085 + d * .012, up: .12 + d * .05, spin: Math.random() < .5 ? 1 : -1, ok: false, s0: v.cur < .8 ? .16 : .3 });
     });
     world.onChange((x, y, z, v, old, batch) => {
+      if (world.quiet.size && world.quiet.has(cellKey(x, y, z))) return;   // moved, not built or broken
       const id = cellId(v), was = cellId(old), bits = (i, w) => registry.shape[i] === SHAPE.CHUNKS ? maskOf(cellState(w)) : 0;
       if ((bits(id, v) || bits(was, old)) && (id === was || registry.def(bits(id, v) ? id : was).fullBlockId === (bits(id, v) ? was : id))) {   // small blocks: only the pieces that came or went
         if (Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z) > 40) return; const now = bits(id, v) || 255, then = bits(was, old) || 255, came = now & ~then, gone = then & ~now, name = bits(id, v) ? id : was, mid = m => { const q = pieceMid(piecesOf(m)[0]); return [x + q.x, y + q.y, z + q.z]; };

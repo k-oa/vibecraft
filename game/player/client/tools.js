@@ -29,7 +29,7 @@ export default {
           const lh = sel.pickLiquid(sx, sy), liquidHit = lh && (!h || lh.t < h.t) ? { x: lh.x, y: lh.y, z: lh.z } : null;
           net.send('action', { item: it.id, hit: hitMsg(h), liquidHit });
         } else if (it.kind === 'block') {
-          if (h) { const d = sel.ray.ray.direction; net.send('place', { item: it.id, hit: hitMsg(h), look: { x: d.x, z: d.z } }); events.emit('placing', it, resolvePlacement(registry, world, h, it.block, d, atlas.shapes), h); }
+          if (h) { const d = sel.ray.ray.direction; net.send('place', { item: it.id, hit: hitMsg(h), look: { x: d.x, y: d.y, z: d.z } }); events.emit('placing', it, resolvePlacement(registry, world, h, it.block, d, atlas.shapes), h); }
         } else net.send('action', { item: it.id, hit: hitMsg(h) });
         events.emit('use');
       },

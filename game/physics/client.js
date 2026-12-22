@@ -167,7 +167,7 @@ function buildMesh(cells, registry, shapes, atlas) {
     const bs = cube ? [[0, 0, 0, 1, 1, 1]] : shapes.info(b.id, b.state).boxes;
     for (const bx of bs) for (let f = 0; f < 6; f++) {
       if (cube) { const [dx, dy, dz] = N6[f], nx = x + dx, ny = y + dy, nz = z + dz; if (nx >= 0 && ny >= 0 && nz >= 0 && nx < 256 && ny < 256 && nz < 256 && solid(key(nx, ny, nz))) continue; }
-      quad(pos, uv, col, idx, x, y, z, bx, f, registry.tile(b.id, f), NT, SHADE[f]);
+      quad(pos, uv, col, idx, x, y, z, bx, f, registry.boxTile(b.id, bx, f), NT, SHADE[f]);
     }
   }
   const g = new THREE.BufferGeometry();

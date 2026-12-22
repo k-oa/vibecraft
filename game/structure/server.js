@@ -21,12 +21,13 @@ const MAX_CELLS = 4096, CHECKS_PER_TICK = 6, MAX_FALLING = 400;
 const structure = {
   name: 'structure', order: 48, deps: ['world', 'registry', 'events', 'rules', 'entities', 'ecs', 'physics', 'cellStates'],
   create({ world, registry, events, rules, entities, ecs, physics, cellStates }) {
-    const span = new Uint8Array(4096), ground = new Uint8Array(4096), brittle = new Uint8Array(4096), weak = new Uint8Array(4096), c = ecs.c;
+    const span = new Uint8Array(4096), ground = new Uint8Array(4096), brittle = new Uint8Array(4096), holds = new Uint8Array(4096), weak = new Uint8Array(4096), c = ecs.c;
     const matOf = new Array(4096).fill('');
     for (const d of registry.defs) if (d) {
       const p = d.props || {};
       if (registry.flows[d.id]) ground[d.id] = 1;                             // sand: the fluid automaton moves it
       else if (registry.hasCollision(d.id) && !registry.attached[d.id]) span[d.id] = Math.min(15, p.support | 0);
+      if (d.holds) holds[d.id] = 1;                                           // blocks on their way (game/piston): nothing falls in the meantime
       if (p.ground) ground[d.id] = 1; if (p.brittle) brittle[d.id] = 1; if (p.weak) weak[d.id] = 1;
       matOf[d.id] = d.material || '';
     }
@@ -55,7 +56,7 @@ const structure = {
           if (ay < 0 || ay >= world.H) continue;
           const k = cellKey(ax, ay, az); if (comp.has(k)) continue;
           const nid = world.id(ax, ay, az); if (nid && gap(cx, cy, cz, id, n, nid)) continue;
-          if (nid && (isAnchor(ax, ay, az, nid) || (!span[nid] && registry.hasCollision(nid) && n === 0))) {
+          if (nid && (isAnchor(ax, ay, az, nid) || holds[nid] || (!span[nid] && registry.hasCollision(nid) && n === 0))) {
             // held directly: resting on an anchor (or on any solid non-structure block below), or touching one
             const s = n === 0 ? span[id] + 1 : span[id];
             if (s > (best.get(list[i]) || 0)) { best.set(list[i], s); work.push(list[i]); }

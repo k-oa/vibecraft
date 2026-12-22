@@ -12,6 +12,7 @@ export const MODULES = [
   'fluids',        // water and sand automaton, bucket
   'fire',          // fire on block faces
   'electricity',   // shock waves through conductors
+  'piston',        // pistons: electricity pushes blocks, machines and creatures
   'torches',       // attached blocks, torch models
   'apples',        // apples on trees, throwing
   'arrows',        // bow and arrows
