@@ -28,7 +28,7 @@ const survival = {
       return { T, b, inWater, fall, open };
     }
     function faint(s, kind) {
-      const V = s.v; if (V.out > 0 || V.grace > 0) return; V.out = 3.5; V.why = kind; const pl = c.plight.get(s.e); pl.d = kind + 16 * (1 + Math.floor(Math.random() * 6)); pl.k = kind === 1 ? 3 : 5;   // d: the cause, and a die for the client's choice of how one falls
+      const V = s.v; if (V.out > 0 || V.grace > 0 || c.abilities.get(s.e)?.god) return; V.out = 3.5; V.why = kind; const pl = c.plight.get(s.e); pl.d = kind + 16 * (1 + Math.floor(Math.random() * 6)); pl.k = kind === 1 ? 3 : 5;   // d: the cause, and a die for the client's choice of how one falls
       s.send('faint', { kind }); events.emit('fainted', s, kind);
     }
     function wake(s) {
@@ -38,7 +38,7 @@ const survival = {
       const p = sessions.pos(s), V = s.v, vt = c.vitals.get(s.e), pl = c.plight.get(s.e); if (!V || !vt || !world.isLoaded(p.x, p.z)) return; const ab = c.abilities.get(s.e), F = felt(s, p), flying = ab && ab.fly && !c.avatar.get(s.e).ground;
       if (V.out > 0) { V.out -= dt; if (V.out <= 0) wake(s); return; } V.grace -= dt; V.buff = Math.max(0, V.buff - dt); V.web = Math.max(0, V.web - dt);
       V.felt = V.felt === null ? F.T : V.felt + (F.T - V.felt) * Math.min(1, dt * .9);
-      const [lo, hi] = C.comfort, over = V.felt < lo ? V.felt - lo : V.felt > hi ? V.felt - hi : 0, safe = !on || flying || V.grace > 0;
+      const [lo, hi] = C.comfort, over = V.felt < lo ? V.felt - lo : V.felt > hi ? V.felt - hi : 0, god = !!(ab && ab.god), safe = !on || flying || V.grace > 0 || god;
       if (over && !safe) V.exp = Math.max(-100, Math.min(100, V.exp + Math.sign(over) * (C.base + Math.abs(over) * C.slope) * dt * (Math.sign(over) === -Math.sign(V.exp) ? 4 : 1))); else V.exp -= Math.sign(V.exp) * Math.min(Math.abs(V.exp), C.recover * dt);
       // fire: touching flames or embers sets you alight for a moment; every second of it costs half a heart. Water puts it out
       const inFire = () => { const x = Math.floor(p.x), y = Math.floor(p.y + .05), z = Math.floor(p.z); if (registry.hot[world.id(x, Math.floor(p.y - .1), z)]) return true; if (fire.size) for (const [i, j] of [[0, 0], [.35, 0], [-.35, 0], [0, .35], [0, -.35]]) for (let h = -1; h <= 1; h++) if (fire.has(Math.floor(p.x + i), y + h, Math.floor(p.z + j)) && (h >= 0 || p.y - y < .3)) return true; return false; };
@@ -59,18 +59,20 @@ const survival = {
     }
     // eating a fire pepper or a frost mint: pick it
     events.on('broke', (s, x, y, z, id) => { const e = registry.def(id)?.eat; if (!e || !s.v) return; s.v.buff = C.eat.seconds; s.v.bk = e === 'warm' ? 1 : -1; s.say(e === 'warm' ? 'Fire pepper: you feel warm inside' : 'Frost mint: a cool breath'); });
+    commands.register('heal', { usage: '/heal', help: 'all hearts, air and a normal temperature', op: true, run(s) { events.emit('healed', s); return 'Healed'; } });
     commands.register('survival', { usage: '/survival [on|off]', help: 'heat, cold, drowning and sparks', op: true, run(s, a) { if (a[0]) on = a[0] !== 'off'; const V = s.v; return `Survival ${on ? 'on' : 'off'}. Feels like ${Math.round(V.felt ?? 20)} degrees, exposure ${Math.round(V.exp)}, air ${Math.round(V.air)}`; } });
     // lightning: the closer the worse; and whoever stands on live metal or in live water
     events.on('lightning', (x, y, z) => { for (const s of sessions) { const p = sessions.pos(s), d = Math.hypot(p.x - x - .5, p.y - y - 1, p.z - z - .5); if (d < 5) api.hurt(s, d < 1.8 ? 4 : d < 3.2 ? 2 : 1, 6); } });
+    events.on('healed', s => { if (s.v && s.v.out <= 0) Object.assign(s.v, { hp: 10, exp: 0, air: 100, spark: 0, web: 0, burn: 0 }); });
     events.on('jolted', s => api.hurt(s, 1, 6));
     const api = {
       get on() { return on; }, set on(v) { on = v; }, felt, faint,
       /** spiders: silk holds the legs for a while */
       web(s, sec) { if (on && s.v && s.v.grace <= 0) s.v.web = Math.min(8, s.v.web + sec); },
       /** n half hearts gone; kind = the cause (WHY), which decides how one falls when none are left */
-      hurt(s, n, kind = 5) { const V = s.v; if (!on || !V || V.grace > 0 || V.out > 0) return; V.threat = 6; V.calm = 0; V.hp = Math.max(0, V.hp - n); c.vitals.get(s.e).hp = Math.ceil(V.hp); if (V.hp <= 0) faint(s, kind); },
+      hurt(s, n, kind = 5) { const V = s.v; if (!on || !V || V.grace > 0 || V.out > 0 || c.abilities.get(s.e)?.god) return; V.threat = 6; V.calm = 0; V.hp = Math.max(0, V.hp - n); c.vitals.get(s.e).hp = Math.ceil(V.hp); if (V.hp <= 0) faint(s, kind); },
       /** burnt by a torch or a fire arrow: heat, all at once */
-      scorch(s, n) { const V = s.v; if (!on || !V || V.grace > 0 || V.out > 0) return; V.exp = Math.min(95, V.exp + n * (1 - .7 * Math.min(1, (s.soak || 0) / 60))); if ((s.soak || 0) < 60) V.burn = Math.max(V.burn, 1.2); },
+      scorch(s, n) { const V = s.v; if (!on || !V || V.grace > 0 || V.out > 0 || c.abilities.get(s.e)?.god) return; V.exp = Math.min(95, V.exp + n * (1 - .7 * Math.min(1, (s.soak || 0) / 60))); if ((s.soak || 0) < 60) V.burn = Math.max(V.burn, 1.2); },
       heal(s, n) { if (s.v) s.v.hp = Math.min(10, s.v.hp + n); },
       busy: s => !s.v || s.v.out > 0 || s.v.grace > 0,
       update(dt) { if (++tick % 5 === 0) for (const s of sessions) body(s, dt * 5); },

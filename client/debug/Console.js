@@ -27,7 +27,7 @@ export class Console {
   toggle(show = this.root.style.display !== 'flex') { this.root.style.display = show ? 'flex' : 'none'; if (show) this.input.focus(); else this.input.blur(); }
   print(text, cls = '') { const d = document.createElement('div'); d.textContent = text; if (cls) d.className = cls; this.log.append(d); while (this.log.children.length > 60) this.log.firstChild.remove(); this.log.scrollTop = 1e9; }
   run(line) {
-    this.history.push(line); this.hpos = this.history.length; this.print('> ' + line, 'cmd');
+    this.onRun?.(line); this.history.push(line); this.hpos = this.history.length; this.print('> ' + line, 'cmd');
     const [name, ...args] = line.replace(/^\//, '').split(/\s+/), cmd = this.commands.get(name.toLowerCase());
     if (!cmd) return this.net.send('command', { line });
     try { const out = cmd.run(args); if (out) this.print(out); } catch (e) { this.print(String(e.message || e), 'err'); }

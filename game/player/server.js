@@ -13,7 +13,7 @@ const players = {
       c.avatar.set(s.e, { yaw: 0, ground: true, anim: -1, held: '', face: 0, glide: false });
       s.stamina = 1; s.cheatT = 0;
       c.inventory.set(s.e, { items: [], bucket: 0 });
-      c.abilities.set(s.e, { fly: false, noclip: false });
+      c.abilities.set(s.e, { fly: false, noclip: false, god: false });
       c.owner.get(s.e).predicts.push('pos', 'vel', 'avatar');
       sessions.broadcast('say', { text: s.name + ' joined the game' }, s);
     });

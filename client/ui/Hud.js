@@ -13,7 +13,9 @@ export class Hud {
     this.bar = $('bar'); this.picked = $('picked'); this.tab = 'items'; this.cat = 'all'; this.html = [];
     for (const [id, name] of [['cam', 'camera'], ['dbgBtn', 'graphics'], ['jump', 'jump'], ['down', 'down'], ['attack', 'sword'], ['dodge', 'dodge'], ['target', 'target'], ['runLock', 'sprint']]) $(id).innerHTML = icon(name);
     this.panel = document.createElement('div'); this.panel.id = 'inv'; document.body.append(this.panel);
-    this.bar.onpointerdown = e => { if (e.target.closest('.more')) return this.open('items'); const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };
+    // the bag opens when the finger is lifted: opened by the press, the panel would take the release as a tap on itself and close (or pick an item)
+    this.bar.onclick = e => { if (e.target.closest('.more')) this.open('items'); };
+    this.bar.onpointerdown = e => { const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };
     this.panel.onclick = e => {
       const t = e.target.closest('[data-t]'), k = e.target.closest('[data-k]'), ct = e.target.closest('[data-c]'), em = e.target.closest('[data-e]');
       if (e.target.closest('[data-char]')) { this.close(); events.emit('creator:open'); }   // game/avatar

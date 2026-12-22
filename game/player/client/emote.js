@@ -2,7 +2,7 @@
 // An emote = {icon, label, dur, pose(m, t, dur)}; pose() runs inside the character system AFTER the base animation.
 // m = model {P:{head,body,armL,armR,legL,legR}, upper, hand, ...}. The player keeps facing and the camera goes 3rd
 // person while an emote plays. Moving or jumping cancels it.
-// Other modules add wheel entries with addRadial({icon, label, run()}) (game/avatar: facial expressions). The wheel
+// Other modules add wheel entries with addRadial({icon, label, run()}) (actions only: no faces). The wheel
 // shows emotes first, then the added entries, in a circle.
 
 const ease = (t, d, a = .3) => { const k = Math.max(0, Math.min(1, t / a, (d - t) / a)); return k * k * (3 - 2 * k); };

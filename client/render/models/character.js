@@ -63,7 +63,7 @@ function mapUV(geo, part, layer, dims, rows, endFaces = { top: true, bottom: tru
     let [x, y, w, h] = faceRect(part, layer, face, dims);
     if (face !== 'top' && face !== 'bottom' && rows) { y += rows[0]; h = rows[1]; }
     if ((face === 'top' && !endFaces.top) || (face === 'bottom' && !endFaces.bottom)) { h = 0; }   // hidden ends
-    const u0 = x / T, u1 = (x + w) / T, v0 = 1 - y / T, v1 = 1 - (y + Math.max(h, .01)) / T, i = f * 4;
+    const e = .02, u0 = (x + e) / T, u1 = (x + w - e) / T, v0 = 1 - (y + (h ? e : 0)) / T, v1 = 1 - (y + Math.max(h - e, .01)) / T, i = f * 4;   // e: not a hair of the next row
     uv.setXY(i, u0, v0); uv.setXY(i + 1, u1, v0); uv.setXY(i + 2, u0, v1); uv.setXY(i + 3, u1, v1);
   });
   uv.needsUpdate = true;
@@ -79,11 +79,11 @@ function box(part, layer, dims, w, h, d, grow, material, rows, ends, hang) {
 // a triangular wedge fills the gap that opens on the outer side, so the limb reads as one piece. Only the two side
 // triangles and the outer face are drawn. updateJoint() reshapes it every frame.
 function limb(part, dims, material, jointMat, x, y) {
-  const [w, , d] = partSize(part, dims), s = dims.segPx, outer = 0.5;
+  const [w, , d] = partSize(part, dims), s = dims.segPx, [outer, outer2] = { armL: [.64, .57], armR: [.68, .605], legL: [.43, .36], legR: [.395, .325] }[part];   // no two sleeves, trouser legs or the shirt (.5) share a plane
   const u = box(part, 'base', dims, w, s, d, 0, material, [0, s], { top: true, bottom: false }, true);
   u.add(box(part, 'outer', dims, w, s, d, outer, material, [0, s], { top: true, bottom: false }, true));
   const l = box(part, 'base', dims, w, s, d, 0, material, [s, s], { top: false, bottom: true }, true);
-  l.add(box(part, 'outer', dims, w, s, d, outer, material, [s, s], { top: false, bottom: true }, true));
+  l.add(box(part, 'outer', dims, w, s, d, outer2, material, [s, s], { top: false, bottom: true }, true));
   l.position.y = -s * PX;
   const jg = new THREE.BufferGeometry(); jg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12 * 3), 3));
   const j = new THREE.Mesh(jg, jointMat); j.frustumCulled = false; u.add(j);

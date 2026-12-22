@@ -4,11 +4,11 @@ import { THREE } from '../../../client/lib/three.js';
 import { COL } from '../../../shared/world/coords.js';
 
 export default {
-  name: 'debugDraw', order: 89, deps: ['ecs', 'player', 'renderer', 'debug', 'prefabs', 'rules', 'options'],
-  create({ ecs, player, renderer, debug, prefabs, rules, options }) {
+  name: 'debugDraw', order: 89, deps: ['ecs', 'player', 'renderer', 'debug', 'prefabs', 'rules', 'options', 'resources'],
+  create({ ecs, player, renderer, debug, prefabs, rules, options, resources }) {
     const c = ecs.c, scene = renderer.scene, P = rules.player;
     // hitboxes: a pool of unit-box outlines scaled per entity
-    const edge = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), pool = [], mats = { player: 0xffffff, apple: 0xff4040, arrow: 0xffe34d };
+    const edge = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), pool = [], mats = { player: 0xffffff, apple: 0xff4040, arrow: 0xffe34d, animal: 0x6cf27a, head: 0xff5d6c }, KIND = resources.critters.kinds;
     const lineMat = {}; for (const [k, col] of Object.entries(mats)) lineMat[k] = new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true });
     function boxAt(i, kind, x, y, z, w, h, d) {
       let m = pool[i]; if (!m) { m = new THREE.LineSegments(edge, lineMat.player); m.renderOrder = 10; scene.add(m); pool.push(m); }
@@ -38,6 +38,8 @@ export default {
         if (debug.hitbox) {
           for (const [e, t] of c.transform) n = boxAt(n, 'player', t.pos.x, t.pos.y, t.pos.z, P.halfWidth * 2, P.height, P.halfWidth * 2);
           for (const [e, pf, p] of ecs.query('prefab', 'rpos')) {
+            const cr = c.critter && c.critter.get(e), k = cr && KIND[cr.kind];   // animals and goblins: the body, and the head (blows on it count double)
+            if (k) { n = boxAt(n, 'animal', p.x, p.y, p.z, k.w * 2, k.h, k.w * 2); if (k.head) { const [f, y, r] = k.head; n = boxAt(n, 'head', p.x + Math.sin(cr.yaw) * f, p.y + y - r, p.z + Math.cos(cr.yaw) * f, r * 2, r * 2, r * 2); } continue; }
             const ph = prefabs.has(pf.name) && prefabs.get(pf.name).components.phys, r = Math.max(.1, (ph && ph.radius || 0) * 2);
             n = boxAt(n, mats[pf.name] ? pf.name : 'arrow', p.x, p.y - r / 2, p.z, r, r, r);
           }

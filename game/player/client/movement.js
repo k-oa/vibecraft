@@ -48,7 +48,7 @@ export default {
         b.pitch = v.pitch;   // swimming goes where you look
         if (flight.isFlying) { fly(t.pos, b, i, v.yaw, dt); b.stamina = 1; b.tired = b.sprinting = false; }
         else if (!c.climb.has(player)) { movement.step(t.pos, b, i, v.yaw, dt, hooks); sting(t.pos, b, dt); }   // climb.js drives the position while climbing
-        if (flight.isFlying || c.climb.has(player)) b.glide = b.sprinting = false; if (b.sprinting && b.crouch) b.crouch = false;
+        if (c.abilities.get(player)?.god) { b.stamina = 1; b.tired = false; } if (flight.isFlying || c.climb.has(player)) b.glide = b.sprinting = false; if (b.sprinting && b.crouch) b.crouch = false;
         if (!!b.glide !== wasGlide) {   // third person while gliding, back to first person afterwards if that is where we were
           wasGlide = !!b.glide;
           if (wasGlide) { firstBefore = v.first; v.first = false; } else if (firstBefore) { v.first = true; firstBefore = false; }

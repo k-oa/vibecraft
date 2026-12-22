@@ -28,6 +28,6 @@ export default {
     // counts per item name + water in the bucket (1/240ths of a cell); only its owner sees it
     inventory: { sync: 'owner', fields: { items: { $list: { name: 'str', count: 'u16' } }, bucket: 'u16' } },
     // what the server allows this player (flight: /fly, /noclip in game/debug); its own client reads it
-    abilities: { sync: 'owner', fields: { fly: 'bool', noclip: 'bool' } },
+    abilities: { sync: 'owner', fields: { fly: 'bool', noclip: 'bool', god: 'bool' } },
   },
 };

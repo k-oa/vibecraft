@@ -36,7 +36,7 @@ export function pan() { const g = new THREE.Group(); box(g, 1.4, 7, 1.2, LEATHER
 /** what a weapon byte looks like */
 export const TOOL = { [SPEAR]: spear, [BOW]: bow, [CLUB]: club, [TORCH]: torch, [ROD]: rod, [STICK]: stick, [LEG]: leg, [PAN]: pan };
 export function tool(w) { const g = TOOL[kind(w)](!!(w & DONE)); if (w & LIT && kind(w) !== TORCH) { const e = vbox(1.8, 2.4, 1.8, EMBER, 0, (g.userData.tip || 18 * u) / u, 0, u); e.material.userData.shared = true; g.add(e); } return g; }
-export const ball = () => { const g = new THREE.Group(); box(g, 5, 7, 7, LEATHER, 0, 0, 0); box(g, 7, 5, 7, LEATHER, 0, 0, 0); box(g, 7, 7, 5, LEATHER, 0, 0, 0); for (const [w, h, d] of [[7.3, .8, 7.3], [.8, 7.3, 7.3]]) box(g, w, h, d, SINEW, 0, 0, 0); return share(g); };
+export const ball = () => { const g = new THREE.Group(); for (const [w, h, d] of [[5, 7, 6.86], [6.86, 5, 7.08], [7.08, 6.78, 5]]) box(g, w, h, d, LEATHER, 0, 0, 0); for (const [w, h, d] of [[7.4, .8, 7.4], [.8, 7.54, 7.54]]) box(g, w, h, d, SINEW, 0, 0, 0); return share(g); };
 
 /** the stash: two forked posts and a beam over a hide; weapons lean on it, as many as are left */
 export function stash(items) {

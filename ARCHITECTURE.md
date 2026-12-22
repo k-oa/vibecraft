@@ -69,6 +69,8 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `shared/atmosphere/` | The sun's path, the breeze and the cloud map: pure functions of replicated numbers, the same on both sides (§7c) |
 | `client/render/` | Terrain renderer, mesher/occlusion/shadow workers, lighting, sky (`sky/`, §7c), textures, models |
 | `platform/android/` | WebView host (`Main.java`) and the local network layer (`Lan.java`: UDP discovery, TCP connections) |
+| `tools/dev/vc.mjs` | plays the game from the terminal: scripts, pictures, films, outfits, flicker finder, replay of problem reports (CLAUDE.md) |
+| `client/debug/` | `Console`, `Recorder` (flight recorder and problem reports), `TestKit` (`globalThis.vc`, loaded with `?dev`) |
 | `tools/tests/` | `codec`, `server`, `multiplayer` (incl. glider replication and stamina), `structure`, `movement` (stairs, glider, updrafts), `mesher`, `light`, `shadow`, `hazards` (lightning on metal, damage, deaths), `stress` tests (`tools/check.sh` runs all) |
 
 ## 3. Patterns used everywhere
@@ -120,6 +122,8 @@ failures. The client shows the first error of each system in the red box, naming
 players and goblins: `client/render/models/gestures.js`, `gesture(m, name, seconds, strength, mirror)`.
 **What a body does by itself** is `game/player/client/life.js`: swimming, flying, jumping, landing, skidding, edges, walls, idle fidgets.
 Sprinting and being out of breath are poses there too.
+**Wardrobe** (`game/avatar/client/parts.js`): `tbox`/`pbox` boxes (each a hair bigger than the last, so no two faces share a plane) and `vox`
+shapes drawn as rows of characters. After a change: `node tools/dev/vc.mjs flicker` and `... wardrobe headwear --head`.
 **Going down** is `game/survival/deaths.js`: one table entry per cause (`WAYS`), started by `plight.d` = cause + 16 * a die, so everybody sees the same
 fall; its pose comes last and `m.dead` tells the other pose systems to stay out. `m.soot` (0..1) blackens a character, `m.flash` whitens it.
 **Sitting** (`sitting.js`): hands and feet are placed by two-bone reach on ground, knees or the rim of a ledge. `view.calm` (0..1) is the quiet
@@ -685,3 +689,14 @@ turn, double-tap to zoom on the face. Thumbnails are the player's own character 
 
 Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arms beyond the 3-px painting, eyes that
 look around, hair physics on the outer layer (only the extra hair pieces swing).
+
+## Debugging, reports and splashes
+
+- **/debug** shows the Debug button (option `debug`). The menu lives in `client/ui/DebugPanel.js`: `toggles(section, [[label, get, set]])` and
+  `buttons(section, [[label, fn]])`; the entries come from `game/debug/client/commands.js` and are all console commands. A new cheat or overlay =
+  a command there plus one line for the menu. `/god` is an ability (`abilities.god`): the survival module and stamina ask for it.
+- **Problem reports** (`client/debug/Recorder.js`): 20 s segments, each a snapshot (player, items, weather, edited blocks around) and then frame
+  lengths, touches and console commands; plus a log. Kept for two minutes in memory, written only when the player asks (settings, `/report`, or the
+  button on an error box). Android: `Droid.share` -> `Reports.java`. Not recorded: what the server decides by chance, so a replay repeats what
+  the player did, not every goblin.
+- **Splashes** (`client/render/fx/Splashes.js`): drawn after the water (`decals.afterWater`), because water is painted over everything before it.
