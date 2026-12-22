@@ -139,7 +139,9 @@ view while seated: the HUD fades (`body.calm`), `vista()` picks an open angle, m
   number: `id (12 bits) | state << 12 (8 bits) | liquid << 20 (12 bits)`, liquid = amount (0..240) `| type << 8`.
   Use the helpers in `shared/world/coords.js`, never the raw bits.
   State meaning depends on the shape: slab bit0 = top; stairs bits0-1 = facing of the tall half, bit2 = upside-down;
-  layer 1–8 = height in eighths; fluid 1–8 = level.
+  layer 1–8 = height in eighths; fluid 1–8 = level. chunks (small blocks, 2×2×2 to a cell) = one bit per piece
+  (`shared/world/pieces.js`; 0 = all): placed and mined one by one (`hit.sub`), all of one block, the eighth makes `fullBlock`. A small version of another block
+  = one entry in `blocks.json` with `"shape": "chunks"`.
 - **Shapes** (`shared/world/shapes.js`) turn (id, state) into boxes and pre-compute, per face, which part of the cell
   boundary the shape covers. The mesher, physics, raycasts, outline, fire and shock overlays all use them, so a new
   shape only needs a case in `shapeBoxes()`.
@@ -539,6 +541,7 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 |---|---|
 | Add a feature / system | a module: `game/<name>/module.js` + `server.js` and/or `client.js`, one line in `game/modules.js` (`docs/MODULES.md`) |
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
+| A small (1/8) version of a block | `blocks.json`: `"shape": "chunks"`, the same `material` and textures, `fullBlock` |
 | Make something burn, conduct, melt, cook | its material in `materials.json` (or a block's `props` override) |
 | A new interaction between an element and a material | an entry in `reactions.json`; a new effect = `chemistry.effect(name, fn)` in a server system (`docs/CHEMISTRY.md`) |
 | A new element (cold, poison…) | a module with a `cellStates` layer and a body component, `matter.element(...)`, a client view (`docs/CHEMISTRY.md`) |

@@ -1,5 +1,7 @@
 // Server side of the player module (see module.js).
 import { resolvePlacement } from '../../shared/world/placement.js';
+import { SHAPE } from '../../shared/registry/BlockRegistry.js';
+import { maskOf } from '../../shared/world/pieces.js';
 import * as Inv from './inventory.js';
 import { inWorld } from '../../shared/world/coords.js';
 
@@ -38,9 +40,10 @@ const players = {
       }
       return false;
     }
-    sessions.on('break', (s, { x, y, z }) => {
+    sessions.on('break', (s, { x, y, z, sub }) => {
       if (y <= rules.bedrockY || !validator.canReach(s, x, y, z) || !validator.canBreak(s, x, y, z)) return;
-      const id = world.id(x, y, z); world.set(x, y, z, 0); if (id) events.emit('broke', s, x, y, z, id);
+      const id = world.id(x, y, z), left = registry.shape[id] === SHAPE.CHUNKS ? maskOf(world.state(x, y, z)) & ~(1 << (sub & 7)) : 0;   // small blocks go one by one
+      world.set(x, y, z, left ? id : 0, left); if (id) events.emit('broke', s, x, y, z, id);
     });
     sessions.on('place', (s, m) => {
       const it = items.get(m.item); if (!it || it.kind !== 'block') return;

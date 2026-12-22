@@ -13,16 +13,17 @@ export default {
   sides: ['server', 'client'],
   messages: {
     // a block of a grid (local cell coordinates): break it, place against its face, use an item on it
-    grid_break: { dir: 'c2s', fields: { e: 'u32', x: 'u8', y: 'u8', z: 'u8' } },
-    grid_place: { dir: 'c2s', fields: { e: 'u32', item: 'u16', x: 'u8', y: 'u8', z: 'u8', face: 'u8' } },
-    grid_use: { dir: 'c2s', fields: { e: 'u32', item: 'u16', x: 'u8', y: 'u8', z: 'u8', face: 'u8' } },
+    grid_break: { dir: 'c2s', fields: { e: 'u32', x: 'u8', y: 'u8', z: 'u8', sub: 'u8' } },
+    grid_place: { dir: 'c2s', fields: { e: 'u32', item: 'u16', x: 'u8', y: 'u8', z: 'u8', face: 'u8', sub: 'u8' } },
+    grid_use: { dir: 'c2s', fields: { e: 'u32', item: 'u16', x: 'u8', y: 'u8', z: 'u8', face: 'u8', sub: 'u8' } },
   },
   components: {
     rot: { sync: 'all', persist: true, fields: { x: 'f32', y: 'f32', z: 'f32', w: 'f32' } },
     // cells: pairs [x | y << 8 | z << 16, id | state << 12]; rev changes whenever cells change (cheap change detection)
     grid: { sync: 'all', persist: true, revision: 'rev', fields: { rev: 'u32', cells: 'u32[]' } },
-    // elements on its blocks (x | y << 8 | z << 16), by cell-state layer: which burn, which are live...
-    gridState: { sync: 'all', fields: { layers: { $list: { name: 'str', cells: 'u32[]' } } } },
+    // elements on its blocks (x | y << 8 | z << 16), by cell-state layer: which burn, which are live... parts = which
+    // pieces of a small block (0 = all of it)
+    gridState: { sync: 'all', fields: { layers: { $list: { name: 'str', cells: 'u32[]', parts: 'u8[]' } } } },
     wheels: { sync: 'all', fields: { a: 'f32[]' } },          // wheel angles (radians), in the grid's wheel order
   },
 };

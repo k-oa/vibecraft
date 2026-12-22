@@ -4,10 +4,10 @@
 // Face order everywhere in the project: 0 +x, 1 -x, 2 +y (top), 3 -y (bottom), 4 +z, 5 -z.
 // RENDER.MODEL: not meshed with the terrain, drawn by its own client system (torches: client/systems/torches.js)
 // RENDER.CUTOUT: drawn with the opaque terrain, but texels with alpha < .5 are holes (leaves, grass): neighbours' faces
-// behind it stay visible. SHAPE.CROSS: two crossed diagonal planes (plants), no collision box.
-export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5, TORCH: 6, POST: 7, CROSS: 8 };
+// behind it stay visible. SHAPE.CROSS: two crossed diagonal planes (plants), no collision box. SHAPE.CHUNKS: 2 x 2 x 2 small pieces (shared/world/pieces.js).
+export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5, TORCH: 6, POST: 7, CROSS: 8, CHUNKS: 9 };
 export const RENDER = { NONE: 0, OPAQUE: 1, TRANSPARENT: 2, MODEL: 3, CUTOUT: 4 };
-const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5, torch: 6, post: 7, cross: 8 };
+const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5, torch: 6, post: 7, cross: 8, chunks: 9 };
 const RENDER_NAMES = { none: 0, opaque: 1, transparent: 2, model: 3, cutout: 4 };
 /** per-tile flags (blocks.json "tileFlags"): rotate = random 90 degree turn + mirror per block, mirror = random left/right
  * flip per block (side tiles with an up direction), cutout = alpha holes */

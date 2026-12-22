@@ -5,12 +5,14 @@
 // Block state byte per shape:
 //   slab   bit0: 1 = top half
 //   stairs bits0-1: facing = side of the tall back half (STAIR_FACING), bit2: upside-down
+//   chunks the pieces that are there, one bit each (pieces.js)
 //   layer  1..8 = height in eighths (snow layers)
 //   fluid  1..8 = level (eighths); full height when the same fluid is above
 //   torch  0 = standing on the block below, 1..4 = on a wall: the supporting block is at TORCH_WALL[state - 1]
 //          (boxes = the selection box; torches have no collision)
 import { SHAPE } from '../registry/BlockRegistry.js';
 import { LIQ_FULL } from './coords.js';
+import { maskOf, pieceBox, piecesOf } from './pieces.js';
 
 export const STAIR_FACING = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // (dx,dz) of the tall half: +z, +x, -z, -x
 export const LEVELS = 8;
@@ -54,6 +56,7 @@ export function shapeBoxes(shape, state) {
       const lo = 5 / 16, hi = 11 / 16, ax = [1, 0, 2][state % 3] ?? 1, b = [lo, lo, lo, hi, hi, hi]; b[ax] = 0; b[ax + 3] = 1;
       return [b];
     }
+    case SHAPE.CHUNKS: return piecesOf(maskOf(state)).map(pieceBox);
     case SHAPE.CROSS: return [[.15, 0, .15, .85, .8, .85]];   // plants: hit box only (no collision, hides nothing)
     default: throw new Error('shapeBoxes: fluids use fluidBoxes');
   }

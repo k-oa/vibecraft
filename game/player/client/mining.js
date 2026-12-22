@@ -30,7 +30,7 @@ export default {
         const need = h.onBreak ? registry.hardness[h.id] || .8 : h.y <= rules.bedrockY ? Infinity : registry.hardness[world.id(h.x, h.y, h.z)] || .8;
         m.t += dt; m.s = (m.s || 0) + dt; if (m.s > .4) { m.s = 0; events.emit('use'); events.emit('dig', h, m.t / need); }
         crack.visible = true; sel.fit(crack, h, .012 + .02 * Math.max(0, Math.sin(m.t * 26)) * (m.t / need)); crack.material.map = stages[Math.min(stages.length - 1, Math.floor(m.t / need * stages.length))]; renderer.bump();
-        if (m.t >= need) { if (h.onBreak) h.onBreak(); else net.send('break', { x: h.x, y: h.y, z: h.z }); m.key = null; m.t = 0; }
+        if (m.t >= need) { if (h.onBreak) h.onBreak(); else net.send('break', { x: h.x, y: h.y, z: h.z, sub: h.sub || 0 }); m.key = null; m.t = 0; }
       },
     };
   },

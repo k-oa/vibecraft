@@ -11,24 +11,25 @@ export function unpack(cells) {
   return m;
 }
 /** cells of a grid that carry an element ('fire', 'charge'), from its replicated gridState */
-export const stateCells = (gs, name) => { if (gs) for (const l of gs.layers) if (l.name === name) return l.cells; return null; };
+export const stateLayer = (gs, name) => { if (gs) for (const l of gs.layers) if (l.name === name) return l; return null; };
+export const stateCells = (gs, name) => stateLayer(gs, name)?.cells || null;
 /** Map -> Uint32Array pairs (sorted by key, so the same blocks always give the same array) */
 export function pack(map) {
   const ks = [...map.keys()].sort((a, b) => a - b), out = new Uint32Array(ks.length * 2);
   ks.forEach((k, i) => { const b = map.get(k); out[i * 2] = k; out[i * 2 + 1] = b.id | b.state << 12; });
   return out;
 }
-/** connected groups of a cell map (6-neighbour), largest first */
-export function components(map) {
+/** connected groups of a cell map (6-neighbour), largest first. linked(a, b, face) = do the blocks at two neighbouring keys touch? */
+export function components(map, linked = null) {
   const seen = new Set(), out = [];
   for (const k0 of map.keys()) {
     if (seen.has(k0)) continue;
     const comp = [k0]; seen.add(k0);
     for (let i = 0; i < comp.length; i++) {
       const k = comp[i], x = kx(k), y = ky(k), z = kz(k);
-      for (const [dx, dy, dz] of N6) {
+      for (let f = 0; f < 6; f++) { const [dx, dy, dz] = N6[f];
         const nx = x + dx, ny = y + dy, nz = z + dz; if (nx < 0 || ny < 0 || nz < 0 || nx > 255 || ny > 255 || nz > 255) continue;
-        const nk = key(nx, ny, nz); if (map.has(nk) && !seen.has(nk)) { seen.add(nk); comp.push(nk); }
+        const nk = key(nx, ny, nz); if (map.has(nk) && !seen.has(nk) && (!linked || linked(map.get(k), map.get(nk), f))) { seen.add(nk); comp.push(nk); }
       }
     }
     out.push(comp);

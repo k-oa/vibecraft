@@ -9,7 +9,7 @@ export default {
   name: 'tools', order: 64, deps: ['hotbar', 'net', 'events', 'ui', 'system:outline', 'system:entityPicker', 'ecs', 'player', 'items', 'world', 'registry', 'atlas'],
   create({ hotbar, net, events, ui, world, registry, atlas, 'system:outline': sel, 'system:entityPicker': picker, ecs, player, items }) {
     const rposOf = id => { for (const [e, n] of ecs.c.net) if (n.id === id) return ecs.c.rpos.get(e); };
-    const hitMsg = h => h && { x: h.x, y: h.y, z: h.z, face: h.face, py: h.py, prev: h.prev };
+    const hitMsg = h => h && { x: h.x, y: h.y, z: h.z, face: h.face, py: h.py, prev: h.prev, sub: h.sub || 0 };
     return {
       use(sx, sy) {
         const h = sel.pick(sx, sy), it = hotbar.current(), a = picker.pick(sel.ray.ray, h ? h.t : 10);

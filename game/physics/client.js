@@ -8,9 +8,11 @@
 import { THREE } from '../../client/lib/three.js';
 import { tintObject } from '../../client/render/lighting/Lighting.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
+import { maskOf, pieceAt, pieceBox, pieceMid, piecesOf } from '../../shared/world/pieces.js';
 import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
-import { key, kx, ky, kz, N6, unpack, stateCells } from './cells.js';
+import { key, kx, ky, kz, N6, unpack, stateCells, stateLayer } from './cells.js';
 
+const MID = { x: .5, y: .5, z: .5 };
 const SHADE = [.8, .8, 1, .55, .65, .65];   // per face (+x -x +y -y +z -z), like the terrain's fixed face shades
 
 const grids = {
@@ -48,9 +50,12 @@ const grids = {
         const e = g.m.elements, ex = HALF * (Math.abs(e[0]) + Math.abs(e[4]) + Math.abs(e[8])) * .85, ey = HALF * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])) * .85, ez = HALF * (Math.abs(e[2]) + Math.abs(e[6]) + Math.abs(e[10])) * .85;
         for (const [k, b] of g.cells) {
           if (!registry.collision[b.id] || registry.props(b.id).brittle) continue;   // leaves: soft (like on the server)
-          v3.set(kx(k) + .5, ky(k) + .5, kz(k) + .5).applyMatrix4(g.m);
-          if (v3.x + ex < lo[0] || v3.x - ex > hi[0] || v3.y + ey < lo[1] || v3.y - ey > hi[1] || v3.z + ez < lo[2] || v3.z - ez > hi[2]) continue;
-          boxes.push([v3.x - ex, v3.y - ey, v3.z - ez, v3.x + ex, v3.y + ey, v3.z + ez, g]);
+          const tiny = registry.shape[b.id] === SHAPE.CHUNKS, h = tiny ? .5 : 1, ax = ex * h, ay = ey * h, az = ez * h;
+          for (const at of tiny ? piecesOf(maskOf(b.state)).map(pieceMid) : [MID]) {
+            v3.set(kx(k) + at.x, ky(k) + at.y, kz(k) + at.z).applyMatrix4(g.m);
+            if (v3.x + ax < lo[0] || v3.x - ax > hi[0] || v3.y + ay < lo[1] || v3.y - ay > hi[1] || v3.z + az < lo[2] || v3.z - az > hi[2]) continue;
+            boxes.push([v3.x - ax, v3.y - ay, v3.z - az, v3.x + ax, v3.y + ay, v3.z + az, g]);
+          }
         }
       }
       return boxes;
@@ -98,15 +103,16 @@ const grids = {
     }
     function makeHit(g, x, y, z, b, face, t, o, d) {
       const wp = new THREE.Vector3(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t).applyMatrix4(g.m), id = c.net.get(g.e)?.id;
-      const send = (type, extra = {}) => net.send(type, { e: id, x, y, z, ...extra });
+      const small = registry.shape[b.id] === SHAPE.CHUNKS, sub = pieceAt(o.x + d.x * t - x, o.y + d.y * t - y, o.z + d.z * t - z, face);
+      const send = (type, extra = {}) => net.send(type, { e: id, x, y, z, sub, ...extra });
       return {
-        grid: g.e, x, y, z, face, t, id: b.id, state: b.state, px: wp.x, py: wp.y, pz: wp.z, c: ['g', g.e, x, y, z],
+        grid: g.e, x, y, z, face, t, id: b.id, state: b.state, px: wp.x, py: wp.y, pz: wp.z, c: ['g', g.e, x, y, z, small ? sub : 0],
         onBreak: () => send('grid_break'),
         onPlace: item => send('grid_place', { item: item.id, face }),
         onUse: item => send('grid_use', { item: item.id, face }),
         // fit an outline / crack box to this block: its shape's bounds, placed and turned with the grid
         fit(obj, grow) {
-          const bs = shapes.info(b.id, b.state).boxes, bb = [1, 1, 1, 0, 0, 0];
+          const bs = small ? [pieceBox(sub)] : shapes.info(b.id, b.state).boxes, bb = [1, 1, 1, 0, 0, 0];
           for (const q of bs.length ? bs : [[0, 0, 0, 1, 1, 1]]) for (let k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], q[k]); bb[k + 3] = Math.max(bb[k + 3], q[k + 3]); }
           obj.scale.set(bb[3] - bb[0] + grow, bb[4] - bb[1] + grow, bb[5] - bb[2] + grow);
           obj.position.set(x + (bb[0] + bb[3]) / 2, y + (bb[1] + bb[4]) / 2, z + (bb[2] + bb[5]) / 2).applyMatrix4(g.m);
@@ -262,9 +268,9 @@ const gridView = {
           for (let i = 0; i < want; i++) { const k = gf[Math.floor(i * skip)], f = v.burn[i]; f.position.set(kx(k) + .5, ky(k) + .5, kz(k) + .5).applyMatrix4(g.m); }   // from the block's middle
           if (want) { const k = gf[Math.random() * gf.length | 0], w = P3.set(kx(k) + .5, ky(k) + 1, kz(k) + .5).applyMatrix4(g.m); light.addSource(w.x, w.y, w.z, [13, 8, 3]); }
           // live metal: arcs crawl over its blocks
-          const live = stateCells(c.gridState.get(e), 'charge');
+          const L = stateLayer(c.gridState.get(e), 'charge'), live = L && L.cells;
           if (live) for (let i = Math.min(18, 4 + live.length * .5) * dt * 9; i > 0; i--) {
-            if (Math.random() > i) break; const k = live[Math.random() * live.length | 0], f = Math.random() * 6 | 0, on = () => { const p = [Math.random(), Math.random(), Math.random()]; p[f >> 1] = f & 1 ? -.03 : 1.03; const q = P3.set(kx(k) + p[0], ky(k) + p[1], kz(k) + p[2]).applyMatrix4(g.m); return [q.x, q.y, q.z]; }, a = on(), b = on();
+            if (Math.random() > i) break; const j = Math.random() * live.length | 0, k = live[j], f = Math.random() * 6 | 0, blk = g.cells.get(k), some = blk && registry.shape[blk.id] === SHAPE.CHUNKS ? piecesOf(L.parts[j] || maskOf(blk.state)) : null, B = some ? pieceBox(some[Math.random() * some.length | 0]) : [0, 0, 0, 1, 1, 1], on = () => { const p = [0, 1, 2].map(i => B[i] + Math.random() * (B[i + 3] - B[i])); p[f >> 1] = f & 1 ? B[f >> 1] - .03 : B[(f >> 1) + 3] + .03; const q = P3.set(kx(k) + p[0], ky(k) + p[1], kz(k) + p[2]).applyMatrix4(g.m); return [q.x, q.y, q.z]; }, a = on(), b = on();
             arcs.add({ a, b, w: .03, life: .07 + Math.random() * .09, jag: .2, color: Math.random() < .3 ? 0xfbff86 : 0x8ff8e2, fork: Math.random() < .25 ? 1 : 0 }); light.addSource(a[0], a[1], a[2], [5, 9, 11]);
           }
           // light: the brighter of the centre and above the top (the centre of a solid machine is inside blocks: dark)

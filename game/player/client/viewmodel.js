@@ -51,7 +51,7 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
     function setHeldItem(){
       const t=hotbar.current();vm.item.clear();vm.kind=t.viewmodel==='bow'?'bow':t.viewmodel==='throw'?'throw':'hand';
       if(t.kind==='liquid'||t.kind==='bucket'){const m=itemViews.held(t);m.position.set(0,0,0);m.rotation.set(.35,.75,.12);m.scale.setScalar(.75);vm.bucket=t.kind==='bucket'?m:null;vm.item.add(m)}
-  if(t.kind==='block'){const c=atlas.blockModel(t.block,.2,registry.shape[t.block]===SHAPE.LAYER?4:0);c.rotation.set(.35,.75,.12);vm.item.add(c)}
+  if(t.kind==='block'){const c=atlas.blockModel(t.block,.2,registry.shape[t.block]===SHAPE.LAYER?4:registry.shape[t.block]===SHAPE.CHUNKS?1:0);c.rotation.set(.35,.75,.12);vm.item.add(c)}
       if(vm.kind=='throw'){vm.apple=buildApple();vm.apple.scale.setScalar(.42);vm.apple.rotation.y=.6;vm.item.add(vm.apple)}
       vm.bowHolder.visible=vm.kind=='bow';vmRoot.scale.x=vm.kind=='bow'?-1:1;
     }

@@ -5,11 +5,14 @@
 //   Stairs: the tall half points away from the player; tapping the upper half of a side face or a bottom face = upside-down.
 //   Layers: tapping the top of a layer (or a layer in the target cell) adds one level, up to 8.
 //   Beams (post) and axis blocks (wheels): along the normal of the tapped face.
+//   Chunks: one small piece (hit.sub = the piece of the tapped cell under the finger) in front of the tapped face; the eighth
+//           makes the cell its full block. The result says which piece is new (`add`).
 //   Flowing blocks are placed full (level 8). Other blocks go into the cell in front of the tapped face.
 //   Torches: on the top of a block (standing) or on its side (on the wall); never on a ceiling, never into a liquid, and
 //            only on a face the block fills completely (Minecraft: no torch on a bottom slab's top or a snow layer).
 import { SHAPE, } from '../registry/BlockRegistry.js';
 import { LEVELS } from './shapes.js';
+import { maskOf, pieceAhead } from './pieces.js';
 import { cellId, cellState, cellLiquid } from './coords.js';
 
 // tapped face -> torch state (the tapped block is the support): +x face -> support at -x = state 2, ...
@@ -39,6 +42,10 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
     if (!reg.replaceable[cellId(tv)] || cellId(tv) === blockId || cellLiquid(tv)) return null;
     return { x, y, z, id: blockId, state: 0 };
   }
+  if (shape === SHAPE.CHUNKS) {
+    const to = pieceAhead(hit.sub & 7, hit.face), [x, y, z] = to.out ? hit.prev : [hit.x, hit.y, hit.z], v = access.cell(x, y, z), id = cellId(v);
+    return addPiece(reg, blockId, x, y, z, id, cellState(v), to.i);
+  }
   // 1. grow the tapped block itself
   if (shape === SHAPE.SLAB && hid === blockId && def.fullBlockId !== undefined) {
     const top = hst & 1;
@@ -58,6 +65,12 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
   else if (shape === SHAPE.FLUID) state = LEVELS;
   else if (shape === SHAPE.POST || def.axis) state = AXIS_OF_FACE[hit.face];   // along the tapped face's axis
   return { x, y, z, id: blockId, state };
+}
+
+/** piece i of blockId goes into a cell that holds (id, st) -> what the cell becomes, or null */
+export function addPiece(reg, blockId, x, y, z, id, st, i) {
+  const has = id === blockId ? maskOf(st) : 0; if (id !== blockId && !reg.replaceable[id] || has >> i & 1) return null;
+  const state = has | 1 << i, full = reg.def(blockId).fullBlockId; return state === 255 && full !== undefined ? { x, y, z, id: full, state: 0, add: 1 << i } : { x, y, z, id: blockId, state, add: 1 << i };
 }
 
 /** does block (id, st) hold an attached block (torch) on its face f? (an opaque-ish block whose face f is completely filled) */

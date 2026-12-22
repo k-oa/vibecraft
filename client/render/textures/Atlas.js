@@ -62,6 +62,7 @@ export class Atlas {
     else if (shape === SHAPE.STAIRS) { part(side, 0, 8, 16, 8); part(side, 8, 0, 8, 8); }
     else if (shape === SHAPE.POST) { g.drawImage(this.canvas, side * 16 + 4, 0, 8, 16, 4, 0, 8, 16); g.fillStyle = '#9e5a42'; g.fillRect(4, 0, 1, 16); g.fillRect(11, 0, 1, 16); }
     else if (shape === SHAPE.LAYER) part(top, 0, 12, 16, 4);
+    else if (shape === SHAPE.CHUNKS) g.drawImage(this.canvas, side * 16, 0, 16, 16, 4, 4, 8, 8);
     return c.toDataURL();
   }
   /** cube textured with one tile on every face (liquids in the hand, bucket contents) */

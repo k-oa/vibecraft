@@ -6,6 +6,7 @@
 import { THREE } from '../../../client/lib/three.js';
 import { cellId, cellState } from '../../../shared/world/coords.js';
 import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
+import { maskOf, pieceMid, piecesOf } from '../../../shared/world/pieces.js';
 import { tintObject } from '../../../client/render/lighting/Lighting.js';
 import { soundOf } from '../../../client/audio/Sound.js';
 
@@ -23,12 +24,18 @@ export default {
     }
     events.on('placing', (it, at) => {
       if (!at || flying.length > 6 || registry.shape[at.id] === SHAPE.FLUID) return; const v = ecs.c.view.get(player), m = ecs.c.model.get(player), p = ecs.c.transform.get(player).pos;
-      if (at.x + 1 > p.x - .3 && at.x < p.x + .3 && at.z + 1 > p.z - .3 && at.z < p.z + .3 && at.y + 1 > p.y && at.y < p.y + 1.8 && registry.collision[at.id]) return;   // no room: we stand there
+      if (at.x + 1 > p.x - .3 && at.x < p.x + .3 && at.z + 1 > p.z - .3 && at.z < p.z + .3 && at.y + 1 > p.y && at.y < p.y + 1.8 && registry.collision[at.id] && !at.add) return;   // no room: we stand there
       if (v.cur < .8) from.set(.3, -.26, -.75).applyMatrix4(cam.matrixWorld); else if (m) (m.item || m.hand).getWorldPosition(from); else return;
-      const g = atlas.blockModel(at.id, 1, at.state), q = new THREE.Group(); q.add(g); q.position.copy(from); renderer.scene.add(q); const d = Math.hypot(at.x + .5 - from.x, at.y + .5 - from.y, at.z + .5 - from.z); flying.push({ m: q, x: at.x, y: at.y, z: at.z, id: at.id, st: at.state, from: from.clone(), t: 0, T: .085 + d * .012, up: .12 + d * .05, spin: Math.random() < .5 ? 1 : -1, ok: false, s0: v.cur < .8 ? .16 : .3 });
+      const st = at.add ?? at.state, id = at.add ? it.block : at.id, g = atlas.blockModel(id, 1, st), q = new THREE.Group(); q.add(g); q.position.copy(from); renderer.scene.add(q); const d = Math.hypot(at.x + .5 - from.x, at.y + .5 - from.y, at.z + .5 - from.z); flying.push({ m: q, x: at.x, y: at.y, z: at.z, id, st, from: from.clone(), t: 0, T: .085 + d * .012, up: .12 + d * .05, spin: Math.random() < .5 ? 1 : -1, ok: false, s0: v.cur < .8 ? .16 : .3 });
     });
     world.onChange((x, y, z, v, old, batch) => {
-      const id = cellId(v), was = cellId(old); if (id === was || Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z) > 40) return; if (batch > 10 && Math.random() > 14 / batch) return;
+      const id = cellId(v), was = cellId(old), bits = (i, w) => registry.shape[i] === SHAPE.CHUNKS ? maskOf(cellState(w)) : 0;
+      if ((bits(id, v) || bits(was, old)) && (id === was || registry.def(bits(id, v) ? id : was).fullBlockId === (bits(id, v) ? was : id))) {   // small blocks: only the pieces that came or went
+        if (Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z) > 40) return; const now = bits(id, v) || 255, then = bits(was, old) || 255, came = now & ~then, gone = then & ~now, name = bits(id, v) ? id : was, mid = m => { const q = pieceMid(piecesOf(m)[0]); return [x + q.x, y + q.y, z + q.z]; };
+        if (came) { const [X, Y, Z] = mid(came); sound.play('place', { x: X, y: Y, z: Z, mat: soundOf(mat(name)), pitch: 1.35, gap: 40 }); for (const q of flying) if (q.x === x && q.y === y && q.z === z && !q.ok) { q.ok = true; q.T = Math.min(q.T, q.t + .05); } }
+        if (gone) { const [X, Y, Z] = mid(gone); chips(X, Y, Z, name, 7, .6); sound.play('break', { x: X, y: Y, z: Z, mat: soundOf(mat(name)), vol: .6, pitch: 1.4, gap: 40 }); } return;
+      }
+      if (id === was || Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z) > 40) return; if (batch > 10 && Math.random() > 14 / batch) return;
       const X = x + .5, Y = y + .5, Z = z + .5, solid = i => i && registry.shape[i] !== SHAPE.NONE && registry.shape[i] !== SHAPE.FLUID;
       if (solid(was) && !(solid(id) && registry.def(id).shapeId === registry.def(was).shapeId)) { const crop = registry.shape[was] === SHAPE.CROSS; chips(X, crop ? y + .3 : Y, Z, was, crop ? 7 : batch > 10 ? 8 : 18); if (!crop) P.burst(4, { x: X, y: Y, z: Z, color: atlas.palette(was), size: .35, size2: .8, life: .5, kind: 2, a: .22, lit: true }, { p: .2, v: .8 }); sound.play('break', { x: X, y: Y, z: Z, mat: soundOf(mat(was)), vol: crop ? .4 : 1, gap: 40 }); }
       else if (solid(id)) {
