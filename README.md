@@ -112,3 +112,13 @@ Read **ARCHITECTURE.md** before adding features: it explains how the pieces talk
 **Found a bug?** Settings, Help, *Report a problem* (or type `/report` in the console): the last two minutes of play go into one file that you can send.
 `node tools/dev/vc.mjs info file.json` shows what is in it, `node tools/dev/vc.mjs replay file.json` plays it again. `/debug` in the console
 shows a Debug button: flying, noclip, invincible, hitboxes, time and weather, performance switches.
+
+**Trolls** are two and a half times your size: forest, rock and frost ones. `/troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]` makes one.
+Speech bubbles show what kind of day it has. *Hungry*: it sees you and comes, grabs and eats you. It is faster than you run and slower than you sprint; in its hand,
+tap jump to wriggle free; three apples (or a sheep) fill it. *Neutral*: leaves you alone; climb on it once and it shakes you off, twice and it is angry.
+*Playful*: waves, dances, may be climbed, and only this one becomes your friend for an apple.
+- **Climbing**: walk against it or jump at it. The stick climbs, jump leaps that way, stick back and jump pushes off. When it shakes, hold still; when its hand comes, move.
+- **Fighting**: from the ground its hide takes little, but blows on the legs topple it. On its body, hold the attack button to raise the sword and let go to drive it in;
+  in the glowing spot it goes deep. Jump over the stomp, roll away from hand and club, do not stand still far away: it throws boulders.
+
+They walk through treetops, wade, and find their way around what they do not fit through. Wild ones are rare and turn to stone in daylight.

@@ -55,7 +55,7 @@ const critters = {
      * -> the damage done (0 = none: just hurt, dead or proof against it)
      */
     function hurt(e, n, from = null, opt = {}) {
-      const m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; const k = m.k, dot = opt.kind === 'fire'; if (dot && !matter.props(e)?.flammable) return 0;
+      const m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; if (m.proof) { if (opt.by) sessions.broadcast('critter_fx', { id: e, fx: 9 }); return 0; } if (m.guard) n = m.guard(n, opt); const k = m.k, dot = opt.kind === 'fire'; if (dot && !matter.props(e)?.flammable) return 0;
       m.hp -= n; cr.hp = Math.max(0, Math.round(m.hp / (k.hp || 10) * 100)); if (m.hp > 0 && !cr.hp) cr.hp = 1; const mass = opt.push ? Math.min(1.8, k.mass || 1) : k.mass || 1;
       if (from && opt.kb) { const d = Math.hypot(p.x - from.x, p.z - from.z) || 1; v.x = (p.x - from.x) / d * opt.kb / mass; v.z = (p.z - from.z) / d * opt.kb / mass; if (mass < 3) v.y = Math.max(v.y, opt.up ?? 2.4); }
       if (!dot) { m.stun = Math.max(m.stun, mass > 3 ? .08 : opt.stun ?? .3); if (mass <= 3 || opt.heavy) m.wind = 0; }
@@ -156,19 +156,19 @@ const critters = {
         if (step(p, m, v, dt)) { m.yaw += rnd(1.2, 2.4); if (k.alt) m.ty += 1.2; }
         if (k.move === 'swim' && water(x0, p.y, z0) && !water(p.x, p.y, p.z)) { p.x = x0; p.z = z0; m.yaw += Math.PI * rnd(.7, 1.3); }
       } else {
-        const wet = water(p.x, p.y + .2, p.z); m.ground = false; v.y -= (wet ? 6 : 20) * dt; if (wet) v.y = Math.min(2, v.y + 14 * dt);
+        const wet = water(p.x, p.y + (k.wades || .2), p.z); m.ground = false; v.y -= (wet ? 6 : 20) * dt; if (wet) v.y = Math.min(2, v.y + 14 * dt);
         const onG = m.was, hop = k.move === 'hop'; let want = sp;
-        if (sp > 0 && onG && !wet) {   // look ahead: no jumping off cliffs, no walking into water unless it swims
+        if (sp > 0 && onG && !wet && !m.sure) {   // look ahead (m.sure: its own mind has done that): no jumping off cliffs, no walking into water unless it swims
           const ax = p.x + fx * (k.w + .7), az = p.z + fz * (k.w + .7), g = floorAt(ax, p.y + 1.2, az, 6);
           if (g < 0 || p.y - g > (cr.state === ST.flee ? 5 : 2.2) || (!k.swims && water(ax, g - 1, az))) { m.yaw += rnd(1.5, 2.8) * (e & 1 ? 1 : -1); want = 0; }
         }
         if (hop && !wet) { if (onG) { m.hop = (m.hop || 0) - dt; want = 0; v.x *= .6; v.z *= .6; if (sp > 0 && m.hop <= 0) { m.hop = rnd(.12, .45) * (cr.state === ST.flee ? .3 : 1); v.y = cr.state === ST.flee ? 6 : 4.6; v.x = fx * sp * 1.5; v.z = fz * sp * 1.5; } } }
         else { const kk = Math.min(1, dt * 9); if (wet) current.at(p.x, p.y + .2, p.z, air); else air.x = air.z = 0; v.x += (fx * want + air.x * .8 - v.x) * kk; v.z += (fz * want + air.z * .8 - v.z) * kk; }
         const fell = v.y, blocked = step(p, m, v, dt); if (m.ground && fell < -13 && !wet) hurt(e, (-fell - 11) * 1.4, null, { kind: 'fall' });
-        if (blocked && (onG || wet) && sp > 0) { m.bump = .3; if (!solid(p.x + fx * (k.w + .4), p.y + 1.3, p.z + fz * (k.w + .4))) v.y = k.jump || 7.2; else m.yaw += rnd(1, 2.4) * (e & 1 ? 1 : -1); }
+        if (blocked && (onG || wet) && k.climbs && sp > 0) { const x0 = p.x, y0 = p.y, z0 = p.z; let up = false; for (const h of wet ? [.55, 1.05, 2.05, 3.05] : [.55, 1.05, 2.05]) if (!physics.overlaps(p.x - k.w, y0 + h, p.z - k.w, p.x + k.w, y0 + h + k.h, p.z + k.w)) { p.y = y0 + h; v.x = fx * want; v.z = fz * want; const vy = v.y; v.y = 0; step(p, m, v, dt); v.y = vy; if (Math.hypot(p.x - x0, p.z - z0) > want * dt * .5) { up = true; m.ground = true; break; } Object.assign(p, { x: x0, y: y0, z: z0 }); } if (!up) m.bump = .3; } else if (blocked && (onG || wet) && sp > 0) { m.bump = .3; if (!solid(p.x + fx * (k.w + .4), p.y + 1.3, p.z + fz * (k.w + .4))) v.y = k.jump || 7.2; else m.yaw += rnd(1, 2.4) * (e & 1 ? 1 : -1); }
         m.was = m.ground;
       }
-      cr.yaw += Math.atan2(Math.sin(m.yaw - cr.yaw), Math.cos(m.yaw - cr.yaw)) * Math.min(1, dt * 7);
+      cr.yaw += Math.atan2(Math.sin(m.yaw - cr.yaw), Math.cos(m.yaw - cr.yaw)) * Math.min(1, dt * (k.turn || 7));
     }
     players.onInteract((s, e) => {
       const m = mind.get(e), p = c.pos.get(e), q = sessions.pos(s); if (!m || !p || Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > 7) return false;
@@ -176,6 +176,7 @@ const critters = {
       if (m.k.food && holding(s) && players.take(s, 'apple', 1) !== false) { m.friend = s; m.friendT = 150; s.say(`The ${m.k.label.toLowerCase()} likes you: it follows you now`); }
       sessions.broadcast('critter_fx', { id: e, fx: 1 }); return true;
     });
+    commands.register('clear', { usage: '/clear [name]', help: 'removes all animals, goblins and trolls (or one kind)', op: true, run(s, a) { let n = 0; for (const [e, m] of [...mind]) if (!a[0] || m.k.name === a[0]) { entities.remove(e); n++; } return n + ' removed'; } });
     commands.register('critter', { usage: '/critter name', help: 'spawn one: ' + K.map(k => k.name).join(' '), op: true, run(s, a) { const p = sessions.pos(s), v = c.avatar.get(s.e).yaw; if (!add(a[0], p.x + Math.sin(v) * 2.5, p.y + .5, p.z + Math.cos(v) * 2.5)) throw new Error('unknown animal'); } });
     return {
       add, hurt, count: () => mind.size, all: mind, kindOf: e => mind.get(e)?.k, stun: (e, t) => { const m = mind.get(e); if (m) { m.stun = Math.max(m.stun, t); m.wind = 0; } },

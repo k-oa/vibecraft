@@ -1,0 +1,210 @@
+// The mind of a troll (server). The body belongs to game/critters (kind 'troll'); every one is adopted here. How it finds its way: path.js.
+// Tempers (what kind of day it has):
+//   hungry   goes for whoever it sees, players first, then animals and goblins. Grabs, lifts to its mouth, eats. Faster than running, slower than sprinting.
+//            Three apples or a meal, and it is neutral
+//   neutral  minds its own business. Climbing on it once: it wonders, then shakes and slaps. Twice: it is angry
+//   playful  waves, dances, comes along; may be climbed as often as one likes, and an apple makes it a friend (only this one)
+// Moods (how things stand right now): calm, angry (after a blow), friend. Stone: wild ones freeze in the first sunlight and wake at dusk.
+// Fighting something so big: its hide takes little from the ground, but blows on the legs add up until it topples over and lies open; on its body one
+// place glows, and a sword raised and driven in there goes deep (troll_stab). It throws boulders at who stands where it cannot go.
+import { ACT, DUR, HIT, MOOD, KINDS, TEMPER, TEMPERS, SAY, SPOTS, STAB, ROCK, WRIGGLE } from './shared.js';
+import { ST } from '../critters/server.js';
+import { makeWalker } from './path.js';
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), LEGS = 62, SIGHT = 26;
+
+const trolls = {
+  name: 'trolls', order: 57.5, deps: ['ecs', 'events', 'sessions', 'terrain', 'world', 'physics', 'registry', 'entities', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:time', 'system:weather'],
+  create({ ecs, events, sessions, terrain, world, physics, registry, entities, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:time': time, 'system:weather': weather }) {
+    const c = ecs.c, mind = new Map(), walker = makeWalker({ world, physics, registry }), rocks = [], rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)]; let spawnT = 12, searched = false;
+    const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .27 && u < .73; }, solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
+    /** make the animal e a troll. wild: the sun turns it to stone */
+    function adopt(e, { kind = Math.floor(Math.random() * 3), wild = false, stone = false, mood = MOOD.calm, temper = pick([0, 0, 1, 1, 2]) } = {}) {
+      const m = crit.all.get(e); m.own = m.sure = true; c.troll.set(e, { look: (Math.floor(Math.random() * 1.4e9) * 3 + kind) >>> 0, act: 0, n: 0, mood, temper, say: 0, spot: 1 + Math.floor(Math.random() * SPOTS), held: 0 }); const p = c.pos.get(e);
+      const T = { e, m, wild, t: 0, act: 0, home: { x: p.x, z: p.z }, wait: rnd(1, 3), angry: 0, target: null, riders: new Map(), felt: 0, cool: 1, stare: 0, friend: null, stoneT: 0, climbs: 0, climbT: 0, left: 9, apples: 0, leg: 0, sayT: 0, held: null, wrig: 0, prey: null, way: null, wayT: 0, slow: 0, stuck: 0, rockT: 3, belly: rnd(240, 420), lost: 0, stabT: 0 }; mind.set(e, T); m.yaw = c.critter.get(e).yaw; if (stone) petrify(T);
+      // the hide: from the ground a blade only scratches it, but the legs feel every blow
+      m.guard = (n, opt) => { if (opt.kind === 'stab' || opt.kind === 'fire' || opt.kind === 'fall') return n; if (T.act === ACT.topple) return n * 1.15; if (!T.riders.has(opt.by)) T.leg += opt.kind === 'sword' ? n : opt.kind === 'blast' ? 45 : n * .4; return n * (opt.kind === 'sword' ? .45 : .7); }; return T;
+    }
+    ecs.onRemove('troll', e => { const T = mind.get(e); if (T) { drop(T, 0, 3, 0); mind.delete(e); } });
+    const D = T => c.troll.get(T.e), P = T => c.pos.get(T.e), still = T => { T.m.sp = 0; const cr = c.critter.get(T.e); if (cr.state !== ST.dead) cr.state = T.angry > 0 || T.prey ? ST.hunt : ST.idle; };
+    const say = (T, what, secs = 3) => { T.sayT = secs; const d = D(T); if (d && d.say !== what) d.say = what; }, temper = (T, t) => { if (t !== undefined) D(T).temper = t; return D(T).temper; }, hungry = T => temper(T) === TEMPER.hungry, playful = T => temper(T) === TEMPER.playful;
+    /** begin something; seconds for the ones that go on until told otherwise */
+    function act(T, a, secs = DUR[a]) { const d = D(T); d.act = a; d.n = d.n + 1 & 255; T.act = a; T.t = 0; T.dur = secs || 1e9; T.hit = false; if (a) still(T); }
+    function petrify(T) { drop(T, 0, 3, 0); act(T, ACT.stone, 1e9); T.m.proof = true; T.angry = 0; T.target = T.prey = null; say(T, 0); D(T).mood = T.friend ? MOOD.friend : MOOD.calm; }
+    const calmDown = T => { T.angry = 0; T.target = null; D(T).mood = MOOD.calm; };
+    function anger(T, s) { if (T.act === ACT.stone || T.friend === s || !survival.on) return; const first = T.angry <= 0; T.angry = 26; T.target = s; T.friend = T.prey = null; D(T).mood = MOOD.angry; if (first) { if (playful(T)) temper(T, TEMPER.neutral); say(T, SAY.angry, 3); if (![ACT.wake, ACT.topple, ACT.eat].includes(T.act)) { act(T, ACT.roar); T.cool = .4; } } }
+    function topple(T) { T.leg = 0; drop(T, 0, 4, 0); act(T, ACT.topple); say(T, SAY.star, 5); T.cool = 1; }
+    /** opens its hand */
+    function drop(T, vx, vy, vz) { const s = T.held; if (!s) return; T.held = null; T.wrig = 0; const d = D(T); if (d) d.held = 0; s.send('troll_off', { vx, vy, vz }); }
+    function take(T, s) { T.held = s; T.wrig = 0; T.riders.delete(s); D(T).held = s.e; const eat = hungry(T); act(T, eat ? ACT.eat : ACT.toss); if (eat) say(T, SAY.meat, 3); s.say('Tap jump to wriggle free!'); }
+    events.on('critterHurt', (e, by, opt) => {
+      const T = mind.get(e); if (!T) return; if ([ACT.sit, ACT.sleep, ACT.scratch, ACT.yawn, ACT.pick, ACT.dance, ACT.wave, ACT.belly].includes(T.act)) act(T, 0); if (by) anger(T, by); if (T.held && by && by !== T.held && opt?.kind === 'sword') T.wrig += 2;
+      if (T.leg >= LEGS && T.act !== ACT.topple && T.act !== ACT.wake) topple(T);
+    });
+    events.on('perfectDodge', (s, e) => { const T = mind.get(e); if (T) T.leg += 22; });
+    events.on('critterDied', e => { const T = mind.get(e); if (T) { drop(T, 0, 4, 0); const d = D(T); if (d) { d.act = 0; d.say = 0; d.spot = 0; d.n = d.n + 1 & 255; } T.m.dead = 3.4; } });
+    // an apple: a friend for a playful one, a truce with a neutral one, and a third of a meal for a hungry one
+    events.on('critterPet', (e, s) => {
+      const T = mind.get(e); if (!T || T.act === ACT.stone || T.held) return; const h = c.avatar.get(s.e)?.held, food = h === 'apple' || h === 'throw'; if (T.angry > 0 && !food) return;
+      if (food && ![ACT.topple, ACT.chew].includes(T.act) && players.take(s, 'apple', 1) !== false) {
+        sessions.broadcast('critter_fx', { id: e, fx: 1 });
+        if (hungry(T)) { act(T, ACT.chew); T.cool = 1; if (++T.apples >= 3) { fed(T); s.say('The troll is not hungry any more'); } else { say(T, SAY.apple, 3); s.say(T.apples === 1 ? 'It is still hungry' : 'Almost full'); } }
+        else if (playful(T)) { calmDown(T); T.friend = s; D(T).mood = MOOD.friend; act(T, ACT.happy); say(T, SAY.heart, 4); s.say('The troll likes you! It follows you and carries you'); }
+        else { calmDown(T); T.climbs = 0; act(T, ACT.chew); say(T, SAY.apple, 3); s.say('It takes the apple. It is calm, but it does not want a friend'); }
+      } else if (!T.act) { act(T, playful(T) ? ACT.happy : pick([ACT.sniff, ACT.puzzled])); say(T, playful(T) ? SAY.laugh : SAY.what); }
+    });
+    function fed(T) { T.apples = 0; T.belly = rnd(300, 500); T.prey = null; calmDown(T); temper(T, TEMPER.neutral); T.climbs = 0; T.wait = 1; T.full = 20; }
+    for (const ev of ['explosion', 'lightning']) events.on(ev, (x, y, z) => { for (const T of mind.values()) { const p = P(T), d = Math.hypot(p.x - x, p.z - z); if ((T.act === ACT.sleep || T.act === ACT.sit) && d < 30) { act(T, ACT.puzzled); say(T, SAY.alert); } } });
+    const forget = s => { for (const T of mind.values()) { T.riders.delete(s); if (T.held === s) { T.held = null; D(T).held = 0; } if (T.friend === s) { T.friend = null; D(T).mood = MOOD.calm; } if (T.target === s) T.target = null; if (T.prey === s) T.prey = null; } }; events.on('leave', forget);
+    events.on('fainted', s => { for (const T of mind.values()) { T.riders.delete(s); if (T.held === s && T.act !== ACT.eat) drop(T, 0, 2, 0); } });
+    sessions.on('troll_ride', (s, m) => {
+      for (const T of mind.values()) if ((T.e !== m.id || !m.on) && T.riders.delete(s)) T.left = 0; const T = mind.get(m.id), p = T && P(T), q = sessions.pos(s); if (!m.on || !p || T.held === s || Math.hypot(p.x - q.x, p.z - q.z) > 7) return; T.riders.set(s, true);
+      if (T.friend || playful(T) || T.act === ACT.stone) return; if (T.left > 1.5) { T.climbs++; T.felt = 0; T.climbT = 0; if (T.climbs > 1 && T.angry <= 0) T.fed_up = .5; }   // falling off and catching hold again at once is one climb
+    });
+    sessions.on('troll_wriggle', (s, m) => { for (const T of mind.values()) if (T.held === s) T.wrig += Math.min(2, m.n || 1); });
+    sessions.on('troll_stab', (s, m) => {
+      const T = mind.get(m.id), d = T && D(T); if (!T || !T.riders.has(s) || T.act === ACT.stone || T.friend === s || c.avatar.get(s.e)?.held !== 'sword' || T.stabT > 0 || !Number.isFinite(m.k)) return; T.stabT = .3; const k = Math.max(0, Math.min(1, m.k)), weak = d.spot > 0 && m.spot === d.spot; let n = STAB.least + (STAB.most - STAB.least) * k; if (weak) n *= STAB.weak;
+      crit.hurt(T.e, n, sessions.pos(s), { by: s, kind: 'stab', head: weak && k > .5 }); if (T.m.hp <= 0) return; if (weak) { d.spot = 1 + (d.spot - 1 + 1 + Math.floor(Math.random() * (SPOTS - 1))) % SPOTS; if (k > .5 && T.act !== ACT.topple) { act(T, ACT.shake); T.lastShake = true; T.cool = rnd(1.6, 2.6); } } if (k > .5) say(T, SAY.tear, 2);
+    });
+
+    // ---- blows
+    function struck(T, s, dmg, dx, dz, k, up) {
+      if ((s.dodgeT || 0) > 0) { events.emit('perfectDodge', s, T.e); return false; } if (survival.busy(s) || s.whirl > 0) return false; const d = Math.hypot(dx, dz) || 1; players.push(s, dx / d * k, up, dz / d * k); survival.hurt(s, dmg); return true;
+    }
+    const front = (p, yaw, d) => ({ x: p.x + Math.sin(yaw) * d, y: p.y, z: p.z + Math.cos(yaw) * d });
+    function strike(T) {
+      const p = P(T), a = T.act, yaw = c.critter.get(T.e).yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
+      if (a === ACT.eat) return swallow(T); if (a === ACT.throw) return hurl(T, p, yaw); if (a === ACT.toss) { const s = T.held; if (s) { drop(T, fx * 15, 12, fz * 15); survival.hurt(s, 1); } return; }
+      if (a === ACT.topple) { for (const s of sessions) { const q = sessions.pos(s), b = front(p, yaw, -1); if (!T.riders.has(s) && Math.hypot(q.x - b.x, q.z - b.z) < 2 && Math.abs(q.y - p.y) < 1.5) struck(T, s, 2, q.x - b.x, q.z - b.z, 7, 5); } walker.trample(front(p, yaw, -1), 2, 3); return; }
+      if (a === ACT.swat) { for (const s of [...T.riders.keys()]) { const q = sessions.pos(s); if (T.mark && T.mark.s === s && Math.hypot(q.x - p.x - T.mark.x, q.y - p.y - T.mark.y, q.z - p.z - T.mark.z) < .85) { if (hungry(T) && !survival.busy(s)) { take(T, s); return; } const d = Math.hypot(q.x - p.x, q.z - p.z) || 1; survival.hurt(s, 2); s.send('troll_off', { vx: (q.x - p.x) / d * 8 + fx, vy: 6, vz: (q.z - p.z) / d * 8 + fz }); } } return; }
+      if (a === ACT.grab) {
+        const inFront = (q, reach) => { const dx = q.x - p.x, dz = q.z - p.z; return Math.hypot(dx, dz) < reach && q.y - p.y > -2.8 && q.y - p.y < 4.3 && Math.abs(wrap(Math.atan2(dx, dz) - yaw)) < .62; };
+        for (const s of sessions) { const q = sessions.pos(s); if (T.riders.has(s) || T.friend === s || c.abilities.get(s.e)?.fly || survival.busy(s) || !inFront(q, 4.1)) continue; if ((s.dodgeT || 0) > 0) { events.emit('perfectDodge', s, T.e); return; } if (c.abilities.get(s.e)?.god) continue; take(T, s); return; }
+        const e = T.prey; if (typeof e === 'number' && c.pos.has(e) && inFront(c.pos.get(e), 4.6)) { sessions.broadcast('critter_fx', { id: e, fx: 5 }); entities.remove(e); T.prey = null; act(T, ACT.chew); say(T, SAY.meat, 3); T.meal = true; } return;
+      }
+      if (a === ACT.smash) walker.trample(front(p, yaw, 3), 1.6, 4); if (a === ACT.sweep) walker.trample(front(p, yaw, 1.6), 3, 3.4, 90);
+      for (const s of sessions) {
+        const q = sessions.pos(s), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), dy = q.y - p.y; if (T.riders.has(s) || T.friend === s || c.abilities.get(s.e)?.fly) continue;
+        if (a === ACT.stomp && d < 5.2 && Math.abs(dy) < .7 && c.avatar.get(s.e).ground) struck(T, s, d < 2.4 ? 3 : 2, dx, dz, 6, 6);
+        if (a === ACT.smash) { const hx = dx - fx * 3.1, hz = dz - fz * 3.1; if (Math.hypot(hx, hz) < 1.6 && dy > -2 && dy < 2.6) struck(T, s, 4, dx, dz, 8, 5); }
+        if (a === ACT.sweep && d < 4.5 && dy > -2 && dy < 2.2 && Math.abs(wrap(Math.atan2(dx, dz) - yaw)) < 1.5) struck(T, s, 3, dx + fz * 2, dz - fx * 2, 10, 4);
+      }
+      if (a === ACT.stomp) for (const [e, m] of crit.all) { if (e === T.e || m.k.mass > 5 || m.k.sky || m.hp <= 0) continue; const q = c.pos.get(e); if (q && Math.hypot(q.x - p.x, q.z - p.z) < 4 && Math.abs(q.y - p.y) < 1) crit.hurt(e, 5, p, { kb: 6, up: 5 }); }   // small things fly
+    }
+    /** the end of whoever is in its hand */
+    function swallow(T) { const s = T.held; if (!s) return; T.held = null; D(T).held = 0; survival.hurt(s, 20, 8); if (!survival.busy(s)) { s.send('troll_off', { vx: 0, vy: 5, vz: 0 }); return; } T.meal = true; T.next = ACT.chew; events.emit('eaten', s, T.e); }
+    function hurl(T, p, yaw) {
+      const s = T.target || T.prey, q = s && (typeof s === 'number' ? c.pos.get(s) : sessions.pos(s)); if (!q) return; const x = p.x + Math.sin(yaw) * 1.2, y = p.y + 4.7, z = p.z + Math.cos(yaw) * 1.2, v = typeof s === 'number' ? { x: 0, z: 0 } : c.vel.get(s.e) || { x: 0, z: 0 }, t = Math.max(.5, Math.hypot(q.x - x, q.z - z) / ROCK.speed), tx = q.x + v.x * t * .7, tz = q.z + v.z * t * .7;
+      const r = { x, y, z, vx: (tx - x) / t, vy: (q.y + .6 - y) / t + ROCK.g * t / 2, vz: (tz - z) / t, t: 0, by: T }; rocks.push(r); sessions.broadcast('troll_rock', { x, y, z, vx: r.vx, vy: r.vy, vz: r.vz, look: D(T).look % 3 });
+    }
+    function flyRocks(dt) {
+      for (let i = rocks.length; i--;) {
+        const r = rocks[i]; r.t += dt; let hit = r.t > 6; for (let k = 0; k < 3 && !hit; k++) { const h = dt / 3; r.vy -= ROCK.g * h; r.x += r.vx * h; r.y += r.vy * h; r.z += r.vz * h; if (solid(r.x, r.y, r.z)) { if (walker.trample({ x: r.x, y: r.y - .7, z: r.z }, .8, 1.4)) continue; hit = true; } for (const s of sessions) { const q = sessions.pos(s); if (!r.by.riders.has(s) && Math.hypot(q.x - r.x, q.y + .9 - r.y, q.z - r.z) < 1.25) hit = true; } }
+        if (!hit) continue; rocks.splice(i, 1); for (const s of sessions) { const q = sessions.pos(s), d = Math.hypot(q.x - r.x, q.y + .9 - r.y, q.z - r.z); if (d < 2.3 && !c.abilities.get(s.e)?.fly && !r.by.riders.has(s)) struck(r.by, s, d < 1.3 ? 4 : 2, q.x - r.x, q.z - r.z, 7, 5); }
+      }
+    }
+    // ---- walking: straight on where that is possible, else along a way that was searched for. It turns on the spot before it goes, and what is soft gives way
+    const to = (p, q) => Math.atan2(q.x - p.x, q.z - p.z), dist = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
+    function head(T, p, q, sp) { const a = to(p, q), off = Math.abs(wrap(a - c.critter.get(T.e).yaw)); T.m.yaw = a; T.m.sp = sp * (off > 1.1 ? .12 : off > .5 ? .55 : 1); c.critter.get(T.e).state = T.angry > 0 || T.prey ? ST.hunt : ST.move; }
+    /** one step on the way to q. Returns 'there', 'on' or 'no' (cannot get closer than it is) */
+    function walk(T, p, q, sp, near, dt) {
+      if (dist(p, q) <= near && Math.abs(q.y - p.y) < 3.5) { T.way = null; still(T); return 'there'; }
+      T.wayT -= dt; const w = T.way, moved = w && Math.hypot(w.q.x - q.x, w.q.z - q.z) > Math.max(1.5, dist(p, q) * .2);
+      if (!w || moved && T.wayT <= 0 || T.wayT < -4 || w.i >= w.pts.length && !w.whole && T.wayT <= 0) {
+        if (searched && w) { /* one search a tick is enough for the whole world */ } else if (!w || T.wayT <= 0) { T.wayT = .7; if (Math.abs(q.y - p.y) < 1.6 && walker.straight(p, q)) T.way = { q: { ...q }, pts: [{ ...q }], i: 0, whole: true, direct: true }; else { searched = true; const f = walker.find(p, q, near); T.way = f ? { q: { ...q }, pts: f.pts, i: 0, whole: f.whole } : { q: { ...q }, pts: [], i: 0, whole: false }; } }
+      }
+      const W = T.way; if (!W) return 'no'; if (W.direct) W.pts[0] = { ...q };
+      if ((T.look = (T.look || 0) - dt) <= 0 && W.pts.length - W.i > 1) { T.look = .2; for (let k = Math.min(W.pts.length - 1, W.i + 7); k > W.i; k--) if (walker.straight(p, W.pts[k])) { W.i = k; break; } }   // the corners of the way are cut where there is room
+      while (W.i < W.pts.length && dist(p, W.pts[W.i]) < (W.direct ? .1 : .7)) W.i++; if (W.i >= W.pts.length) { still(T); return W.whole ? 'on' : 'no'; }
+      head(T, p, W.pts[W.i], sp); unstick(T, p, dt); return 'on';
+    }
+    /** big things get caught: first the way is looked for again, then it backs out sideways, then it finds the nearest place with room */
+    function unstick(T, p, dt) {
+      const l = T.last || (T.last = { x: p.x, z: p.z, t: 0 }); l.t += dt; if (l.t < .8) return; const got = Math.hypot(p.x - l.x, p.z - l.z), want = Math.min(T.m.sp, 2) * l.t * .3; T.last = { x: p.x, z: p.z, t: 0 }; if (T.m.sp < .5) return; if (got > want) { T.stuck = 0; return; }
+      T.stuck++; T.way = null; T.wayT = 0; walker.trample(p, 1.9, 5.2, 80); if (T.stuck === 2 || T.stuck === 3) { const a = T.m.yaw + (T.stuck === 2 ? 1.8 : -1.8), q = front(p, a, 2.5); T.way = { q: { ...q }, pts: [q], i: 0, whole: true }; T.wayT = 1; }
+      if (T.stuck > 3) { T.stuck = 0; const r = walker.room(p, T.m.k.w, T.m.k.h), f = walker.find(p, front(p, rnd(0, 6.28), 6), 1); if (r) Object.assign(p, r); if (f && f.pts.length > 1) { T.way = { q: f.pts[f.pts.length - 1], pts: f.pts, i: 1, whole: true }; T.wayT = 2; } else T.wait = 0; }
+    }
+
+    /** somebody is on it. Returns true when that is all it can think about now */
+    function ridden(T, p, dt) {
+      const [s] = T.riders.keys(); T.felt += dt; if (T.friend) { calmDown(T); D(T).mood = MOOD.friend; return false; }
+      if (playful(T)) { T.angry = 0; if ((T.cool -= dt) <= 0) { T.cool = rnd(6, 11); act(T, pick([ACT.happy, ACT.dance])); say(T, pick([SAY.laugh, SAY.music])); } return !!T.act; }
+      const mad = T.angry > 0 || hungry(T); if (T.act || (T.cool -= dt) > 0) return true; T.mark = null; if (!mad && T.felt < 5) { if (T.felt > 1.8 && !T.wonder) { T.wonder = true; act(T, ACT.puzzled); say(T, SAY.what); } return false; }
+      still(T); const q = sessions.pos(s), swat = T.lastShake || (mad && chance(.4)); T.lastShake = !swat; if (!mad) say(T, SAY.shoo); if (swat) { T.mark = { s, x: q.x - p.x, y: q.y - p.y, z: q.z - p.z }; act(T, ACT.swat); } else act(T, ACT.shake); T.cool = mad ? rnd(1.2, 2.4) : rnd(2.6, 4.2); return true;
+    }
+    const gone = (T, s, p) => { const q = s && [...sessions].includes(s) && sessions.pos(s); return !q || !survival.on || survival.busy(s) || dist(p, q) > 44 || c.abilities.get(s.e)?.fly; };
+    /** after a player: s. Both the angry and the hungry one */
+    function fight(T, p, s, dt) {
+      const q = sessions.pos(s), d = dist(p, q), dy = q.y - p.y, a = to(p, q), off = Math.abs(wrap(a - c.critter.get(T.e).yaw)), hun = hungry(T); T.cool -= dt; T.rockT -= dt; const flat = Math.abs(dy) < 2.6;
+      if (T.cool <= 0 && flat && d < 5) {
+        if (off < .55 && d < 3.9 && chance(hun ? .62 : .25)) { act(T, ACT.grab); T.cool = rnd(.7, 1.3); return; } if (d < 2.6 && chance(.55)) { act(T, ACT.stomp); T.cool = rnd(.8, 1.6); return; }
+        if (off < .55) { act(T, d < 4 ? chance(.55) ? ACT.smash : ACT.sweep : ACT.stomp); T.cool = rnd(.9, 2); return; }
+      }
+      if (T.cool <= 0 && !flat && dy > 0 && dy < 4.3 && d < 3.9 && off < .55) { act(T, ACT.grab); T.cool = 1; return; }   // its arms are long: up on a wall is not out of reach
+      if (d < 3 && flat) { T.m.yaw = a; still(T); return; } const r = walk(T, p, q, T.m.k.run * (hun ? 1 : .82), 2.7, dt);
+      if ((r === 'no' || !flat && d < 9 || d > 8) && T.rockT <= 0 && T.cool <= 0 && (d > 3.4 || !flat) && d < 26) { if (off < .5) { T.rockT = r === 'no' || !flat ? rnd(2, 3.5) : rnd(6, 10); T.cool = .5; act(T, ACT.throw); } else { T.m.yaw = a; still(T); } }
+      else if (r === 'no') { T.m.yaw = a; still(T); }
+    }
+    function hunt(T, p, dt) {   // hungry: looks for somebody. Players first
+      const s = T.prey; if (s && typeof s !== 'number') { if (gone(T, s, p) || (T.lost = dist(p, sessions.pos(s)) > SIGHT + 4 ? T.lost + dt : 0) > 6) { T.prey = null; still(T); T.way = null; T.lost = 0; act(T, ACT.puzzled); say(T, SAY.belly); return true; } if (T.sayT <= 0 && chance(dt * .35)) say(T, pick([SAY.prey, SAY.meat]), 2.4); fight(T, p, s, dt); return true; }
+      let best = null, bs = SIGHT; for (const o of sessions) { if (gone(T, o, p) || T.riders.has(o)) continue; const q = sessions.pos(o), d = dist(p, q) * (c.avatar.get(o.e).crouch ? 1.8 : 1); if (d < bs && Math.abs(q.y - p.y) < 14) { bs = d; best = o; } }
+      if (best) { T.prey = best; T.way = null; T.lost = 0; act(T, ACT.roar); T.cool = .3; T.rockT = 3; say(T, SAY.prey, 5); return true; }
+      if (typeof s === 'number') { const q = c.pos.get(s); if (!q || dist(p, q) > 24 || (T.lost += dt) > 14) { T.prey = null; T.lost = 0; return false; } const a = Math.abs(wrap(to(p, q) - c.critter.get(T.e).yaw)); if (dist(p, q) < 3.2) { if (a < .5) { act(T, ACT.grab); T.cool = 1; } else { T.m.yaw = to(p, q); still(T); } } else if (walk(T, p, q, T.m.k.run * .8, 2.4, dt) === 'no') T.prey = null; return true; }
+      if ((T.sniffT = (T.sniffT || 0) - dt) <= 0) { T.sniffT = 1.5; let e = null, bd = 13; for (const [o, m] of crit.all) { if (m.k.name === 'troll' || m.k.sky || !['walk', 'hop'].includes(m.k.move) || m.k.h > 2 || m.k.h < .5 || m.hp <= 0) continue; const q = c.pos.get(o), d = q ? dist(p, q) : 99; if (d < bd && Math.abs(q.y - p.y) < 3) { bd = d; e = o; } } if (e !== null) { T.prey = e; T.lost = 0; say(T, SAY.meat); return true; } }
+      return false;
+    }
+    /** nothing special: it strolls, sits, sleeps, scratches */
+    function calm(T, p, dt) {
+      const near = sessions.nearest(p.x, p.y, p.z), s = near && near.session, q = s && sessions.pos(s), d = q ? dist(p, q) : 99, play = playful(T), hun = hungry(T);
+      if (T.friend) { const f = sessions.pos(T.friend), on = T.riders.has(T.friend); if (on) { /* carries you where it likes: slowly on */ } else if (f && dist(p, f) > 5) { walk(T, p, f, Math.min(T.m.k.run * .8, 1.2 + (dist(p, f) - 5) * .3), 4.5, dt); return; } }
+      else if (play && d < 16 && !T.riders.size && !c.abilities.get(s.e)?.fly) {   // glad to see somebody: waves, comes closer, dances
+        if (!T.greeted) { T.greeted = true; T.m.yaw = to(p, q); act(T, ACT.wave); say(T, pick([SAY.music, SAY.laugh])); return; } if ((T.fun = (T.fun ?? 3) - dt) <= 0) { T.fun = rnd(5, 10); T.m.yaw = to(p, q); act(T, pick([ACT.dance, ACT.happy, ACT.wave, ACT.dance])); say(T, pick([SAY.music, SAY.laugh, SAY.apple, SAY.apple])); return; }
+        if (d > 5.5 && (T.stroll = (T.stroll || 0) + dt) < 14) { walk(T, p, q, T.m.k.speed * 1.35, 4.8, dt); return; } if (T.stroll > 14) T.stroll = d > 5.5 ? T.stroll : 0; if (d <= 5.5) { T.stroll = 0; T.m.yaw = to(p, q); still(T); return; }
+      } else if (!play && d < 7 && survival.on && !c.abilities.get(s.e)?.fly) { T.stare += dt; if (T.stare > .6 && !T.riders.size) { still(T); T.m.yaw = to(p, q); if (!T.greeted) { T.greeted = true; act(T, ACT.sniff); say(T, SAY.what); return; } if (d < 4.2 && c.avatar.get(s.e)?.held === 'sword' && T.stare > 7) { T.stare = 0; anger(T, s); return; } if (T.stare < 14) return; } } else { T.stare = Math.max(0, T.stare - dt * .5); if (d > 18) T.greeted = false; }
+      if ((T.wait -= dt) > 0) { if (T.stroll2) { const r = walk(T, p, T.stroll2, T.m.k.speed * (hun ? 1.4 : 1), 1.6, dt); if (r !== 'on') { T.stroll2 = null; T.wait = Math.min(T.wait, 1); } } return; } T.stroll2 = null; T.way = null; still(T); T.wait = rnd(1, 3);
+      const r = Math.random(), dark = night(); if (T.riders.size && !T.friend) return; if (r < (hun ? .7 : .42) && !(T.full > 0)) { T.wait = rnd(7, 14); const a = dist(p, T.home) > 26 ? to(p, T.home) : c.critter.get(T.e).yaw + rnd(-1.5, 1.5), g = front(p, a, rnd(6, 14)); T.stroll2 = g; }
+      else if (hun) { act(T, pick([ACT.belly, ACT.sniff, ACT.belly])); say(T, SAY.belly); } else if (r < .58 || T.full > 0) act(T, ACT.sit, rnd(9, 18)); else if (r < (dark ? .62 : .7)) { act(T, ACT.sleep, rnd(16, 34)); say(T, SAY.sleep, 12); } else act(T, pick(play ? [ACT.dance, ACT.sniff, ACT.happy, ACT.pick] : [ACT.scratch, ACT.sniff, ACT.yawn, ACT.pick]));
+    }
+    // ---- where they live: one now and then, never two close together. By day they stand about as stones
+    const HOME = [[/snow|tundra|ice|glacier|cold/, 2], [/alpine|stone|badlands|moor|steppe|volcano|canyon|salt/, 1], [/forest|taiga|swamp|jungle|vale|grove|birch|hills/, 0]];
+    function roam(s) {
+      const p = sessions.pos(s); if (terrain.under && terrain.under(p.x, p.y, p.z)) return; for (const T of mind.values()) if (dist(P(T), p) < 150) return; const a = Math.random() * 6.283, r = rnd(44, 66), x = Math.floor(p.x + Math.cos(a) * r), z = Math.floor(p.z + Math.sin(a) * r), b = terrain.biome && terrain.biome(x, z); if (!b || !world.isLoaded(x, z)) return;
+      const home = HOME.find(([n]) => n.test(b.name)), h = terrain.height(x, z); if (!home || h < terrain.SEA + 2) return; for (const [i, j] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) { if (Math.abs(terrain.height(x + i, z + j) - h) > 1) return; for (let y = 2; y < 6; y++) if (solid(x + i, h + y, z + j)) return; }
+      const e = crit.add('troll', x + .5, h + 1.1, z + .5); if (e !== null) adopt(e, { kind: home[1], wild: true, stone: !night() && !terrain.under?.(x, h, z) });
+    }
+    const WORDS = [...KINDS, ...TEMPERS, 'stone', 'angry', 'friend'];
+    commands.register('troll', { usage: '/troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]', help: 'spawn a troll in front of you. stone = one that sleeps as a stone until night', op: true, run(s, a) {
+      const kind = a.map(x => KINDS.indexOf(x)).find(i => i >= 0), bad = a.find(x => !WORDS.includes(x)); if (bad) throw new Error('usage: /troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]'); const p = sessions.pos(s), v = c.avatar.get(s.e).yaw; let q = null;
+      for (const d of a.includes('hungry') ? [14, 12, 16, 10, 7, 5] : [5.5, 7, 4.5, 9]) {   // the hungry one leaves a head start
+        for (const o of [0, .5, -.5, 1, -1, 2, -2, 3.1]) { const x = Math.floor(p.x + Math.sin(v + o) * d) + .5, z = Math.floor(p.z + Math.cos(v + o) * d) + .5; for (let y = Math.floor(p.y) + 6; y > p.y - 9; y--) { if (!physics.overlaps(x - 1.1, y, z - 1.1, x + 1.1, y + 4, z + 1.1)) { if ([[0, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([i, j]) => solid(x + i, y - 1, z + j))) { q = { x, y, z }; break; } } } if (q) break; } if (q) break; }
+      if (!q) throw new Error('no room for a troll here'); const t = a.map(x => TEMPERS.indexOf(x)).find(i => i >= 0), friend = a.includes('friend'), e = crit.add('troll', q.x, q.y + .02, q.z), T = adopt(e, { kind, wild: a.includes('stone'), stone: a.includes('stone'), temper: friend ? TEMPER.playful : t }); c.critter.get(e).yaw = T.m.yaw = to(q, p); if (a.includes('angry')) anger(T, s); if (friend) { T.friend = s; D(T).mood = MOOD.friend; }
+      return `A ${TEMPERS[temper(T)]} ${KINDS[D(T).look % 3]} troll${a.includes('stone') ? ', turned to stone' : ''}. ${hungry(T) ? 'Run!' : 'Jump at it, or walk against it, to climb up'}`;
+    } });
+    return {
+      all: mind, adopt, anger, act, petrify, topple, take, temper, walker, rocks,
+      update(dt) {
+        searched = false; if ((spawnT -= dt) <= 0) { spawnT = 9; for (const s of sessions) if (survival.on && terrain.biome && chance(night() ? .3 : .12)) roam(s); }
+        for (const [e, m] of crit.all) if (m.k.name === 'troll' && !mind.has(e)) adopt(e); if (rocks.length) flyRocks(dt);
+        for (const [e, T] of mind) {
+          const p = c.pos.get(e), cr = c.critter.get(e), m = T.m; if (!p || !cr || m.hp <= 0) continue; T.t += dt; T.left += dt; T.stabT -= dt; T.full = Math.max(0, (T.full || 0) - dt); T.leg = Math.max(0, T.leg - dt * 1.2); if (T.riders.size) T.left = 0; else { T.felt = 0; T.wonder = false; if (T.climbs && (T.climbT += dt) > 90) T.climbs = 0; } if (T.sayT > 0 && (T.sayT -= dt) <= 0) say(T, 0, 0);
+          if (T.act === ACT.stone) { still(T); m.stun = 0; m.yaw = cr.yaw; if (T.wild && night()) { T.stoneT += dt; if (T.stoneT > 3) { m.proof = false; act(T, ACT.wake); T.stoneT = 0; } } continue; }
+          if (T.wild && !night() && T.act !== ACT.wake && weather.openSky(Math.floor(p.x), Math.floor(p.y + 4), Math.floor(p.z))) { if ((T.stoneT += dt) > 4) { T.stoneT = 0; petrify(T); continue; } }
+          if (temper(T) === TEMPER.neutral && T.wild && (T.belly -= dt) <= 0 && !T.riders.size && !T.angry) { temper(T, TEMPER.hungry); say(T, SAY.belly); }
+          if (m.sp > .3) { const f = front(p, cr.yaw, .5); walker.trample(f, 1.35, 4.9); }   // treetops, bushes, pumpkins: gone
+          if (T.held) { if (survival.busy(T.held) && T.act !== ACT.eat) drop(T, 0, 3, 0); else if ((T.wrig = Math.max(0, T.wrig - dt * 1.1)) >= WRIGGLE) { const f = { x: Math.sin(cr.yaw), z: Math.cos(cr.yaw) }; drop(T, f.x * 9, 7, f.z * 9); act(T, ACT.ouch); say(T, SAY.tear, 2); T.cool = 1.6; continue; } }
+          if (T.fed_up > 0 && ![ACT.wake, ACT.topple].includes(T.act) && (T.fed_up -= dt) <= 0 && T.riders.size) { anger(T, [...T.riders.keys()][0]); continue; }   // climbed once too often: whatever it was doing
+          if (T.act) {
+            const hit = HIT[T.act]; if (hit && !T.hit && T.t >= hit) { const a = T.act; T.hit = true; strike(T); if (T.act !== a) continue; } still(T); const foe = T.target || (typeof T.prey === 'object' ? T.prey : null);
+            if ([ACT.smash, ACT.sweep, ACT.grab, ACT.throw].includes(T.act) && T.t < hit * .6) { const q = foe ? sessions.pos(foe) : typeof T.prey === 'number' ? c.pos.get(T.prey) : null; if (q) m.yaw = to(p, q); }
+            if ((T.act === ACT.sit || T.act === ACT.sleep) && T.riders.size && !T.friend && !playful(T) && T.felt > (T.act === ACT.sleep ? 7 : 4)) { act(T, ACT.puzzled); say(T, SAY.what); continue; }
+            if (hungry(T) && T.act === ACT.sit) { act(T, 0); continue; }
+            if (T.t >= T.dur) { const n = T.next; T.next = null; if (T.act === ACT.chew && T.meal) { T.meal = false; fed(T); say(T, SAY.heart, 3); } act(T, n || 0); } continue;
+          }
+          if (T.riders.size && ridden(T, p, dt)) continue;
+          if (T.angry > 0) { T.angry -= dt; const s = T.target; if (T.angry <= 0 || gone(T, s, p)) { calmDown(T); act(T, ACT.puzzled); T.wait = 2; T.way = null; continue; } if (dist(p, sessions.pos(s)) < 9) T.angry = Math.max(T.angry, 8); if (T.riders.has(s)) { still(T); continue; } fight(T, p, s, dt); }
+          else if (hungry(T) && survival.on && !T.riders.size && hunt(T, p, dt)) continue; else if (T.riders.size && !T.friend && !playful(T)) still(T); else calm(T, p, dt);
+        }
+      },
+    };
+  },
+};
+export default { systems: [trolls] };

@@ -1,4 +1,4 @@
-// How a player goes down, one way (or a few) for every cause: frozen stiff and tipping over, reeling and collapsing in the heat, floating
+// How a player goes down, one way (or a few) for every cause: frozen stiff in a block of ice, reeling and collapsing in the heat, floating
 // limp under water, a hand reaching out of the quicksand, knocked flat, rigid and smoking after lightning, flailing in flames.
 // plight.d (module.js) starts it: cause + 16 * a die, so that everybody sees the same fall. Only the look is made here: poses on top of
 // every other one (T = seconds since the end), particles, sounds, light, and the camera of the one it happened to. The server wakes you after 3.5 s.
@@ -16,13 +16,10 @@ const lift = (m, q, h, k) => { m.hips.position.y += h * q.F * k; };
 
 // (q, m, T, die, w): w = world of effects {puff(color, n, opts), at(event time), sound, light}
 const WAYS = {
-  // cold: hugging itself inside the ice, rocks on its heels once or twice, goes over like a board; the ice bursts
-  1(q, m, T, die, w) {
-    const f = drop(T, 1.35, .62), rock = S(T * 7.5) * .07 * up(T, .15, 1.2) * (1 - f), side = die % 3, k = up(T, 0, .16), melt = up(T, 2, 2.35); m.noFlow = T > .3 && T < 2;
-    q.R(-.95, .62, -1.75, k * (1 - melt)); q.L(-.85, -.62, -1.7, k * (1 - melt)); q.legs(-.12, .24, -.05, .2, k); m.upper.rotation.set(mix(m.upper.rotation.x, .2, k), 0, 0); m.P.head.rotation.set(mix(m.P.head.rotation.x, .18, k), 0, 0); m.blinkT = -.01;
-    if (melt > 0) limp(q, melt, side === 1 ? -1 : 1);
-    if (side === 2) { q.roll(-f * HALF - rock, 0); lift(m, q, .26, f); w.tip = { x: 0, z: -f * HALF - rock }; } else { const s = side ? -1 : 1; q.pitch(s * f * HALF + rock, 0); lift(m, q, LIE, f); w.tip = { x: s * f * HALF + rock, z: 0 }; }
-    w.ice = T < 1.97; if (w.at(1.35)) w.sound('glass', { pitch: .7, vol: .4 }); if (w.at(1.97)) { w.shatter(side === 2 ? null : side ? -1 : 1); }
+  // cold: arms round itself, stiff inside a block of ice until one wakes up (the block: client.js)
+  1(q, m, T) {
+    const k = up(T, 0, .16); m.noFlow = T > .3; m.hips.position.set(0, 0, 0); m.hips.rotation.set(0, 0, 0);
+    q.R(-.95, .62, -1.75, k); q.L(-.85, -.62, -1.7, k); q.legs(-.12, .24, -.05, .2, k); m.upper.rotation.set(mix(m.upper.rotation.x, .2, k), 0, 0); m.P.head.rotation.set(mix(m.P.head.rotation.x, .18, k), 0, 0);
   },
   // heat: the hand at the forehead, reeling in a circle, knees give in, down on the face (or a slow turn and over backwards)
   2(q, m, T, die, w) {
@@ -64,17 +61,19 @@ const WAYS = {
     if (die % 2) { const r = up(T, 1.75, 2.5) * 6.2832; q.pitch(f * HALF, 0); lift(m, q, LIE + .15 * Math.abs(S(r)), f); m.hips.rotation.y += r; m.hips.position.x -= S(r / 2) * .5; } else { q.pitch(f * HALF, 0); lift(m, q, LIE, f); }
     if (T < 1.9) w.flames(1 - up(T, 1.2, 1.9) * .6); if (T > 1) w.puff(20, { y: 1, r: .45, color: SMOKE, size: .16, size2: .6, life: 1.4, vy: 1.2, kind: 2, a: .5, wind: .4, sway: .2 }); if (w.at(1.72)) w.land(1); if (w.at(2)) w.sound('fizz', { vol: .7 });
   },
+  // eaten: nobody to be seen any more (game/trolls plays the rest)
+  8(q, m) { m.hips.scale.setScalar(.001); },
 };
 
 export default {
-  name: 'deaths', order: 73.5, deps: ['ecs', 'player', 'events', 'renderer', 'particles', 'arcs', 'sound', 'system:lighting', 'system:character', 'system:life', 'system:glider', 'system:survivalView'],
-  create({ ecs, player, events, renderer, particles: P, arcs, sound, 'system:lighting': light, 'system:character': character, 'system:survivalView': view }) {
+  name: 'deaths', order: 73.5, deps: ['ecs', 'player', 'events', 'renderer', 'particles', 'arcs', 'sound', 'system:lighting', 'system:character', 'system:life', 'system:glider'],
+  create({ ecs, player, events, renderer, particles: P, arcs, sound, 'system:lighting': light, 'system:character': character }) {
     const c = ecs.c, cam = renderer.cam, now = new Map();
     /** a point of the lying or standing body in the world: h = up the body in blocks */
     const at = (s, m, p, h) => { const a = m.hips.rotation.x, b = m.hips.rotation.z, y = m.root.rotation.y, up1 = C(a) * C(b) * h, f = S(a) * h + m.hips.position.z, x = -S(b) * h; return [p.x + S(y) * f + C(y) * x, p.y + up1 + m.hips.position.y, p.z + C(y) * f - S(y) * x]; };
     character.addPose((e, m, t, b, dt) => {
       const pl = c.plight.get(e), d = pl ? pl.d : 0; let s = now.get(e);
-      if (!d) { if (s) { now.delete(e); m.dead = false; m.spin = 0; m.noFlow = false; m.soot = 0; m.hips.rotation.order = 'XYZ'; view.tips.delete(e); if (s.first && e === player) c.view.get(e).first = true; if (e === player) { const v = c.view.get(e); v.pull = 0; } } return; }
+      if (!d) { if (s) { now.delete(e); m.dead = false; m.hips.scale.setScalar(1); m.spin = 0; m.noFlow = false; m.soot = 0; m.hips.rotation.order = 'XYZ'; if (s.first && e === player) c.view.get(e).first = true; if (e === player) { const v = c.view.get(e); v.pull = 0; } } return; }
       if (!s) { now.set(e, s = { T: 0, last: -1, d }); if (e === player) { const v = c.view.get(e); s.first = v.first; v.first = false; } }
       s.last = s.T; s.T += dt; m.dead = true; m.noFlow = false; m.spin = 0; m.twirl = 0; const T = s.T, p = t.pos, q = rig(m), kind = d & 15, far = Math.hypot(p.x - cam.position.x, p.z - cam.position.z) > 60; q.mirror = false; b.face = null;
       const w = s.w || (s.w = {
@@ -84,9 +83,8 @@ export default {
         stars(T) { if (far) return; const [x, y, z] = at(s, m, p, 1.75); s.st = (s.st || 0) - s.dt; if (s.st > 0) return; s.st = .045; for (let i = 0; i < 3; i++) { const a = T * 5.5 + i * 2.094; P.add({ x: x + C(a) * .42, y: y + .32 + S(a * 2) * .05, z: z + S(a) * .42, color: i & 1 ? 0xffffff : 0xffd34d, size: .11, size2: .05, life: .13, fade: .01 }); } },
         sparks() { light.addSource(p.x, p.y + 1, p.z, S(s.T * 60) > 0 ? [15, 15, 15] : [5, 9, 12]); if (Math.random() < s.dt * 45) { const a = at(s, m, p, R(.2, 1.8)), z = at(s, m, p, R(.2, 1.8)); arcs.add({ a: [a[0] + R(-.7, .7), a[1], a[2] + R(-.7, .7)], b: [z[0] + R(-.6, .6), z[1], z[2] + R(-.6, .6)], w: .045, life: .12, jag: .3, color: Math.random() < .3 ? 0xfff2a0 : 0x8ff8ff }); } this.puff(40, { y: 1.8, r: .5, color: [0xffffff, 0x8ff8ff, 0xfff2a0], size: .09, size2: .02, life: .3, vy: 1, kind: 1 }); if (Math.random() < s.dt * 12) this.sound('zap', { gap: 60, vol: .7 }); },
         flames(k) { light.addSource(p.x, p.y + 1, p.z, [14 * k, 8 * k, 2 * k]); this.puff(80 * k, { all: true, y: 1.8, r: .3, color: FIRE, size: .2, size2: .04, life: .5, vy: 2.2, a: .95 }); if (Math.random() < s.dt * 8) this.sound('fizz', { vol: .25, gap: 100 }); },
-        shatter(f) { this.sound('break', { mat: 'glass' }); this.sound('glass'); this.land(f ?? 0); for (let i = 0; i < 46; i++) { const [x, y, z] = at(s, m, p, R(0, 2)); P.add({ x: x + R(-.5, .5), y: y + R(.1, .6), z: z + R(-.5, .5), vx: R(-3, 3), vy: R(1, 4.5), vz: R(-3, 3), color: [0xffffff, 0xbfe9ff, 0x9fdcff, 0x6fc0f0][i & 3], size: R(.08, .22), size2: .06, life: R(.7, 1.3), g: 12, floor: true, bounce: .35, spin: R(-6, 6) }); } },
-      }); s.dt = dt; w.ice = false; w.tip = null; (WAYS[kind] || WAYS[5])(q, m, T, d >> 4, w);
-      if (w.tip) view.tips.set(e, { ...w.tip, on: w.ice }); else view.tips.delete(e); m.blinkT = kind === 6 && T < 1 ? m.blinkT : -.01;   // eyes shut
+      }); s.dt = dt; (WAYS[kind] || WAYS[5])(q, m, T, d >> 4, w);
+      m.blinkT = kind === 6 && T < 1 ? m.blinkT : -.01;   // eyes shut
       if (e === player) {   // the camera backs off and drifts round, then it gets dark until one wakes up
         const v = c.view.get(e); v.first = false; v.calm = 0; v.pull = Math.min(1.2, (v.pull || 0) + dt); v.yaw += dt * .16; if (kind !== 3) v.pitch += (-.42 - v.pitch) * Math.min(1, dt * .9); if (T > 2.6) events.emit('flash', [.04, .03, .08], Math.min(1, (T - 2.6) / .75), 1.1); }
     });

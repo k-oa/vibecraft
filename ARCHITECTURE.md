@@ -577,6 +577,7 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 | A console command that only changes this client's view | `console.register(...)` in a client system (`game/debug/client/commands.js`) |
 | Something that changes slowly by itself | `randomTick.onBlock(id, fn)` in a server system, or a `randomTick` reaction |
 | Gameplay numbers | `rules.json`; per entity kind: `entities.json`; per material: `materials.json` |
+| What a troll walks right through | `crumples` in `materials.json` |
 | How far a material can overhang / whether it is ground | `support`, `ground`, `brittle`, `weak` in `materials.json` (`game/structure`) |
 | Glider feel, updraft strength | `rules.glider`, `rules.fire.updraft` |
 | Physics feel (gravity, drag, buoyancy, balloons, wheels, tree tipping, limits) | `rules.physics`; mass per material: `density` in `materials.json` |
@@ -733,3 +734,21 @@ look around, hair physics on the outer layer (only the extra hair pieces swing).
   button on an error box). Android: `Droid.share` -> `Reports.java`. Not recorded: what the server decides by chance, so a replay repeats what
   the player did, not every goblin.
 - **Splashes** (`client/render/fx/Splashes.js`): drawn after the water (`decals.afterWater`), because water is painted over everything before it.
+
+## Trolls (`game/trolls`)
+
+Bodies are animals of kind `troll` (health, collisions, falling; `climbs` = walks up steps, `turn` = how fast it turns, `wades` = how deep before it swims); the module adopts
+them like goblins (`m.own`; `m.sure` = its mind looks where it goes, `m.guard(n, opt)` = how much of a blow gets through).
+- `shared.js`: `ACT` with length and moment of the blow. `troll.act` + `troll.n` start one on every client; a new act = a line there, a pose in `DO` (client.js),
+  its sounds and dust in `cues`, and what it does in `strike` (server.js). `TEMPER` (hungry, neutral, playful: what it wants) and `MOOD` (calm, angry, friend: how things stand now).
+  `troll.say` = speech bubble (`TSAY`, pictures in `client/render/models/bubble.js`, shared with goblins).
+- `server.js`: `hunt` (hungry), `fight`, `calm`, `ridden`. In its hand: `take` / `drop`, `troll.held`; `troll_wriggle` counts up to `WRIGGLE`. Boulders (`hurl`, `flyRocks`) fly by the same
+  numbers on both sides (`ROCK`). Blows from the ground add up in `T.leg` until it topples (`LEGS`). Stabs: `troll_stab`; the client says which glowing spot it hit, the server checks who, how often and which one shows.
+- `path.js`: finding a way for a body 3 wide and 4 high. A* over places where the whole body fits; every column is one 32-bit number, so a hopeless search takes about 5 ms; at most one search a tick.
+  `walk` goes straight where it can, cuts corners, and `unstick` looks again, backs out sideways, then moves to the nearest free place. `trample` removes what it walks through (material property `crumples`).
+- `client/model.js`: joints, each one merged mesh of boxes with a colour per pixel. `solids` are the boxes one can climb: big masses only, no hair. `spots` are the glowing places.
+- `client/ride.js`: climbing. The solids form one smooth distance field; the climber is a point on it, remembered in the space of a body part, so any pose carries
+  it along. Hands and feet each hold a real spot (`limbs`) and are put there with the sitting poses' `bodyOf`; the body is a pendulum that hangs from the hands (`r.a` sideways, `r.c` away from the hide),
+  driven by how the hold is accelerated. `b.ride` switches the normal movement off; `avatar.cling` shows it to the others, whose holds are found on this side too.
+  `view.soft` (camera follows softly) and `view.solid` (the camera does not go into a troll) are read by camera.js. Being shaken off is worked out by the client.
+- Wild ones (`roam`) appear rarely in forests, mountains and snow; daylight makes them stone (`m.proof`: cannot be hurt) until dusk. `/troll` makes ones that stay awake.

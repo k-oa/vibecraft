@@ -8,7 +8,7 @@ export default {
   sides: ['server', 'client'],
   messages: {
     // own movement, predicted by the client (~20/s); the server validates it (server/anticheat/Validator.js)
-    player_state: { dir: 'c2s', fields: { x: 'f64', y: 'f64', z: 'f64', yaw: 'f32', vx: 'f32', vy: 'f32', vz: 'f32', ground: 'bool', anim: 'i8', held: 'str', face: 'u8', glide: 'bool', crouch: 'bool', fly: 'bool', sprint: 'bool', tired: 'bool' } },
+    player_state: { dir: 'c2s', fields: { x: 'f64', y: 'f64', z: 'f64', yaw: 'f32', vx: 'f32', vy: 'f32', vz: 'f32', ground: 'bool', anim: 'i8', held: 'str', face: 'u8', glide: 'bool', crouch: 'bool', fly: 'bool', sprint: 'bool', tired: 'bool', cling: 'bool' } },
     break: { dir: 'c2s', fields: { x: 'i32', y: 'i32', z: 'i32', sub: 'u8' } },
     place: { dir: 'c2s', fields: { item: 'u16', hit, look: { x: 'f32', y: 'f32', z: 'f32' } } },
     // item actions (items.json "action"): fire, shock, bow, throw, bucket...
@@ -24,7 +24,7 @@ export default {
     player: { sync: 'all', fields: { name: 'str' } },
     // what other clients need to draw a player (its owner predicts it, so the owner does not receive it)
     // face = facial expression (index into appearance.json expressions, game/avatar)
-    avatar: { sync: 'all', fields: { yaw: 'f32', ground: 'bool', anim: 'i8', held: 'str', face: 'u8', glide: 'bool', crouch: 'bool', fly: 'bool', sprint: 'bool', tired: 'bool' } },
+    avatar: { sync: 'all', fields: { yaw: 'f32', ground: 'bool', anim: 'i8', held: 'str', face: 'u8', glide: 'bool', crouch: 'bool', fly: 'bool', sprint: 'bool', tired: 'bool', cling: 'bool' } },
     // counts per item name + water in the bucket (1/240ths of a cell); only its owner sees it
     inventory: { sync: 'owner', fields: { items: { $list: { name: 'str', count: 'u16' } }, bucket: 'u16' } },
     // what the server allows this player (flight: /fly, /noclip in game/debug); its own client reads it
