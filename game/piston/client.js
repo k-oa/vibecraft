@@ -7,7 +7,7 @@ import { DIR, boxesOf, shove } from './shared.js';
 
 const pistonView = {
   name: 'pistonView', order: 20.5, deps: ['net', 'world', 'registry', 'shapes', 'atlas', 'renderer', 'lighting', 'particles', 'sound', 'physics', 'ecs', 'player', 'rules', 'flight', 'system:grids', 'system:movement'],
-  create({ net, world, registry, shapes, atlas, renderer, lighting, particles: P, sound, physics, ecs, player, rules, flight }) {
+  create({ net, world, registry, shapes, atlas, renderer, lighting, particles: P, sound, physics, ecs, player, rules, flight, 'system:grids': grids }) {
     const c = ecs.c, HEAD = registry.id('piston_head'), MOVING = registry.id('moving_block'), all = new Set(), LC = new THREE.Color(), L1 = new THREE.Color(), PL = rules.player, min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'];
     /** the brightest light beside a block: inside solid cells, which are its neighbours here, it is dark */
     const lightAround = (x, y, z) => { LC.setRGB(0, 0, 0); for (const n of DIR) { lighting.lightColor(x + n[0], y + n[1], z + n[2], L1); LC.setRGB(Math.max(LC.r, L1.r), Math.max(LC.g, L1.g), Math.max(LC.b, L1.b)); } return LC; };
@@ -29,8 +29,22 @@ const pistonView = {
       if (a === 1 && m.d[1] > 0) { b.vy = Math.max(0, b.vy); b.ground = true; } else if (b[vk] * m.d[a] < rules.piston.carry) b[vk] = m.d[a] * rules.piston.carry;
       if (s.fling) m.flung = true;
     }
+    // pistons of machines: game/physics moves and draws their blocks (gridMoves); here they make their noise and push the player
+    const heard = new Set(), W = new THREE.Vector3();
+    function machines() {
+      const ids = new Set();
+      for (const g of grids.all.values()) for (const s of g.slides) {
+        ids.add(s.id); const D = W.set(...DIR[s.dir]).applyQuaternion(g.q).toArray(), i = D.map(Math.abs).indexOf(Math.max(...D.map(Math.abs))), d = [0, 0, 0]; d[i] = Math.sign(D[i]);
+        if (!heard.has(s.id)) { heard.add(s.id); W.copy(g.center).applyMatrix4(g.m); sound.play(s.out ? 'piston' : 'pistonback', { x: W.x, y: W.y, z: W.z, gap: 20 }); }
+        const p = c.transform.get(player)?.pos; if (!p || !s.keys.size) continue;
+        const near = physics.extraBoxes([p.x - .5, p.y - .3, p.z - .5], [p.x + .5, p.y + PL.height + .3, p.z + .5]).filter(b => b[7] === s).map(b => [...b.slice(0, 6), s.fling ? 1 : 0]); if (!near.length) continue;
+        const m = { d, boxes: near, flung: false }; pushPlayer(m, 0); if (m.flung) { const b = c.body.get(player); b[['vx', 'vy', 'vz'][i]] = d[i] * rules.piston.fling; b.ground = false; sound.play('bounce', { gap: 300 }); }
+      }
+      for (const id of heard) if (!ids.has(id)) heard.delete(id);
+    }
     return {
       update(dt) {
+        machines();
         for (const [k, t] of world.quiet) if (t <= dt) world.quiet.delete(k); else world.quiet.set(k, t - dt);
         for (const m of all) {
           m.t += dt; const u = Math.min(1, m.t / m.T); m.g.position.set(m.d[0] * u, m.d[1] * u, m.d[2] * u);

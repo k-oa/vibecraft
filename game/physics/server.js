@@ -24,11 +24,13 @@ const GROUPS = {
   player: groups(G_PLAYER, G_GRID | G_SMALL | G_WHEEL),
   rider: groups(G_PLAYER, G_SMALL | G_WHEEL),   // a player standing on a machine does not hold it down
   soft: groups(G_GRID, G_SMALL | G_PLAYER),
+  slide: groups(G_GRID, G_TERRAIN | G_GRID | G_SMALL | G_WHEEL),   // blocks of a machine on their way (players step aside by themselves: their client pushes them)
   wheel: groups(G_WHEEL, G_TERRAIN | G_GRID | G_SMALL | G_PLAYER | G_WHEEL),
 };
 // a machine's blocks are this much smaller than their cells: exactly flush with a voxel of the terrain Rapier takes the shared face for an overlap and
 // shoves the machine a block to the side (a block placed right next to one did that)
 const SKIN = .015, snug = (x, y, z) => x * y * z / ((x - 2 * SKIN) * (y - 2 * SKIN) * (z - 2 * SKIN));   // snug: the density that makes up for it
+const LOOSE = .045;   // and blocks on their way in a machine (slides) smaller still: they slide past edges they are flush with
 const MID = { x: .5, y: .5, z: .5 };
 const ON_GRIDS = new Set(['tap', 'liquid', 'bucket']);   // kinds of items (items.json) that can be used on a machine
 const S = 16, AXES = [{ x: 0, y: 1, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }];   // axis state 0 y, 1 x, 2 z
@@ -125,7 +127,7 @@ const physicsWorld = {
       const rb = rw.createRigidBody(desc); byHandle.set(rb.handle, e); return rb;
     }
     function removeBody(e) {
-      const b = bodies.get(e); if (!b) return;
+      const b = bodies.get(e); if (!b) return; for (const s of b.slides || []) dropSlide(s);
       for (const w of b.wheels || []) { byHandle.delete(w.body.handle); rw.removeRigidBody(w.body); }
       byHandle.delete(b.body.handle); rw.removeRigidBody(b.body); bodies.delete(e); wind.hot.delete(e);
     }
@@ -133,25 +135,28 @@ const physicsWorld = {
     // grids: one voxel collider per material density (mass follows the blocks), wheels as jointed bodies
     function gridColliders(b, cellMap) {
       for (const col of b.colliders) rw.removeCollider(col, false);
+      const rolling = (b.wheels || []).map(w => ({ t: w.body.translation(), q: w.body.rotation(), v: w.body.linvel(), a: w.body.angvel() }));   // wheels keep turning when the machine changes
       for (const w of b.wheels || []) { byHandle.delete(w.body.handle); rw.removeRigidBody(w.body); }
+      const hostOf = k => { for (const s of b.slides) if (s.keys.has(k)) return s; return null; }; for (const s of b.slides) s.cols = [];
+      const add = (desc, s) => { const col = rw.createCollider(s ? desc.setCollisionGroups(GROUPS.slide) : desc, s ? s.body : b.body); b.colliders.push(col); if (s) s.cols.push(col); };
       b.colliders = []; b.wheels = []; b.lift = []; b.burners = []; b.brittle = 0;
       const byDensity = new Map(); let r2 = 0, n = 0, cx = 0, cy = 0, cz = 0;
       for (const [k, blk] of cellMap) {
-        const x = kx(k), y = ky(k), z = kz(k), m = machine(blk.id);
+        const x = kx(k), y = ky(k), z = kz(k), m = machine(blk.id), host = b.slides.length ? hostOf(k) : null;
         cx += x + .5; cy += y + .5; cz += z + .5; n++;
         if (isBrittle(blk.id)) b.brittle++;
-        if (m && m.wheel) { b.wheels.push({ k, x, y, z, axis: blk.state % 3 }); continue; }
+        if (m && m.wheel) { b.wheels.push({ k, x, y, z, axis: blk.state % 3, host }); continue; }
         if (m && m.lift) b.lift.push(k);
         if (m && m.burner) b.burners.push(k);
         if (!registry.collision[blk.id]) continue;
         const bxs = shapes.info(blk.id, blk.state).boxes;
         if (!(bxs.length === 1 && isFull(bxs[0]))) {   // beams, slabs, stairs: their real boxes (a beam deck is thin)
-          for (const q of bxs) b.colliders.push(rw.createCollider(RAPIER.ColliderDesc.cuboid((q[3] - q[0]) / 2 - SKIN, (q[4] - q[1]) / 2 - SKIN, (q[5] - q[2]) / 2 - SKIN)
-            .setTranslation(x + (q[0] + q[3]) / 2, y + (q[1] + q[4]) / 2, z + (q[2] + q[5]) / 2).setDensity(density(blk.id) * snug(q[3] - q[0], q[4] - q[1], q[5] - q[2])).setFriction(.7).setCollisionGroups(GROUPS.grid), b.body));
+          for (const q of bxs) add(RAPIER.ColliderDesc.cuboid((q[3] - q[0]) / 2 - (host ? LOOSE : SKIN), (q[4] - q[1]) / 2 - (host ? LOOSE : SKIN), (q[5] - q[2]) / 2 - (host ? LOOSE : SKIN))
+            .setTranslation(x + (q[0] + q[3]) / 2, y + (q[1] + q[4]) / 2, z + (q[2] + q[5]) / 2).setDensity(density(blk.id) * snug(q[3] - q[0], q[4] - q[1], q[5] - q[2])).setFriction(.7).setCollisionGroups(GROUPS.grid), host);
           continue;
         }
         // brittle blocks (leaves) only touch players and small things: a canopy never props up a falling tree
-        const d = (isBrittle(blk.id) ? 's' : 'h') + density(blk.id); let list = byDensity.get(d); if (!list) byDensity.set(d, list = []);
+        const d = (isBrittle(blk.id) ? 's' : 'h') + density(blk.id) + (host ? '/' + b.slides.indexOf(host) : ''); let list = byDensity.get(d); if (!list) byDensity.set(d, list = []);
         list.push(x, y, z);
       }
       b.center = { x: cx / Math.max(1, n), y: cy / Math.max(1, n), z: cz / Math.max(1, n) };
@@ -159,23 +164,25 @@ const physicsWorld = {
       b.r = Math.sqrt(r2) + .9;
       // hard blocks: cuboids from a greedy merge of the cells (a log is one box; cheaper than voxels against terrain);
       // soft ones (leaves): one voxel shape that only meets players and small things
-      for (const [d, list] of byDensity) {   // key: s|h (soft/hard) + density
-        const soft = d[0] === 's', dens = +d.slice(1);
-        if (soft) { b.colliders.push(rw.createCollider(RAPIER.ColliderDesc.voxels(new Int32Array(list), { x: 1, y: 1, z: 1 }).setDensity(dens).setFriction(.7).setCollisionGroups(GROUPS.soft), b.body)); continue; }
+      for (const [d, list] of byDensity) {   // key: s|h (soft/hard) + density / slide
+        const soft = d[0] === 's', [dn, sn] = d.slice(1).split('/'), dens = +dn, host = sn === undefined ? null : b.slides[+sn];
+        if (soft) { b.colliders.push(rw.createCollider(RAPIER.ColliderDesc.voxels(new Int32Array(list), { x: 1, y: 1, z: 1 }).setDensity(dens).setFriction(.7).setCollisionGroups(GROUPS.soft), host ? host.body : b.body)); continue; }
         for (const [x0, y0, z0, x1, y1, z1] of greedyBoxes(list))
-          b.colliders.push(rw.createCollider(RAPIER.ColliderDesc.cuboid((x1 - x0) / 2 - SKIN, (y1 - y0) / 2 - SKIN, (z1 - z0) / 2 - SKIN).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
-            .setDensity(dens * snug(x1 - x0, y1 - y0, z1 - z0)).setFriction(.7).setRestitution(.05).setCollisionGroups(GROUPS.grid), b.body));
+          add(RAPIER.ColliderDesc.cuboid((x1 - x0) / 2 - (host ? LOOSE : SKIN), (y1 - y0) / 2 - (host ? LOOSE : SKIN), (z1 - z0) / 2 - (host ? LOOSE : SKIN)).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+            .setDensity(dens * snug(x1 - x0, y1 - y0, z1 - z0)).setFriction(.7).setRestitution(.05).setCollisionGroups(GROUPS.grid), host);
       }
       // wheels: a cylinder on a revolute joint around the axle, at the wheel cell's centre
-      const q = b.body.rotation(), t = b.body.translation();
+      const q = b.body.rotation();
       for (const w of b.wheels) {
-        const local = { x: w.x + .5, y: w.y + .5, z: w.z + .5 }, wp = qrot(q, local);
-        const wb = rw.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x + wp.x, t.y + wp.y, t.z + wp.z).setRotation(q).setCanSleep(true).setAngularDamping(P.wheelDrag));
+        const on = w.host ? w.host.body : b.body, t = on.translation(), local = { x: w.x + .5, y: w.y + .5, z: w.z + .5 }, wp = qrot(q, local);
+        const at = { x: t.x + wp.x, y: t.y + wp.y, z: t.z + wp.z }, was = rolling.find(o => Math.hypot(o.t.x - at.x, o.t.y - at.y, o.t.z - at.z) < .3);
+        const wb = rw.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(was ? was.q : q).setCanSleep(true).setAngularDamping(P.wheelDrag));
+        if (was) { wb.setLinvel(was.v, true); wb.setAngvel(was.a, true); }
         const ax = AXES[w.axis === 0 ? 1 : w.axis];   // a wheel's axle is horizontal: state 0 (placed on a top face) counts as x
         // Rapier cylinders stand along y: turn them onto the axle
         const rot = ax.x ? { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 } : { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
         rw.createCollider(RAPIER.ColliderDesc.cylinder(.34, P.wheelRadius).setRotation(rot).setDensity(.6).setFriction(1.2).setRestitution(0).setCollisionGroups(GROUPS.wheel), wb);
-        const j = rw.createImpulseJoint(RAPIER.JointData.revolute(local, { x: 0, y: 0, z: 0 }, ax), b.body, wb, true);
+        const j = rw.createImpulseJoint(RAPIER.JointData.revolute(local, { x: 0, y: 0, z: 0 }, ax), on, wb, true);
         j.setContactsEnabled(false);
         w.body = wb; w.joint = j; w.axisV = ax; byHandle.set(wb.handle, b.e);
       }
@@ -184,10 +191,37 @@ const physicsWorld = {
       b.linDamp = P.airDrag + (b.lift.length ? P.balloonDrag : 0);
       b.body.setLinearDamping(b.linDamp); b.body.setAngularDamping(P.angularDrag + (b.lift.length ? P.balloonDrag : 0));
     }
+    // ---- slides: blocks of a machine on their way to a new place in it (game/piston). In grid.cells they are there already; for a moment they are a body of their
+    // own on a rail (a prismatic joint with a motor), so whatever they press against presses back: the ground lifts the machine, a wall sends it off
+    /** {keys (new cells), dir (local, one block), body, joint, p: 0..1 how far, cols, met} */
+    function newSlide(b, keys, dir) {
+      const q = b.body.rotation(), t = b.body.translation(), o = qrot(q, { x: -dir[0], y: -dir[1], z: -dir[2] }), body = rw.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x + o.x, t.y + o.y, t.z + o.z).setRotation(q).setLinvel(b.body.linvel().x, b.body.linvel().y, b.body.linvel().z).setAngvel(b.body.angvel()).setAdditionalMass(.05).setAdditionalSolverIterations(40));   // many passes: a light head has to carry a heavy machine
+      const k0 = keys[0], at = { x: kx(k0) + .5, y: ky(k0) + .5, z: kz(k0) + .5 }, jd = RAPIER.JointData.prismatic(at, at, { x: dir[0], y: dir[1], z: dir[2] }); jd.limitsEnabled = true; jd.limits = [-1, 0];
+      const joint = rw.createImpulseJoint(jd, b.body, body, true); joint.setContactsEnabled(false); joint.configureMotorModel(RAPIER.MotorModel.ForceBased); byHandle.set(body.handle, b.e);
+      const s = { keys: new Set(keys), at, dir, body, joint, p: 0, cols: [], met: new Set() }; b.slides.push(s); return s;
+    }
+    function dropSlide(s) { if (!s.body) return; byHandle.delete(s.body.handle); rw.removeRigidBody(s.body); s.body = null; }
+    /** a slide's speed along its rail in this tick (blocks/s); railed: how far it is (0..1) */
+    function drive(b, s, speed) { b.body.wakeUp(); s.body.wakeUp(); s.joint.configureMotor(0, speed, 0, 100 * b.body.mass()); for (const col of s.cols) rw.contactPairsWith(col, o => { const e = byHandle.get(o.parent()?.handle); if (e !== undefined && e !== b.e) s.met.add(e); }); }
+    function railed(b, s) { const t = b.body.translation(), u = s.body.translation(), w = qrot(s.body.rotation(), s.at), l = qrot(qinv(b.body.rotation()), { x: u.x + w.x - t.x, y: u.y + w.y - t.y, z: u.z + w.z - t.z }), a = s.at; return s.p = 1 + (l.x - a.x) * s.dir[0] + (l.y - a.y) * s.dir[1] + (l.z - a.z) * s.dir[2]; }
+    /** its blocks are ordinary blocks of the machine again (call setCells or gridColliders afterwards) */
+    function endSlide(b, s) { b.slides = b.slides.filter(o => o !== s); dropSlide(s); }
+    /** a machine's blocks change and some of them travel. moves: [{from: [cell keys], extra: [new cells that come with them], dir}] -> slides (null where nothing travels). keep = a cell of the piece that stays this entity */
+    function slideCells(e, map, moves, keep) {
+      const b = bodies.get(e), step = d => key(0, 0, 0) + d[0] + d[1] * 256 + d[2] * 65536, to = new Map(); for (const m of moves) for (const k of m.from) to.set(k, k + step(m.dir));
+      const out = new Map(); for (const [name, l] of b.states) { const n = new Map(); for (const [k, v] of l) { if (to.has(k)) { if (matter.stays(name)) n.set(to.get(k), v); } else if (!n.has(k)) n.set(k, v); } if (n.size) out.set(name, n); } b.states = out;
+      for (const [, rd] of c.riding) if (rd.grid === e) for (const m of moves) if (m.from.some(k => Math.abs(rd.l.x - kx(k) - .5) < .6 && Math.abs(rd.l.y - ky(k) - .5) < .6 && Math.abs(rd.l.z - kz(k) - .5) < .6)) { rd.l.x += m.dir[0]; rd.l.y += m.dir[1]; rd.l.z += m.dir[2]; break; }
+      const made = moves.map(m => { const keys = [...m.from.map(k => to.get(k)), ...(m.extra || [])]; return keys.length ? newSlide(b, keys, m.dir) : null; }); setCells(e, map, keep); return made;
+    }
+    /** what a slide touched on its way gets speed (at most `speed` in direction d; exactly that much when it is flung) */
+    function release(met, d, speed, fling, v0 = 0) {
+      for (const e of met) { const b = bodies.get(e); if (!b) continue; for (const q of [b.body, ...(b.wheels || []).map(w => w.body)]) { const v = q.linvel(), a = v.x * d.x + v.y * d.y + v.z * d.z - v0; if (a > speed || fling && a > .5) q.setLinvel({ x: v.x + d.x * (speed - a), y: v.y + d.y * (speed - a), z: v.z + d.z * (speed - a) }, true); } }
+    }
+
     function addGrid(e) {
       const g = c.grid.get(e), p = c.pos.get(e), r = c.rot.get(e) || { x: 0, y: 0, z: 0, w: 1 }, v = c.vel.get(e) || { x: 0, y: 0, z: 0 };
       const rb = makeBody(e, RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setRotation(r).setLinvel(v.x, v.y, v.z).setCanSleep(true));
-      const b = { kind: 'grid', e, body: rb, colliders: [], wheels: [], cells: unpack(g.cells), heat: 0, age: 0, shed: false, states: new Map(), edits: new Map(), dirty: false, rev: g.rev };
+      const b = { kind: 'grid', e, body: rb, colliders: [], wheels: [], cells: unpack(g.cells), slides: [], heat: 0, age: 0, shed: false, states: new Map(), edits: new Map(), dirty: false, rev: g.rev };
       // elements that were on the blocks when they came loose: {layer: [cell key, ...]} or Maps with their values
       const seed = c.gridSeed.get(e); if (seed) { for (const [name, l] of seed instanceof Map ? seed : Object.entries(seed)) b.states.set(name, l instanceof Map ? l : new Map(l.map(k => [k, { t: 0, next: Math.random() }]))); b.dirty = true; c.gridSeed.delete(e); }
       bodies.set(e, b); gridColliders(b, b.cells);
@@ -269,22 +303,31 @@ const physicsWorld = {
       return rest;
     };
 
-    function setCells(e, map) {
+    function setCells(e, map, anchor = -1) {
       const b = bodies.get(e), g = c.grid.get(e); if (!b || !g) return;
       if (!map.size) { entities.remove(e); return; }
-      const parts = components(map, linked);
+      const parts = components(map, linked); if (anchor >= 0 && parts.length > 1) { const i = parts.findIndex(l => l.includes(anchor)); if (i > 0) parts.unshift(...parts.splice(i, 1)); }
       const keep = new Map(parts[0].map(k => [k, map.get(k)]));
       // other pieces fly off as their own grids, same transform and velocity
       for (let i = 1; i < parts.length; i++) {
         let x0 = 255, y0 = 255, z0 = 255; for (const k of parts[i]) { x0 = Math.min(x0, kx(k)); y0 = Math.min(y0, ky(k)); z0 = Math.min(z0, kz(k)); }
         const m = new Map(parts[i].map(k => [key(kx(k) - x0, ky(k) - y0, kz(k) - z0), map.get(k)]));
         const t = b.body.translation(), q = b.body.rotation(), off = qrot(q, { x: x0, y: y0, z: z0 }), v = b.body.linvel();
-        const ne = entities.spawn('grid', { x: t.x + off.x, y: t.y + off.y, z: t.z + off.z }, { vel: { x: v.x, y: v.y, z: v.z }, components: { grid: { rev: 1, cells: pack(m) }, rot: { x: q.x, y: q.y, z: q.z, w: q.w }, gridSpin: b.body.angvel(), gridSeed: moveStates(b, new Set(parts[i]), k => key(kx(k) - x0, ky(k) - y0, kz(k) - z0)) } });
+        const ne = entities.spawn('grid', { x: t.x + off.x, y: t.y + off.y, z: t.z + off.z }, { vel: { x: v.x, y: v.y, z: v.z }, components: { grid: { rev: 1, cells: pack(m) }, rot: { x: q.x, y: q.y, z: q.z, w: q.w }, gridSpin: b.body.angvel(), gridSeed: moveStates(b, new Set(parts[i]), k => key(kx(k) - x0, ky(k) - y0, kz(k) - z0), true) } });
         if (c.gridOrigin.get(e)) c.gridOrigin.set(ne, { ...c.gridOrigin.get(e) });
       }
       b.cells = keep; g.cells = pack(keep); g.rev++; b.rev = g.rev;
       b.states = moveStates(b, keep); b.dirty = true;
+      for (const s of [...b.slides]) { for (const k of s.keys) if (!keep.has(k)) s.keys.delete(k); if (!s.keys.size) endSlide(b, s); }
       gridColliders(b, keep); b.body.wakeUp();
+    }
+    /** make room below the local origin: every cell moves up by s = [x, y, z] and the origin down (the blocks stay where they are). false = it would get too big */
+    function grow(e, s) {
+      const b = bodies.get(e), [sx, sy, sz] = s, map = new Map(), up = k => key(kx(k) + sx, ky(k) + sy, kz(k) + sz); for (const [k, v] of b.cells) { if (kx(k) + sx > 255 || ky(k) + sy > 255 || kz(k) + sz > 255) return false; map.set(up(k), v); }
+      const off = qrot(b.body.rotation(), { x: -sx, y: -sy, z: -sz }); for (const rb of [b.body, ...b.slides.map(o => o.body)]) { const t = rb.translation(); rb.setTranslation({ x: t.x + off.x, y: t.y + off.y, z: t.z + off.z }, true); }
+      for (const [, rd] of c.riding) if (rd.grid === e) { rd.l.x += sx; rd.l.y += sy; rd.l.z += sz; }
+      b.states = moveStates(b, b.cells, up); b.dirty = true; for (const o of b.slides) { o.keys = new Set([...o.keys].map(up)); o.at = { x: o.at.x + sx, y: o.at.y + sy, z: o.at.z + sz }; } if (b.edits.size) b.edits = new Map([...b.edits].map(([k, v]) => [up(k), v]));
+      const g = c.grid.get(e); g.shift = (g.shift || 0) + key(sx, sy, sz); b.cells = map; return true;
     }
     /** world position of a grid cell's centre */
     function cellWorld(b, k, out = { x: 0, y: 0, z: 0 }, at = MID) {
@@ -313,16 +356,8 @@ const physicsWorld = {
       let x = m.x + dx, y = m.y + dy, z = m.z + dz;
       if (x > 255 || y > 255 || z > 255) return s.say('The machine cannot grow that way');
       // growing below its local origin: move every cell up one and the origin down one (the blocks stay where they are)
-      let map = new Map(b.cells);
-      if (x < 0 || y < 0 || z < 0) {
-        const sx = x < 0 ? 1 : 0, sy = y < 0 ? 1 : 0, sz = z < 0 ? 1 : 0; map = new Map();
-        for (const [k, v] of b.cells) { if (kx(k) + sx > 255 || ky(k) + sy > 255 || kz(k) + sz > 255) return s.say('The machine cannot grow that way'); map.set(key(kx(k) + sx, ky(k) + sy, kz(k) + sz), v); }
-        const t = b.body.translation(), off = qrot(b.body.rotation(), { x: -sx, y: -sy, z: -sz });
-        b.body.setTranslation({ x: t.x + off.x, y: t.y + off.y, z: t.z + off.z }, true);
-        for (const [, rd] of c.riding) if (rd.grid === m.e) { rd.l.x += sx; rd.l.y += sy; rd.l.z += sz; }
-        b.states = moveStates(b, b.cells, k => key(kx(k) + sx, ky(k) + sy, kz(k) + sz)); b.dirty = true;
-        x += sx; y += sy; z += sz;
-      }
+      if (x < 0 || y < 0 || z < 0) { const by = [x < 0 ? 1 : 0, y < 0 ? 1 : 0, z < 0 ? 1 : 0]; if (!grow(m.e, by)) return s.say('The machine cannot grow that way'); x += by[0]; y += by[1]; z += by[2]; }
+      const map = new Map(b.cells);
       const nk = key(x, y, z);
       if (tiny) { const was = map.get(nk), n = addPiece(registry, it.block, x, y, z, was ? was.id : 0, was ? was.state : 0, tiny.i); if (n) { map.set(nk, { id: n.id, state: n.state }); setCells(m.e, map); } return; }
       if (map.has(nk)) return;
@@ -362,7 +397,7 @@ const physicsWorld = {
     });
     function disassemble(s, b) {
       const q = b.body.rotation(), v = b.body.linvel();
-      if (Math.hypot(v.x, v.y, v.z) > .5) return s.say('Stop the machine first');
+      if (Math.hypot(v.x, v.y, v.z) > .5 || b.slides.length) return s.say('Stop the machine first');
       // snap to the nearest quarter turn around y; anything else is not level
       const yaw = 2 * Math.atan2(q.y, q.w), turns = Math.round(yaw / (Math.PI / 2)), snap = turns * Math.PI / 2;
       const tilt = Math.abs(q.x) + Math.abs(q.z);
@@ -393,13 +428,15 @@ const physicsWorld = {
       if (layers.length) c.gridState.set(b.e, { layers }); else c.gridState.delete(b.e);
     }
     /** the states of a set of cells, moved to new keys (a piece that breaks off, a grid that grows) */
-    function moveStates(b, keep, to = k => k) { const out = new Map(); for (const [name, m] of b.states) { const n = new Map(); for (const [k, v] of m) if (keep.has(k)) n.set(to(k), v); if (n.size) out.set(name, n); } return out; }
+    function moveStates(b, keep, to = k => k, loose = false) { const out = new Map(); for (const [name, m] of b.states) { if (loose && !matter.stays(name)) continue; const n = new Map(); for (const [k, v] of m) if (keep.has(k)) n.set(to(k), v); if (n.size) out.set(name, n); } return out; }
     /** a world point inside cell k of a body, 0..1 */
     const local = (b, x, y, z, k) => { const t = b.body.translation(), l = qrot(qinv(b.body.rotation()), { x: x - t.x, y: y - t.y, z: z - t.z }); return { x: l.x - kx(k), y: l.y - ky(k), z: l.z - kz(k) }; };
     const grids = {
       /** where a place inside a block (0..1) is in the world */
       spot: (e, k, at) => cellWorld(bodies.get(e), k, { x: 0, y: 0, z: 0 }, at),
       get size() { return c.grid.size; },
+      /** a running sum of how far its cells have moved up (grow): whoever remembers a cell key adds what has come since */
+      shift: e => c.grid.get(e)?.shift || 0,
       *bodies() { for (const [e, b] of bodies) if (b.kind === 'grid') yield [e, b.cells]; },
       block(e, k) {
         const b = bodies.get(e); if (!b || b.kind !== 'grid') return null; const blk = b.edits.has(k) ? b.edits.get(k) : b.cells.get(k); if (!blk) return null;
@@ -435,7 +472,7 @@ const physicsWorld = {
         const mid = { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2 }, r = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + .9, t = b.body.translation(), l = qrot(qinv(b.body.rotation()), { x: mid.x - t.x, y: mid.y - t.y, z: mid.z - t.z });
         for (let i = Math.max(0, Math.floor(l.x - r - .5)); i <= Math.min(255, l.x + r); i++) for (let j = Math.max(0, Math.floor(l.y - r - .5)); j <= Math.min(255, l.y + r); j++) for (let n = Math.max(0, Math.floor(l.z - r - .5)); n <= Math.min(255, l.z + r); n++) {
           const blk = b.cells.get(key(i, j, n)); if (!blk || !registry.collision[blk.id] || isBrittle(blk.id)) continue; const h = small(blk.id) ? .5 : 1, ax = ex * h, ay = ey * h, az = ez * h;
-          for (const at of small(blk.id) ? piecesOf(maskOf(blk.state)).map(pieceMid) : [MID]) { const q = cellWorld(b, key(i, j, n), tmp, at); if (q.x + ax >= lo[0] && q.x - ax <= hi[0] && q.y + ay >= lo[1] && q.y - ay <= hi[1] && q.z + az >= lo[2] && q.z - az <= hi[2]) boxes.push([q.x - ax, q.y - ay, q.z - az, q.x + ax, q.y + ay, q.z + az]); }
+          for (const at of small(blk.id) ? piecesOf(maskOf(blk.state)).map(pieceMid) : [MID]) { const s = b.slides.length ? b.slides.find(o => o.keys.has(key(i, j, n))) : null, u = s ? s.p - 1 : 0, q = cellWorld(b, key(i, j, n), tmp, s ? { x: at.x + s.dir[0] * u, y: at.y + s.dir[1] * u, z: at.z + s.dir[2] * u } : at); if (q.x + ax >= lo[0] && q.x - ax <= hi[0] && q.y + ay >= lo[1] && q.y - ay <= hi[1] && q.z + az >= lo[2] && q.z - az <= hi[2]) boxes.push([q.x - ax, q.y - ay, q.z - az, q.x + ax, q.y + ay, q.z + az, s]); }
         }
       }
       return boxes;
@@ -573,13 +610,13 @@ const physicsWorld = {
       return {
         to(x, y, z) { look(); for (const b of bodies.values()) if (b.body.isSleeping()) { const t = b.kind === 'grid' ? cellWorldCenter(b) : b.body.translation(); if (boxes.some(q => Math.hypot((q[0] + q[3]) / 2 - t.x, (q[1] + q[4]) / 2 - t.y, (q[2] + q[5]) / 2 - t.z) < b.r + 2.5)) b.body.wakeUp(); } rb.setNextKinematicTranslation({ x, y, z }); },
         /** done: what it pushed keeps at most `speed` in that direction (exactly that much when it is flung) */
-        free(d, speed, fling) { look(); rw.removeRigidBody(rb); for (const e of met) { const b = bodies.get(e); if (!b) continue; for (const q of [b.body, ...(b.wheels || []).map(w => w.body)]) { const v = q.linvel(), a = v.x * d[0] + v.y * d[1] + v.z * d[2]; if (a > speed || fling && a > .5) q.setLinvel({ x: v.x + d[0] * (speed - a), y: v.y + d[1] * (speed - a), z: v.z + d[2] * (speed - a) }, true); } } },
+        free(d, speed, fling) { look(); rw.removeRigidBody(rb); release(met, { x: d[0], y: d[1], z: d[2] }, speed, fling); },
       };
     }
 
     // ---- the tick ------------------------------------------------------------------------------------------------------
     return {
-      gridFromWorld, setCells, pusher, bodies, cellWorld, cellAt, world: rw,
+      gridFromWorld, setCells, slideCells, drive, railed, endSlide, release, grow, pusher, bodies, cellWorld, cellAt, grids, world: rw,
       /** debug: counts for /physics */
       stats: () => ({ bodies: bodies.size, sections: sections.size, colliders: rw.colliders.len(), awake: [...bodies.values()].filter(b => !b.body.isSleeping()).length }),
       update(dt) {
@@ -605,7 +642,7 @@ const physicsWorld = {
           const t = rb.translation(), v = rb.linvel(), ctr = b.kind === 'grid' ? cellWorldCenter(b) : t;
           const r = b.r + Math.min(8, Math.hypot(v.x, v.y, v.z) * dt * 2) + 1;
           const ready = ensure(ctr.x - r, ctr.y - r, ctr.z - r, ctr.x + r, ctr.y + r, ctr.z + r);
-          if (rb.isEnabled() !== ready) { rb.setEnabled(ready); for (const w of b.wheels || []) w.body.setEnabled(ready); }
+          if (rb.isEnabled() !== ready) { rb.setEnabled(ready); for (const s of b.slides || []) s.body.setEnabled(ready); for (const w of b.wheels || []) w.body.setEnabled(ready); }
           b.waiting = !ready;   // a disabled body counts as asleep: keep checking until its ground is built
           forces(b, dt);
           if (b.kind === 'grid') shed(b, dt);

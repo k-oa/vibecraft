@@ -37,7 +37,7 @@ const shock = {
     const newWave = by => { gen = gen % 255 + 1; const w = { gen, by, seen: new Set(), bodies: new Set(), n: 0, left: 0 }; waves.set(gen, w); return w; };
     /** a wave (or the one with this number) goes on from these places */
     function flow(nodes, w = null, by = null) {
-      w ||= newWave(by); const q = [], push = (n, d) => { const key = (n.k === undefined ? cellKey(n.x, n.y, n.z) : n.e + ':' + n.k) + (n.m ? '/' + n.m : ''); if (w.seen.has(key)) return; w.seen.add(key); q.push({ ...n, d }); };
+      w ||= newWave(by); const q = [], push = (n, d) => { const key = (n.k === undefined ? cellKey(n.x, n.y, n.z) : n.e + ':' + n.k) + (n.m ? '/' + n.m : ''); if (w.seen.has(key)) return; w.seen.add(key); q.push({ ...n, d, sh: n.k === undefined ? 0 : G().shift(n.e) }); };
       const onGrid = b => masks(b.id, b.state).map(m => ({ e: b.e, k: b.k, m }));
       for (const n of nodes) push(n, 0);
       for (let i = 0; i < q.length && w.n < R.maxCells; i++) {
@@ -59,6 +59,7 @@ const shock = {
     // what a live cell remembers: the number of its wave, and which pieces are live (0 = all): number | pieces << 8
     const add = (old, w, m) => (old & 255) === w ? !(old >> 8) || !m ? w : old | m << 8 : w | m << 8, off = (old, w, m) => (old & 255) !== w ? old : !m || !(old >> 8) || !(old >> 8 & ~m) ? 0 : w | (old >> 8 & ~m) << 8;
     scheduler.on('charge', (x, y, z, { on, w, n }) => {
+      if (n.k !== undefined && G().shift(n.e) !== n.sh) n = { ...n, k: n.k + G().shift(n.e) - n.sh };   // the machine grew in the meantime: its cells have other keys
       if (--w.left <= 0 && waves.get(w.gen) === w) waves.delete(w.gen);
       if (n.k !== undefined) {
         const b = G().block(n.e, n.k), s = G().get(n.e, 'charge', n.k), old = s ? s.v | (s.m || 0) << 8 : 0; if (on && (!b || !registry.conducts[b.id])) return;

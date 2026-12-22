@@ -148,8 +148,12 @@ view while seated: the HUD fades (`body.calm`), `vista()` picks an open angle, m
 what goes along (limit 12, `push: "never"` stops it, plants, leaves and thin layers break, `glue` blocks bring their neighbours), `start()` puts `moving_block` into
 the cells for the 3 ticks of the push, `finish()` puts the blocks down. In between the head and the blocks are boxes that travel: a kinematic
 body for machines and rolling things (`physicsWorld.pusher`), `shove()` for animals and dropped things, and the same `shove()` on the client for the own player,
-who moves by prediction. `physics.extraBoxes` makes them solid on both sides; `world.quiet` keeps building dust and noise away. Pistons that are part of
-a machine do not work (they need a cell of the world).
+who moves by prediction. `physics.extraBoxes` makes them solid on both sides; `world.quiet` keeps building dust and noise away. 
+*On a machine* the same `plan()` runs in the machine's own cells. The blocks change place in `grid.cells` at once and for a moment form a body of their own on a
+prismatic joint with a speed motor (`physicsWorld.slideCells / drive / endSlide`, "slides"), so what they press against presses back: the ground lifts the machine, a wall sends it
+off. Anchor such joints at the blocks, not at the machine's origin (a slight twist far away reads as movement). No room: the blocks go back and it tries again. Clients get the
+component `gridMoves` and draw the way there. A machine that must grow below its local origin renumbers its cells (`grow`, `grid.shift`): whoever keeps a cell key over time
+adds the difference of `shift`. World blocks are never taken along by a machine's piston.
 - **Shapes** (`shared/world/shapes.js`) turn (id, state) into boxes and pre-compute, per face, which part of the cell
   boundary the shape covers. The mesher, physics, raycasts, outline, fire and shock overlays all use them, so a new
   shape only needs a case in `shapeBoxes()`.

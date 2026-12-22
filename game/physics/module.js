@@ -20,10 +20,13 @@ export default {
   components: {
     rot: { sync: 'all', persist: true, fields: { x: 'f32', y: 'f32', z: 'f32', w: 'f32' } },
     // cells: pairs [x | y << 8 | z << 16, id | state << 12]; rev changes whenever cells change (cheap change detection)
-    grid: { sync: 'all', persist: true, revision: 'rev', fields: { rev: 'u32', cells: 'u32[]' } },
+    grid: { sync: 'all', persist: true, revision: 'rev', fields: { rev: 'u32', shift: 'u32', cells: 'u32[]' } },   // shift: running sum of how far its cells were moved up to make room below the origin
     // elements on its blocks (x | y << 8 | z << 16), by cell-state layer: which burn, which are live... parts = which
     // pieces of a small block (0 = all of it)
     gridState: { sync: 'all', fields: { layers: { $list: { name: 'str', cells: 'u32[]', parts: 'u8[]' } } } },
+    // blocks on their way to a new place in the machine (game/piston): keys = where they will be, dir = local step (a face), p = how far they are (0..1, t seconds for
+    // all of it), ghost = pairs like cells: what only leaves (the head that goes back in), from where
+    gridMoves: { sync: 'all', fields: { list: { $list: { id: 'u32', dir: 'u8', keys: 'u32[]', ghost: 'u32[]', p: 'f32', t: 'f32', out: 'bool', fling: 'bool' } } } },
     wheels: { sync: 'all', fields: { a: 'f32[]' } },          // wheel angles (radians), in the grid's wheel order
   },
 };
