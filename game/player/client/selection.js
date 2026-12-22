@@ -4,6 +4,8 @@
 // Outline (Bedrock touch style): while a finger is on the screen, the block under it gets a thin dark outline that fits
 // the block's shape. Hidden while aiming or with the emote menu open.
 import { THREE } from '../../../client/lib/three.js';
+import { SHAPE } from '../../../shared/registry/BlockRegistry.js';
+import { pieceAt, pieceBox } from '../../../shared/world/pieces.js';
 
 const PICK_RANGE = 14;
 export default {
@@ -17,7 +19,7 @@ export default {
       cam.updateMatrixWorld(); ray.setFromCamera({ x: sx, y: sy }, cam);
       const o = ray.ray.origin, d = ray.ray.direction, pp = c.transform.get(player).pos;
       let h = physics.raycast(o.x, o.y, o.z, d.x, d.y, d.z, PICK_RANGE);
-      if (h) h.c = [h.x, h.y, h.z];
+      if (h) { h.sub = pieceAt(h.px - h.x, h.py - h.y, h.pz - h.z, h.face); h.small = registry.shape[h.id] === SHAPE.CHUNKS; h.c = h.small ? [h.x, h.y, h.z, h.sub] : [h.x, h.y, h.z]; }   // of small blocks one piece is picked
       for (const p of pickers) { const g = p(o, d, h ? h.t : PICK_RANGE); if (g && (!h || g.t < h.t)) h = g; }
       if (!h) return null;
       if (h.fit) return Math.hypot(h.px - pp.x, h.py - pp.y - 1, h.pz - pp.z) <= REACH + .5 ? h : null;
@@ -30,7 +32,7 @@ export default {
       if (h.fit) return h.fit(obj, grow);
       obj.quaternion.set(0, 0, 0, 1);
       const info = physics.infoAt(h.x, h.y, h.z), b = [1, 1, 1, 0, 0, 0];
-      for (const x of info ? info.boxes : [[0, 0, 0, 1, 1, 1]]) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], x[k]); b[k + 3] = Math.max(b[k + 3], x[k + 3]); }
+      for (const x of h.small ? [pieceBox(h.sub)] : info ? info.boxes : [[0, 0, 0, 1, 1, 1]]) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], x[k]); b[k + 3] = Math.max(b[k + 3], x[k + 3]); }
       obj.scale.set(b[3] - b[0] + grow, b[4] - b[1] + grow, b[5] - b[2] + grow);
       obj.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2);
     }

@@ -29,6 +29,10 @@
   "levelCellsPerStep": 6000,
   "nearRadius": 48
  },
+ "current": {
+  "_doc": "Rivers (game/currents). speed = blocks/s in the middle of an ordinary river (swimSpeed is more, so one can swim up it). reach = how far the water must be open up- and downstream for it to run, looked up every look seconds.",
+  "speed": 1.6, "reach": 10, "look": 2
+ },
  "fire": {
   "_doc": "Burning cells tick every tickSeconds (+- jitter fraction). Burn progress per second = progress.base + progress.perFace x burning faces; the block burns out when progress reaches its blocks.json fire.time. spread = chance per tick per candidate face. rain = chance per tick to go out in heavy rain.",
   "tickSeconds": 1.5,
@@ -89,6 +93,15 @@
   "_doc": "Day/night: a full day lasts daySeconds (0 = stopped at noon), a new world starts at startHour. /cycle and /time change it while playing.",
   "daySeconds": 600,
   "startHour": 8.5
+ },
+ "rotation": {
+  "_doc": "Water wheels, shafts, generators (game/rotation), looked at every step seconds. A paddle in water is dragged along with strength river x how full its cell is; every block of water that falls past the axle a second pushes with strength fall towards fallSpeed. lee / leeLoss: a wheel closer than lee blocks behind another gets up to leeLoss less of the river. load = what a generator holds back; it works from minSpeed (radians/s) and feeds reach x speed blocks of metal (at most maxReach), again every `every` seconds.",
+  "step": 0.3, "radius": 1.2, "river": 1.2, "fall": 1.5, "fallSpeed": 6, "lee": 12, "leeLoss": 0.55, "friction": 0.9, "wheelMass": 6, "shaftMass": 0.15, "maxSpeed": 5,
+  "load": 2, "minSpeed": 0.3, "reach": 60, "maxReach": 300, "every": 1.2
+ },
+ "piston": {
+  "_doc": "Pistons (game/piston, after Minecraft). ticks = how long a push takes (20 a second), limit = blocks it moves at most, carry = speed (blocks/s) things keep when it stops, fling = speed a slime block throws with.",
+  "ticks": 3, "limit": 12, "carry": 1.5, "fling": 13
  },
  "tnt": {
   "_doc": "fuse = seconds, power = blast radius in blocks, resist = blocks of radius each point of hardness costs, burn = chance to light dry things at the rim, throw = push at the centre (blocks/s).",

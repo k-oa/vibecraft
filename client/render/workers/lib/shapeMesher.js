@@ -73,7 +73,7 @@ export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes, o = 1, lit = f
         const ny = y + DY[f], j = i + DY[f] + sX * DX[f] + sZ * DZ[f];
         if (fc.boundary && hidden(j, ny, f, fc.rect, id, tr)) continue;
         if (lit) { if (fc.boundary) faceLight(j, ny, f >> 1, i, y); else faceLight(i, y, f >> 1); }
-        boxFace(x, y, z, fc.box, f, reg.faceTile[tb + f], tr);
+        boxFace(x, y, z, fc.box, f, fc.box.length > 6 ? reg.boxTile(id, fc.box, f) : reg.faceTile[tb + f], tr);
       }
     }
   }

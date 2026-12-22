@@ -11,18 +11,23 @@
 // structures cost a bounded amount of work; checks are spread over ticks (CHECKS_PER_TICK).
 import { cellKey, cellFromKey, cellId, cellState } from '../../shared/world/coords.js';
 
+import { SHAPE } from '../../shared/registry/BlockRegistry.js';
+import { maskOf, piecesMeet } from '../../shared/world/pieces.js';
+
+const FACE = [3, 0, 1, 4, 5, 2];   // face index (shapes.js) of each direction of N6
 const N6 = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]];
 const MAX_CELLS = 4096, CHECKS_PER_TICK = 6, MAX_FALLING = 400;
 
 const structure = {
   name: 'structure', order: 48, deps: ['world', 'registry', 'events', 'rules', 'entities', 'ecs', 'physics', 'cellStates'],
   create({ world, registry, events, rules, entities, ecs, physics, cellStates }) {
-    const span = new Uint8Array(4096), ground = new Uint8Array(4096), brittle = new Uint8Array(4096), weak = new Uint8Array(4096), c = ecs.c;
+    const span = new Uint8Array(4096), ground = new Uint8Array(4096), brittle = new Uint8Array(4096), holds = new Uint8Array(4096), weak = new Uint8Array(4096), c = ecs.c;
     const matOf = new Array(4096).fill('');
     for (const d of registry.defs) if (d) {
       const p = d.props || {};
       if (registry.flows[d.id]) ground[d.id] = 1;                             // sand: the fluid automaton moves it
       else if (registry.hasCollision(d.id) && !registry.attached[d.id]) span[d.id] = Math.min(15, p.support | 0);
+      if (d.holds) holds[d.id] = 1;                                           // blocks on their way (game/piston): nothing falls in the meantime
       if (p.ground) ground[d.id] = 1; if (p.brittle) brittle[d.id] = 1; if (p.weak) weak[d.id] = 1;
       matOf[d.id] = d.material || '';
     }
@@ -36,7 +41,9 @@ const structure = {
       if (span[id] && !isAnchor(x, y, z, id)) queue.add(cellKey(x, y, z));
       for (const d of N6) queue.add(cellKey(x + d[0], y + d[1], z + d[2]));
     });
-    const p = [0, 0, 0];
+    const p = [0, 0, 0], small = id => registry.shape[id] === SHAPE.CHUNKS;
+    /** small blocks hold only what they touch: is there a gap between (x,y,z) and its neighbour in direction n? */
+    function gap(x, y, z, id, n, nid) { if (!small(id) && !small(nid)) return false; const d = N6[n]; return !piecesMeet(small(id) ? maskOf(world.state(x, y, z)) : 255, small(nid) ? maskOf(world.state(x + d[0], y + d[1], z + d[2])) : 255, FACE[n]); }
     /** returns the unheld cells of the structure containing (x,y,z), or [] (held / anchor / not a structure / too big) */
     function check(x, y, z) {
       const id0 = world.id(x, y, z); if (!span[id0] || isAnchor(x, y, z, id0)) return [];
@@ -48,8 +55,8 @@ const structure = {
           const d = N6[n], ax = cx + d[0], ay = cy + d[1], az = cz + d[2];
           if (ay < 0 || ay >= world.H) continue;
           const k = cellKey(ax, ay, az); if (comp.has(k)) continue;
-          const nid = world.id(ax, ay, az);
-          if (nid && (isAnchor(ax, ay, az, nid) || (!span[nid] && registry.hasCollision(nid) && n === 0))) {
+          const nid = world.id(ax, ay, az); if (nid && gap(cx, cy, cz, id, n, nid)) continue;
+          if (nid && (isAnchor(ax, ay, az, nid) || holds[nid] || (!span[nid] && registry.hasCollision(nid) && n === 0))) {
             // held directly: resting on an anchor (or on any solid non-structure block below), or touching one
             const s = n === 0 ? span[id] + 1 : span[id];
             if (s > (best.get(list[i]) || 0)) { best.set(list[i], s); work.push(list[i]); }
@@ -66,7 +73,7 @@ const structure = {
         const k = work[j], sv = best.get(k), ck = comp.get(k);
         cellFromKey(k, p); const [cx, cy, cz] = p;
         for (let n = 0; n < 6; n++) {
-          const d = N6[n], nk = cellKey(cx + d[0], cy + d[1], cz + d[2]), nid = comp.get(nk); if (nid === undefined) continue;
+          const d = N6[n], nk = cellKey(cx + d[0], cy + d[1], cz + d[2]), nid = comp.get(nk); if (nid === undefined || gap(cx, cy, cz, ck, n, nid)) continue;
           if (weak[ck] && matOf[nid] !== matOf[ck]) continue;                 // leaves only hold leaves
           const v = n === 5 ? span[nid] + 1 : Math.min(sv - 1, span[nid]);   // the neighbour above rests on this one
           if (v > (best.get(nk) || 0)) { best.set(nk, v); work.push(nk); }

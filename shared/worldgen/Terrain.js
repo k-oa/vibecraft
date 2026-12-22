@@ -171,12 +171,25 @@ export function createTerrain(cfg, reg, liquids) {
       let sum = 0, acc = 0; for (let q = 0; q < 9; q++) { const w = 1 - (nd[q] - d0) / BC.blend; if (w <= 0) continue; const w2 = w * w; sum += w2; acc += w2 * shaped(near[q].b, h0, x, z, near[q], rug); }
       h = h0 + (acc / sum - h0) * land;
       // rivers: winding valleys through the low land, down to the sea's level
-      const rv = Math.abs(noise(x / 310 + 13.3, z / 310 - 4.4) * .7 + noise(x / 95 - 20, z / 95 + 9) * .3 - .5), lowland = 1 - step(SEA + 22, SEA + 44, h);
+      const rv = Math.abs(lowRiver(x, z)), lowland = 1 - step(SEA + 22, SEA + 44, h);
       if (rv < .05 && lowland > 0) h += (SEA - 4 - h) * (1 - step(.008, .05, rv)) * lowland * land;
     }
     CX[k] = x; CZ[k] = z; CH[k] = clampH(h); CB[k] = near[m].b.index; CT[k] = near[m].t; CL[k] = 0; roof(k, x, z, near[m].b, land);
     if (near[m].b.shape === 'volcano' && h > SEA + 1) { const v = volcano(near[m], x, z); CL[k] = (v.d < VC - 3.4 || (v.stream && v.d > VC - 1)) ? 1 : 0; if (v.d < VC - 3.4) { const c = near[m]; CH[k] = clampH(SEA + 7 + v.rim - 13 + (c.b.lift || 0)); } }
     return k;
+  }
+  // ---- rivers have a direction: they lie along the line where a slow noise is exactly .5, and that line is followed (the noise is their stream function:
+  // along its contours nothing gathers and nothing thins out, whatever the bends). The water itself does not move; game/currents makes the push of it.
+  const lowRiver = (x, z) => noise(x / 310 + 13.3, z / 310 - 4.4) * .7 + noise(x / 95 - 20, z / 95 + 9) * .3 - .5, gorgeRiver = (x, z) => noise(x / 360 - 14, z / 360 + 28) * .78 + noise(x / 88 + 3, z / 88) * .22 - .5;
+  /** the river in a column: {x, z: which way it runs (length 1), k: how hard (1 in the middle of an ordinary one, narrow ones and gorges more)}, or null */
+  function river(x, z) {
+    if (!BC || CH[column(x, z)] >= SEA) return null; let out = null;
+    for (const [N, edge, much] of [[lowRiver, .034, 1], [gorgeRiver, .024, 1.3]]) {
+      const v = Math.abs(N(x, z)); if (v >= edge) continue; const gx = (N(x + 2, z) - N(x - 2, z)) / 4, gz = (N(x, z + 2) - N(x, z - 2)) / 4, g = Math.hypot(gx, gz); if (g < 1e-5) continue;
+      const k = (1 - step(.008, edge, v)) * Math.max(.75, Math.min(1.2, g / .003)) * much; if (k > .02 && (!out || k > out.k)) out = { x: -gz / g, z: gx / g, k };
+    }
+    if (out) { const land = step(SEA - 6, SEA + 8, epicHeight(x, z)); out.k *= Math.min(1, land * 2); if (out.k < .02) return null; }   // the sea swallows it
+    return out;
   }
   // a second layer of ground over some columns (CO0..CO1, 0 = none): floating islands, and bridges of rock that join mountains
   // over valleys and gorges. Everything that stands on the ground can stand on it too.
@@ -464,5 +477,5 @@ export function createTerrain(cfg, reg, liquids) {
   const volcanoes = (x, z, r) => { const out = [], C = BC.cell; for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) { const c = cellAt(i, j); if (c.b.shape !== 'volcano' || Math.hypot(c.px - x, c.pz - z) > r) continue; const X = Math.floor(c.px), Z = Math.floor(c.pz), k = column(X, Z); if (CL[k]) out.push({ x: X, y: CH[k], z: Z }); } return out; };
   /** the cave biome at a point under the ground, or null above it */
   const underAt = (x, y, z) => { if (!CV || y > 150) return null; x = Math.floor(x); z = Math.floor(z); return y < height(x, z) - 5 ? CV.biome(x, z) : null; };
-  return { H, SEA, B, SEA_LIQ, genLiquid, genPacked, canopyTop, canopyBottom, coldBelow: TEMP.coldBelow, treeCell: TC.cell, height, surf, cold, temperature, tree, treeApples, gen, genState, fill, oreAt, hash, farFeature: BC ? farFeature : null, biome, biomeAt: BC ? biomeAt : null, biomes: BL, caves: CV, volcanoes: BC ? volcanoes : null, roofAt: BC ? roofAt : () => null, rugged: BC ? (x, z) => { epicHeight(x, z); return RUG.v; } : () => 0, under: underAt, zone: (x, y, z) => underAt(x, y, z) || biome(Math.floor(x), Math.floor(z)), landmark: BC ? landmark : () => null, landmarkCell: LC };
+  return { H, SEA, B, SEA_LIQ, river, genLiquid, genPacked, canopyTop, canopyBottom, coldBelow: TEMP.coldBelow, treeCell: TC.cell, height, surf, cold, temperature, tree, treeApples, gen, genState, fill, oreAt, hash, farFeature: BC ? farFeature : null, biome, biomeAt: BC ? biomeAt : null, biomes: BL, caves: CV, volcanoes: BC ? volcanoes : null, roofAt: BC ? roofAt : () => null, rugged: BC ? (x, z) => { epicHeight(x, z); return RUG.v; } : () => 0, under: underAt, zone: (x, y, z) => underAt(x, y, z) || biome(Math.floor(x), Math.floor(z)), landmark: BC ? landmark : () => null, landmarkCell: LC };
 }

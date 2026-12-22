@@ -1,6 +1,7 @@
 // Block textures. One 2D canvas strip (Project 2's atlas: tiles side by side, used for held blocks and icons) and the
 // same pixels as a texture array (Project 1's terrain shader: one 16x16 layer per tile, mipmapped).
 // Tile order = blocks.json "tiles". All tiles are painted by painters.js (original art, no texture pack).
+import { shaftGeometry, wheelGeometry } from '../models/rotors.js';
 import { THREE } from '../../lib/three.js';
 import { paintTiles, oreOverlay } from './painters.js';
 import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
@@ -54,14 +55,16 @@ export class Atlas {
   blockIcon(id) {
     const shape = this.reg.shape[id], top = this.reg.tile(id, 2), side = this.reg.tile(id, 0);
     if (shape === SHAPE.TORCH) return torchIcon(this.reg.def(id));
-    if (shape === SHAPE.CROSS) return this.tileURL(side);
+    if (shape === SHAPE.CROSS || this.reg.def(id).rotor === 'wheel') return this.tileURL(side);
     if (shape === SHAPE.CUBE || shape === SHAPE.FLUID) return this.tileURL(top);
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
     const part = (t, sx, sy, w, h) => g.drawImage(this.canvas, t * 16 + sx, sy, w, h, sx, sy, w, h);
     if (shape === SHAPE.SLAB) part(side, 0, 8, 16, 8);
     else if (shape === SHAPE.STAIRS) { part(side, 0, 8, 16, 8); part(side, 8, 0, 8, 8); }
     else if (shape === SHAPE.POST) { g.drawImage(this.canvas, side * 16 + 4, 0, 8, 16, 4, 0, 8, 16); g.fillStyle = '#9e5a42'; g.fillRect(4, 0, 1, 16); g.fillRect(11, 0, 1, 16); }
+    else if (shape === SHAPE.PISTON) { const P = this.reg.def(id).partTiles; part(P[0], 0, 4, 16, 12); part(P[1], 0, 0, 16, 4); if (this.reg.def(id).sticky_head) { g.fillStyle = '#7ad667'; g.fillRect(0, 0, 16, 2); } }
     else if (shape === SHAPE.LAYER) part(top, 0, 12, 16, 4);
+    else if (shape === SHAPE.CHUNKS) g.drawImage(this.canvas, side * 16, 0, 16, 16, 4, 4, 8, 8);
     return c.toDataURL();
   }
   /** cube textured with one tile on every face (liquids in the hand, bucket contents) */
@@ -74,6 +77,7 @@ export class Atlas {
   blockModel(id, size, state = 0) {
     const reg = this.reg, g = new THREE.Group(), NT = this.NT;
     if (reg.shape[id] === SHAPE.TORCH) { const t = buildTorch(reg.def(id), size * 1.2); t.position.y = -size * .4; g.add(t); return g; }
+    const rotor = reg.def(id).render === 'model' && reg.def(id).rotor; if (rotor) { const m = new THREE.Mesh(rotor === 'wheel' ? wheelGeometry() : shaftGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true })); m.scale.setScalar(size * (rotor === 'wheel' ? .42 : 1)); m.rotation.x = rotor === 'wheel' ? Math.PI / 2 : 0; g.add(m); return g; }
     const cut = reg.render[id] === RENDER.CUTOUT;
     if (reg.shape[id] === SHAPE.CROSS) {   // plants: two crossed planes
       const t = reg.tile(id, 0), m = new THREE.MeshBasicMaterial({ map: this.canvasTex, alphaTest: .5, side: THREE.DoubleSide });
@@ -89,7 +93,7 @@ export class Atlas {
     for (const b of boxes) {
       const geo = new THREE.BoxGeometry((b[3] - b[0]) * size, (b[4] - b[1]) * size, (b[5] - b[2]) * size), uv = geo.attributes.uv;
       for (let f = 0; f < 6; f++) {
-        const k = reg.tile(id, f), ax = f >> 1;
+        const k = reg.boxTile(id, b, f), ax = f >> 1;
         // u/v ranges of this box face inside the tile: sides show the box's height range, top/bottom its x/z range
         const ur = ax === 0 ? [b[2], b[5]] : [b[0], b[3]], vr = ax === 1 ? [b[2], b[5]] : [b[1], b[4]];
         for (let j = 0; j < 4; j++) {

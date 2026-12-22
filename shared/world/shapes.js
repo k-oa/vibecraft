@@ -5,12 +5,15 @@
 // Block state byte per shape:
 //   slab   bit0: 1 = top half
 //   stairs bits0-1: facing = side of the tall back half (STAIR_FACING), bit2: upside-down
+//   chunks the pieces that are there, one bit each (pieces.js)
+//   piston bits0-2: the face it looks at (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), bit3: extended. Its head: the same, bit3 = sticky
 //   layer  1..8 = height in eighths (snow layers)
 //   fluid  1..8 = level (eighths); full height when the same fluid is above
 //   torch  0 = standing on the block below, 1..4 = on a wall: the supporting block is at TORCH_WALL[state - 1]
 //          (boxes = the selection box; torches have no collision)
 import { SHAPE } from '../registry/BlockRegistry.js';
 import { LIQ_FULL } from './coords.js';
+import { maskOf, pieceBox, piecesOf } from './pieces.js';
 
 export const STAIR_FACING = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // (dx,dz) of the tall half: +z, +x, -z, -x
 export const LEVELS = 8;
@@ -30,6 +33,9 @@ function rotBox(b, f) {   // rotate a box authored for facing +z (f=0) around th
   return [Math.min(a[0], c[0]), b[1], Math.min(a[1], c[1]), Math.max(a[0], c[0]), b[4], Math.max(a[1], c[1])];
 }
 const flipY = b => [b[0], 1 - b[4], b[2], b[3], 1 - b[1], b[5]];
+
+/** a box that reaches from a0 to a1 along face f's direction and from c0 to c1 across it, with its part (BlockRegistry.boxTile) */
+function along(f, a0, a1, c0, c1, part, sticky = 0) { const b = [c0, c0, c0, c1, c1, c1, part, f, sticky], a = f >> 1; b[a] = f & 1 ? 1 - a1 : a0; b[a + 3] = f & 1 ? 1 - a0 : a1; return b; }
 
 /** boxes of a shape (not fluids) */
 export function shapeBoxes(shape, state) {
@@ -54,6 +60,9 @@ export function shapeBoxes(shape, state) {
       const lo = 5 / 16, hi = 11 / 16, ax = [1, 0, 2][state % 3] ?? 1, b = [lo, lo, lo, hi, hi, hi]; b[ax] = 0; b[ax + 3] = 1;
       return [b];
     }
+    case SHAPE.CHUNKS: return piecesOf(maskOf(state)).map(pieceBox);
+    case SHAPE.PISTON: { const f = (state & 7) % 6; return [along(f, 0, .75, 0, 1, 0), state & 8 ? along(f, .75, 1, .375, .625, 2) : along(f, .75, 1, 0, 1, 1)]; }
+    case SHAPE.PISTON_HEAD: { const f = (state & 7) % 6; return [along(f, .75, 1, 0, 1, 1, state & 8 ? 1 : 0), along(f, 0, .75, .375, .625, 2)]; }
     case SHAPE.CROSS: return [[.15, 0, .15, .85, .8, .85]];   // plants: hit box only (no collision, hides nothing)
     default: throw new Error('shapeBoxes: fluids use fluidBoxes');
   }

@@ -86,6 +86,8 @@ matter.near('fire', x, y, z, r)     // is there any around a point?
   when soaked; what is wet above `rules.wet.noFire` does not catch fire.
 - **Electricity.** An entity conducts when its material does, when it is wet, or when it carries something that does; never when anything on it
   `insulates`. A shocked body passes the wave on to what it touches. A wave never visits the same place twice, so nothing feeds itself.
+- **Small blocks** (shape `chunks`, `shared/world/pieces.js`): eight pieces to a cell. Electricity runs through pieces that touch by a face and nothing else: two wires in
+  one cell are two wires, TNT and animals feel only the pieces they touch. Water in the cell joins them all. Fire, melting and the like still act on the whole cell.
 - **Wet.** Everything with a material gets wet in rain and water (`rules.wet`) and dries, faster by a fire. Blocks have no wetness.
 - **Weight.** `density` decides what floats: machines, single blocks that fall into water, arrows, dropped weapons.
 

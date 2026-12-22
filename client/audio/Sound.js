@@ -42,6 +42,8 @@ export class Sound {
       case 'splash': N(1400 * p, .45, .5, 'lowpass', .5, 300); N(3000, .2, .15, 'highpass', .5); break; case 'swim': N(700 * p, .3, .14, 'lowpass', .5, 250); break; case 'drip': T(1500 * p, .07, .08, 'sine', 2600); break;
       case 'bounce': T(180 * p, .28, .35, 'sine', 520); break; case 'pop': T(600 * p, .08, .2, 'sine', 1300); break; case 'ui': T(880, .05, .07, 'triangle', 1100); break; case 'slide': N(3400, .25, .05, 'bandpass', 2); break;
       case 'jolt': for (let i = 0; i < 5; i++) N(2500 + Math.random() * 3000, .04, .35, 'bandpass', 3, 1500, i * .05); T(90, .35, .3, 'sawtooth', 50); break;
+      case 'piston': N(900 * p, .16, .5, 'bandpass', .8, 2600 * p); T(120 * p, .12, .5, 'square', 190 * p); N(2600, .05, .35, 'highpass', .5, 1200, .12); break; case 'pistonback': N(2400 * p, .15, .4, 'bandpass', .8, 700 * p); T(190 * p, .12, .4, 'square', 110 * p); N(700, .06, .4, 'lowpass', .6, 200, .12); break;
+      case 'waterwheel': T(92 * p, .16, .16, 'triangle', 70 * p); N(420 * p, .2, .22, 'bandpass', 1.6, 300); N(1500, .25, .1, 'lowpass', .5, 500, .08); break;
       case 'fuse': N(5200, .12, .1, 'highpass', .5); break;
       case 'boom': N(500, 1.6, 1.5, 'lowpass', .4, 40); T(95, .9, 1.2, 'sine', 28); N(2600, .25, .7, 'bandpass', .5, 500); break;
       case 'thunder': N(900, 2.8, 1.1, 'lowpass', .5, 50); for (let i = 0; i < 5; i++) N(300 + Math.random() * 500, .5, .5, 'lowpass', .5, 60, .1 + i * .24 + Math.random() * .1); break; case 'crack': N(4200, .22, 1, 'highpass', .4, 1200); break;

@@ -73,6 +73,19 @@ export function paintTiles(names) {
   each('wheel_face', (x, y) => { const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), spoke = Math.abs(Math.sin(Math.atan2(dy, dx) * 3)) * r < 2.2; return r > 7.7 ? '#3e2a3c' : r > 6.6 ? '#7f8ba6' : r > 6.0 ? '#a8b4c8' : r > 4.7 ? '#cd8250' : r < 1.5 ? '#f9c22b' : r < 2.6 ? '#9e4539' : spoke ? '#e2a066' : '#4c2f3c'; });
   // balloon cloth: wide coral and cream panels, soft folds, stitched seams
   each('balloon', (x, y) => { const p = x % 8, red = x < 8, k = p === 0 ? 0 : p < 3 ? 3 : p < 6 ? 2 : 1; return red ? ['#b33850', '#e0494f', '#f0605a', '#fb7d6c'][k] : ['#dcb48e', '#f5dcb8', '#fdebcb', '#fff7e2'][k]; });
+  // water wheel (its icon; the block itself is a model, client/render/models/rotors.js), shaft, generator: copper coils behind an iron frame, a socket for the axle at every end
+  each('water_wheel', (x, y) => { const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx), s = Math.abs(Math.sin(a * 4)) * r; return r > 8.2 ? null : r > 6.4 ? (Math.abs(Math.sin(a * 4 + Math.PI / 2)) > .62 ? '#c88a5a' : null) : r > 5.2 ? '#8a5a44' : r < 1.6 ? '#f7fbfc' : r < 2.5 ? '#6c7398' : s < 1.3 ? '#e2ab72' : null; });
+  each('shaft', (x, y) => y === 1 || y === 14 ? '#8b93b8' : y === 0 || y === 15 ? '#6c7398' : ['#e2ab72', '#cf9362', '#d89f69', '#b87a50'][(x + (y >> 3)) & 3]);
+  each('generator_side', (x, y) => { const e = Math.min(x, y, 15 - x, 15 - y); if (e === 0) return x === 0 || y === 0 ? '#8b93b8' : '#3b3f5c'; if (e === 1) return '#575d82'; return e === 2 ? '#33364f' : y % 3 === 2 ? '#7a3f34' : y % 3 === 0 ? '#ffb070' : (x + y) % 5 === 0 ? '#e08a50' : '#cd6f42'; });
+  each('generator_end', (x, y) => { const e = Math.min(x, y, 15 - x, 15 - y), r = Math.hypot(x - 7.5, y - 7.5); if (e === 0) return x === 0 || y === 0 ? '#8b93b8' : '#3b3f5c'; return r < 2 ? '#22243a' : r < 3.2 ? '#fbd05c' : r < 4.4 ? '#8b93b8' : r < 5.6 ? '#cd6f42' : '#575d82'; });
+  // piston: a dark steel box with a brass rim and bolts, a plate of planks bound in iron, a steel rod; the sticky one wears slime
+  each('piston_body', (x, y) => { const e = Math.min(x, y), f = Math.min(15 - x, 15 - y); return e === 0 ? '#8b93b8' : f === 0 ? '#3b3f5c' : e === 1 ? '#6c7398' : f === 1 ? '#474c6c' : x === 7 || x === 8 ? (y % 4 === 0 ? '#474c6c' : '#626990') : '#575d82'; });
+  for (const [x, y] of [[3, 3], [12, 3], [3, 12], [12, 12]]) { put('piston_body', x, y, '#fbd05c'); put('piston_body', x + 1, y + 1, '#33364f'); }
+  each('piston_plate', (x, y) => y % 4 === 0 ? '#f2c088' : y % 4 === 3 ? '#b87a50' : (x + (y >> 2) * 5) % 9 === 4 ? '#cf9362' : '#e2ab72');
+  each('piston_front', (x, y) => { const r = Math.min(x, y, 15 - x, 15 - y); return r === 0 ? '#aab8c6' : r === 1 ? '#7d8aa3' : y % 4 === 1 ? '#b87a50' : y % 4 === 2 ? '#f2c088' : '#e2ab72'; });
+  for (const [x, y] of [[1, 1], [14, 1], [1, 14], [14, 14]]) put('piston_front', x, y, '#f7fbfc');
+  buf.piston_front_sticky = buf.piston_front.slice(); for (let y = 2; y < 14; y++) for (let x = 2; x < 14; x++) { const d = Math.hypot(x - 7.5, y - 7.5) + (Math.sin(Math.atan2(y - 7.5, x - 7.5) * 5) * .9); if (d < 5.6) put('piston_front_sticky', x, y, d < 2 ? '#a4e36c' : x + y < 13 ? '#8fdc6a' : d > 4.6 ? '#3f9e52' : '#5cc862'); }
+  each('piston_arm', (x, y) => x === 0 || y === 0 ? '#ffffff' : ['#dbe6ea', '#c3d0da', '#aab8c6', '#93a1b5'][(x + y) >> 1 & 3]);
   // burner: a dark brass-banded brazier; the top is a grate over glowing coals
   each('burner_side', (x, y) => { const band = y < 3 || y > 12; return band ? (y === 0 || y === 13 ? '#fbd05c' : y === 2 || y === 15 ? '#c07a24' : x % 5 === 2 ? '#fff0a0' : '#eea62e') : y === 3 ? '#38304a' : x === 0 || x === 15 ? '#453c5c' : x > 2 && x < 6 ? '#6a6288' : '#574e74'; });
   for (let y = 6; y < 11; y++) for (let x = 6; x < 10; x++) put('burner_side', x, y, y === 6 ? '#38304a' : y > 8 ? '#ffb03a' : '#f56a2c');

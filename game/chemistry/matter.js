@@ -8,6 +8,7 @@
 //       layer = its cell-state layer (world cells and body blocks), body = the component an entity has while it carries the element,
 //       stays = it goes along with a block that comes loose (fire does, electricity does not)
 //       cell = other cells that count as this element (magma is fire) -> level or 0
+//       fits / holds = is the part of the cell that carries it really at the body? (small blocks: game/electricity)
 //   matter.touching(e, 'fire')      strongest contact of an entity with the element: cells, body blocks, other entities. -> value (0 = none)
 //   matter.near('fire', x, y, z, r) is there any within r blocks of a point?
 // What one holds and wears belongs to one's matter: matter.wears(e => [props, ...]) adds a source of such things.
@@ -63,12 +64,12 @@ const matter = {
       if (E.cell) v = E.cell(world.cell(x, y, z), under);
       return v || 0;
     }
-    function atBody(E, x, y, z) { const b = api.grids.at(x, y, z); if (!b) return 0; const s = api.grids.get(b.e, E.key, b.k); return s ? E.level || s.v || 1 : E.cell ? E.cell(b.id | b.state << 12, true) : 0; }
+    function atBody(E, x, y, z) { const b = api.grids.at(x, y, z); if (!b) return 0; const s = api.grids.get(b.e, E.key, b.k); if (s && E.holds && !E.holds(b, s)) return 0; return s ? E.level || s.v || 1 : E.cell ? E.cell(b.id | b.state << 12, true) : 0; }
     /** the element carried by somebody e touches (value, 0 = nobody) */
     function touchingBody(e, name, margin = .11) { const E = el(name); if (E.body) for (const [o, s] of c[E.body]) if (o !== e && meet(e, o, margin)) return E.level || s.v || 1; return 0; }
     function touching(e, name, margin = .22, bodies = true) {
       const E = el(name); let best = 0;
-      contact(e, margin, (x, y, z, under) => { const v = at(E, x, y, z, under); if (v > best) best = v; return E.max && best >= E.max; });
+      contact(e, margin, (x, y, z, under) => { const v = at(E, x, y, z, under); if (v > best && (!E.fits || E.fits(e, x, y, z, v, margin))) best = v; return E.max && best >= E.max; });
       if (best && best >= (E.max || 1)) return best;
       if (api.grids.size) { const m = c.matter.get(e), p = c.pos.get(e), y = p.y + (m.y0 || 0), r = m.w + margin; for (const [i, j, k] of [[0, -.2, 0], [0, .1, 0], [r, .1, 0], [-r, .1, 0], [0, .1, r], [0, .1, -r], [0, m.h * .8, 0]]) best = Math.max(best, atBody(E, p.x + i, y + j, p.z + k)); if (best) return best; }
       return best || (bodies ? touchingBody(e, name, margin * .5) : 0);

@@ -2,6 +2,7 @@
 //
 // API (system:chemistry):
 //   chemistry.emit(event, x, y, z)          an element reports something at a world cell ('fire' every fire tick)
+//                                           reach(offset) -> false: that neighbour is not touched (a thin wire)
 //   chemistry.emitAt(event, px, py, pz)     the same from any point (a burning block of a moving machine, a burning goblin)
 //   chemistry.emitTo(event, target)         it happens to this very target
 //   chemistry.effect(name, fn)              register an effect: fn(target, reaction)
@@ -72,14 +73,14 @@ const chemistry = {
     }
     scheduler.on('chemistry', (x, y, z, d) => { pending.delete(d.k); const t = again(d.t, d.r); if (t) run(t, d.r); });
     function emitTo(event, t) { const list = byEvent.get(event); if (list && t) for (const r of list) if (propAt(t.props, r.if)) apply(t, r); }
-    function spread(event, x, y, z, px, py, pz) {
+    function spread(event, x, y, z, px, py, pz, reach = null) {
       const list = byEvent.get(event); if (!list) return;
       for (const r of list) {
-        for (const d of r.around.cells) { const t = cellTarget(x + d[0], y + d[1], z + d[2], r); if (t) apply(t, r); }
+        for (const d of r.around.cells) { if (reach && !reach(d)) continue; const t = cellTarget(x + d[0], y + d[1], z + d[2], r); if (t) apply(t, r); }
         if (matter.grids.size) matter.grids.near(px, py, pz, r.around.r, b => { if (propAt(registry.props(b.id), r.if)) apply(gridAt(b), r); });
       }
     }
-    const emit = (event, x, y, z) => spread(event, x, y, z, x + .5, y + .5, z + .5), emitAt = (event, px, py, pz) => spread(event, F(px), F(py), F(pz), px, py, pz);
+    const emit = (event, x, y, z, reach) => spread(event, x, y, z, x + .5, y + .5, z + .5, reach), emitAt = (event, px, py, pz) => spread(event, F(px), F(py), F(pz), px, py, pz);
 
     // ---- triggers
     for (const r of byEvent.get('randomTick') || []) for (const def of registry.defs) if (def && propAt(def.props, r.if)) randomTick.onBlock(def.id, (x, y, z) => { const t = cellTarget(x, y, z, r); if (t) run(t, r); });

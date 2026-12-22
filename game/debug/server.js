@@ -33,9 +33,13 @@ const debugCommands = {
     commands.register('go', {
       usage: '/go name', help: 'to the nearest biome of that name (caves too), or: /go entrance. Without a name: the list', op: true,
       run(s, a) {
-        const C = terrain.caves; if (!C) throw new Error('this world has no biomes'); const all = [...terrain.biomes, ...C.list]; if (!a[0]) return 'Above: ' + terrain.biomes.map(b => b.name).join(', ') + '\nBelow: ' + C.list.map(b => b.name).join(', ') + '\nAlso: entrance, volcano';
+        const C = terrain.caves; if (!C) throw new Error('this world has no biomes'); const all = [...terrain.biomes, ...C.list]; if (!a[0]) return 'Above: ' + terrain.biomes.map(b => b.name).join(', ') + '\nBelow: ' + C.list.map(b => b.name).join(', ') + '\nAlso: entrance, volcano, river';
         const n = a.join('_').toLowerCase(), p = sessions.pos(s), at = (x, y, z, w) => { players.teleport(s, x + .5, y, z + .5); return `${w} at ${x} ${y} ${z}`; };
         if (n === 'entrance') { let best = null, bd = 1e9; const ci = Math.floor(p.x / C.entranceCell), cj = Math.floor(p.z / C.entranceCell); for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const e = C.entrance(ci + i, cj + j); if (!e) continue; const d = Math.hypot(e.x - p.x, e.z - p.z); if (d < bd) { bd = d; best = e; } } if (!best) throw new Error('none near'); const x = Math.round(best.shaft ? best.x + best.R + 3 : best.ex + best.dx * 6), z = Math.round(best.shaft ? best.z : best.ez + best.dz * 6); return at(x, terrain.height(x, z) + 1, z, best.shaft ? 'A shaft' : 'A stairway down'); }
+        if (n === 'river') {   // the bank of the nearest one that runs well
+          for (let r = 0; r < 6000; r += 12) for (let i = 0, m = Math.max(1, Math.round(r / 6)); i < m; i++) { const x = Math.round(p.x + Math.cos(i / m * 6.283) * r), z = Math.round(p.z + Math.sin(i / m * 6.283) * r), q = terrain.river(x, z); if (!q || q.k < .7 || terrain.height(x, z) > terrain.SEA - 3) continue; for (let s = 1; s < 30; s++) for (const d of [1, -1]) { const X = Math.round(x - q.z * s * d), Z = Math.round(z + q.x * s * d), h = terrain.height(X, Z); if (h >= terrain.SEA && h < terrain.SEA + 4) { let y = h + 1; while (y < h + 30 && registry.collision[terrain.gen(X, y, Z)]) y++; return at(X, y, Z, 'River'); } } }
+          throw new Error('no river near');
+        }
         const b = all.find(b => b.name === n) || all.find(b => b.name.includes(n) || b.label.toLowerCase().includes(a.join(' ').toLowerCase())); if (!b) throw new Error('no such place. /go shows the list');
         if (b.shape === 'volcano') for (let r = 600; r <= 9600; r *= 2) { const v = terrain.volcanoes(p.x, p.z, r).sort((q, w) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(w.x - p.x, w.z - p.z))[0]; if (v) return at(v.x + 128, Math.max(terrain.SEA, terrain.height(v.x + 128, v.z)) + 1, v.z, b.label); }
         for (let r = 0; r < 12000; r += 48) for (let i = 0, m = Math.max(1, Math.round(r / 12)); i < m; i++) {

@@ -2,6 +2,9 @@
 // crawl along their open faces and leap to the next live cell, sparks spit from edges, water boils with light and rings. The wave
 // front is brighter than what follows. A discharge ('zap') is a forked bolt from the hand through everything it leaps to.
 import { cellKey, cellId, cellLiquid } from '../../shared/world/coords.js';
+import { SHAPE } from '../../shared/registry/BlockRegistry.js';
+import { maskOf, pieceBox, piecesOf } from '../../shared/world/pieces.js';
+import { cellState } from '../../shared/world/coords.js';
 const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], CY = 0x8ff8e2, BL = 0x6fb8ff, YE = 0xfbff86, R = (a, b) => a + Math.random() * (b - a);
 
 const chargeView = {
@@ -10,13 +13,14 @@ const chargeView = {
     const c = ecs.c, cam = renderer.cam, live = new Map(), front = [], flashes = []; let hum = 0;
     const open = (x, y, z) => !registry.isOpaqueCube(cellId(world.cell(x, y, z))), wetAt = (x, y, z) => !!cellLiquid(world.cell(x, y, z));
     cellStates.layer('charge').onChange((x, y, z, v, old) => {
-      const k = cellKey(x, y, z); if (!v) { live.delete(k); return; } if (old) return;
+      const k = cellKey(x, y, z); if (!v) { live.delete(k); return; } if (old && !(v >> 8) && !(old >> 8)) return;
+      const cell = world.cell(x, y, z), some = !wetAt(x, y, z) && registry.shape[cellId(cell)] === SHAPE.CHUNKS ? piecesOf(v >> 8 || maskOf(cellState(cell))) : null;   // small blocks: arcs on the live pieces
       const water = wetAt(x, y, z), info = physics.infoAt(x, y, z), top = water ? physics.liquidHeight(x, y, z) || 1 : info ? info.top : 1, faces = [];
       N.forEach((n, f) => { if (water ? f === 2 && !wetAt(x, y + 1, z) && open(x, y + 1, z) : open(x + n[0], y + n[1], z + n[2])) faces.push(f); });
-      const q = { x, y, z, water, top, faces }; live.set(k, q); if (faces.length) front.push(q);
+      const q = { x, y, z, water, top, faces, some }; live.set(k, q); if (faces.length) front.push(q);
     });
     /** a random point on face f of a cell, a little outside of it */
-    function on(q, f, out = .03) { const p = [q.x + Math.random(), q.y + Math.random() * q.top, q.z + Math.random()], a = f >> 1; p[a] = [q.x, q.y, q.z][a] + (f & 1 ? -out : (a === 1 ? q.top : 1) + out); return p; }
+    function on(q, f, out = .03) { if (q.some) { const b = pieceBox(q.some[Math.random() * q.some.length | 0]), p = [0, 1, 2].map(i => [q.x, q.y, q.z][i] + b[i] + Math.random() * .5), a = f >> 1; p[a] = [q.x, q.y, q.z][a] + (f & 1 ? b[a] - out : b[a + 3] + out); return p; } const p = [q.x + Math.random(), q.y + Math.random() * q.top, q.z + Math.random()], a = f >> 1; p[a] = [q.x, q.y, q.z][a] + (f & 1 ? -out : (a === 1 ? q.top : 1) + out); return p; }
     function crawl(q, bright) {   // along one face, or over the edge to a live neighbour
       if (!q.faces.length) return; const f = q.faces[Math.random() * q.faces.length | 0], a = on(q, f); let b = on(q, f);
       if (Math.random() < .55) { const d = N[Math.random() * 6 | 0], o = live.get(cellKey(q.x + d[0], q.y + d[1], q.z + d[2])); if (o && o.faces.includes(f)) b = on(o, f); }
