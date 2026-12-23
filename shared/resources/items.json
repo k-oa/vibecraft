@@ -45,6 +45,7 @@
       "kind": "tap",
       "action": "assemble"
     },
+    {"name": "slimeball", "label": "Slimeball", "image": "slimeball", "material": "slime", "kind": "tap", "action": "glue"},
     {
       "name": "shock",
       "label": "Shock",

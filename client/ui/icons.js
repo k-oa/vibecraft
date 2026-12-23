@@ -2,7 +2,7 @@
 // (client/ui/icons/*.png). One character = one pixel, '.' = transparent. Colours are DB32's, like those three.
 //   icon('close')            -> '<img class="ic" ...>'      iconURL('close') -> data URL (or file URL)
 // Expression faces share one outline and only list their features, so they stay one family.
-const C = { y: '#fbf236', b: '#639bff', g: '#6abe30', r: '#ff5d6c', p: '#f78fc9', o: '#ff9a3d', w: '#ffffff', l: '#cbdbfc', v: '#b48cff', c: '#5fcde4', k: '#322a48', d: '#9a4a2c', n: '#e6904e', m: '#8a94b8' };
+const C = { y: '#fbf236', b: '#639bff', g: '#6abe30', r: '#ff5d6c', p: '#f78fc9', o: '#ff9a3d', w: '#ffffff', l: '#cbdbfc', v: '#b48cff', c: '#5fcde4', k: '#322a48', d: '#9a4a2c', n: '#e6904e', m: '#8a94b8', e: '#2f6b2a', h: '#b6ef6a', G: '#4b9a2c' };
 const FILES = { graphics: 1, social: 1, wardrobe: 1 };
 const G = {
   camera: ['', '', '', '', '.....bbbbbb.....', '...bb......bb...', '..b...yyyy...b..', '.b...y....y...b.', '.b...y.yy.y...b.', '..b...yyyy...b..', '...bb......bb...', '.....bbbbbb.....'],
@@ -53,6 +53,7 @@ const FACES = {
 };
 // item pictures: filled, a dark rim, light from the top-left (inventory and hotbar)
 const ITEMS = {
+  slimeball: ['', '', '.....eeeee......', '...eeggggee.....', '..egghhggggee...', '..eghwhgggggge..', '.egghhggggggge..', '.egggggggggggee.', '.eggggggggggGGe.', '.egggggggggGGGe.', '..egggggggGGGe..', '..eegGGGGGGGee..', '....eeeeeeee....'],
   wrench: ['', '..........kkk...', '.........kllk...', '........kllk....', '........klk...k.', '........klmk.kmk', '........kllmkmmk', '.......kllmmmmk.', '......kllmkkkk..', '.....kllmk......', '....kllmk.......', '...kllmk........', '..kllmk.........', '..klmk..........', '...kk...........'],
   fire: ['.......r........', '.......rr.......', '......rrr..r....', '......rorr.rr...', '..r..rroor.rr...', '..rr.roooorror..', '..rrrroyoorroor.', '..rorooyyoroooor', '.rroooyyyoooooor', '.rooooywyyoooor.', '.roooyywwyyooor.', '.rrooywwwwyoor..', '..rooywwwwyoor..', '...rooywwyoor...', '....rroooorr....'],
   shock: ['', '.......kkkkk....', '......kyyyyk....', '.....kywyyk.....', '.....kywyk......', '....kywyk.......', '....kwyyykkk....', '...kyyyyyyyk....', '...kkkkywyk.....', '......kwyk......', '......kyyk......', '.....kyyk.......', '.....kyk........', '....kyk.........', '....kk..........'],

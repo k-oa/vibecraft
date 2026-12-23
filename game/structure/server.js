@@ -5,6 +5,7 @@
 // the anchors, highest first:
 //   a block resting on a held block (or on an anchor)      stability = its own span + 1
 //   a block next to (or hanging under) a held block        stability = min(neighbour's stability - 1, its own span)
+//   a glued block (game/glue) next to a held block        stability = 16, however far out it is
 //   (so a stone block, span 8, on a pillar holds a bridge of 8 blocks out from the pillar)
 // A block of a weak material (foliage) only holds blocks of its own material: a log can't hang from a neighbour's leaves.
 // Blocks that end with no stability fall. A search that grows past MAX_CELLS is given up (treated as held), so huge
@@ -36,7 +37,7 @@ const structure = {
     let queue = new Set();
     const fallingCount = () => c.fallingBlock.size;
     // removed / replaced: look at the neighbours; added: look at the block itself (it may be floating)
-    const sys = { enabled: true };
+    const sys = { enabled: true, /** is the block here glued on (game/glue)? */ sticky: () => false };
     events.on('blockChanged', (x, y, z, id, old) => {
       if (!sys.enabled || !world.isLoaded(x, z)) return;
       if (span[id] && !isAnchor(x, y, z, id)) queue.add(cellKey(x, y, z));
@@ -62,7 +63,7 @@ const structure = {
           const nid = world.id(ax, ay, az); if (nid && gap(cx, cy, cz, id, n, nid)) continue;
           if (nid && (isAnchor(ax, ay, az, nid) || holds[nid] || (!span[nid] && registry.hasCollision(nid) && n === 0))) {
             // held directly: resting on an anchor (or on any solid non-structure block below), or touching one
-            const s = n === 0 ? span[id] + 1 : span[id];
+            const s = sys.sticky(cx, cy, cz) ? 16 : n === 0 ? span[id] + 1 : span[id];
             if (s > (best.get(list[i]) || 0)) { best.set(list[i], s); work.push(list[i]); }
             continue;
           }
@@ -79,11 +80,12 @@ const structure = {
         cellFromKey(k, p); const [cx, cy, cz] = p;
         for (let n = 0; n < 6; n++) {
           const d = N6[n], nk = cellKey(cx + d[0], cy + d[1], cz + d[2]), nid = comp.get(nk); if (nid === undefined || gap(cx, cy, cz, ck, n, nid)) continue;
-          if (weak[ck] && matOf[nid] !== matOf[ck]) continue;                 // leaves only hold leaves
-          const v = n === 5 ? span[nid] + 1 : Math.min(sv - 1, span[nid]);   // the neighbour above rests on this one
+          const glued = sys.sticky(cx + d[0], cy + d[1], cz + d[2]);
+          if (weak[ck] && !glued && matOf[nid] !== matOf[ck]) continue;       // leaves only hold leaves
+          const v = glued ? 16 : n === 5 ? span[nid] + 1 : Math.min(sv - 1, span[nid]);   // the neighbour above rests on this one
           if (v > (best.get(nk) || 0)) { best.set(nk, v); work.push(nk); }
         }
-        for (const d of teeth(cx, cy, cz, ck)) { const nk = cellKey(cx + d[0], cy + d[1], cz + d[2]), nid = comp.get(nk); if (nid === undefined) continue; const v = Math.min(sv - 1, span[nid]); if (v > (best.get(nk) || 0)) { best.set(nk, v); work.push(nk); } }
+        for (const d of teeth(cx, cy, cz, ck)) { const nk = cellKey(cx + d[0], cy + d[1], cz + d[2]), nid = comp.get(nk); if (nid === undefined) continue; const v = sys.sticky(cx + d[0], cy + d[1], cz + d[2]) ? 16 : Math.min(sv - 1, span[nid]); if (v > (best.get(nk) || 0)) { best.set(nk, v); work.push(nk); } }
       }
       const out = []; for (const k of list) if (!best.get(k)) out.push(k);
       return out;
@@ -112,7 +114,7 @@ const structure = {
       if (!brittle[fb.id] && (!here || registry.replaceable[here])) { world.set(x, y, z, fb.id, fb.state); events.emit('landed', e, x, y, z); }
       entities.remove(e);
     }
-    sys.cellOf = k => cellFromKey(k, [0, 0, 0]); sys.keyOf = cellKey;
+    sys.teeth = teeth; sys.cellOf = k => cellFromKey(k, [0, 0, 0]); sys.keyOf = cellKey;
     Object.defineProperties(sys, { pending: { get: () => queue.size }, falling: { get: fallingCount } });
     // a falling block breaks brittle blocks (leaves) it lands on and keeps falling: a log placed on a canopy, or a cut
     // trunk, comes down through the leaves instead of resting on blocks that could never have held it

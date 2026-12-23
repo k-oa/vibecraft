@@ -45,3 +45,5 @@ export function qrot(q, v, out = { x: 0, y: 0, z: 0 }) {
   return out;
 }
 export const qinv = q => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+/** the rotation b, then a */
+export const qmul = (a, b) => ({ x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z });

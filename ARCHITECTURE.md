@@ -189,7 +189,7 @@ adds the difference of `shift`. World blocks are never taken along by a machine'
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
 time 3 → weather 3 → debugCommands 4 → physicsCommands 4 → currents 4.5 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → matter 34 → chemistry 35 → updraft 41 → attachments 46 → structure 48 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → fire 55.5 → rotation 55.55 → shock 55.6 → lifetimes 56 →
+liquidItems 31 → matter 34 → chemistry 35 → updraft 41 → attachments 46 → structure 48 → glue 51.9 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → fire 55.5 → rotation 55.55 → shock 55.6 → lifetimes 56 →
 pickups 57 → critters 58 → apples 60 → bow 65 → **replication 900**.
 
 Client frame: input 1 → debugCommands 2 → sky 3 → weather 3 → creator 4 → currents 17 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
@@ -252,6 +252,9 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   settled), but it pushes. `terrain.river(x, z)` gives direction and strength from the noise that carved the river: its middle is a contour line of that noise, which is
   taken as a stream function, so the flow follows every bend. It counts only in cells that still hold water and where a walk through the river water gets `reach` blocks
   both up- and downstream, looked up again every `look` seconds: a dam or a closed gate stops it. Players, animals, bodies, machines and water wheels ask the service.
+- **Slimeball** (`game/glue`; `rules.json` "glue"; after the merging glue of Create Aeronautics): two tapped sides (`join.js`: how the one has to stand against the other, upright, in quarter turns), then the
+  lighter machine is carried over in `time` seconds as a ghost (`physicsWorld.ghost/put`: it touches nothing on the way) and becomes part of the heavier one (`intoGrid`) or of the world (`intoWorld`). In the world its
+  blocks are in the persistent cell layer `glue`: `game/structure` (hook `sticky`) lets them hang on anything that is held, without counting how far out. The glue goes when its block does.
 - **Cogs** (`shared/world/rotors.js`, used by the server, the drawing, building and support): `mesh(kind, axis, kind, axis, d)` says whether one drives the other, how fast, and where
   their teeth touch; `network(first, beside)` walks everything that turns together and gives each rotor its ratio `r` and its angle `f` when the first is at 0 (so teeth go into gaps); `culprit` finds the
   youngest one in a ring that cannot turn (the server breaks it); `rotorPlace` is where a rotor goes when another one is tapped; `toothed` = cogs that hold each other although their blocks do not
@@ -594,6 +597,7 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 |---|---|
 | Add a feature / system | a module: `game/<name>/module.js` + `server.js` and/or `client.js`, one line in `game/modules.js` (`docs/MODULES.md`) |
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
+| How far a slimeball reaches, how fast it pulls | `rules.json` "glue" |
 | Which cogs mesh, where a tapped one goes | `shared/world/rotors.js` |
 | How strong rivers, water wheels and generators are | `rules.json` "current", "rotation" |
 | Whether a piston can move a block, sticky blocks | `blocks.json`: `"push": "never"`, `"glue": true` |
