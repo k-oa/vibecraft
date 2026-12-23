@@ -123,7 +123,7 @@ export default {
       let rest = total; const at = new Map(); for (const fit of kinds.keys()) at.set(fit, Math.floor(fit.amountAt(lo))); for (const c of cells) { c.m = at.get(c.info.liquid); rest -= c.m; }
       for (let i = 0; rest > 0 && i < cells.length * 2; i++) { const c = cells[i % cells.length]; if (c.m < c.info.liquid.cap) { c.m++; rest--; } }   // integer remainder
       quiet = true; const wake = [];
-      try { for (const c of cells) { leveled.add(cellKey(c.a, y, c.b)); if (c.m === c.n) continue; world.setLiquid(c.a, y, c.b, makeLiq(T, c.m)); filled(c.n, c.m, c.info.liquid.cap); if (c.edge) wake.push(c); else if (c.m < c.n && y + 1 < world.H && cellLiquid(world.cell(c.a, y + 1, c.b))) activate(c.a, y + 1, c.b); else if (c.m >= c.info.liquid.cap) activate(c.a, y, c.b); } } finally { quiet = false; }
+      try { for (const c of cells) { leveled.add(cellKey(c.a, y, c.b)); if (c.m === c.n) continue; world.setLiquid(c.a, y, c.b, makeLiq(T, c.m)); filled(c.n, c.m, c.info.liquid.cap); if (c.edge) wake.push(c); else if (c.m < c.n && y + 1 < world.H && cellLiquid(world.cell(c.a, y + 1, c.b))) activate(c.a, y + 1, c.b); else if (c.m >= c.info.liquid.cap - AS_FULL) activate(c.a, y, c.b); /* as good as full: it may have to rise (rise) */ } } finally { quiet = false; }
       for (const c of wake) { activate(c.a, y, c.b); for (const d of N6) activate(c.a + d[0], y + d[1], c.b + d[2]); }
       return true;
     }
