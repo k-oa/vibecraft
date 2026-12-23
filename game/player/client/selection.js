@@ -5,24 +5,34 @@
 // the block's shape. Hidden while aiming or with the emote menu open.
 import { THREE } from '../../../client/lib/three.js';
 import { SHAPE } from '../../../shared/registry/BlockRegistry.js';
+import { cellKey } from '../../../shared/world/coords.js';
 import { pieceAt, pieceBox } from '../../../shared/world/pieces.js';
 
 const PICK_RANGE = 14;
 export default {
-  name: 'outline', order: 88, deps: ['ecs', 'player', 'renderer', 'physics', 'registry', 'rules', 'system:emote'],
-  create({ ecs, player, renderer, physics, registry, rules, 'system:emote': emotes }) {
+  name: 'outline', order: 88, deps: ['ecs', 'player', 'hotbar', 'world', 'renderer', 'physics', 'registry', 'rules', 'system:emote'],
+  create({ ecs, player, hotbar, world, renderer, physics, registry, rules, 'system:emote': emotes }) {
     const c = ecs.c, cam = renderer.cam, ray = new THREE.Raycaster(), REACH = rules.player.reach;
     // other things that can be picked (game/physics: blocks of moving grids): picker(origin, dir, maxT) -> hit with
     // t, px/py/pz (world point) and onBreak / onPlace(item) / onUse(item) / fit(obj, grow) of its own
-    const pickers = [];
+    // wide pickers do the same for an item with "wide" (items.json: the slimeball) with everything that is drawn of a thing, not only what is solid (the paddles of a wheel)
+    const pickers = [], wides = [], RING = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 3) * (i < 6 ? .5 : 1), Math.sin(i * Math.PI / 3) * (i < 6 ? .5 : 1)]);
+    /** what is under the finger; with a wide item also a machine or something that turns right beside it, when there is only landscape under it */
     function pick(sx = 0, sy = 0) {
+      const wide = hotbar.current()?.wide; if (!wide) return cast(sx, sy);
+      const ours = h => h && (h.fit || registry.def(h.id)?.rotor), h = cast(sx, sy, true); if (ours(h) || h && world.edits.has(cellKey(h.x, h.y, h.z))) return h;
+      for (const [x, y] of RING) { const g = cast(sx + x * wide * 2 / innerWidth, sy + y * wide * 2 / innerHeight, true); if (ours(g)) { cam.updateMatrixWorld(); ray.setFromCamera({ x: sx, y: sy }, cam); return g; } }
+      return h;
+    }
+    function cast(sx, sy, wide = false) {
       cam.updateMatrixWorld(); ray.setFromCamera({ x: sx, y: sy }, cam);
       const o = ray.ray.origin, d = ray.ray.direction, pp = c.transform.get(player).pos;
       let h = physics.raycast(o.x, o.y, o.z, d.x, d.y, d.z, PICK_RANGE);
       if (h) { h.sub = pieceAt(h.px - h.x, h.py - h.y, h.pz - h.z, h.face); h.small = registry.shape[h.id] === SHAPE.CHUNKS; h.c = h.small ? [h.x, h.y, h.z, h.sub] : [h.x, h.y, h.z]; }   // of small blocks one piece is picked
       for (const p of pickers) { const g = p(o, d, h ? h.t : PICK_RANGE); if (g && (!h || g.t < h.t)) h = g; }
+      const turns = h && registry.def(h.id)?.rotor; if (wide) for (const p of wides) { const g = p(o, d, PICK_RANGE); if (g && (!h || g.t < h.t - (turns ? 1.2 : 0))) h = g; }
       if (!h) return null;
-      if (h.fit) return Math.hypot(h.px - pp.x, h.py - pp.y - 1, h.pz - pp.z) <= REACH + .5 ? h : null;
+      if (h.fit) return Math.hypot(h.px - pp.x, h.py - pp.y - 1, h.pz - pp.z) <= REACH + (wide ? 2.5 : .5) ? h : null;
       return Math.hypot(h.x + .5 - pp.x, h.y + .5 - pp.y - 1, h.z + .5 - pp.z) <= REACH ? h : null;
     }
     // outline = edges of the shape's bounding box
@@ -44,7 +54,7 @@ export default {
       return h && Math.hypot(h.x + .5 - pp.x, h.y + .5 - pp.y - 1, h.z + .5 - pp.z) <= REACH ? h : null;
     }
     return {
-      pick, pickLiquid, ray, fit, addPicker: f => pickers.push(f),
+      pick, pickLiquid, ray, fit, addPicker: f => pickers.push(f), addWide: f => wides.push(f),
       update() {
         const f = c.focus.get(player), h = f && !c.drawing.has(player) && !emotes.isOpen() ? pick(f.sx, f.sy) : null;
         const was = outline.visible; outline.visible = !!h; if (h) fit(outline, h, .004);

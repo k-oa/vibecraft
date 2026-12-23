@@ -2,14 +2,14 @@
 // What turns together is worked out here as on the server (shared/world/rotors.js) and has one angle: so teeth stay in their gaps, whatever the speeds that are sent are rounded to.
 import { THREE } from '../../client/lib/three.js';
 import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
-import { rotorGeometry, rotorMaterial, WHEEL_R } from '../../client/render/models/rotors.js';
+import { rotorGeometry, rotorMaterial, WHEEL_R, ROTOR_R } from '../../client/render/models/rotors.js';
 import { key, kx, ky, kz, stateLayer } from '../physics/cells.js';
 import { network } from '../../shared/world/rotors.js';
 import { fromSpin } from './shared.js';
 
 const rotorView = {
-  name: 'rotorView', order: 61.5, deps: ['world', 'registry', 'atlas', 'renderer', 'lighting', 'cellStates', 'ecs', 'movement', 'splashes', 'sound', 'system:grids'],
-  create({ world, registry, atlas, renderer, lighting, cellStates, ecs, movement, splashes, sound, 'system:grids': grids }) {
+  name: 'rotorView', order: 61.5, deps: ['world', 'registry', 'atlas', 'renderer', 'lighting', 'cellStates', 'ecs', 'movement', 'splashes', 'sound', 'system:grids', 'system:outline'],
+  create({ world, registry, atlas, renderer, lighting, cellStates, ecs, movement, splashes, sound, 'system:grids': grids, 'system:outline': outline }) {
     const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256 }, spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => MAX[kind(id)] ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
     for (const n in MAX) {
       const m = mesh[n] = new THREE.InstancedMesh(rotorGeometry(n, atlas), rotorMaterial(atlas), MAX[n]); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX[n] * 3).fill(1), 3); m.count = 0; m.frustumCulled = false; m.userData.noTint = true; renderer.scene.add(m);
@@ -28,6 +28,23 @@ const rotorView = {
       lighting.lightColor(wx, wy, wz, LC); lighting.lightColor(wx, wy + 1, wz, L2); if (L2.r + L2.g + L2.b > LC.r + LC.g + LC.b) LC.copy(L2); s.setColorAt(i, LC);
     }
     const cam = renderer.cam.position;
+    // the whole disc of a wheel or cog can be tapped with a slimeball (its solid part is only the axle)
+    const O = new THREE.Vector3(), D = new THREE.Vector3(), THICK = { wheel: .42, cog: .25, large_cog: .25 };
+    /** ray against the disc of rotor o, in its own lattice -> how far, or -1 */
+    function disc(q, o, d) {
+      const h = THICK[q.t]; if (!h) return -1; const A = q.axis === 0 ? 'y' : q.axis === 1 ? 'x' : 'z', [U, W] = ['x', 'y', 'z'].filter(v => v !== A), c = { x: q.x + .5, y: q.y + .5, z: q.z + .5 }, r = ROTOR_R[q.t] + .1;
+      const a = o[A] - c[A], u = o[U] - c[U], w = o[W] - c[W]; let t0 = 0, t1 = Infinity;
+      if (Math.abs(d[A]) < 1e-6) { if (Math.abs(a) > h) return -1; } else { const x = (-h - a) / d[A], y = (h - a) / d[A]; t0 = Math.max(t0, Math.min(x, y)); t1 = Math.min(t1, Math.max(x, y)); }
+      const k = d[U] * d[U] + d[W] * d[W], b = u * d[U] + w * d[W], e = u * u + w * w - r * r; if (k < 1e-9) { if (e > 0) return -1; } else { const s = b * b - k * e; if (s < 0) return -1; const v = Math.sqrt(s); t0 = Math.max(t0, (-b - v) / k); t1 = Math.min(t1, (-b + v) / k); }
+      return t0 <= t1 ? t0 : -1;
+    }
+    const faceTo = (q, d) => { const i = [1, 0, 2][q.axis]; return i * 2 + ((i === 0 ? d.x : i === 1 ? d.y : d.z) > 0 ? 1 : 0); };   // the end of its axle one looks at
+    outline.addWide((o, d, max) => {
+      let best = null, t = max;
+      for (const q of list.values()) { if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) > 40) continue; const h = disc(q, o, d); if (h < 0 || h >= t) continue; t = h; const f = faceTo(q, d), n = [0, 0, 0]; n[f >> 1] = f & 1 ? -1 : 1; best = { x: q.x, y: q.y, z: q.z, face: f, t: h, id: world.id(q.x, q.y, q.z), px: o.x + d.x * h, py: o.y + d.y * h, pz: o.z + d.z * h, prev: [q.x + n[0], q.y + n[1], q.z + n[2]], sub: 0, c: [q.x, q.y, q.z] }; }
+      for (const [e, v] of onGrids) { const g = grids.all.get(e); if (!g || !v.at.size) continue; O.copy(o).applyMatrix4(g.inv); D.copy(d).transformDirection(g.inv); for (const q of v.at.values()) { const h = disc(q, O, D), b = g.cells.get(q.k); if (h < 0 || h >= t || !b) continue; t = h; best = grids.hitAt(g, q.x, q.y, q.z, b, faceTo(q, D), h, O, D); } }
+      return best;
+    });
     /** the lowest paddles hit the water: drops, and a creak now and then */
     function wet(o, x, y, z, dt) {
       const sp = Math.abs(o.w); if (sp < .25 || o.t !== 'wheel' || Math.hypot(x - cam.x, y - cam.y, z - cam.z) > 36) return;

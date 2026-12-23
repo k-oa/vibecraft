@@ -1,5 +1,5 @@
 {
-  "_doc": "Every placeable block (except air) is an item automatically (kind 'block'). Extra items are listed here. kind: tap (use on tap), charge (hold to draw, release), liquid (pours 8/8 of a liquid, infinite), bucket (scoop/pour up to 8/8), sword (game/combat: tap, hold, dodge), food (counted in the inventory, picked up from the world). 'action' names a server action handler (registered by a module: actions.register(name, fn)). material = what it is made of (materials.json; blocks have their own): metal in the hand draws electricity. 'consumes' = item taken from the inventory per use. 'hotbar' is the default hotbar; everything else is in the inventory (•••).",
+  "_doc": "Every placeable block (except air) is an item automatically (kind 'block'). Extra items are listed here. wide = pixels beside machines that still count as on them, and all of a wheel or cog counts. kind: tap (use on tap), charge (hold to draw, release), liquid (pours 8/8 of a liquid, infinite), bucket (scoop/pour up to 8/8), sword (game/combat: tap, hold, dodge), food (counted in the inventory, picked up from the world). 'action' names a server action handler (registered by a module: actions.register(name, fn)). material = what it is made of (materials.json; blocks have their own): metal in the hand draws electricity. 'consumes' = item taken from the inventory per use. 'hotbar' is the default hotbar; everything else is in the inventory (•••).",
   "hotbar": ["grass", "sword", "wood", "iron", "water", "leaves", "wrench", "sand", "torch_orange", "torch_green", "bow", "fire", "shock", "throw"],
   "items": [
     {"name": "sword", "label": "Sword", "image": "sword", "material": "metal", "kind": "sword", "pose": -0.45, "model": "sword"},
@@ -47,7 +47,7 @@
       "kind": "tap",
       "action": "assemble"
     },
-    {"name": "slimeball", "label": "Slimeball", "image": "slimeball", "pose": -0.6, "material": "slime", "kind": "tap", "action": "glue"},
+    {"name": "slimeball", "label": "Slimeball", "image": "slimeball", "pose": -0.6, "material": "slime", "kind": "tap", "action": "glue", "wide": 26},
     {
       "name": "shock",
       "label": "Shock",

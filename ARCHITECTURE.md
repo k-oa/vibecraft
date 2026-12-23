@@ -255,9 +255,15 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   settled), but it pushes. `terrain.river(x, z)` gives direction and strength from the noise that carved the river: its middle is a contour line of that noise, which is
   taken as a stream function, so the flow follows every bend. It counts only in cells that still hold water and where a walk through the river water gets `reach` blocks
   both up- and downstream, looked up again every `look` seconds: a dam or a closed gate stops it. Players, animals, bodies, machines and water wheels ask the service.
+- **What hangs on a machine** (`game/physics/server.js`): `hung` = blocks.json "attached" (torches, plants: one block holds them, and they go with it), `loose` = no collision and not attached (vines, cobwebs: they
+  cling to anything and hold nothing). `gridFromWorld` takes along what hangs on the blocks it gets (`hanging`), whoever asks for a machine; `intoWorld` sets what holds before what hangs. Neither has weight, a
+  collider or buoyancy; what "breaksInLiquid" goes when its machine sinks. Test: `hanging.test.mjs`.
 - **Slimeball** (`game/glue`; `rules.json` "glue"; after the merging glue of Create Aeronautics): two tapped sides (`join.js`: how the one has to stand against the other, upright, in quarter turns), then the
   lighter machine is carried over in `time` seconds as a ghost (`physicsWorld.ghost/put`: it touches nothing on the way) and becomes part of the heavier one (`intoGrid`) or of the world (`intoWorld`). In the world its
   blocks are in the persistent cell layer `glue`: `game/structure` (hook `sticky`) lets them hang on anything that is held, without counting how far out. The glue goes when its block does.
+  If one of the two is something that turns, `smart.js` lists the ways they can work together (axle to axle, teeth into teeth, axle against a block; all 24 orientations when no block has to stay upright, `rotQ`),
+  the least movement first, and the server takes the first with room in which every wheel can still turn. Picking: an item with `"wide"` (items.json) also hits the whole disc of a wheel or cog (`outline.addWide`)
+  and machines a finger's width beside the touch.
 - **Cogs** (`shared/world/rotors.js`, used by the server, the drawing, building and support): `mesh(kind, axis, kind, axis, d)` says whether one drives the other, how fast, and where
   their teeth touch; `network(first, beside)` walks everything that turns together and gives each rotor its ratio `r` and its angle `f` when the first is at 0 (so teeth go into gaps); `culprit` finds the
   youngest one in a ring that cannot turn (the server breaks it); `rotorPlace` is where a rotor goes when another one is tapped; `toothed` = cogs that hold each other although their blocks do not
@@ -318,7 +324,8 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   - Cost: Rapier steps `substeps` times per tick; bodies sleep; 20 tumbling logs add ~0.3 ms per tick on a desktop
     (`tools/tests/physics.test.mjs`). No CCD (Rapier panics on voxel time-of-impact); substeps prevent tunnelling.
 - **Structural integrity** (`game/structure`, after 7 Days to Die's overhangs): blocks must be held. Natural ground
-  (generated cells of a `ground` material: earth, stone, snow, sand, ice) is fixed to the world; everything built (and
+  (generated cells of a `ground` material: earth, stone, snow, sand, ice) is fixed to the world as long as it is part of the earth: a clump of fewer than 400 blocks
+  that was dug free on all sides is no support and falls (small islands that the generator made floating stay); everything built (and
   generated trees) is held by resting on something held (stability = the material's `support` + 1) or by a held
   neighbour beside or above it (stability − 1, at most its own `support`). Blocks left with no stability become
   `fallingBlock` entities that land as blocks again (`brittle` materials, leaves, break, and a falling block crashes
