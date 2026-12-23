@@ -1,7 +1,7 @@
 // player: everything a player does. Server: the player entity's components, movement reports, breaking, placing,
 // item use (dispatched to the handler of the item's "action"), tapping entities, emotes. Client: prediction of the
 // own movement, camera, character animation, first-person view, picking, mining, tools, remote players.
-const hit = { x: 'i32', y: 'i32', z: 'i32', face: 'u8', py: 'f32', prev: 'i32[]', sub: 'u8' };   // sub = the small piece of the cell under the finger (pieces.js)
+const hit = { x: 'i32', y: 'i32', z: 'i32', face: 'u8', px: 'f32', py: 'f32', pz: 'f32', prev: 'i32[]', sub: 'u8' };   // sub = the small piece of the cell under the finger (pieces.js)
 export default {
   name: 'player',
   requires: ['core'],

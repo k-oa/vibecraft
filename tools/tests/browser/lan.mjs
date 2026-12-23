@@ -51,8 +51,9 @@ ok((await players(host)).length === 1, 'when the guest closes the game, the host
 const guest2 = await open('guest2');
 ok(await mode(guest2) === 'lan-guest', 'another player joins the same host');
 await host.close({ runBeforeUnload: true });
-await guest2.waitForTimeout(1500);
-const msg = await guest2.evaluate(() => [...document.querySelectorAll('#err')].map(e => e.textContent).join(' '));
+let msg = ''; const t0 = Date.now();   // a slow machine without a graphics card may need a few seconds for its next frame
+while (!msg && Date.now() - t0 < 15000) { await guest2.waitForTimeout(250); msg = await guest2.evaluate(() => [...document.querySelectorAll('#err')].map(e => e.textContent).join(' ')); }
+console.log(`     (told after ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 ok(/closed the game/.test(msg), 'when the host closes the game, the guest is told: "' + msg.slice(0, 60) + '…"');
 errs.splice(0, errs.length, ...errs.filter(e => !/closed the game/.test(e)));
 ok(!errs.length, 'no errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

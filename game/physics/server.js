@@ -9,10 +9,11 @@
 import RAPIER from '../../shared/lib/rapier/rapier.mjs';
 import { cellId, cellState, cellLiquid, liqAmount, LIQ_FULL } from '../../shared/world/coords.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
+import { TEETH, toothed, rotorPlace, fits } from '../../shared/world/rotors.js';
 import { AXIS_OF_FACE, TORCH_STATE_OF_FACE, addPiece, axleFor, supports } from '../../shared/world/placement.js';
 import { torchSupport, torchSupportFace, turnTorch } from '../../shared/world/shapes.js';
 import { maskOf, pieceAhead, piecesMeet, turnPieces, piecesOf, pieceMid } from '../../shared/world/pieces.js';
-import { key, kx, ky, kz, N6, unpack, pack, components, qrot, qinv } from './cells.js';
+import { key, kx, ky, kz, N6, unpack, pack, components, qrot, qinv, qmul } from './cells.js';
 
 await RAPIER.init();
 
@@ -47,10 +48,12 @@ const physicsWorld = {
     const density = id => props(id).density ?? 1;
     const machine = id => registry.def(id)?.machine || null;
     const small = id => registry.shape[id] === SHAPE.CHUNKS;
-    /** do two neighbouring blocks touch? (small blocks may leave a gap) */
+    /** the cells whose teeth a cog at k holds on to, without touching its block */
+    const teeth = (k, b, map) => { const kind = registry.def(b.id)?.rotor; if (!TEETH[kind]) return []; const to = d => { const x = kx(k) + d[0], y = ky(k) + d[1], z = kz(k) + d[2]; return x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? -1 : key(x, y, z); }; return toothed(kind, b.state % 3, d => { const o = map.get(to(d)), r = o && registry.def(o.id)?.rotor; return r ? { kind: r, axis: o.state % 3 } : null; }).map(to); };
     const torch = id => registry.shape[id] === SHAPE.TORCH;
     /** does the block s hold the torch t, which lies on its face f? A torch hangs on one block and holds none */
     const holds = (s, t, f) => torchSupportFace(t.state) === f && supports(registry, shapes, s.id, s.state, f);
+    /** do two neighbouring blocks touch? (small blocks may leave a gap) */
     const linked = (a, b, f) => torch(a.id) ? !torch(b.id) && holds(b, a, f ^ 1) : torch(b.id) ? holds(a, b, f) : !small(a.id) && !small(b.id) || piecesMeet(small(a.id) ? maskOf(a.state) : 255, small(b.id) ? maskOf(b.state) : 255, f);
     const isBrittle = id => !!props(id).brittle;
 
@@ -303,7 +306,7 @@ const physicsWorld = {
       const seen = new Set(), pieces = [];
       for (const [k0, c0] of cells) {
         if (seen.has(k0)) continue; const piece = [c0]; seen.add(k0);
-        for (let i = 0; i < piece.length; i++) for (const [dx, dy, dz] of N6) {
+        for (let i = 0; i < piece.length; i++) for (const [dx, dy, dz] of [...N6, ...structure.teeth(...piece[i], world.id(...piece[i]))]) {   // cogs by their teeth too
           const q = [piece[i][0] + dx, piece[i][1] + dy, piece[i][2] + dz], qk = q.join(','); if (cells.has(qk) && !seen.has(qk)) { seen.add(qk); piece.push(q); }
         }
         pieces.push(piece);
@@ -326,7 +329,7 @@ const physicsWorld = {
       const b = bodies.get(e), g = c.grid.get(e); if (!b || !g) return;
       for (const [k, t] of [...map]) if (torch(t.id)) { const d = torchSupport(t.state), x = kx(k) + d[0], y = ky(k) + d[1], z = kz(k) + d[2], s = x >= 0 && y >= 0 && z >= 0 && x < 256 && y < 256 && z < 256 && map.get(key(x, y, z)); if (!s || !holds(s, t, torchSupportFace(t.state))) map.delete(k); }   // what it hung on is gone
       if (!map.size) { entities.remove(e); return; }
-      const parts = components(map, linked); if (anchor >= 0 && parts.length > 1) { const i = parts.findIndex(l => l.includes(anchor)); if (i > 0) parts.unshift(...parts.splice(i, 1)); }
+      const parts = components(map, linked, teeth); if (anchor >= 0 && parts.length > 1) { const i = parts.findIndex(l => l.includes(anchor)); if (i > 0) parts.unshift(...parts.splice(i, 1)); }
       const keep = new Map(parts[0].map(k => [k, map.get(k)]));
       // other pieces fly off as their own grids, same transform and velocity
       for (let i = 1; i < parts.length; i++) {
@@ -374,18 +377,21 @@ const physicsWorld = {
       if (!validator.canUse(s, it) || torch(b.cells.get(k).id)) return;   // nothing hangs on a torch
       if (torch(it.block)) { if (!(TORCH_STATE_OF_FACE[m.face] >= 0) || !supports(registry, shapes, b.cells.get(k).id, b.cells.get(k).state, m.face)) return; }   // like in the world: a full side or top
       else if (registry.attached[it.block]) return s.say('Plants only grow on the world, for now');
-      const tiny = small(it.block) ? pieceAhead(m.sub & 7, m.face) : null, [dx, dy, dz] = tiny && !tiny.out ? [0, 0, 0] : N6[m.face] || [0, 1, 0];
+      const tiny = small(it.block) ? pieceAhead(m.sub & 7, m.face) : null, rotor = registry.def(it.block).rotor, cellAt = (x, y, z) => { const o = x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? null : b.cells.get(key(x, y, z)); return { kind: o && registry.def(o.id).rotor, axis: o ? o.state % 3 : 0, free: !o }; };
+      const spot = rotor ? rotorPlace(rotor, d => cellAt(m.x + d[0], m.y + d[1], m.z + d[2]), m.face, m.at.length === 3 ? m.at : [0, 0, 0]) : null; if (spot === false) return s.say('No room for it there');
+      const [dx, dy, dz] = spot ? spot.d : tiny && !tiny.out ? [0, 0, 0] : N6[m.face] || [0, 1, 0];
       let x = m.x + dx, y = m.y + dy, z = m.z + dz;
       if (x > 255 || y > 255 || z > 255) return s.say('The machine cannot grow that way');
       // growing below its local origin: move every cell up one and the origin down one (the blocks stay where they are)
-      if (x < 0 || y < 0 || z < 0) { const by = [x < 0 ? 1 : 0, y < 0 ? 1 : 0, z < 0 ? 1 : 0]; if (!grow(m.e, by)) return s.say('The machine cannot grow that way'); x += by[0]; y += by[1]; z += by[2]; }
+      if (x < 0 || y < 0 || z < 0) { const by = [Math.max(0, -x), Math.max(0, -y), Math.max(0, -z)]; if (!grow(m.e, by)) return s.say('The machine cannot grow that way'); x += by[0]; y += by[1]; z += by[2]; }
       const map = new Map(b.cells);
       const nk = key(x, y, z);
       if (tiny) { const was = map.get(nk), n = addPiece(registry, it.block, x, y, z, was ? was.id : 0, was ? was.state : 0, tiny.i); if (n) { map.set(nk, { id: n.id, state: n.state }); setCells(m.e, map); } return; }
       if (map.has(nk)) return;
       const def = registry.def(it.block);
       if (torch(it.block)) { const w = cellWorld(b, nk); if (world.liquid(Math.floor(w.x), Math.floor(w.y), Math.floor(w.z))) return; }
-      const state = torch(it.block) ? TORCH_STATE_OF_FACE[m.face] : registry.shape[it.block] === SHAPE.POST || def.axis ? axleFor(def, AXIS_OF_FACE[m.face], { z: 1 }) : registry.shape[it.block] === SHAPE.PISTON ? m.face : 0;
+      const state = torch(it.block) ? TORCH_STATE_OF_FACE[m.face] : spot ? def.axis ? spot.axis : 0 : registry.shape[it.block] === SHAPE.POST || def.axis ? axleFor(def, AXIS_OF_FACE[m.face], { z: 1 }) : registry.shape[it.block] === SHAPE.PISTON ? m.face : 0;
+      if (rotor && !fits(rotor, state, d => { const q = [x + d[0], y + d[1], z + d[2]], o = q.some(v => v < 0 || v > 255) ? null : map.get(key(...q)), r = o && registry.def(o.id).rotor; return r ? { kind: r, axis: o.state % 3 } : null; })) return s.say('No room for it there');
       map.set(nk, { id: it.block, state }); setCells(m.e, map);
     });
     // using an item on a machine is using it: the same handlers as in the world (services/Actions), which get `grid` {e, k} (the block) beside `hit` (the
@@ -406,14 +412,16 @@ const physicsWorld = {
       if (world.isNatural(x, y, z)) return s.say('Natural ground is part of the world');
       const list = [[x, y, z]], seen = new Set([x + ',' + y + ',' + z]);
       const blkAt = q => { const v = world.cell(q[0], q[1], q[2]); return { id: cellId(v), state: cellState(v) }; };
-      for (let i = 0; i < list.length; i++) for (let f = 0; f < 6; f++) {
+      for (let i = 0; i < list.length; i++) {
+        { const [cx, cy, cz] = list[i], me = blkAt(list[i]), kind = registry.def(me.id)?.rotor; for (const d of TEETH[kind] ? toothed(kind, me.state % 3, d => { const o = blkAt([cx + d[0], cy + d[1], cz + d[2]]), r = registry.def(o.id)?.rotor; return r ? { kind: r, axis: o.state % 3 } : null; }) : []) { const q = [cx + d[0], cy + d[1], cz + d[2]], qk = q.join(','); if (!seen.has(qk)) { seen.add(qk); list.push(q); } } }   // and cogs by their teeth
+      for (let f = 0; f < 6; f++) {
         const [dx, dy, dz] = N6[f], q = [list[i][0] + dx, list[i][1] + dy, list[i][2] + dz], qk = q.join(',');
         if (seen.has(qk) || !linked(blkAt(list[i]), blkAt(q), f)) continue; seen.add(qk);
         const id = world.id(q[0], q[1], q[2]);
         if (!id || !torch(id) && (registry.attached[id] || !registry.collision[id]) || world.isNatural(q[0], q[1], q[2])) continue;   // torches come along
         list.push(q);
         if (list.length > P.maxGridCells) return s.say(`Too big for a machine (more than ${P.maxGridCells} blocks)`);
-      }
+      } }
       if (gridCount() >= P.maxGrids) return s.say('Too many machines in the world');
       const e = gridFromWorld(list);
       s.say(e ? `Assembled a machine of ${list.length} blocks` : 'Could not assemble that');
@@ -425,16 +433,35 @@ const physicsWorld = {
       const yaw = 2 * Math.atan2(q.y, q.w), turns = Math.round(yaw / (Math.PI / 2)), snap = turns * Math.PI / 2;
       const tilt = Math.abs(q.x) + Math.abs(q.z);
       if (tilt > .12 || Math.abs(yaw - snap) > .15) return s.say('Level the machine first (it must sit straight)');
-      const sq = { x: 0, y: Math.sin(snap / 2), z: 0, w: Math.cos(snap / 2) }, t = b.body.translation(), cells = [];
-      for (const [k, blk] of b.cells) {
-        const w = qrot(sq, { x: kx(k) + .5, y: ky(k) + .5, z: kz(k) + .5 }), x = Math.floor(t.x + w.x), y = Math.floor(t.y + w.y), z = Math.floor(t.z + w.z);
-        const here = world.id(x, y, z); if (here && !registry.replaceable[here]) return s.say('Something is in the way');
-        cells.push([x, y, z, blk.id, rotState(blk, turns), [...b.states].filter(([, m]) => m.has(k)).map(([n]) => n)]);
-      }
-      entities.remove(b.e);
-      for (const [x, y, z, id, st] of cells) world.set(x, y, z, id, st);
-      for (const [x, y, z, , , states] of cells) if (states.length) events.emit('settled', x, y, z, states);
+      const cells = moved(b, turns, b.body.translation());
+      if (cells.some(([x, y, z]) => { const here = world.id(x, y, z); return here && !registry.replaceable[here]; })) return s.say('Something is in the way');
+      intoWorld(b, cells);
       s.say('The machine is part of the world again');
+    }
+    /** a machine's blocks after `turns` quarter turns, its origin at `at`: [[x, y, z, id, state, key in the machine], ...] */
+    function moved(b, turns, at) { const q = { x: 0, y: Math.sin(turns * Math.PI / 4), z: 0, w: Math.cos(turns * Math.PI / 4) }; return [...b.cells].map(([k, blk]) => { const w = qrot(q, { x: kx(k) + .5, y: ky(k) + .5, z: kz(k) + .5 }); return [Math.floor(at.x + w.x), Math.floor(at.y + w.y), Math.floor(at.z + w.z), blk.id, rotState(blk, turns), k]; }); }
+    /** it becomes blocks of the world (cells from moved()) */
+    function intoWorld(b, cells) {
+      const states = cells.map(q => [...b.states].filter(([, m]) => m.has(q[5])).map(([n]) => n)); entities.remove(b.e);
+      for (const [x, y, z, id, st] of cells) world.set(x, y, z, id, st);
+      cells.forEach(([x, y, z], i) => { if (states[i].length) events.emit('settled', x, y, z, states[i]); });
+    }
+    /** it becomes part of machine e: turned and moved as in moved(), seen from that machine */
+    function intoGrid(b, turns, at, e) {
+      let cells = moved(b, turns, at); const by = [0, 1, 2].map(i => Math.max(0, -Math.min(...cells.map(q => q[i])))); if (by.some(v => v) && !grow(e, by)) return false;
+      const on = bodies.get(e), map = new Map(on.cells), to = new Map(), q = { x: 0, y: Math.sin(turns * Math.PI / 4), z: 0, w: Math.cos(turns * Math.PI / 4) };
+      for (const [x, y, z, id, state, k] of cells) { const n = key(x + by[0], y + by[1], z + by[2]); map.set(n, { id, state }); to.set(k, n); }
+      for (const [name, m] of b.states) if (matter.stays(name)) for (const [k, v] of m) if (to.has(k)) statesOf(on, name).set(to.get(k), v);
+      for (const [, rd] of c.riding) if (rd.grid === b.e) { const l = qrot(q, rd.l); rd.grid = e; rd.l = { x: l.x + at.x + by[0], y: l.y + at.y + by[1], z: l.z + at.z + by[2] }; }   // arrows stay in
+      on.shed = true; entities.remove(b.e); setCells(e, map); return true;
+    }
+    /** while it is a ghost it touches nothing */
+    function ghost(b, on) { if (on) { for (const col of b.colliders) if (col.collisionGroups()) col.setCollisionGroups(0); for (const w of b.wheels) if (w.body.collider(0).collisionGroups()) w.body.collider(0).setCollisionGroups(0); } else { gridColliders(b, b.cells); b.body.wakeUp(); } }
+    /** put it somewhere, wheels and all, at rest */
+    function put(b, t, q) {
+      const o = b.body.translation(), iq = qinv(b.body.rotation()), zero = { x: 0, y: 0, z: 0 };
+      for (const w of b.wheels) { const p = w.body.translation(), l = qrot(q, qrot(iq, { x: p.x - o.x, y: p.y - o.y, z: p.z - o.z })); w.body.setRotation(qmul(q, qmul(iq, w.body.rotation())), true); w.body.setTranslation({ x: t.x + l.x, y: t.y + l.y, z: t.z + l.z }, true); w.body.setLinvel(zero, true); w.body.setAngvel(zero, true); }
+      b.body.setRotation(q, true); b.body.setTranslation(t, true); b.body.setLinvel(zero, true); b.body.setAngvel(zero, true);
     }
     // quarter turns around y change x and z axes (beams, wheels)
     function rotState(blk, turns) {
@@ -640,7 +667,7 @@ const physicsWorld = {
 
     // ---- the tick ------------------------------------------------------------------------------------------------------
     return {
-      gridFromWorld, setCells, slideCells, drive, railed, endSlide, release, grow, pusher, bodies, cellWorld, cellAt, grids, world: rw,
+      gridFromWorld, moved, intoWorld, intoGrid, ghost, put, setCells, slideCells, drive, railed, endSlide, release, grow, pusher, bodies, cellWorld, cellAt, grids, world: rw,
       /** debug: counts for /physics */
       stats: () => ({ bodies: bodies.size, sections: sections.size, colliders: rw.colliders.len(), awake: [...bodies.values()].filter(b => !b.body.isSleeping()).length }),
       update(dt) {
@@ -683,7 +710,7 @@ const physicsWorld = {
           if (b.wheels && b.wheels.length) {
             const wa = c.wheels.get(e), gq = b.body.rotation(), iq = qinv(gq);
             b.wheels.forEach((w, i) => {
-              const r = mul(iq, w.body.rotation()), ax = w.axisV, s = r.x * ax.x + r.y * ax.y + r.z * ax.z;
+              const r = qmul(iq, w.body.rotation()), ax = w.axisV, s = r.x * ax.x + r.y * ax.y + r.z * ax.z;
               const a = 2 * Math.atan2(s, r.w); if (Math.abs(a - wa.a[i]) > .01) { wa.a[i] = a; wa.a = Float32Array.from(wa.a); }
             });
           }
@@ -712,9 +739,6 @@ function greedyBoxes(list) {
     out.push([x0, y0, z0, x1, y1, z1]);
   }
   return out;
-}
-function mul(a, b) {
-  return { x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
 }
 
 const physicsCommands = {

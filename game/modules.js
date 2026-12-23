@@ -14,6 +14,7 @@ export const MODULES = [
   'fire',          // fire on block faces
   'electricity',   // shock waves through conductors
   'rotation',      // water wheels, shafts, generators
+  'glue',          // the slimeball: joins machines to each other and to the world
   'piston',        // pistons: electricity pushes blocks, machines and creatures
   'torches',       // attached blocks, torch models
   'apples',        // apples on trees, throwing
