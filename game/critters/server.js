@@ -51,13 +51,14 @@ const critters = {
     events.on('explosion', (x, y, z, pw) => scare(x, y, z, pw * 6)); events.on('lightning', (x, y, z) => scare(x, y, z, 22));
     /**
      * Damage. from = {x, z} (knockback away from it) or null, opt: {kb, up, by: session, kind: 'sword' | 'arrow' | 'fire' | 'blast' | 'bolt' | 'fall'}
-     * head: true = it was struck on the head (shown to everybody; the caller did the sum), push: even the heavy ones are thrown back
+     * head: true = it was struck on the head (shown to everybody; the caller did the sum), push: up to which mass a body is thrown like a light one
      * -> the damage done (0 = none: just hurt, dead or proof against it)
      */
     function hurt(e, n, from = null, opt = {}) {
       const m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; if (m.proof) { if (opt.by) sessions.broadcast('critter_fx', { id: e, fx: 9 }); return 0; } if (m.guard) n = m.guard(n, opt); const k = m.k, dot = opt.kind === 'fire'; if (dot && !matter.props(e)?.flammable) return 0;
-      m.hp -= n; cr.hp = Math.max(0, Math.round(m.hp / (k.hp || 10) * 100)); if (m.hp > 0 && !cr.hp) cr.hp = 1; const mass = opt.push ? Math.min(1.8, k.mass || 1) : k.mass || 1;
-      if (from && opt.kb) { const d = Math.hypot(p.x - from.x, p.z - from.z) || 1; v.x = (p.x - from.x) / d * opt.kb / mass; v.z = (p.z - from.z) / d * opt.kb / mass; if (mass < 3) v.y = Math.max(v.y, opt.up ?? 2.4); }
+      m.hp -= n; cr.hp = Math.max(0, Math.round(m.hp / (k.hp || 10) * 100)); if (m.hp > 0 && !cr.hp) cr.hp = 1; const weight = k.mass || 1, mass = opt.push && weight <= opt.push ? Math.min(1.8, weight) : weight;
+      if (from && opt.kb && Math.abs(opt.kb) / mass >= 1) {   // too weak for something so heavy: it does not budge
+        const d = Math.hypot(p.x - from.x, p.z - from.z) || 1; v.x = (p.x - from.x) / d * opt.kb / mass; v.z = (p.z - from.z) / d * opt.kb / mass; if (mass < 3) v.y = Math.max(v.y, opt.up ?? 2.4); }
       if (!dot) { m.stun = Math.max(m.stun, mass > 3 ? .08 : opt.stun ?? .3); if (mass <= 3 || opt.heavy) m.wind = 0; }
       sessions.broadcast('critter_fx', { id: e, fx: opt.head ? 7 : 4 }); m.friend = null; m.age2 = 0;
       if (m.hp <= 0) { cr.state = ST.dead; m.dead = m.own ? .9 : .55; m.sp = 0; events.emit('critterDied', e, k, p, opt.by || null); return n; }
@@ -165,7 +166,7 @@ const critters = {
         if (hop && !wet) { if (onG) { m.hop = (m.hop || 0) - dt; want = 0; v.x *= .6; v.z *= .6; if (sp > 0 && m.hop <= 0) { m.hop = rnd(.12, .45) * (cr.state === ST.flee ? .3 : 1); v.y = cr.state === ST.flee ? 6 : 4.6; v.x = fx * sp * 1.5; v.z = fz * sp * 1.5; } } }
         else { const kk = Math.min(1, dt * 9); if (wet) current.at(p.x, p.y + .2, p.z, air); else air.x = air.z = 0; v.x += (fx * want + air.x * .8 - v.x) * kk; v.z += (fz * want + air.z * .8 - v.z) * kk; }
         const fell = v.y, blocked = step(p, m, v, dt); if (m.ground && fell < -13 && !wet) hurt(e, (-fell - 11) * 1.4, null, { kind: 'fall' });
-        if (blocked && (onG || wet) && k.climbs && sp > 0) { const x0 = p.x, y0 = p.y, z0 = p.z; let up = false; for (const h of wet ? [.55, 1.05, 2.05, 3.05] : [.55, 1.05, 2.05]) if (!physics.overlaps(p.x - k.w, y0 + h, p.z - k.w, p.x + k.w, y0 + h + k.h, p.z + k.w)) { p.y = y0 + h; v.x = fx * want; v.z = fz * want; const vy = v.y; v.y = 0; step(p, m, v, dt); v.y = vy; if (Math.hypot(p.x - x0, p.z - z0) > want * dt * .5) { up = true; m.ground = true; break; } Object.assign(p, { x: x0, y: y0, z: z0 }); } if (!up) m.bump = .3; } else if (blocked && (onG || wet) && sp > 0) { m.bump = .3; if (!solid(p.x + fx * (k.w + .4), p.y + 1.3, p.z + fz * (k.w + .4))) v.y = k.jump || 7.2; else m.yaw += rnd(1, 2.4) * (e & 1 ? 1 : -1); }
+        if (blocked && (onG || wet) && k.climbs && sp > 0) { const x0 = p.x, y0 = p.y, z0 = p.z; let up = false; for (const h of wet ? [.55, 1.05, 2.05, 3.05, 4.05] : [.55, 1.05, 2.05, 3.05]) if (!physics.overlaps(p.x - k.w, y0 + h, p.z - k.w, p.x + k.w, y0 + h + k.h, p.z + k.w)) { p.y = y0 + h; v.x = fx * want; v.z = fz * want; const vy = v.y; v.y = 0; step(p, m, v, dt); v.y = vy; if (Math.hypot(p.x - x0, p.z - z0) > want * dt * .5) { up = true; m.ground = true; break; } Object.assign(p, { x: x0, y: y0, z: z0 }); } if (!up) m.bump = .3; } else if (blocked && (onG || wet) && sp > 0) { const X = p.x + fx * (k.w + .4), Z = p.z + fz * (k.w + .4), up = h => !solid(X, p.y + h, Z) && !solid(X, p.y + h + 1, Z) && !solid(p.x, p.y + h + 1, p.z); if (up(1.3) || !k.vaults && !solid(X, p.y + 1.3, Z)) v.y = k.jump || 7.2; else if (k.vaults && up(2.3)) v.y = 9.9; else if (m.sure) m.bump = .3; else m.yaw += rnd(1, 2.4) * (e & 1 ? 1 : -1); }
         m.was = m.ground;
       }
       cr.yaw += Math.atan2(Math.sin(m.yaw - cr.yaw), Math.cos(m.yaw - cr.yaw)) * Math.min(1, dt * (k.turn || 7));

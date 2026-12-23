@@ -2,12 +2,15 @@
 import { THREE } from '../../client/lib/three.js';
 import { cellLiquid } from '../../shared/world/coords.js';
 import { riverSource } from './river.js';
+import { FlowMap } from '../../client/render/terrain/FlowMap.js';
 const MAX = 80, FAR = 30, PX = 1 / 16;
 
 const currents = {
-  name: 'currents', order: 17, deps: ['world', 'terrain', 'registry', 'liquids', 'rules', 'current', 'movement', 'renderer', 'lighting', 'decals', 'options'],
+  name: 'currents', order: 17, deps: ['world', 'terrain', 'registry', 'liquids', 'rules', 'current', 'movement', 'renderer', 'lighting', 'decals', 'options', 'terrainRenderer'],
   create(d) {
     const { world, terrain, current, movement, renderer, lighting, decals, options, rules } = d, river = riverSource(d), cam = renderer.cam, SEA = terrain.SEA; current.addSource(river.at);
+    // the same current for the pattern on the water
+    const sp = rules.current.speed, map = new FlowMap((x, z) => { const r = terrain.river && terrain.river(x, z); return r && { x: r.x * r.k * sp, z: r.z * r.k * sp }; }); d.terrainRenderer.pass.flow = map;
     const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .42, depthWrite: false }), MAX);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3); mesh.count = 0; mesh.frustumCulled = false; mesh.userData.noTint = true; decals.afterWater(mesh);
     const list = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), LC = new THREE.Color(), v = { x: 0, y: 0, z: 0 };
@@ -15,7 +18,7 @@ const currents = {
     return {
       river, streaks: list,
       update(dt) {
-        river.tick(dt); const p = cam.position, want = Math.abs(p.y - SEA) < 45 ? Math.round(MAX * (.35 + .65 * options.values.particles)) : 0;
+        river.tick(dt); const p = cam.position; map.update(p.x, p.z); const want = Math.abs(p.y - SEA) < 45 ? Math.round(MAX * (.35 + .65 * options.values.particles)) : 0;
         for (let n = Math.min(12, want - list.length); n > 0; n--) {
           const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * FAR, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (!river.river(Math.floor(x), Math.floor(z))) continue;
           const y = surface(x, z); if (!y) continue; current.at(x, SEA + .4, z, v); if (Math.hypot(v.x, v.z) < .25) continue; list.push({ x, y, z, t: 0, life: 1.6 + Math.random() * 1.8, len: .3 + Math.random() * .8, w: (1 + (Math.random() * 2 | 0)) * PX });

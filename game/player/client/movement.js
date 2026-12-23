@@ -13,10 +13,10 @@ const STILL = { mx: 0, mz: 0, jump: false, down: false };   // stunned (electric
 const STEP_EASE = 18;   // 1/s: how fast the camera catches up after a step (Minecraft eases its camera similarly)
 
 export default {
-  name: 'movement', order: 20, deps: ['events', 'registry', 'world', 'ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'flight', 'physics', 'rules', 'hotbar', 'ui'],
-  create({ events, registry, world, ecs, player, movement, 'system:climb': climb, net, serverConfig, flight, physics, rules, hotbar, ui }) {
+  name: 'movement', order: 20, deps: ['events', 'registry', 'world', 'ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'flight', 'physics', 'rules', 'hotbar', 'ui', 'options'],
+  create({ events, registry, world, ecs, player, movement, 'system:climb': climb, net, serverConfig, flight, physics, rules, hotbar, ui, options }) {
     let wasGlide = false, firstBefore = false, lastStamina = -1;
-    const c = ecs.c, hooks = { tryClimb: p => climb.tryClimb(p) }, every = 1 / serverConfig.playerStateRate; let acc = 0;
+    const c = ecs.c, hooks = { tryClimb: p => options.values.ledgeClimb && climb.tryClimb(p) }, every = 1 / serverConfig.playerStateRate; let acc = 0;
     const P = rules.player, min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'];
     function fly(p, b, i, yaw, dt) {
       const s = Math.sin(yaw), co = Math.cos(yaw), sp = P.flySpeed;
@@ -44,6 +44,7 @@ export default {
     }
     return {
       update(dt) {
+        if (dt < 5e-4) return;   // a frame without time: nothing would press the feet on the ground
         const t = c.transform.get(player), b = c.body.get(player), i = b.stun > 0 ? (b.stun -= dt, STILL) : c.intent.get(player), v = c.view.get(player);
         b.pitch = v.pitch;   // swimming goes where you look
         if (flight.isFlying) { fly(t.pos, b, i, v.yaw, dt); b.stamina = 1; b.tired = b.sprinting = false; }

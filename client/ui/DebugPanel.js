@@ -43,10 +43,10 @@ export class DebugPanel {
     row(q, 'radius', 'Draw distance', 250, 5000, 250, ' m'); row(q, 'res', 'Max pixel ratio', .5, 3, .25, 'x'); row(q, 'antialias', 'Antialiasing');
     const sk = section('graphics', 'Sky and weather', true);
     row(sk, 'clouds', '3D clouds'); row(sk, 'cloudShadows', 'Cloud shadows'); row(sk, 'sunFlare', 'Sun rays and lens ghosts'); row(sk, 'airflow', 'Airflow strings');
-    row(sk, 'particles', 'Particles', 0, 1, .25); row(sk, 'shake', 'Camera shake');
-    const ct = section('jump', 'Controls', true); row(ct, 'targetButton', 'Target lock button (sword)');
+    row(sk, 'particles', 'Particles', 0, 1, .25); row(sk, 'shake', 'Camera shake'); row(sk, 'cinema', 'Slow motion on the last blow'); row(sk, 'speedFx', 'Wider view and wind at speed');
+    const ct = section('jump', 'Controls', true); row(ct, 'targetButton', 'Target lock button (sword)'); row(ct, 'vibration', 'Phone vibration'); row(ct, 'ledgeClimb', 'Second jump climbs two-block ledges');
     const so = section('console', 'Sound');
-    row(so, 'volume', 'Volume', 0, 1, .1); row(so, 'music', 'Soft music');
+    row(so, 'volume', 'Volume', 0, 1, .1); row(so, 'music', 'Music'); row(so, 'voice', 'Voices of the characters');
     const li = section('bulb', 'Light');
     row(li, 'brightness', 'Brightness', 0, 1, .1); row(li, 'shadows', 'Sun shadows'); row(li, 'smoothLight', 'Smooth light and corners'); row(li, 'ao', 'Corner shading', 0, 1, .25); row(li, 'dynLight', 'Held torches light the world');
     const lk = section('leaf', 'World looks');

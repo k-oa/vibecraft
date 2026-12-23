@@ -25,6 +25,8 @@ export class VoxelPhysics {
     for (const b of bs) if (lx >= b[0] && lx < b[3] && ly >= b[1] && ly < b[4] && lz >= b[2] && lz < b[5]) return true;
     return false;
   }
+  /** the same with everything that moves and carries (rafts, wheels, pistons: extraBoxes): what a body or the camera has to reckon with */
+  solidAt(px, py, pz) { if (this.pointSolid(px, py, pz)) return true; if (this.extraBoxes) for (const b of this.extraBoxes([px - .01, py - .01, pz - .01], [px + .01, py + .01, pz + .01])) if (px >= b[0] && px < b[3] && py >= b[1] && py < b[4] && pz >= b[2] && pz < b[5]) return true; return false; }
   /** does the world box overlap any colliding block shape? */
   overlaps(x0, y0, z0, x1, y1, z1) {
     for (let x = Math.floor(x0); x <= Math.floor(x1 - EPS); x++)

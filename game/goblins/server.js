@@ -3,6 +3,7 @@
 //   idle   a job at a time, alone (sit, eat, sleep, stroll, whittle, juggle, fish, patrol, shoot at the straw man, show off...), in pairs
 //          (chat, arm wrestling, sparring, pranks) or all together (dances with a drummer, stories by the fire, ball games)
 //   alert  has seen somebody: a hop, a '!' and everybody near is told
+//   more   gifts, mercy, comfort, and what they do about trolls: bonds.js
 //   fight  with what it holds (WEAPONS in shared.js). Bare hands: the weapon stash or a dropped weapon if there is one, else pebbles from far
 //          away and fists close by. Some light their weapon at the fire first.   flee  the last one standing may lose heart
 // What they hold follows the same chemistry as everything else: wood catches fire from flames, embers and burning goblins, burns down,
@@ -11,7 +12,8 @@
 // Camps (landmark goblin_camp, shared/worldgen/goblincamp.js) keep their people and the stash while nobody is there.
 import { ACT, BARE, SPEAR, BOW, CLUB, TORCH, ROD, STICK, LEG, PAN, STOWED, LIT, DONE, WEAPONS, kind, gest, S, TALK, isFemale } from './shared.js';
 import { GESTURES } from '../../client/render/models/gestures.js';
-import { way } from './paths.js';
+import { makeWalker, GOBLIN } from '../trolls/path.js';
+import { bonds } from './bonds.js';
 import { PLANS, bed } from '../../shared/worldgen/goblincamp.js';
 import { ST } from '../critters/server.js';
 import { HEAT } from '../../shared/registry/BlockRegistry.js';
@@ -54,7 +56,7 @@ const goblins = {
     const fresh = w => w === TORCH ? TORCH | LIT : w;
     // ---- goblins
     function adopt(e, k, weapon) {
-      const m = crit.all.get(e); m.own = true; m.camp = k; const look = Math.floor(Math.random() * 0x7fffffff) * 2 + (chance(.5) ? 1 : 0);
+      const m = crit.all.get(e); m.own = m.sure = true; m.camp = k; const look = Math.floor(Math.random() * 0x7fffffff) * 2 + (chance(.5) ? 1 : 0);
       c.goblin.set(e, { look: look >>> 0, weapon, act: 0, say: 0 }); const p = c.pos.get(e);
       const g = { e, m, camp: k, mode: 'idle', job: null, do: null, sayT: 0, lost: 0, cool: rnd(.2, 1.4), bump: 0, side: chance(.5) ? 1 : -1, home: { x: p.x, z: p.z }, notice: rnd(0, .5), female: isFemale(look), greet: rnd(2, 9), litT: 99, zap: 0, brave: Math.random(), clumsy: chance(.08) }; mind.set(e, g); if (k) k.people.add(e); hold(g, weapon); return g;
     }
@@ -67,9 +69,9 @@ const goblins = {
       const g = mind.get(e), G = c.goblin.get(e); if (!G) return; if (kind(G.weapon)) { drop(c.pos.get(e), G.weapon); G.weapon = 0; } G.act = 0; G.say = 0; if (g && g.camp) { g.camp.pop = Math.max(0, g.camp.pop - 1); g.camp.people.delete(e); }
       // the others see it: some cry out, the last one may run for its life
       const near = [...mind.values()].filter(o => o !== g && !o.m.dead && dist(c.pos.get(o.e), p) < 13); for (const o of near) if (chance(.5)) { say(o, chance(.5) ? S.skull : S.tear, 1.5); if (!o.do && o.mode === 'fight' && chance(.6)) play(o, 'flinch'); }
-      if (near.length === 1 && by && near[0].brave < .6 && near[0].mode === 'fight') { near[0].mode = 'flee'; near[0].fleeT = 9; near[0].do = null; say(near[0], S.tear, 3); }
+      if (near.length === 1 && by && near[0].mode === 'fight' && near[0].brave >= .6 && B.yields(near[0], by)) return; if (near.length === 1 && by && near[0].brave < .6 && near[0].mode === 'fight') { near[0].mode = 'flee'; near[0].fleeT = 9; near[0].do = null; say(near[0], S.tear, 3); }
     });
-    events.on('critterHurt', (e, by, opt) => { const g = mind.get(e); if (!g) return; if (opt && opt.kind === 'shock') return; g.do = null; g.cool = Math.max(g.cool, .5); if (by && survival.on) { rouse(g, by); panic(g, by); } else if (g.mode === 'idle') g.job = null; });
+    events.on('critterHurt', (e, by, opt) => { const g = mind.get(e); if (!g) return; if (opt && opt.kind === 'shock') return; g.do = null; g.cool = Math.max(g.cool, .5); if (g.mode === 'troll') { g.back = .8; return; } B.struck(g, by); if (g.mode === 'flee' && g.target === by && g.yieldT <= 0) { g.yieldT = 1; return; } if (by && survival.on && g.m.hp > 0 && g.m.hp < g.m.k.hp * .4 && g.mode === 'fight' && B.yields(g, by)) return; if (by && survival.on) { rouse(g, by); panic(g, by); } else if (g.mode === 'idle') g.job = null; });
     /** badly hurt: a bit less than half of them lose heart, drop what they carry and run, calling the others */
     function panic(g, s) {
       const m = g.m; if (g.brave > .45 || m.hp <= 0 || m.hp > m.k.hp * .38) return; const first = g.mode !== 'flee'; g.mode = 'flee'; g.fleeT = rnd(8, 13); g.scared = 35; g.do = null; g.job = null; g.target = s; if (!first) return;
@@ -77,7 +79,7 @@ const goblins = {
     }
     // a shock: rigid, and whatever was in the hands falls down
     events.on('critterShocked', (e, by) => { const g = mind.get(e), G = c.goblin.get(e); if (!g || !G) return; if (kind(G.weapon)) { drop(c.pos.get(e), G.weapon); hold(g, BARE); } g.do = null; g.job = null; g.zap = 1.2; say(g, S.bolt, 1.4); g.lootT = 1.6; if (by && survival.on) rouse(g, by); });
-    events.on('critterPet', (e, s) => { const g = mind.get(e); if (!g || g.mode !== 'idle') return; g.job = null; face(g, sessions.pos(s)); play(g, pick(['joy', 'laugh', 'hum', 'spinaround', 'flex'])); say(g, S.heart, 2.2); g.fan = { s, t: 14 }; sessions.broadcast('critter_fx', { id: e, fx: 1 }); });
+    events.on('critterPet', (e, s) => { const g = mind.get(e); if (!g || B.pet(g, s) || g.mode !== 'idle') return; g.job = null; face(g, sessions.pos(s)); play(g, pick(['joy', 'laugh', 'hum', 'spinaround', 'flex'])); say(g, S.heart, 2.2); g.fan = { s, t: 14 }; sessions.broadcast('critter_fx', { id: e, fx: 1 }); });
     // thunder and explosions: everybody ducks
     for (const ev of ['lightning', 'explosion']) events.on(ev, (x, y, z) => { for (const g of mind.values()) { const p = c.pos.get(g.e); if (p && g.mode === 'idle' && Math.hypot(p.x - x, p.z - z) < (ev === 'lightning' ? 30 : 22)) { g.job = null; g.do = null; play(g, 'cower', rnd(1.2, 2.6)); say(g, S.alert, 1.2); } } });
     // somebody was knocked out: they celebrate
@@ -94,14 +96,38 @@ const goblins = {
       const p = c.pos.get(g.e); if (!quiet) for (const o of mind.values()) if (o !== g && o.mode === 'idle') { const q = c.pos.get(o.e); if (q && dist(q, p) < 18) { o.hear = rnd(.15, .7); o.hearOf = s; } }
     }
     /** the next point on the way; thought over three times a second, or as soon as it is reached */
-    function route(g, p, tx, tz, dt) { const k = g.camp, w = g.way; if (w && (w.t -= dt) > 0 && Math.hypot(w.x - p.x, w.z - p.z) > .5 && Math.hypot(w.tx - tx, w.tz - tz) < .8) return w.end ? [tx, tz] : [w.x, w.z]; const [x, z] = way(p.x - k.x, p.z - k.z, tx - k.x, tz - k.z, P_(k)); g.way = { x: x + k.x, z: z + k.z, tx, tz, t: .33, end: x === tx - k.x && z === tz - k.z }; return [g.way.x, g.way.z]; }
-    /** walk to a point; true when there */
-    function go(g, p, tx, tz, sp, dt, near = .45, through = false) {
-      const m = g.m, d = Math.hypot(tx - p.x, tz - p.z); if (d < near) { m.sp = 0; return true; } const cr = c.critter.get(g.e); cr.state = sp > 2.4 && g.mode !== 'idle' ? ST.hunt : ST.move; m.sp = Math.min(sp, Math.max(.8, d * 4));
-      if (m.bump > 0) { m.bump = 0; if (g.bump <= 0) { if (chance(.4)) g.side = -g.side; g.bump = .55; } }
-      if ((g.bump -= dt) > 0) { m.yaw = Math.atan2(tx - p.x, tz - p.z) + g.side * 1.35; return false; }
+    // ---- getting about: straight on where that is possible, else along a way that was searched for (../trolls/path.js, with a goblin's measures). Two searches a tick are
+    // enough for everybody. Where there is no way at all they say so (g.noway, seconds) and do something else instead of pushing against a wall.
+    let searches = 0, home = null; const hot = (x, y, z) => { if (home) { const a = x - home.x - P_(home).fire[0], b = z - home.z - P_(home).fire[1]; if (a * a + b * b < 3.2) return 6; } return burnsAt(x + .5, y, z + .5) ? 6 : 0; };
+    const walker = makeWalker({ world, physics, registry }, GOBLIN, hot);
+    /** the ground at x, z nearest to the height y */
+    function groundAt(x, z, y) { const X = Math.floor(x), Z = Math.floor(z), b = Math.floor(y + .1); for (let i = 0; i < 9; i++) for (const h of [b - i, b + i]) if (physics.solidCell(X, h - 1, Z) && !physics.solidCell(X, h, Z)) return h; return y; }
+    /** the next point on the way to t = {x, y, z}, or null: it cannot get any closer */
+    function nav(g, p, t, near, dt) {
+      let N = g.nav; const d = dist(p, t); if (N) N.t -= dt; const old = !N || g.m.was && N.t <= 0 && (Math.hypot(N.x - t.x, N.z - t.z) > Math.max(.8, d * .15) || N.t < -2.5 || N.direct || N.i >= N.pts.length);
+      if (old) {
+        home = g.camp; if (d < 24 && Math.abs(t.y - p.y) < 1.7 && walker.straight(p, t)) N = g.nav = { x: t.x, z: t.z, t: .3, direct: true, pts: [], i: 0, whole: true };
+        else if (searches < 2) { searches++; const f = walker.find(p, t, Math.max(near, .8), 900); N = g.nav = { x: t.x, z: t.z, t: f && f.whole ? .8 : 1.6, pts: f ? f.pts : [], i: f && f.pts.length > 1 ? 1 : 0, whole: !!f && f.whole, look: 0 }; } else if (!N) return t;
+      }
+      if (N.direct) return t; if ((N.look -= dt) <= 0) { N.look = .15; for (let k = Math.min(N.pts.length - 1, N.i + 6); k > N.i; k--) if (walker.straight(p, N.pts[k])) { N.i = k; break; } }
+      while (N.i < N.pts.length && dist(p, N.pts[N.i]) < .35 && N.pts[N.i].y - p.y < .6) N.i++; return N.i < N.pts.length ? N.pts[N.i] : N.whole ? t : null;
+    }
+    /** wants to get on but does not: another way, a step to the side, and at last out of whatever it is caught in */
+    function jammed(g, p, dt) {
+      const l = g.last || (g.last = { x: p.x, z: p.z, t: 0, want: 0 }); l.t += dt; l.want += Math.min(3, g.m.sp) * dt; if (l.t < .7 || !g.m.was && l.t < 1.6) return; const got = Math.hypot(p.x - l.x, p.z - l.z), stuck = l.want > .4 && got < l.want * .3; g.last = null; if (!stuck) { g.jam = 0; return; }
+      g.jam = (g.jam || 0) + 1; g.nav = null; g.side = -g.side; if (g.jam === 2 || g.jam === 3) g.step = { yaw: g.m.yaw + g.side * 1.7, t: .45 }; if (g.jam > 3) { g.jam = 0; const r = walker.room(p, g.m.k.w, g.m.k.h); if (r) Object.assign(p, r); g.noway = 2; }
+    }
+    function go(g, p, tx, tz, sp, dt, near = .45, ty = null) {
+      const m = g.m, d = Math.hypot(tx - p.x, tz - p.z); if (d < near) { m.sp = 0; return true; } const cr = c.critter.get(g.e); cr.state = sp > 2.4 && g.mode !== 'idle' ? ST.hunt : ST.move; m.sp = Math.min(sp, Math.max(.8, d * 4)); m.bump = 0;
+      if (g.step && (g.step.t -= dt) > 0) { m.yaw = g.step.yaw; return false; }
       if (sp > 3 && d > 5 && chance(dt * .035)) { play(g, 'trip', 1.9, { slide: 3 }); say(g, S.swirl, 1.6); return false; }   // too fast for short legs
-      const [x, z] = g.camp && d > 2.6 ? route(g, p, tx, tz, dt) : [tx, tz]; m.yaw = Math.atan2(x - p.x, z - p.z); return false;
+      const q = nav(g, p, { x: tx, y: ty ?? groundAt(tx, tz, p.y), z: tz }, near, dt); if (!q) { m.sp = 0; cr.state = g.mode === 'idle' ? ST.idle : ST.hunt; m.yaw = Math.atan2(tx - p.x, tz - p.z); g.noway = Math.max(g.noway || 0, 1.5); return false; }
+      m.yaw = Math.atan2(q.x - p.x, q.z - p.z); g.onWay = g.nav && !g.nav.direct ? now : 0; jammed(g, p, dt); return false;
+    }
+    /** walks roughly that way (round somebody, away from somebody), wherever there is ground to walk on; stands still where there is none */
+    function drift(g, p, yaw, sp, dt) {
+      const m = g.m; if ((g.feelT = (g.feelT || 0) - dt) <= 0) { g.feelT = .15; home = g.camp; g.off = null; for (const o of [0, .45, -.45, .9, -.9, 1.4, -1.4, 2, -2]) { const a = yaw + o * g.side; if (walker.straight(p, { x: p.x + Math.sin(a) * 1.3, y: p.y, z: p.z + Math.cos(a) * 1.3 })) { g.off = o * g.side; break; } } if (g.off !== null && Math.abs(g.off) > .8 && now > (g.turned || 0)) { g.side = -g.side; g.turned = now + 1.2; } }
+      m.bump = 0; if (g.off === null || g.off === undefined) { m.sp = 0; return false; } m.yaw = yaw + g.off; m.sp = sp; return true;
     }
     // ---- room for everybody
     const fixed = o => o.job && o.job.there && (o.job.slot || o.job.sit || o.job.k === 'sleep');   // sits, lies or stands where it has to
@@ -125,6 +151,7 @@ const goblins = {
       }
       if (g.out !== null && g.out !== undefined) { if (g.mode === 'idle') { if (g.job && g.job.there) g.job = null; g.do = null; act(g, 0); if (!(g.ouch > 0)) { g.ouch = 6; say(g, pick([S.fire, S.alert]), 1.2); } } else if (g.do && g.do.k !== 'play') return; m.yaw = g.out; m.sp = 3.2; cr.state = fighting ? ST.hunt : ST.move; return; }
       if (![ST.move, ST.hunt, ST.flee].includes(cr.state) || !(m.sp > 0)) return;
+      if (g.onWay === now) { if (burnsAt(p.x + Math.sin(m.yaw) * .7, p.y, p.z + Math.cos(m.yaw) * .7)) { m.sp = 0; g.nav = null; } return; }   // the way it follows goes round fires
       const bad = a => risky(p.x + Math.sin(a) * .9, p.y, p.z + Math.cos(a) * .9, g.e) || risky(p.x + Math.sin(a) * 1.8, p.y, p.z + Math.cos(a) * 1.8, g.e); if (!bad(m.yaw)) return;
       for (const o of [.5, .95, 1.4, 1.9]) for (const s of [g.side, -g.side]) if (!bad(m.yaw + o * s)) { g.side = s; m.yaw += o * s; return; } m.sp = 0;
     }
@@ -170,9 +197,9 @@ const goblins = {
     }
     function idle(g, p, cr, dt) {
       const m = g.m, G = G_(g), W = kind(G.weapon);
-      if (g.next) { const n = g.next; g.next = null; play(g, n); return; }
+      if (g.next) { const n = g.next; g.next = null; play(g, n); return; } if (B.idle(g, p, dt)) return;
       if ((g.eye = (g.eye || 0) - dt) < 0) {   // a weapon lying about is not left there; friends are greeted
-        g.eye = 1; const busy = g.job && ['sleep', 'spar', 'ball', 'follow'].includes(g.job.k); g.want = !W && !busy ? loot(p, 11, g) : null;
+        g.eye = 1; const busy = g.job && ['sleep', 'spar', 'ball', 'follow', 'comfort'].includes(g.job.k); g.want = !W && !busy ? loot(p, 11, g) : null;
         if (!g.want && !busy && (g.greet -= 1) < 0 && g.job && g.job.k === 'stroll') for (const o of mind.values()) if (o !== g && o.greet < 3 && o.job && ['stroll', 'solo', 'stand', 'sit', 'patrol'].includes(o.job.k) && !o.do) { const q = c.pos.get(o.e), d = dist(p, q); if (d < 3.4 && d > .8) { g.greet = o.greet = rnd(14, 34); face(g, q); play(g, pick(['wave', 'nod', 'salute', 'wave']), undefined, { keep: true }); if (!o.job.sit) { face(o, p); play(o, pick(['wave', 'nod', 'wave']), undefined, { keep: true }); } if (chance(.4)) say(g, pick([S.thumb, S.sun, S.heart, S.star]), 1.5); return; } }
       }
       if (g.want) { const l = g.want; if (!c.loot.has(l.e) || W) g.want = null; else if (Math.hypot(l.x - p.x, l.z - p.z) < .9) { g.want = null; g.job = null; start(g, 'loot', .6, ACT.pick, { e: l.e }); return; } else { act(g, 0); if (go(g, p, l.x, l.z, 1.9, dt, .6)) g.want = null; return; } }
@@ -183,7 +210,8 @@ const goblins = {
         if (d > 1.75 && !j.wait) { act(g, 0); j.t += dt; o.job.t += dt; if ((j.walk = (j.walk || 0) + dt) > 14) g.job = null; else go(g, p, q.x, q.z, 1.5, dt, 1.6); return; } face(g, q); if (d > 2) return rest(0); if (g.do) return; rest(ACT.chat);
         if ((j.next -= dt) < 0) { const w = chance(.16) ? S.laugh : pick(TALK); j.next = rnd(2.9, 4.4); say(g, w, rnd(1.6, 2.2)); if (w === S.laugh) { play(g, 'laugh', undefined, { keep: true }); if (chance(.7) && !o.do) { play(o, 'laugh', undefined, { keep: true }); say(o, S.laugh, 1.6); } } else if (chance(.2) && !o.do) play(o, pick(['nod', 'shrug', 'nod', 'clap']), undefined, { keep: true }); else if (chance(.12)) play(g, pick(['point', 'flex', 'shrug']), undefined, { keep: true }); } return;
       }
-      if (j.k === 'follow') { const q = [...sessions].includes(j.s) && sessions.pos(j.s); if (!q) { g.job = null; return; } if (dist(q, p) > 2.6) { act(g, 0); go(g, p, q.x, q.z, 3, dt, 2.3); } else { face(g, q); rest(gest('hum')); } return; }
+      if (j.k === 'follow') { const q = [...sessions].includes(j.s) && sessions.pos(j.s); if (!q) { g.job = null; return; } if (dist(q, p) > 2.6) { act(g, 0); go(g, p, q.x, q.z, Math.min(g.m.k.run * 1.1, 2.2 + dist(q, p) * .4), dt, 2.3); } else { face(g, q); rest(gest('hum')); } return; }
+      if (j.k === 'comfort') return B.comfort(g, j, p, cr, dt);
       if (j.k === 'patrol') { const k = g.camp, r = P_(k).radius - 2.2; if (j.stop > 0) { j.stop -= dt; rest(gest('look')); return; } act(g, 0); const x = k.x + .5 + Math.cos(j.a) * r, z = k.z + .5 + Math.sin(j.a) * r; j.walk = (j.walk || 0) + dt; if (go(g, p, x, z, 1.4, dt, .8) || j.walk > 9) { j.walk = 0; j.a += j.dir * .75; if (chance(.4)) { j.stop = 3.2; m.yaw = Math.atan2(x - k.x, z - k.z); } } return; }
       if (j.k === 'ring') { const k = g.camp, r = 3.7, fx = k.x + P_(k).fire[0] + .5, fz = k.z + P_(k).fire[1] + .5; if (!j.there) { act(g, 0); j.a += dt * .42; if (go(g, p, fx + Math.cos(j.a) * r, fz + Math.sin(j.a) * r, 2, dt, .5) || (j.walk = (j.walk || 0) + dt) > 9) j.there = true; return; } j.a += dt * .42; const x = fx + Math.cos(j.a) * r, z = fz + Math.sin(j.a) * r; cr.state = ST.move; m.sp = Math.min(2.4, Math.hypot(x - p.x, z - p.z) * 3); m.yaw = Math.atan2(x - p.x, z - p.z); act(g, ACT.dance); if (chance(dt * .1)) say(g, pick([S.music, S.star, S.laugh]), 1.6); return; }
       if (j.k === 'ball') return ballGame(g, j, p, cr, dt);
@@ -264,6 +292,7 @@ const goblins = {
       else if (a.k === 'cast') { start(g, 'reel', .5, ACT.crank); g.cool = rnd(.5, 1); g.castT = rnd(3.5, 6); }
       else if (a.k === 'wind') { const W = WEAPONS[a.fists ? 0 : kind(G.weapon)]; g.do = a; strike(g, p, cr); g.cool = Math.max(g.cool, rnd(...W.rest)); if (g.do === a) start(g, 'hit', W.move === 'smash' ? .55 : .38, !W.move ? ACT.punch : W.move === 'swing' ? ACT.whip : ACT.stab); }
     }
+    const jeer = g => { say(g, pick([S.angry, S.laugh, S.skull]), 1.3); play(g, 'taunt', 1.4); };
     function fight(g, p, cr, dt) {
       const s = g.target, q = s && [...sessions].includes(s) && sessions.pos(s), G = G_(g), m = g.m, k = m.k, run = k.run * (g.female ? 1.05 : 1); g.cool -= dt; g.castT = (g.castT || 0) - dt;
       if (!q || !survival.on || survival.busy(s) || c.abilities.get(s.e)?.fly) { calm(g); g.notice = 12; return; }
@@ -272,32 +301,37 @@ const goblins = {
       if (w === BOW) {   // out of arm's reach it is an archer, closer it puts the bow on its back
         const st = !!(G.weapon & STOWED); if (!st && d < NEAR) hold(g, G.weapon | STOWED); else if (st && d > BACK) hold(g, G.weapon & ~STOWED); if (!(G.weapon & STOWED)) {
           if ((g.look = (g.look || 0) - dt) < 0) { g.look = .3; g.sees = visible(p, q); }
-          if (g.sees && d < 20 && g.cool <= 0 && !(s.shotT > 0)) { s.shotT = 1.5; return start(g, 'draw', .95, ACT.draw); } if (d < 6.5) { m.yaw = look + Math.PI + g.side * .5; m.sp = k.speed * 1.9; } else if (d > 15 || !g.sees) go(g, p, q.x, q.z, run * .85, dt); else { m.yaw = look + g.side * 1.5; m.sp = k.speed * .8; if (chance(dt * .4)) g.side = -g.side; } if (m.bump > 0) { m.bump = 0; g.side = -g.side; } return;
+          if (g.sees && d < 20 && g.cool <= 0 && !(s.shotT > 0)) { s.shotT = 1.5; return start(g, 'draw', .95, ACT.draw); } if (d < 6.5) { if (!drift(g, p, look + Math.PI + g.side * .5, k.speed * 1.9, dt)) m.yaw = look; } else if (d > 15 || !g.sees) { if (g.noway > 0) { m.yaw = look; m.sp = 0; if (chance(dt * .5)) return jeer(g); } else go(g, p, q.x, q.z, run * .85, dt, .45, q.y); } else { if (!drift(g, p, look + g.side * 1.5, k.speed * .8, dt)) m.yaw = look; if (chance(dt * .4)) g.side = -g.side; } return;
         }
       }
       if (w === BARE) {
         const T = g.camp && c.stash.get(g.camp.stash), full = T && T.items.some(n => n > 0), sx = g.camp ? g.camp.x + .5 : 0, sz = g.camp ? g.camp.z + .5 : 0, sd = full ? Math.hypot(sx - p.x, sz - p.z) : 1e9, l = (g.lootT = (g.lootT || 0) - dt) < 0 ? loot(p, 19, g) : null;
         if (l && l.d < sd && l.d < d + 13) { if (l.d < .9) { m.yaw = Math.atan2(l.x - p.x, l.z - p.z); return start(g, 'loot', .6, ACT.pick, { e: l.e }); } go(g, p, l.x, l.z, run * 1.05, dt, .6); return; }
-        if (sd < STASH) { if (sd < 1.45) { m.yaw = Math.atan2(sx - p.x, sz - p.z); return start(g, 'take', .6, ACT.take); } go(g, p, sx, sz, run * 1.1, dt, 1.2, true); return; }
+        if (sd < STASH) { if (sd < 1.45) { m.yaw = Math.atan2(sx - p.x, sz - p.z); return start(g, 'take', .6, ACT.take); } go(g, p, sx, sz, run * 1.1, dt, 1.2, g.camp.y); return; }
         if (d > FAR && g.cool <= 0 && !(s.shotT > 0) && visible(p, q)) { s.shotT = 1.2; g.cool = rnd(1.4, 2.6); return start(g, 'pick', .62, ACT.pick); }
       } else if (W.burns && !lit && !W.food && g.camp && matter.wet(g.e) < 40) {   // the camp fire makes a good stick a better one
-        g.heat ??= chance(.4); const fx = g.camp.x + P_(g.camp).fire[0] + .5, fz = g.camp.z + P_(g.camp).fire[1] + .5, fd = Math.hypot(fx - p.x, fz - p.z); if (g.heat && fd < 13 && d > 5.5 && !raining(p)) { if (fd < 2.5) { g.heat = false; m.yaw = Math.atan2(fx - p.x, fz - p.z); say(g, S.fire, 1.2); return start(g, 'light', .85, ACT.light); } m.yaw = Math.atan2(fx - p.x, fz - p.z); m.sp = run; if (m.bump > 0) g.heat = false; return; }
+        g.heat ??= chance(.4); const fx = g.camp.x + P_(g.camp).fire[0] + .5, fz = g.camp.z + P_(g.camp).fire[1] + .5, fd = Math.hypot(fx - p.x, fz - p.z); if (g.heat && fd < 13 && d > 5.5 && !raining(p)) { if (fd < 2.5) { g.heat = false; m.yaw = Math.atan2(fx - p.x, fz - p.z); say(g, S.fire, 1.2); return start(g, 'light', .85, ACT.light); } go(g, p, fx, fz, run, dt, 2.4, g.camp.y); if (g.noway > 0) g.heat = false; return; }
       }
       if (w === ROD && g.castT <= 0 && d > 3.2 && d < 8.5 && g.cool <= 0 && visible(p, q)) return start(g, 'cast', .62, ACT.cast);
       const fists = w === BOW, R = fists ? WEAPONS[0] : W, reach = R.reach; if (g.cool <= 0 && (s.turn || 0) > 0 && s.turnOf !== g.e) g.cool = .35;   // one at a time
-      if (g.cool > 0 && d < 5) { if (d > 3 && g.cool > .8 && chance(dt * .22)) { say(g, pick([S.laugh, S.angry, S.skull]), 1.2); return play(g, 'taunt', 1.5); } const gap = d - reach; m.yaw = look + (gap < .4 ? Math.PI * .72 : gap < 1.7 ? 1.5 : .45) * g.side; m.sp = k.speed * 1.35; if (m.bump > 0) { m.bump = 0; g.side = -g.side; } if (chance(dt * .3)) g.side = -g.side; return; }
-      if (d > reach) { go(g, p, q.x, q.z, run, dt, .2); return; }
+      if (g.cool > 0 && d < 5) { if (d > 3 && g.cool > .8 && chance(dt * .22)) { say(g, pick([S.laugh, S.angry, S.skull]), 1.2); return play(g, 'taunt', 1.5); } const gap = d - reach; if (!drift(g, p, look + (gap < .4 ? Math.PI * .72 : gap < 1.7 ? 1.5 : .45) * g.side, k.speed * 1.35, dt)) m.yaw = look; if (chance(dt * .3)) g.side = -g.side; return; }
+      if (d > reach || Math.abs(q.y - p.y) > 1.9) {
+        if (g.noway > 0) {   // out of reach: stones, bad words, and now and then another try
+          m.yaw = look; m.sp = 0; if (g.cool <= 0 && !(s.shotT > 0) && d < 16 && visible(p, q)) { s.shotT = 1.2; g.cool = rnd(1.4, 2.8); return start(g, 'pick', .62, ACT.pick); } if (chance(dt * .35)) jeer(g); return;
+        }
+        go(g, p, q.x, q.z, run, dt, .2, q.y); return;
+      }
       s.turn = 1.8; s.turnOf = g.e; m.yaw = look; start(g, 'wind', R.wind, ACT.wind, { fists });
     }
     /** nobody left: run, look back, hide behind the hands */
-    function flee(g, p, cr, dt) { const s = g.target, q = s && [...sessions].includes(s) && sessions.pos(s); if ((g.fleeT -= dt) < 0 || !q || !survival.on) { calm(g); return; } const d = dist(p, q); if (d > 13) { cr.state = ST.idle; g.m.sp = 0; act(g, gest('cower')); face(g, q); return; } cr.state = ST.hunt; act(g, 0); g.m.yaw = Math.atan2(p.x - q.x, p.z - q.z) + Math.sin(g.fleeT * 2.2) * .5; g.m.sp = g.m.k.run * 1.12; if (g.m.bump > 0) { g.m.bump = 0; g.m.yaw += 1.4 * g.side; } if (chance(dt * .5)) say(g, S.tear, 1.2); }
+    function flee(g, p, cr, dt) { const s = g.target, q = s && [...sessions].includes(s) && sessions.pos(s); if ((g.fleeT -= dt) < 0 || !q || !survival.on) { calm(g); return; } const d = dist(p, q); if (d > 13) { cr.state = ST.idle; g.m.sp = 0; act(g, gest('cower')); face(g, q); return; } cr.state = ST.hunt; act(g, 0); if (!drift(g, p, Math.atan2(p.x - q.x, p.z - q.z) + Math.sin(g.fleeT * 2.2) * .35, g.m.k.run * 1.12, dt)) { cr.state = ST.idle; act(g, gest('cower')); face(g, q); return; } if (chance(dt * .5)) say(g, S.tear, 1.2); }
     function calm(g) { g.mode = 'idle'; g.target = null; g.do = null; g.job = null; g.next = null; act(g, 0); g.notice = 1.5; if (g.camp) { const a = Math.random() * 6.283; g.job = { k: 'stroll', t: 2, x: g.camp.x + .5 + Math.cos(a) * 4, z: g.camp.z + .5 + Math.sin(a) * 4 }; } }
     /** is somebody close enough to be noticed? sleepers only hear those who come very near, and who dances is welcome as long as the dance lasts */
     function notice(g, p) {
       const near = sessions.nearest(p.x, p.y, p.z), s = near && near.session, q = s && sessions.pos(s); if (!q || c.abilities.get(s.e)?.fly) return; const d = dist(p, q), anim = c.avatar.get(s.e)?.anim ?? -1;
       if (anim >= 0 && d < 11 && (!survival.on || anim === 3 || g.pal > 0) && !(g.job && g.job.k === 'sleep')) { if (!g.do) { face(g, q); if (anim === 3) { g.job = { k: 'dance', t: 1.2 }; g.pal = 2.5; if (chance(.2)) say(g, pick([S.music, S.star, S.heart]), 1.6); } else { g.job = null; play(g, ['wave', 'joy', 'salute'][anim] || 'wave'); say(g, S.heart, 1.4); } } return; }
       if (!survival.on || survival.busy(s)) return; if (g.pal > 0) return; if (g.scared > 0) { if (d < 10) { g.mode = 'flee'; g.fleeT = rnd(4, 7); g.target = s; g.do = null; g.job = null; say(g, S.tear, 1.4); } return; }   // still has the fright in its bones
-      const r = g.job && g.job.k === 'sleep' && g.job.there ? 4.5 : g.job && ['chat', 'eat', 'ring', 'ball', 'spar'].includes(g.job.k) ? SEE * .75 : g.job && g.job.k === 'patrol' ? SEE * 1.15 : SEE; if (d < r && Math.abs(q.y - p.y) < 7 && (d < 5 || visible(p, q))) rouse(g, s);
+      const r = g.job && g.job.k === 'sleep' && g.job.there ? 4.5 : g.job && ['chat', 'eat', 'ring', 'ball', 'spar'].includes(g.job.k) ? SEE * .75 : g.job && g.job.k === 'patrol' ? SEE * 1.15 : SEE; if (d < r && Math.abs(q.y - p.y) < 7 && (d < 5 || visible(p, q))) { if (B.peace(g, s)) B.greet(g, p, s, q); else rouse(g, s); }
     }
     // ---- what they hold is held into the fire, rained on, burnt down: twice a second
     function handheld(dt) {
@@ -314,20 +348,21 @@ const goblins = {
     /** players can kick the ball too */
     function balls() { for (const k of camps.values()) { const b = k.ball !== null && c.pos.get(k.ball); if (!b) continue; for (const s of sessions) { const q = sessions.pos(s), v = c.vel.get(s.e), d = dist(b, q); if (d < .75 && Math.abs(b.y - q.y) < 1.2) { const u = c.vel.get(k.ball), sp = Math.hypot(v.x, v.z); if (sp > .8 && Math.hypot(u.x, u.z) < sp + 1) { u.x = (b.x - q.x) / (d || 1) * (2 + sp * 1.25); u.z = (b.z - q.z) / (d || 1) * (2 + sp * 1.25); u.y = 2 + sp * .45; } } } } }
     commands.register('goblins', { usage: '/goblins', help: 'where the nearest goblin camp is', op: true, run(s) { const p = sessions.pos(s), C = terrain.landmarkCell; let best = null, bd = 1e9; for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) { const L = terrain.landmark(Math.floor(p.x / C) + i, Math.floor(p.z / C) + j); if (L && L.name.startsWith('goblin_camp')) { const d = Math.hypot(L.x - p.x, L.z - p.z); if (d < bd) { bd = d; best = L; } } } s.say(best ? `Goblin camp at ${best.x} ${best.h + 1} ${best.z}, ${Math.round(bd)} blocks away` : 'No goblin camp within 1000 blocks'); } });
+    const B = bonds({ c, crit, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm, dist, rnd, pick, chance });
     return {
-      camps, all: mind, adopt, rouse, hold, play,
+      camps, all: mind, bonds: B, adopt, rouse, hold, play,
       update(dt) {
-        now += dt; if ((campT -= dt) <= 0) { campT = 1; lookForCamps(1); for (const k of camps.values()) if (k.people.size) gathering(k, 1); } if ((chemT -= dt) <= 0) { chemT = .5; handheld(.5); }
+        now += dt; searches = 0; B.tick(dt); if ((campT -= dt) <= 0) { campT = 1; lookForCamps(1); for (const k of camps.values()) if (k.people.size) gathering(k, 1); } if ((chemT -= dt) <= 0) { chemT = .5; handheld(.5); }
         for (const [e, m] of crit.all) if (m.k.name === 'goblin' && !m.own) adopt(e, null, chance(.25) ? BARE : fresh(weighted(COMMON)));
         fly(); balls(); for (const s of sessions) if (s.shotT > 0) s.shotT -= dt;
         for (const [e, g] of mind) {
           const p = c.pos.get(e), cr = c.critter.get(e), m = g.m; if (!p || !cr || m.dead) continue; if (g.sayT > 0 && (g.sayT -= dt) <= 0) G_(g).say = 0; g.pal = (g.pal || 0) - dt;
           if (g.zap > 0) { g.zap -= dt; act(g, gest('shock')); if (g.zap <= 0) { act(g, 0); play(g, 'trip', 1.1); } continue; } if (m.stun > 0) { if (G_(g).act) act(g, 0); continue; }
-          if (g.hear > 0 && (g.hear -= dt) <= 0) rouse(g, g.hearOf, true); if (g.mode === 'idle' && (g.notice -= dt) < 0) { g.notice = .3; notice(g, p); }
+          if (B.watch(g, p, dt)) act(g, 0); if (g.hear > 0 && (g.hear -= dt) <= 0 && g.mode === 'idle' && !B.peace(g, g.hearOf)) rouse(g, g.hearOf, true); if (g.mode === 'idle' && (g.notice -= dt) < 0) { g.notice = .3; notice(g, p); }
           if (g.scared > 0) { g.scared -= dt; if (g.mode === 'idle' && m.hp < m.k.hp * .7) { m.hp += dt * .7; const h = Math.round(m.hp / m.k.hp * 100); if (h !== cr.hp) cr.hp = h; } }   // catching its breath
-          if (g.ouch > 0) g.ouch -= dt; apart(g, p, dt);
+          if (g.ouch > 0) g.ouch -= dt; if (g.noway > 0) { g.noway -= dt; if (g.mode === 'idle' && g.job && (g.job.x !== undefined && !g.job.there || g.want)) { g.want = null; g.job = { k: 'solo', g: pick(['look', 'scratch', 'shrug']), t: rnd(2, 4) }; } } apart(g, p, dt);
           if (fire.burns(e) && g.mode !== 'fight') { cr.state = ST.hunt; m.sp = m.k.run; act(g, 0); g.job = g.do = null; m.yaw += rnd(-1, 1) * dt * 8; if (chance(dt)) say(g, S.fire, 1); wary(g, p, cr, dt); continue; }
-          if (g.do) doing(g, p, cr, dt); else if (g.mode === 'fight') fight(g, p, cr, dt); else if (g.mode === 'flee') flee(g, p, cr, dt); else idle(g, p, cr, dt);
+          if (g.do) doing(g, p, cr, dt); else if (g.mode === 'troll') B.facing(g, p, cr, dt); else if (g.mode === 'yield') B.yielding(g, p, cr, dt); else if (g.mode === 'fight') fight(g, p, cr, dt); else if (g.mode === 'flee') flee(g, p, cr, dt); else idle(g, p, cr, dt);
           wary(g, p, cr, dt);
         }
       },

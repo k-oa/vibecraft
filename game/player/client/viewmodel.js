@@ -52,6 +52,7 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
       const t=hotbar.current();vm.item.clear();vm.kind=t.viewmodel==='bow'?'bow':t.viewmodel==='throw'?'throw':'hand';
       if(t.kind==='liquid'||t.kind==='bucket'){const m=itemViews.held(t);m.position.set(0,0,0);m.rotation.set(.35,.75,.12);m.scale.setScalar(.75);vm.bucket=t.kind==='bucket'?m:null;vm.item.add(m)}
   if(t.kind==='block'){const c=atlas.blockModel(t.block,.2,registry.shownState(t.block));c.rotation.set(.35,.75,.12);vm.item.add(c)}
+  else if(t.kind==='sword'||t.model&&!['bow','apple'].includes(t.model)){const h=itemViews.held(t);if(h){h.position.set(0,-.02,-.02);h.rotation.set(-1.05,.15,.22);vm.item.add(h)}}
       if(vm.kind=='throw'){vm.apple=buildApple();vm.apple.scale.setScalar(.42);vm.apple.rotation.y=.6;vm.item.add(vm.apple)}
       vm.bowHolder.visible=vm.kind=='bow';vmRoot.scale.x=vm.kind=='bow'?-1:1;
     }
@@ -106,11 +107,11 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
     return {
       root:vmRoot, render,
       update(dt){
-        const v=c.view.get(player),m=c.model.get(player),d=c.drawing.get(player),show=v.cur<.8&&!c.climb.has(player)&&!c.emote.has(player);
+        const v=c.view.get(player),m=c.model.get(player),d=c.drawing.get(player),show=v.cur<.8&&!v.hands&&!c.climb.has(player)&&!c.emote.has(player);if(show&&!vm.was)S_.eq.x.set(.04,-.34,.06);vm.was=show;   // after free hands (body.js) it comes up from below
         vmScene.visible=show;vm.t+=dt;
         if(!vm.kind)setHeldItem();
         // camera FOV narrows while drawing the bow (and eases back)
-        const want=70+(c.body.get(player).sprinting?8:0)-(vm.kind=='bow'&&d?10*ease(Math.min(1,Math.max(0,(d.t-.1)/.9))):0);
+        const want=70+(v.fov||0)-(vm.kind=='bow'&&d?10*ease(Math.min(1,Math.max(0,(d.t-.1)/.9))):0);
         if(Math.abs(cam.fov-want)>.01){cam.fov+=(want-cam.fov)*Math.min(1,dt*(want<cam.fov?6:4));cam.updateProjectionMatrix()}
         if(!show)return;
         const holdAim=!d&&vm.rel&&vm.rel.kind=='bow'&&vm.rel.t<.45,P=holdAim?{...vmPose({t:.2}),arrow:false,nock:0}:vmPose(d);   // keep the bow up right after a shot

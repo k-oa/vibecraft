@@ -26,7 +26,7 @@ export class TerrainRenderer {
     this.nodes = new Map(); this.chunkEdits = new Map(); this.queue = []; this.idle = []; this.pool = []; this.epoch = 0; this.workMs = 0;
     this.inbox = []; this.queueDirty = true; this.meshId = 0; this.allList = null;
     this.lodDirty = true; this.last = [1e9, 1e9, 1e9]; this.tick = 0;
-    this.want = new Set(); this.shown = []; this.vis = []; this.visTr = []; this.cand = []; this.hidden = 0;
+    this.want = new Set(); this.shown = []; this.leaving = new Set(); this.fades = false; this.fadeT = 0; this.vis = []; this.visTr = []; this.cand = []; this.hidden = 0;
     this.under = { deep: false, open: true };   // game/ambience: is the eye under the ground, and is an entrance near?
     this.fr = new THREE.Frustum(); this.M = new THREE.Matrix4();
     this.spawnWorkers();
@@ -108,14 +108,30 @@ export class TerrainRenderer {
       this.idle.pop().postMessage({ key: n.key, x0: n.x, z0: n.z, sc: n.sc, edits, N: this.O.chunk, merge: this.O.greedy, trees: this.O.farTrees, smooth: this.O.smoothLight, fancy: this.O.fancyLeaves }, [edits.buffer]);
     }
   }
-  drop(n) { for (const m of n.meshes) this.pass.deleteBuffer(m.buf); if (n.meshes.length) this.r.bump(); n.meshes = []; }
+  // ---- levels of detail take over from each other softly: for a moment both are drawn, each in its own share of the pixels (TerrainPass: fade)
+  /** who comes and who goes: called with the nodes shown before and now */
+  swap(was) {
+    const now = new Set(this.shown); for (const n of now) if (!was.has(n)) { const l = n.leave; if (l) { this.leaving.delete(l); n.leave = null; n.in = 1 - l.t; } else if (n.in === undefined || n.in >= 1) n.in = 0; }
+    for (const n of was) if (!now.has(n) && n.meshes.length && !n.leave) { n.leave = { n, meshes: n.meshes, t: 0, own: false }; this.leaving.add(n.leave); }
+    this.fades = true;
+  }
+  /** end every crossfade now (pictures of a frozen game) */
+  settle() { for (const l of this.leaving) l.t = 1; for (const n of this.shown) if (n.in < 1) n.in = .999; this.fades = true; this.fadeT = performance.now() - 50; this.fading(); }
+  fading() {
+    const t = performance.now(), dt = Math.min(.1, (t - this.fadeT) / 1000) / .5; this.fadeT = t; if (!this.fades) return; let any = false, gone = false;
+    for (const l of this.leaving) { l.t += dt; if (l.t >= 1) { this.leaving.delete(l); if (l.n.leave === l) l.n.leave = null; for (const m of l.meshes) { m.fade = 1; if (l.own) this.pass.deleteBuffer(m.buf); } gone = true; } else { any = true; for (const m of l.meshes) m.fade = -(l.t + 1e-4); } }
+    for (const n of this.shown) if (n.in < 1) { n.in = Math.min(1, n.in + dt); any = any || n.in < 1; for (const m of n.meshes) m.fade = n.in; } this.fades = any; if (gone) this.allList = null; this.r.bump();
+  }
+  drop(n) {
+    const l = n.leave; if (l) { if (n.dead) { l.own = true; n.meshes = []; return; } this.leaving.delete(l); n.leave = null; this.allList = null; }
+ for (const m of n.meshes) this.pass.deleteBuffer(m.buf); if (n.meshes.length) this.r.bump(); n.meshes = []; }
   done({ key, out, probe }) {
     const n = this.nodes.get(key); if (!n) return; n.busy = false; this.drop(n); n.bytes = 0;
     if (probe) { const N = this.O.chunk; this.lightField.set(n.x / N, n.z / N, probe); n.probeBytes = probe.d.byteLength; }
     for (const d of out) {
       const nq = d.gr[16] + d.gr[15], buf = this.pass.createBuffer(d.p); n.bytes += d.p.byteLength;
       const lo = new THREE.Vector3(d.bb[0], d.bb[1], d.bb[2]), hi = new THREE.Vector3(d.bb[3], d.bb[4], d.bb[5]);
-      n.meshes.push({ buf, ox: n.x, oz: n.z, sc: n.sc, gr: d.gr, total: nq, tr: d.tr, lit: d.lit, cave: !!d.cave, id2: ++this.meshId, box: new THREE.Box3(lo, hi).translate(new THREE.Vector3(n.x, 0, n.z)), ranges: [0, nq] });
+      n.meshes.push({ buf, ox: n.x, oz: n.z, sc: n.sc, gr: d.gr, total: nq, tr: d.tr, lit: d.lit, cave: !!d.cave, id2: ++this.meshId, box: new THREE.Box3(lo, hi).translate(new THREE.Vector3(n.x, 0, n.z)), ranges: [0, nq], fade: n.in ?? 1 });
     }
     this.allList = null; this.lodDirty = true; n.ready = true; this.r.bump(); if (n.dirty) this.enqueue(n);
   }
@@ -133,16 +149,17 @@ export class TerrainRenderer {
     if (n.ready) this.shown.push(n); return !!n.ready;
   }
   lod(p) {
-    const O = this.O; this.want = new Set(); this.shown = [];
+    const O = this.O, was = new Set(this.shown); this.want = new Set(); this.shown = [];
     const sc = O.lod ? 64 : 1, T = O.chunk * sc, r = O.lod ? O.radius : Math.min(O.radius, 480);
     this.last = [p.x, p.y, p.z]; this.lodDirty = false;
     for (let x = Math.floor((p.x - r) / T); x <= (p.x + r) / T; x++) for (let z = Math.floor((p.z - r) / T); z <= (p.z + r) / T; z++) this.visit(x * T, z * T, sc, p);
+    this.swap(was); this.pass.lodFar = O.lod ? this.options.lodDistance(2) + O.chunk * .4 : 1e9;
     for (const [k, n] of this.nodes) if (!this.want.has(n)) { n.dead = true; this.drop(n); this.nodes.delete(k); if (n.sc === 1) this.lightField.delete(n.x / O.chunk, n.z / O.chunk); }
     let j = 0; const q = this.queue; for (let i = 0; i < q.length; i++) { const n = q[i]; if (n.dead) n.queued = false; else q[j++] = n; } q.length = j;
     this.queueDirty = true; this.allList = null; this.r.bump(); this.pump();
   }
   reset() {
-    this.epoch++; for (const n of this.nodes.values()) { n.dead = true; this.drop(n); } this.nodes.clear(); this.chunkEdits.clear(); this.lightField = new LightField(this.O.chunk);
+    for (const l of this.leaving) { l.n.leave = null; if (l.own) for (const m of l.meshes) this.pass.deleteBuffer(m.buf); } this.leaving.clear(); this.epoch++; for (const n of this.nodes.values()) { n.dead = true; this.drop(n); } this.nodes.clear(); this.chunkEdits.clear(); this.lightField = new LightField(this.O.chunk);
     for (const [k, v] of this.world.edits) { const c = this.world.unkey(k); this.indexEdit(c[0], c[1], c[2], v); }
     for (const n of this.queue) n.queued = false; this.queue.length = 0; this.inbox.length = 0; this.shown = []; this.vis = []; this.visTr = []; this.allList = null; this.lodDirty = true; this.last = [1e9, 1e9, 1e9]; this.tick = 0; this.r.bump();
   }
@@ -190,7 +207,7 @@ export class TerrainRenderer {
     this.integrate();
     const p = eye.position, O = this.O, mv = Math.abs(p.x - this.last[0]) + Math.abs(p.y - this.last[1]) + Math.abs(p.z - this.last[2]);
     if (this.lodDirty || mv > O.chunk * .25 || (this.tick % 30 === 0 && this.queue.length)) this.lod(p);
-    this.tick++;
+    this.tick++; this.fading();
   }
   /** right before rendering: choose visible meshes (opaque front to back, transparent back to front) */
   cull(eye) {
@@ -198,7 +215,7 @@ export class TerrainRenderer {
     const O = this.O, ep = eye.position;
     this.fr.setFromProjectionMatrix(this.M.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
     this.vis.length = 0; this.visTr.length = 0; this.cand.length = 0; this.hidden = 0;
-    const all = this.allList || (this.allList = this.shown.flatMap(n => n.meshes));
+    const all = this.allList || (this.allList = [...this.shown.flatMap(n => n.meshes), ...[...this.leaving].flatMap(l => l.meshes)]);
     // frustum cull BEFORE occlusion so the occlusion worker never traces meshes behind the camera
     for (let i = 0; i < all.length; i++) { const m = all[i]; if (O.frustum && !this.fr.intersectsBox(m.box)) continue; if (this.otherLayer(m, ep)) continue; this.cand.push(m); }
     const occ = O.occlusion && !this.under.deep; if (occ) this.occlude(this.cand.filter(m => !m.cave), ep);

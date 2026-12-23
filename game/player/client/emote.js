@@ -5,29 +5,32 @@
 // Other modules add wheel entries with addRadial({icon, label, run()}) (actions only: no faces). The wheel
 // shows emotes first, then the added entries, in a circle.
 
-const ease = (t, d, a = .3) => { const k = Math.max(0, Math.min(1, t / a, (d - t) / a)); return k * k * (3 - 2 * k); };
-const arm = (a, x, z, lx, lz, e) => { a.rotation.x += (x - a.rotation.x) * e; a.rotation.z += (z - a.rotation.z) * e; a.lower.rotation.x += (lx - a.lower.rotation.x) * e; a.lower.rotation.z += (lz - a.lower.rotation.z) * e; };
+import { rig, sm, mix, env } from '../../../client/render/models/gestures.js';
+const S = Math.sin, C = Math.cos, hump = (t, a, b, c, d) => sm((t - a) / (b - a)) * (1 - sm((t - c) / (d - c)));
 export const EMOTES = [
-  { icon: 'wave', label: 'Hi', dur: 2, pose(m, t, d) {
-    const e = ease(t, d);
-    m.upper.rotation.z = -.28 * e; m.P.head.rotation.z = .12 * e;                         // torso tilts to the opposite side
-    arm(m.P.armR, 0, -2.3 + Math.sin(t * 9) * .15, 0, -.35 + Math.sin(t * 9) * .55, e);   // right arm up, forearm waves from the elbow
+  // a dip, then the whole arm comes up and waves from the shoulder; one heel lifts, the head tips to the side
+  { icon: 'wave', label: 'Hi', dur: 2.4, pose(m, t, d) {
+    const q = rig(m), dip = hump(t, 0, .12, .14, .32), k = env(t, d, .34, .4), w = S(t * 10.5), u = S(t * 5.2); q.mirror = false; q.crouch(.32 * dip, 1); q.torso(.16 * dip, .25 * dip);
+    q.R(-2.95 + w * .06, -.42 + w * .42, -.3 - w * .22, k); q.L(.12, .32 + u * .04, -.55, k); q.torso(-.07 * k, -.12 * k, .13 * k + w * .02 * k); q.head(-.12 * k, .1 * k, -.2 * k + u * .05 * k); q.legs(.02, .02, .3, .75, k * .9); q.side(-.045 * k); q.tilt(0, .06 * k); q.down(-.02 * Math.abs(w) * k);
   } },
-  { icon: 'cheer', label: 'Cheer', dur: 2.2, pose(m, t, d) {
-    const e = ease(t, d, .2), hop = Math.abs(Math.sin(t * 7));
-    m.hips.position.y += hop * .16 * e; m.P.head.rotation.x = -.25 * e;
-    for (const [a, s] of [[m.P.armL, 1], [m.P.armR, -1]]) arm(a, 0, s * (2.55 + hop * .3), 0, 0, e);
-    for (const l of [m.P.legL, m.P.legR]) { l.rotation.x = -hop * .35 * e; l.lower.rotation.x = hop * .7 * e; }
+  // winds up low, two jumps with fists in the air and heels to the back, lands in a star
+  { icon: 'cheer', label: 'Cheer', dur: 2.5, pose(m, t, d) {
+    const q = rig(m), k = env(t, d, .12, .35), h = a => { const x = (t - a) / .56; return x > 0 && x < 1 ? 4 * x * (1 - x) : 0; }, wind = hump(t, 0, .16, .2, .34) + hump(t, .84, .92, .95, 1.06), j1 = h(.28), j2 = h(1), j = j1 + j2, star = hump(t, 1.56, 1.72, 2.1, 2.5); q.mirror = false;
+    q.crouch(.75 * wind + .35 * hump(t, 1.54, 1.6, 1.64, 1.8), 1); q.torso(.3 * wind - .16 * j); m.hips.position.y += .42 * j; q.both(mix(.5, -3.0, sm((j + star) * 2.4)), mix(-.3, -.32 - .1 * S(t * 20), 1), mix(-1.2, -.12, sm((j + star) * 2)), k); q.legs(j1 > j2 ? .55 * j : -.75 * j, 1.5 * j, j1 > j2 ? -.75 * j : .55 * j, 1.5 * j, Math.min(1, j * 2)); q.head((-.3 * (j + star) + .15 * wind) * k, .2 * S(t * 7) * star);
+    if (star > 0) { const a = .34 * star; m.P.legR.rotation.z -= a; m.P.legL.rotation.z += a; q.down(.04 * star); q.torso(-.1 * star, 0, S(t * 12) * .05 * star); }
   } },
-  { icon: 'curtsy', label: 'Bow', dur: 2.2, pose(m, t, d) {
-    const e = ease(t, d, .5); m.upper.rotation.x = .85 * e; m.P.head.rotation.x = .3 * e;
-    arm(m.P.armR, -.9, .15, -1.7, 0, e); arm(m.P.armL, .35, .2, -.2, 0, e);
+  // one foot slides back, a hand sweeps round to the heart, the other rests on the back; a deep bow, held, and up again with a look
+  { icon: 'curtsy', label: 'Bow', dur: 2.8, pose(m, t, d) {
+    const q = rig(m), a = hump(t, 0, .45, 2.35, 2.8), b = hump(t, .45, 1.0, 1.65, 2.2), o = hump(t, .05, .4, .5, .95); q.mirror = false; q.R(mix(-1.5, -.95, b), mix(-1.15 * o, .52, sm((t - .4) / .5)), mix(-.25, -1.75, sm((t - .4) / .5)), a); q.L(.62, .28, -1.35, a);
+    q.legs(.42 * a, .5 * a, -.32 * a - .1 * b, .28 * b + .1 * a, a); q.torso(.86 * b - .06 * a, .1 * o); q.head(.34 * b - .12 * hump(t, 2.0, 2.3, 2.5, 2.8)); q.down(.07 * a + .04 * b); q.fwd(-.12 * b);
   } },
-  { icon: 'dance', label: 'Dance', dur: 6, pose(m, t, d) {
-    const e = ease(t, d, .3), b = t * 7.4, s = Math.sin(b), s2 = Math.sin(b / 2);
-    m.hips.position.y += (Math.abs(s) * .07 - .03) * e; m.hips.rotation.z = s2 * .1 * e; m.upper.rotation.z = -s2 * .18 * e; m.upper.rotation.y = s2 * .3 * e; m.P.head.rotation.z = s2 * .16 * e;
-    arm(m.P.armL, -1.2 - s * .5, .5, -1.3 + s * .3, 0, e); arm(m.P.armR, -1.2 + s * .5, -.5, -1.3 - s * .3, 0, e);
-    m.P.legL.rotation.x = -Math.max(0, s2) * .55 * e; m.P.legL.lower.rotation.x = Math.max(0, s2) * .95 * e; m.P.legR.rotation.x = -Math.max(0, -s2) * .55 * e; m.P.legR.lower.rotation.x = Math.max(0, -s2) * .95 * e;
+  // four bars at 124 beats a minute: side steps with claps, rolling arms with the hips going, a turn on the spot, and a finger to the sky
+  { icon: 'dance', label: 'Dance', dur: 7.75, pose(m, t, d) {
+    const q = rig(m), k = env(t, d, .25, .4), b = t * 124 / 60, bar = Math.floor(b / 4), p = b * Math.PI, s = S(p), h = Math.abs(S(p)), half = S(p / 2), w = n => hump(b, n * 4 - .3, n * 4 + .2, n * 4 + 3.8, n * 4 + 4.3), A = b < 4 ? hump(b, -1, 0, 3.7, 4.2) : 0, B = w(1), T = hump(b, 7.8, 8.1, 9.8, 10.2), F = hump(b, 9.9, 10.3, 15.6, 16); q.mirror = false; void bar;
+    m.hips.position.y += (h * .07 - .035) * k; if (A > 0) { const x = half; m.hips.position.x += x * .2 * A * k; const cl = Math.max(0, S(p - .6)); q.both(-1.3 - .15 * cl, mix(-.7, .08, cl), -.75, A * k); q.legs(-.55 * Math.max(0, x), 1.0 * Math.max(0, x), -.55 * Math.max(0, -x), 1.0 * Math.max(0, -x), A * k); q.tilt(x * .15 * A * k, x * .09 * A * k); q.torso(.04, x * .25 * A * k, -x * .14 * A * k); q.head(-.05, 0, x * .16 * A * k); }
+    if (B > 0) { const r = p * 1; q.R(-1.35 + S(r) * .3, .45, -1.5 + C(r) * .3, B * k); q.L(-1.35 + S(r + 3.14) * .3, -.45, -1.5 + C(r + 3.14) * .3, B * k); m.hips.rotation.y += half * .45 * B * k; q.tilt(0, S(p) * .13 * B * k); q.torso(.12 * B * k, -half * .4 * B * k, -S(p) * .16 * B * k); q.crouch(.32 + .14 * S(p * 2), B * k); q.head(-.08 * B * k, half * .15 * B * k, S(p) * .12 * B * k); }
+    m.spin = 6.2832 * sm((b - 7.9) / 1.9); if (T > 0) { q.both(-1.9, .5, -1.7, T * k); q.legs(.05, .1, -.4, 1.2, T * k); q.torso(-.08 * T * k); }
+    if (F > 0) { const u = Math.floor(b) & 1, e = sm((b % 1) * 3); q.mirror = false; const hi = mix(u ? 0 : 1, u ? 1 : 0, e); q.R(mix(-.35, -2.95, hi), mix(-.75, -.45, hi), mix(-1.4, -.03, hi), F * k); q.L(-.35, .72, -1.5, F * k); q.torso(-.1 * hi * F * k, mix(.35, -.2, hi) * F * k, mix(-.12, .14, hi) * F * k); q.tilt(0, mix(.1, -.12, hi) * F * k); q.legs(-.12, .2, -.35, .6 + .25 * h, F * k); q.head(-.28 * hi * F * k, .1, mix(.12, -.14, hi) * F * k); }
   } },
   { icon: 'sit', label: 'Sit', dur: 1e9, pose() {} },   // the pose is part of the body's own life (life.js, sitting.js); lasts until one moves
 ];

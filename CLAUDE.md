@@ -16,6 +16,8 @@ Everything has a material (`materials.json`): burning, conducting, wetness, floa
 node tools/dev/vc.mjs shot plains 180            the player from the front in a biome
 node tools/dev/vc.mjs wardrobe headwear --head   sheet of hats (outfit, hair, ears, tail; --female; ids)
 node tools/dev/vc.mjs flicker                    faces of outfits that share a plane (must be 0)
+node tools/dev/vc.mjs anims idle sword --fps     films of how a player moves (idle wake ground change emotes use sword water air)
+node /path/script.mjs importing tools/dev/walkers.mjs   do goblins and trolls get stuck? (world(seed, at), meter)
 node tools/dev/vc.mjs deaths                     film of every way to go down
 node tools/dev/vc.mjs info report.json           a player's problem report as text: start here for a bug
 node tools/dev/vc.mjs replay report.json 0       and played again
@@ -36,6 +38,8 @@ Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather stor
 ## Things that have bitten before
 - No graphics card: a drawn frame is slow. Freeze, `vc.step` (draws only the last frame), small pictures. Thousands of drawn frames lose the GPU context.
 - `Math.sin(x) ** .7` is NaN for negative sines and makes characters vanish: wrap it in `Math.max(0, ...)`.
+- A `//` comment inside a shader or a long line eats the rest of the line: use `/* */` there. `node --check` does not see it.
+- Whole numbers in shaders: `precision highp int`, phones have 16 bits otherwise.
 - Two faces in one plane flicker: use `tbox`/`pbox`/`vox` from parts.js, or give every box its own size.
 - Things in the normal scene are painted over by water: use `decals.afterWater(mesh)`.
 - A panel must open on click (release), not on pointerdown, or the release lands on the panel.

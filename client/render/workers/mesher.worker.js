@@ -123,25 +123,31 @@ function dynJob({ x0, y0, z0, S, edits, src, same }) {
   }
   return rgb;
 }
-// distant terrain: flat-topped columns with greedy merging on top faces (Project 1), tree canopies included, no edits
+// distant terrain: flat-topped columns with greedy merging on top faces (Project 1), tree canopies and floating land included, no edits.
+// It has to look like the near one from afar: a gentle slope shows the side of its top block, a steeper one soil below that, a cliff bare rock
+// (Terrain.farRock), and single samples are asked for their real steepness only where the coarse heights say that it matters.
+let rT = null, rB = null, rI = null; const span = [];
 function meshFar(x0, z0, sc, out) {
-  const W = N + 2; ensureFar(N); const hs = farH, bs = farB, vis = farVis, half = sc * .5;
-  // (the heights around a point tell how steep it is, so far mountains show the same bare rock)
-  const HF = (x, z) => hs[Math.max(0, Math.min(W - 1, x + 1)) + Math.max(0, Math.min(W - 1, z + 1)) * W], steep = (x, z, g) => { let lo = g, hi = g; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = HF(x + i, z + j); if (q < lo) lo = q; if (q > hi) hi = q; } const k = Math.min(sc, 8) * 1.05; return g - lo >= 1.6 * k && hi - g >= 1.2 * k ? 2 : 0; };
+  const W = N + 2; ensureFar(N); const hs = farH, bs = farB, vis = farVis, half = sc * .5; if (!rT || rT.length < W * W) { rT = new Int16Array(W * W); rB = new Int16Array(W * W); rI = new Uint8Array(W * W * 3); }
+  const HF = (x, z) => hs[Math.max(0, Math.min(W - 1, x + 1)) + Math.max(0, Math.min(W - 1, z + 1)) * W];
+  const steep = (x, z, g) => { let lo = g, hi = g; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = HF(x + i, z + j); if (q < lo) lo = q; if (q > hi) hi = q; } return hi - lo >= 1.3 * sc ? undefined : 0; };   // undefined: let the terrain look closely
   for (let z = -1; z <= N; z++) for (let x = -1; x <= N; x++) hs[(z + 1) * W + x + 1] = T.height(x0 + x * sc + half, z0 + z * sc + half);
   for (let z = -1; z <= N; z++) {
     const wz = z0 + z * sc + half, row = (z + 1) * W;
     for (let x = -1; x <= N; x++) {
-      const wx = x0 + x * sc + half, g = hs[row + x + 1] = T.height(wx, wz);
-      bs[row + x + 1] = g < SEA ? (T.cold(wx, wz) ? T.B.ICE : WATER_FAR) : T.surf(g, wx, wz, T.farFeature ? steep(x, z, g) : 0);
-      // forests (Voxy-style: trees survive in LOD): canopy sampled like the terrain, one point per cell, drawn as a
-      // floating leaf slab from the lowest to the highest leaf (very far away it reaches the ground: trunks are not sampled)
-      if (T.farFeature) { const f = TREES_FAR ? T.farFeature(Math.floor(wx), Math.floor(wz)) : null, up = f && f.top > g; cT[row + x + 1] = up ? f.top + 1 : 0; const lo = Math.max(g, SEA) + 1; cB[row + x + 1] = up ? (!f.slab && f.bottom - lo < 26 && (sc > 2 || !reg.isCutoutCube(f.id)) ? lo : Math.max(f.bottom, lo)) : 0; cI[row + x + 1] = up ? f.id : 0; cS[row + x + 1] = up ? (f.slab ? f.side : f.id) : 0; continue; }
-      const ct = TREES_FAR && g >= SEA ? T.canopyTop(Math.floor(wx), Math.floor(wz)) : -1;
-      cT[row + x + 1] = ct > g ? ct + 1 : 0; cB[row + x + 1] = ct > g ? T.canopyBottom(Math.floor(wx), Math.floor(wz)) : 0; cI[row + x + 1] = cS[row + x + 1] = T.B.LEAVES;
+      const wx = x0 + x * sc + half, i = row + x + 1, g = hs[i], fx = Math.floor(wx), fz = Math.floor(wz);
+      bs[i] = g < SEA ? (T.cold(wx, wz) ? T.B.ICE : WATER_FAR) : T.surf(g, wx, wz, T.farFeature ? steep(x, z, g) : 0); cT[i] = cB[i] = rT[i] = rB[i] = 0;
+      if (T.farFeature) {   // forests (Voxy-style: trees survive in LOD): sampled like the terrain, one point per cell
+        const f = T.farColumn(fx, fz); if (f.roof1) { rT[i] = f.roof1 + 1; rB[i] = f.roof0; rI[i * 3] = f.roofTop; rI[i * 3 + 1] = f.roofSoil; rI[i * 3 + 2] = f.roofRock; }
+        const base = f.roof1 || Math.max(g, SEA); if (!TREES_FAR || f.tree1 <= base) continue; cT[i] = f.tree1 + 1; cI[i] = f.leaf; cS[i] = f.trunk || f.leaf;
+        const lo = base + 1, low = Math.max(f.tree0, lo); cB[i] = low - lo < 26 && sc > 2 ? lo : low; continue;   // very far away a crown reaches the ground: trunks are too thin to be hit
+      }
+      const ct = TREES_FAR && g >= SEA ? T.canopyTop(fx, fz) : -1; cT[i] = ct > g ? ct + 1 : 0; cB[i] = ct > g ? T.canopyBottom(fx, fz) : 0; cI[i] = cS[i] = T.B.LEAVES;
     }
   }
-  const h = (x, z) => hs[x + 1 + W * (z + 1)], blk = (x, z) => bs[x + 1 + W * (z + 1)];
+  const ci = (x, z) => x + 1 + W * (z + 1), h = (x, z) => hs[ci(x, z)], blk = (x, z) => bs[ci(x, z)];
+  /** a side face from lo to hi */
+  const face = (d, s, ox, oz, lo, hi, t) => { if (hi <= lo) return; if (d === 0) quad(ox, lo, oz, 0, 1, 0, 0, 0, 1, hi - lo, sc, t, 0, s, false); else quad(ox, lo, oz, 1, 0, 0, 0, 1, 0, sc, hi - lo, t, 2, s, false); };
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const vi = x + z * N; if (vis[vi]) continue;
     const g = h(x, z), y = (g < SEA ? SEA : g) + 1, b = blk(x, z);
@@ -152,33 +158,29 @@ function meshFar(x0, z0, sc, out) {
     for (let dz = 0; dz < mh; dz++) vis.fill(1, x + (z + dz) * N, x + mw + (z + dz) * N);
     quad(x * sc, y, z * sc, 0, 0, 1, 1, 0, 0, mh * sc, mw * sc, tileOf(b, 2), 1, 1, false);
   }
+  const SIDES = [[0, 1, 1, 0], [0, -1, -1, 0], [2, 1, 0, 1], [2, -1, 0, -1]];
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const g = h(x, z); if (g < SEA) continue; const y = g + 1, b = blk(x, z);
-    for (const [d, s, dx, dz] of [[0, 1, 1, 0], [0, -1, -1, 0], [2, 1, 0, 1], [2, -1, 0, -1]]) {
-      const edge = x + dx < 0 || x + dx >= N || z + dz < 0 || z + dz >= N;
-      let low = Math.max(h(x + dx, z + dz), SEA) + 1; if (edge) low = Math.min(low, y) - sc; if (low >= y) continue;
-      const ox = (x + (dx > 0)) * sc, oz = (z + (dz > 0)) * sc, t = sc > 2 ? tileOf(b, 2) : tileOf(b, d === 0 ? (s > 0 ? 0 : 1) : (s > 0 ? 4 : 5));
-      if (d === 0) quad(ox, low, oz, 0, 1, 0, 0, 0, 1, y - low, sc, t, 0, s, false);
-      else quad(ox, low, oz, 1, 0, 0, 0, 1, 0, sc, y - low, t, 2, s, false);
+    const g = h(x, z); if (g < SEA) continue; const y = g + 1, b = blk(x, z); let rock = null;
+    for (const [d, s, dx, dz] of SIDES) {
+      const edge = x + dx < 0 || x + dx >= N || z + dz < 0 || z + dz >= N, real = Math.max(h(x + dx, z + dz), SEA) + 1, drop = y - real;
+      let low = real; if (edge) low = Math.min(low, y) - sc; if (low >= y) continue;
+      const ox = (x + (dx > 0)) * sc, oz = (z + (dz > 0)) * sc, f = d === 0 ? (s > 0 ? 0 : 1) : (s > 0 ? 4 : 5), ts = tileOf(b, f);
+      if (!T.farRock || drop < 1.5 * sc) { face(d, s, ox, oz, low, y, ts); continue; }
+      rock = rock ?? T.farRock(x0 + x * sc + half, z0 + z * sc + half, g); const m = y - Math.min(sc > 2 ? sc >> 1 : 1, drop >> 1); face(d, s, ox, oz, m, y, ts); face(d, s, ox, oz, low, m, tileOf(rock, f));
     }
   }
-  // canopies: top + bottom face per cell, sides only where the neighbour's canopy does not cover them
-  const ci = (x, z) => x + 1 + W * (z + 1);
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const i = ci(x, z), top = cT[i]; if (!top) continue; const bot = cB[i], tl = tileOf(cI[i], 2), ts = sc > 2 ? tileOf(cS[i], 2) : tileOf(cS[i], 0), tb = tileOf(cS[i], 3);
-    quad(x * sc, top, z * sc, 0, 0, 1, 1, 0, 0, sc, sc, tl, 1, 1, false);
-    quad(x * sc, bot, z * sc, 0, 0, 1, 1, 0, 0, sc, sc, tb, 1, -1, false);
-    for (const [d, s, dx, dz] of [[0, 1, 1, 0], [0, -1, -1, 0], [2, 1, 0, 1], [2, -1, 0, -1]]) {
-      const j = ci(x + dx, z + dz), nt = cT[j], nb = cB[j];
-      const ox = (x + (dx > 0)) * sc, oz = (z + (dz > 0)) * sc;
-      const spans = !nt ? [[bot, top]] : [[Math.max(bot, nt), top], [bot, Math.min(top, nb)]];
-      for (const [lo, hi] of spans) {
-        if (hi <= lo) continue;
-        if (d === 0) quad(ox, lo, oz, 0, 1, 0, 0, 0, 1, hi - lo, sc, ts, 0, s, false);
-        else quad(ox, lo, oz, 1, 0, 0, 0, 1, 0, sc, hi - lo, ts, 2, s, false);
+  // what floats or stands above the ground: top and bottom face per cell, sides only where the neighbour's does not cover them. side(i, f) -> [[from top, tile], ...]
+  const layer = (hi, lo, top, bottom, side) => {
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      const i = ci(x, z), t = hi[i]; if (!t) continue; const b = lo[i]; quad(x * sc, t, z * sc, 0, 0, 1, 1, 0, 0, sc, sc, top(i), 1, 1, false); quad(x * sc, b, z * sc, 0, 0, 1, 1, 0, 0, sc, sc, bottom(i), 1, -1, false);
+      for (const [d, s, dx, dz] of SIDES) {
+        const j = ci(x + dx, z + dz), nt = hi[j], nb = lo[j], ox = (x + (dx > 0)) * sc, oz = (z + (dz > 0)) * sc, f = d === 0 ? (s > 0 ? 0 : 1) : (s > 0 ? 4 : 5); span.length = 0; side(i, f);
+        for (const [p, q] of !nt ? [[b, t]] : [[Math.max(b, nt), t], [b, Math.min(t, nb)]]) for (let k = 0; k < span.length; k += 2) { const u = Math.min(q, t - span[k]), v = Math.max(p, k + 2 < span.length ? t - span[k + 2] : b); face(d, s, ox, oz, v, u, span[k + 1]); }
       }
     }
-  }
+  };
+  layer(rT, rB, i => tileOf(rI[i * 3], 2), i => tileOf(rI[i * 3 + 2], 3), (i, f) => { const m = Math.max(1, sc >> 1); span.push(0, tileOf(rI[i * 3], f), m, tileOf(rI[i * 3 + 1], f), m + 3, tileOf(rI[i * 3 + 2], f)); });
+  layer(cT, cB, i => tileOf(cI[i], 2), i => tileOf(cS[i], 3), (i, f) => { span.push(0, tileOf(cI[i], f)); if (cS[i] !== cI[i]) span.push(Math.max(2, sc), tileOf(cS[i], f)); });
   take(out);
 }
 function kinds(fancy) {

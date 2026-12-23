@@ -4,7 +4,7 @@
 //   splashes.splash(x, y, z, k, size)       the whole thing: two crowns, a jet a moment later, drops. y = the surface, k 0.1 .. 1.6 strength
 //   splashes.drops(n, {x, y, z, vx, vy, vz, size, life, surface}, {p, v, vy})      only drops (strokes of a swimmer, wet hair)
 import { THREE } from '../../lib/three.js';
-const MAXC = 24, MAXD = 420, F = 11, COL = [[1, 1, 1], [.86, .97, 1], [.62, .87, 1], [.4, .72, .96]], R = k => (Math.random() * 2 - 1) * k;
+const MAXC = 24, MAXD = 420, F = 11, COL = [[1, 1, 1], [.56, .97, .89], [.56, .83, 1], [.30, .61, .90]], R = k => (Math.random() * 2 - 1) * k;
 
 export class Splashes {
   constructor({ renderer, lighting, decals, options }) {
@@ -20,7 +20,7 @@ void main(){ float life = l.w; k = clamp((t - a.w) / life, 0., 1.); float out1 =
 float h1(float n) { return fract(sin(n * 91.7 + seed * 37.3) * 4371.3); }
 void main(){ if (H <= 0.) discard; vec2 q = floor(px * 16.); float n = max(6., floor(circ * 2.2)), a = px.x / circ * n, c = floor(a), f = fract(a), lobe = mix(h1(c), h1(mod(c + 1., n)), smoothstep(0., 1., f)), tip = .42 + .58 * lobe * (.72 + .28 * h1(floor(q.x / 2.) + 40.));   // broad tongues with ragged tips
   float top = floor(H * 16. * tip), y = q.y; if (y > top) discard; float d = top - y, n2 = h1(q.x * 1.7 + floor(y / 2.) * 13.1); if (n2 < (k - .45) * 1.7 * (1. - y / max(top, 1.) * .4)) discard;   // it tears
-  vec3 col = d < 1.5 ? vec3(1.) : d < 3.5 ? vec3(.84, .96, 1.) : n2 > .8 ? vec3(.84, .96, 1.) : d < 8.5 ? vec3(.56, .83, 1.) : vec3(.36, .68, .95); float al = d < 3.5 ? .95 : d < 8.5 ? .72 : .5; gl_FragColor = vec4(col * lit, al); }` });
+  vec3 col = d < 2.5 ? vec3(1.) : d < 4.5 ? vec3(.56, .97, .89) : n2 > .82 ? vec3(.56, .97, .89) : d < 10.5 ? vec3(.56, .83, 1.) : vec3(.30, .61, .90); float al = d < 4.5 ? 1. : d < 10.5 ? .9 : .78; /* white, mint, sky and blue of the palette (Resurrect 64), like every other effect */ gl_FragColor = vec4(col * lit, al); }` });
     const crown = new THREE.Mesh(g, this.cm);
     const dg = this.dg = new THREE.InstancedBufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); dg.setIndex([0, 1, 2, 0, 2, 3]); dg.instanceCount = 0; this.P = inst(dg, 'p', MAXD, 4); this.V = inst(dg, 'v', MAXD, 3); this.C = inst(dg, 'c', MAXD, 3);
     const drops = this.dm = new THREE.Mesh(dg, new THREE.ShaderMaterial({ ...base, vertexShader: `attribute vec4 p; attribute vec3 v, c; varying vec3 col; void main(){ col = c; vec4 q = viewMatrix * vec4(p.xyz, 1.); vec2 s = (viewMatrix * vec4(v, 0.)).xy; float L = length(s); vec2 u = L > .4 ? s / L : vec2(0., 1.), w = vec2(u.y, -u.x); q.xy += (w * position.x + u * position.y * (1. + min(L * .13, 1.3))) * p.w; gl_Position = projectionMatrix * q; }`, fragmentShader: 'precision highp float; varying vec3 col; void main(){ gl_FragColor = vec4(col, .95); }' }));

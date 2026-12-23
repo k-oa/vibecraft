@@ -9,7 +9,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 ## 1. The big picture
 
 ```
- game/modules.js ── [core, player, entities, chemistry, structure, physics, fluids, fire, electricity, torches, apples, arrows, time, weather, tnt, critters, ambience, avatar, debug]
+ game/modules.js ── [core, player, entities, chemistry, structure, physics, fluids, fire, electricity, torches, apples, arrows, time, weather, tnt, critters, ambience, goblins, trolls, combat, survival, avatar, feel, debug]
         │  each game/<m>/module.js declares messages, replicated components, cell-state layers
         ▼
    GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
@@ -121,7 +121,14 @@ failures. The client shows the first error of each system in the red box, naming
 `m.noFlow` while a pose is a finished curve of its own (sword moves). Small one-off motions (yawn, sneeze, cartwheel ...) are shared by
 players and goblins: `client/render/models/gestures.js`, `gesture(m, name, seconds, strength, mirror)`.
 **What a body does by itself** is `game/player/client/life.js`: swimming, flying, jumping, landing, skidding, edges, walls, idle fidgets.
-Sprinting and being out of breath are poses there too.
+Sprinting and being out of breath are poses there too, and what one does with the thing in one's hand (toss, edge, pluck, tinker) and answers to the surroundings
+(shake off water, warm the hands, shade the eyes, wave back). **Walk, run and sprint** are key curves (`cyc`, `locomotion` in character.js). `m.toss` / `m.twirl` lift or spin the held thing.
+**Faces** change by themselves (`game/player/client/face.js`: the first line that is true wins; others ask with `events.emit('face', name, seconds)`).
+**The camera** (`camera.js`) is a box of .2 blocks, not a point: it stops at terrain and at everything in `physics.extraBoxes` (rafts, wheels, pistons), and next to a wall its near plane
+moves closer. Whatever asks "is there ground?" for a player uses `physics.solidAt` (terrain and moving things); `pointSolid` knows only the terrain.
+
+**First person shows the real body** (`body.js`): the model without its head, hung under the eye, so every animation exists in both views; the camera itself is never moved by an animation.
+`viewmodel.js` draws the classic hand while nothing special goes on (`view.hands` says which of the two). Deaths and waking up (`game/survival/deaths.js`) are always seen from outside.
 **Wardrobe** (`game/avatar/client/parts.js`): `tbox`/`pbox` boxes (each a hair bigger than the last, so no two faces share a plane) and `vox`
 shapes drawn as rows of characters. After a change: `node tools/dev/vc.mjs flicker` and `... wardrobe headwear --head`.
 **Going down** is `game/survival/deaths.js`: one table entry per cause (`WAYS`), started by `plight.d` = cause + 16 * a die, so everybody sees the same
@@ -325,7 +332,7 @@ by the culling camera's frustum (the frozen one during `/freeze`).
 
 **LOD distances come from screen-space error** (`client/config/Options.js`): a level with `sc`-block cells is off by
 about `sc/2` blocks, so it switches in at `d = sc · H / (4 · tan(fov/2) · E)` (H = screen height in CSS px, E = allowed
-error in px). Presets: Ultra 1 px, High 2 px, Balanced 3 px (= the old hand-tuned distances on a phone), Low 6 px;
+error in px). Presets: Ultra 1 px, High 2 px, Balanced 2.4 px, Low 6 px;
 Custom uses the sliders. ⚙ menu shows the resulting distances.
 
 Measured in headless Chrome (same 3 viewpoints; main-thread ms of the render step, median): before 2.9 / 3.0 / 2.3 ms
@@ -338,8 +345,19 @@ culls back faces). Greedy meshing still saves ~10 %; flat lighting halves the co
 triangles (a hash and `textureGrad` per pixel on flagged tiles).
 
 Not done (yet): multi-draw (`WEBGL_multi_draw` cannot vary the per-quad buffer offset without base-instance support,
-which phones lack; raw draws are already cheap), GPU-driven culling like Voxy (needs compute shaders: WebGPU),
-dithered cross-fade between LOD levels (would hide popping; costs drawing both levels during the fade).
+which phones lack; raw draws are already cheap), GPU-driven culling like Voxy (needs compute shaders: WebGPU)).
+
+**Hiding the change of LOD.** A far node (`meshFar` in `mesher.worker.js`) asks the generator for what one would really see (`Terrain.farColumn`, `farRock`): grass, soil and rock bands on its
+sides with their own textures, roofs as a layer of their own, trunks. Corner shading of the near level fades out towards its border (`lodF`), so both look alike where they meet, and nodes
+cross-fade in half a second, pixel by pixel (`TerrainRenderer.swap/fading`, uniform `fade`, a Bayer pattern). `settle()` ends all fades: `vc.step` calls it, since a frozen game has no time for them.
+
+**Water** is drawn in the shader (`net`, `ripple` in `TerrainPass.js`): a net of light lines that is a function of the place in the world alone, so it has no seams. A river carries it along
+by a smooth map of the current around the camera (`FlowMap.js`, filled by `game/currents/client.js`); water that runs down a slope has its direction in the 8 corner-shading bits of the quad
+(`liquidMesher.js`). Never rotate the pattern by a direction: far from the origin the smallest difference is another picture.
+
+**Plants** lean away from the eight nearest bodies (`air.bodies`, uniform `bodies`, filled by `game/feel/client/plants.js`).
+
+Shaders use `precision highp int`: with 16 bit integers (many phones) the hash that turns textures per block gives the same number everywhere.
 
 ## 7b. Lighting
 
@@ -548,12 +566,17 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
   Kinds and numbers are the `WEAPONS` table in `shared.js` (a new weapon = a row there, a model in `client/things.js`, a stance in `client.js`).
 - **Weapons obey chemistry** (twice a second): wood catches fire from flames, embers and lava, burns down and is gone; rain and water put it
   out; a burning weapon sets you alight; metal (the pan) draws a shock; a shock makes a goblin drop what it holds; a chicken leg roasts.
-- **Walking through a camp** (`paths.js`): a waypoint graph around tents, fence and fire, computed once because all camps of a kind share one plan. `PLANS` (`goblincamp.js`): four kinds (hides, war,
+- **Getting about** (server.js `go`, `nav`, `drift`, `jammed`): straight on where that is possible, else along a way searched with the trolls' walker (`game/trolls/path.js`, measures
+  `GOBLIN`: one block wide, vaults two up; fire costs extra). `go` = to a place, `drift` = roughly that way (circling, fleeing) but only where there is ground. No way at all sets `noway`: then
+  they throw stones and jeer, or do something else. Never set `m.sp` with a bare `m.yaw` against the world: that is how they got stuck. Check with `tools/dev/walkers.mjs` (`meter`) and `walk.test.mjs`.
+- `PLANS` (`goblincamp.js`): four kinds (hides, war,
   shaman, trappers) turned four ways; the landmark's variant is the plan's number, and the `stash` component tells it to clients.
 - **Fear**: below 38% health those with `brave` < .45 run (`panic`), often dropping their weapon, and stay `scared` for a while.
 - **Room and heat** (`server.js`): `apart` pushes goblins off each other (whoever has a seat or bed keeps it), `spare`/`clear` pick free places,
   `wary` steers around flames, hot blocks and burning weapons; about one in twelve is `clumsy` and does not look.
 - **Sword poses** (`game/combat/poses.js`): key poses joined by one smooth curve, starting from the pose the body is in.
+**Friendship** (`bonds.js`): gifts and mercy count up `trust` per player and camp (peace while an apple is in the hand, one that follows, a welcome in the camp), a blow ends it. It also holds
+what goblins feel about each other (comfort, joining a dance, waving back) and what they do about a troll (horn, all together or run).
 
 ## 8. Where to change what
 
@@ -599,7 +622,9 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 | An icon | a 16x16 grid in `client/ui/icons.js` (or a PNG in `client/ui/icons/`) |
 | Base terrain, rivers, ores | `shared/worldgen/Terrain.js` + `worldgen.json` (keep it deterministic) |
 | Meshing, culling, LOD, shaders, light rules | `client/render/…`, `shared/lighting/LightEngine.js` (see §7, §7b) |
-| Character animation, climb, emotes, first-person arms | `game/player/client/character.js`, `climb.js`, `emote.js`, `viewmodel.js` |
+| Character animation, climb, emotes, first person | `game/player/client/character.js`, `life.js`, `climb.js`, `emote.js`, `face.js`, `body.js`, `viewmodel.js`; films: `vc.mjs anims` |
+| Slow motion, speed, vibration, voices, ground marks, plants | `game/feel/client/` (nothing there changes the rules) |
+| Music | `Sound.js` `score()` (calm, tense, fight), chosen in `game/ambience/client/sounds.js` |
 | A hairstyle, outfit, eye shape, ear, tail, hat, expression | an entry in `appearance.json` + its painter in `game/avatar/client/paint.js` and/or its 3D part in `parts.js` (§12) |
 
 ## 9. Debugging
@@ -733,6 +758,7 @@ look around, hair physics on the outer layer (only the extra hair pieces swing).
   lengths, touches and console commands; plus a log. Kept for two minutes in memory, written only when the player asks (settings, `/report`, or the
   button on an error box). Android: `Droid.share` -> `Reports.java`. Not recorded: what the server decides by chance, so a replay repeats what
   the player did, not every goblin.
+- **Marks** (`Decals.js` kinds 3 scorch, 5 cracks): `events.emit('crack', x, y, z, size)`.
 - **Splashes** (`client/render/fx/Splashes.js`): drawn after the water (`decals.afterWater`), because water is painted over everything before it.
 
 ## Trolls (`game/trolls`)
@@ -751,4 +777,6 @@ them like goblins (`m.own`; `m.sure` = its mind looks where it goes, `m.guard(n,
   it along. Hands and feet each hold a real spot (`limbs`) and are put there with the sitting poses' `bodyOf`; the body is a pendulum that hangs from the hands (`r.a` sideways, `r.c` away from the hide),
   driven by how the hold is accelerated. `b.ride` switches the normal movement off; `avatar.cling` shows it to the others, whose holds are found on this side too.
   `view.soft` (camera follows softly) and `view.solid` (the camera does not go into a troll) are read by camera.js. Being shaken off is worked out by the client.
+- A friend can be steered: `driving` in ride.js sends `troll_steer`, `T.steered` in server.js walks and strikes. Trolls also fight goblins (`T.prey`, `opt.src`).
+- Weight decides about knockback (`critters/server.js` `hurt`): a push is divided by `mass`, and one too weak for the body does nothing. A move's `push` says up to which mass it throws freely.
 - Wild ones (`roam`) appear rarely in forests, mountains and snow; daylight makes them stone (`m.proof`: cannot be hurt) until dusk. `/troll` makes ones that stay awake.

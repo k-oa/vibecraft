@@ -575,8 +575,16 @@
    "id": "shy",
    "label": "Shy",
    "icon": "shy"
-  }
- ],
+  },
+    {"id": "focus", "label": "Focused", "icon": "neutral", "auto": true},
+    {"id": "effort", "label": "Straining", "icon": "neutral", "auto": true},
+    {"id": "hurt", "label": "Hurt", "icon": "neutral", "auto": true},
+    {"id": "scared", "label": "Scared", "icon": "neutral", "auto": true},
+    {"id": "dizzy", "label": "Dizzy", "icon": "neutral", "auto": true},
+    {"id": "tired", "label": "Tired", "icon": "neutral", "auto": true},
+    {"id": "calm", "label": "At peace", "icon": "neutral", "auto": true},
+    {"id": "yawn", "label": "Yawning", "icon": "neutral", "auto": true}
+  ],
  "palettes": {
   "skin": [
    16770776,

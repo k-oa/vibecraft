@@ -19,6 +19,7 @@ const ART = {
   swirl: '..vvvvv..|.v.....v.|v..vvv..v|v.v...v.v|v.v.v.v.v|v.v.vv..v|v..v...v.|.v..vvv..|..vv.....', thumb: '....oo...|....oo...|...ooo...|..oooo...|yyoooooo.|yyoooooo.|yyoooooo.|yyooooo..|yy.......',
   // a troll's thoughts: somebody to eat, get off, a belly that rumbles, an apple
   prey: '..www....|.wkwkw...|..www....|.bbbbb...|w.bbb.w..|..bbb....|..n.n....|..n.n....|.........', shoo: 'k..kk..k.|k..kk..k.|.kk..kk..|...rr....|r..rr..r.|.r.rr.r..|..rrrr...|...rr....|.........', belly: '.........|..rrrrr..|.r.....r.|r.wwwww.r|r.w.w.w.r|r.......r|r.w.w.w.r|.r.www.r.|..rrrrr..', apple: '....n....|...ng....|.rrngrr..|rwrrrrrr.|rwrrrrrr.|rrrrrrrr.|rrrrrrrr.|.rrrrrr..|..rr.rr..',
+  horn: '.......yy|......yyy|yy...yyyy|nnyyyyyyy|nnyyyyyyy|yy...yyyy|......yyy|.......yy|.........', flag: '.nwwwww..|.nwwwwww.|.nwwwwwww|.nwwwwww.|.nwwwww..|.n.......|.n.......|.n.......|nnn......',
   hat: '...nnn...|...nnn...|..nnnnn..|..rrrrr..|..nnnnn..|nnnnnnnnn|.nnnnnnn.|.........|.........',
 };
 const cache = new Map();

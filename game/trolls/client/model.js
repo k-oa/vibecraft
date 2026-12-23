@@ -31,10 +31,10 @@ class Part {
 }
 
 export function buildTroll(look, scene) {
-  const kind = KINDS[look % 3], K = LOOK[kind], seed = look >>> 2, R = i => hash(i, 7, 3, seed), stone = { value: 0 }, mats = [];
+  const kind = KINDS[look % 3], K = LOOK[kind], seed = look >>> 2, R = i => hash(i, 7, 3, seed), stone = { value: 0 }, line = { value: -1e4 }, mats = [];
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); mats.push(mat);
   // turned to stone: grey, a little blue, with the light and dark of the colours kept
-  mat.onBeforeCompile = s => { s.uniforms.uStone = stone; s.fragmentShader = 'uniform float uStone;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float gy = dot(vColor, vec3(.3, .55, .15)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * (vec3(.12, .125, .14) + gy * vec3(.62, .64, .68)), uStone);').replace('void main() {', 'void main() {\n float near = 1. / gl_FragCoord.w; if (near < .6 || near < 1.25 && mod(floor(gl_FragCoord.x / 3.) + floor(gl_FragCoord.y / 3.), 2.) < 1.) discard;'); };   // and what is right in front of the camera is seen through
+  mat.onBeforeCompile = s => { s.uniforms.uStone = stone; s.uniforms.uLine = line; s.vertexShader = 'varying float vHigh;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vHigh = (modelMatrix * vec4(transformed, 1.)).y;'); s.fragmentShader = 'uniform float uStone, uLine; varying float vHigh;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float gy = dot(vColor, vec3(.3, .55, .15)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * (vec3(.15, .16, .185) + gy * vec3(.84, .87, .94)), max(uStone, step(vHigh, uLine))); if (uLine > -1000. && abs(vHigh - uLine) < .07) diffuseColor.rgb = vec3(1., .85, .45);').replace('void main() {', 'void main() {\n float near = 1. / gl_FragCoord.w; if (near < .6 || near < 1.25 && mod(floor(gl_FragCoord.x / 3.) + floor(gl_FragCoord.y / 3.), 2.) < 1.) discard;'); };   // and what is right in front of the camera is seen through
   const root = new THREE.Group(), J = {}, solids = [], parts = [];
   const joint = (name, parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x * U, y * U, z * U); g.name = name; (parent || root).add(g); J[name] = g; const p = new Part(seed); parts.push([g, p]); return p; };
   const solid = (name, x, y, z, w, h, d) => solids.push({ g: J[name], x: x * U, y: y * U, z: z * U, w: w / 2 * U, h: h / 2 * U, d: d / 2 * U });
@@ -113,7 +113,7 @@ export function buildTroll(look, scene) {
   for (const [g, p] of parts) if (p.p.length) g.add(p.mesh(mat));
   scene.add(root); const size = .95 + R(9) * .12; root.scale.setScalar(size); root.traverse(o => { o.userData.noTint = true; });
   const grey = new THREE.Color();
-  return { root, J, solids, spots, glow, rock, eyes, lids, kind, size, stone, top: K.top, chips: K.skin, tint(c) { mat.color.copy(c); const d = 1 - stone.value; eye.color.set(K.eye).lerp(grey.setRGB(.25 * c.r, .26 * c.g, .29 * c.b), 1 - d); }, dispose() { scene.remove(root); root.traverse(o => o.isMesh && o.geometry.dispose()); mats.forEach(m => m.dispose()); } };
+  return { root, J, solids, spots, glow, rock, line, eyes, lids, kind, size, stone, top: K.top, chips: K.skin, tint(c) { mat.color.copy(c); const d = 1 - stone.value; eye.color.set(K.eye).lerp(grey.setRGB(.25 * c.r, .26 * c.g, .29 * c.b), 1 - d); }, dispose() { scene.remove(root); root.traverse(o => o.isMesh && o.geometry.dispose()); mats.forEach(m => m.dispose()); } };
 }
 /** a boulder on its own (in flight) */
 export function boulder(look) { const p = new Part(look + 3), L = LOOK.rock, f = l => (x, y, z) => pick(l, hash(Math.floor(x + 40), Math.floor(y + 40), Math.floor(z + 40), look)); p.box(0, 0, 0, 7, 6, 6.4, f(L.skin)); p.box(.6, .4, -.3, 5.4, 7.2, 5, f(L.belly), { ry: .5 }); const m = p.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), g = new THREE.Group(); g.add(m); g.userData.free = () => { m.geometry.dispose(); m.material.dispose(); }; return g; }

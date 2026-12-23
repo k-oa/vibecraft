@@ -19,6 +19,8 @@ import viewmodel from './client/viewmodel.js';
 import heldLight from './client/heldLight.js';
 import life from './client/life.js';
 import glider from './client/glider.js';
+import face from './client/face.js';
+import firstBody from './client/body.js';
 
 export default {
   services: {
@@ -26,5 +28,5 @@ export default {
     hotbar: k => new Hotbar(k.pick(['items', 'events'])),
     flight: k => createFlight(k.pick(['ecs', 'player', 'events', 'ui'])),
   },
-  systems: [input, emote, climb, movement, outline, mining, tools, remotePlayers, character, life, glider, aim, camera, zoom, viewmodel, heldLight],
+  systems: [input, emote, climb, movement, outline, mining, tools, remotePlayers, character, life, face, firstBody, glider, aim, camera, zoom, viewmodel, heldLight],
 };

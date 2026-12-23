@@ -156,7 +156,7 @@ export default {
       tabs.innerHTML = list.map(t => `<b class="${t === tab ? 'on' : ''}" data-tab="${t}">${icon(TAB_ICONS[t])}${TAB_LABELS[t]}</b>`).join('');
       const scroll = body.scrollTop; tQueue.length = 0; body.innerHTML = TABS[tab](); body.scrollTop = scroll;
       $('[data-anim]').innerHTML = [['idle', 'stand', 'Stand'], ['walk', 'walk', 'Walk'], ['run', 'run', 'Run'], ...emotes.list.map((m, i) => ['emote' + i, m.icon, m.label])].map(([k, ic, l]) => `<b class="chip${anim === k ? ' on' : ''}" data-anim="${k}" title="${l}">${icon(ic)}</b>`).join('');
-      $('[data-expr]').innerHTML = EX.map((x, i) => `<b class="chip${previewExpr === i ? ' on' : ''}" data-expr="${i}" title="${x.label}">${icon(x.icon)}</b>`).join('');
+      $('[data-expr]').innerHTML = EX.map((x, i) => x.auto ? '' : `<b class="chip${previewExpr === i ? ' on' : ''}" data-expr="${i}" title="${x.label}">${icon(x.icon)}</b>`).join('');
     }
     root.addEventListener('click', e => {
       const t = e.target.closest('[data-tab],[data-f],[data-act],[data-anim],[data-expr]'); if (!t) return;

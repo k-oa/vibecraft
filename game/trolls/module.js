@@ -9,6 +9,7 @@ export default {
   messages: {
     troll_ride: { dir: 'c2s', fields: { id: 'u32', on: 'bool' } },                                    // somebody climbs on it, or left it
     troll_stab: { dir: 'c2s', fields: { id: 'u32', k: 'f32', spot: 'u8' } },                          // a sword goes in while climbing. k: how far it was raised, spot: the glowing place it hit
+    troll_steer: { dir: 'c2s', fields: { x: 'f32', z: 'f32', run: 'bool', hit: 'bool' } },            // sitting on a friend's shoulders: the way it should go (x, z: 0..1 long), and whether it shall strike
     troll_wriggle: { dir: 'c2s', fields: { n: 'u8' } },                                               // in its hand: struggling
     troll_off: { dir: 's2c', fields: { vx: 'f32', vy: 'f32', vz: 'f32' } },                           // you fly off, or out of its hand
     troll_rock: { dir: 's2c', fields: { x: 'f64', y: 'f64', z: 'f64', vx: 'f32', vy: 'f32', vz: 'f32', look: 'u8' } },   // a boulder is on its way
