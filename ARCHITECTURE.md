@@ -279,7 +279,8 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   axles beside it in; else flat, or `"upright"`; the cogs on top and towards the player). Drawn as a box that stands with two `gear` and two `stub` models (`BOXES`). Test: `gearbox.test.mjs`.
 - **Rivers that go downhill** (a trial: only the command `/river` makes one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
   against that height (`river` in fluids.js; a connected stretch shares what is missing), so it costs nothing until it is touched. A waterfall is the liquid `falling_water`: no volume, it stands below an edge while the river
-  arrives there (`current.reach` blocks are looked at), pushes down (`current.fall`) and turns water wheels. Test: `river.test.mjs`.
+  arrives there (`current.reach` blocks are looked at; all columns of one edge, `fall.key`, start and stop together), pushes down (`current.fall`) and turns water wheels.
+  When it stops, the water left at the edge is let out and runs down (`opens`). Test: `river.test.mjs`.
 - **Belts** (`game/belts`; shape and states `shared/world/belts.js`; `rules.json` "belts"; after the Create mod): the item `belt` (action `belt`) runs from one tapped shaft to another; every cell is a block `belt`,
   state = axis + 3 x line + 12 x part (start, middle, end, an axle in the middle). In the network its cells drive each other at ratio 1 (`beltLinked`); its ends and axles are axles, its middle is not. A cell that misses one it
   needs (`beltNeeds`) turns into its shaft or air, and so on along the belt. It hangs between its axles however long it is (`tied` in game/structure).
@@ -391,6 +392,9 @@ which phones lack; raw draws are already cheap), GPU-driven culling like Voxy (n
 **Hiding the change of LOD.** A far node (`meshFar` in `mesher.worker.js`) asks the generator for what one would really see (`Terrain.farColumn`, `farRock`): grass, soil and rock bands on its
 sides with their own textures, roofs as a layer of their own, trunks. Corner shading of the near level fades out towards its border (`lodF`), so both look alike where they meet, and nodes
 cross-fade in half a second, pixel by pixel (`TerrainRenderer.swap/fading`, uniform `fade`, a Bayer pattern). `settle()` ends all fades: `vc.step` calls it, since a frozen game has no time for them.
+
+**Water surfaces** of different height are blended in `liquidMesher.js`: neighbours less than `BLEND` apart share the heights of their corners (`quadSlant`), bigger steps keep a side, level water stays
+flat merged pieces.
 
 **Water** is drawn in the shader (`net`, `ripple` in `TerrainPass.js`): a net of light lines that is a function of the place in the world alone, so it has no seams. A river carries it along
 by a smooth map of the current around the camera (`FlowMap.js`, filled by `game/currents/client.js`); water that runs down a slope has its direction in the 8 corner-shading bits of the quad

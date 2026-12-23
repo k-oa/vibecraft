@@ -7,6 +7,7 @@
 //   6..9   corner c (= ku + 2*kv) block light: r | g << 5 | b << 10   (half levels 0..30)
 //   10     sky light of corners 0, 1, 2 (5 bits each)
 //   11     sky light of corner 3 | AO of corners 0..3 (2 bits each) << 5 | flip-diagonal << 13
+//   Water that is not level (quadSlant): bit 14 of 11 is set, the piece is one block wide and 4, 5 hold how high its four corners are instead: a byte each, (height + .5) * 120: a layer of blocks is a whole number of steps, and so is 1/8
 // Positions are fixed point (1/8 block) so slabs, stairs, snow layers and liquid levels fit. Corner = origin + u*w + v*h
 // with the edge directions fixed per axis (x: u=y v=z, y: u=z v=x, z: u=x v=y); render/terrain/TerrainPass.js knows the
 // same table and the record layout.
@@ -43,6 +44,12 @@ export function quad(ox, oy, oz, dux, duy, duz, dvx, dvy, dvz, w, h, t, d, s, tr
   if (ox < bb[0]) bb[0] = ox; if (x2 > bb[3]) bb[3] = x2; if (oy < bb[1]) bb[1] = oy; if (y2 > bb[4]) bb[4] = y2; if (oz < bb[2]) bb[2] = oz; if (z2 > bb[5]) bb[5] = z2;
   if (x2 < bb[0]) bb[0] = x2; if (ox > bb[3]) bb[3] = ox; if (y2 < bb[1]) bb[1] = y2; if (oy > bb[4]) bb[4] = oy; if (z2 < bb[2]) bb[2] = z2; if (oz > bb[5]) bb[5] = oz;
   g.nq++;
+}
+/** one block of water whose corners stand at heights h[0..3] (corner = ku + 2 * kv, blocks above oy, -.5 .. 1.5); arguments as for quad */
+export function quadSlant(ox, oy, oz, d, s, t, h) {
+  if (d === 0) quad(ox, oy, oz, 0, 1, 0, 0, 0, 1, 1, 1, t, 0, s, true); else if (d === 1) quad(ox, oy, oz, 0, 0, 1, 1, 0, 0, 1, 1, t, 1, s, true); else quad(ox, oy, oz, 1, 0, 0, 0, 1, 0, 1, 1, t, 2, s, true);
+  const g = G[6 + d * 2 + (s > 0 ? 0 : 1)], b = (g.nq - 1) * QUAD, e = v => Math.max(0, Math.min(255, Math.round((v + .5) * 120 + 1e-3))), bb = BB[1];
+  g.P[b + 4] = e(h[0]) | e(h[1]) << 8; g.P[b + 5] = e(h[2]) | e(h[3]) << 8; g.P[b + 11] |= 16384; if (d === 1 && g.pl > oy - .5) g.pl = oy - .5; if (oy + 1.5 > bb[4]) bb[4] = oy + 1.5; if (oy - .5 < bb[1]) bb[1] = oy - .5;
 }
 // faces are stored per direction with the plane they lie on, so the camera can skip whole directions.
 // out entries: {p (Int16Array, QUAD per quad), gr: 6 x [first quad, quad count, plane], bb, tr, lit}

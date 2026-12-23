@@ -67,6 +67,7 @@ void main(){
     hc = ivec3(floor(O.x), floor(O.y), floor(O.z)) + ivec3(wo.x, 0, wo.y);
   } else {
     P = O + U * (float(qb.x) * .125 * k.x) + V * (float(qb.y) * .125 * k.y);
+    ${lit ? `if ((qd.y & 16384u) != 0u) { P = O + U * k.x + V * k.y; int q = int(k.x) + 2 * int(k.y); P.y = O.y + float((q < 2 ? qb.x >> (8 * q) : qb.y >> (8 * (q - 2))) & 255) / 120. - .5; }   /* water that is not level: heights of the corners (lib/buffers.js) */` : ''}
     v = ax == 0 ? P.zy : ax == 1 ? P.zx : P.xy;
     ${lit ? `if ((fl & 4) != 0 && breeze > 0.) {   // leaves: the crown heaves with the gusts (the same shift for the same place, so blocks stay together)
       vec3 W = P + vec3(float(wo.x), 0., float(wo.y)); float g = breeze * (.4 + .6 * sin(W.x * .11 + W.z * .08 - waveT * 1.2) * sin(W.x * .05 - W.z * .07 + waveT * .5)), am = .014 + .05 * max(g, 0.);

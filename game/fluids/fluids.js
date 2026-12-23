@@ -216,20 +216,22 @@ export default {
           rested.add(cellKey(c.x, 0, c.z)); let m = c.m, did = Math.abs(c.m - c.have) > 0; for (let i = c.cells.length; i--;) { const [Y, cap, n] = c.cells[i], w = i ? Math.min(cap, m) : m; m -= w; if (w !== n) { world.setLiquid(c.x, Y, c.z, makeLiq(WATER, w)); did = true; } } if (did && c.edge) wake.push(c);
         } } finally { quiet = false; }
         for (const c of wake) for (const [Y] of c.cells) if (cellLiquid(world.cell(c.x, Y, c.z))) beside(c.x, Y, c.z);
-      }
+      } else if (y > 0) { const u = world.cell(x, y - 1, z), i = info(u); if (!i.full[2] && liqAmount(cellLiquid(u)) < i.liquid.cap) activate(x, y, z); }   // came in after this stretch was seen to: next time
       // out over a broken bank, or into a hole beside it: the ordinary way, half the difference
       const v = world.cell(x, y, z), me = info(v); let L = liqAmount(cellLiquid(v)); if (!L) return true;
       for (let j = 0; j < 4 && L > 0; j++) {
-        const d = SIDE_DIRS[j], a = x + d[0], b = z + d[2], f = SIDE_FACE[j]; if (courses.at(a, b)) continue; if (!world.isLoaded(a, b)) { wait(a, b, cellKey(x, y, z)); continue; }
+        const d = SIDE_DIRS[j], a = x + d[0], b = z + d[2], f = SIDE_FACE[j]; if (!opens(q, courses.at(a, b))) continue; if (!world.isLoaded(a, b)) { wait(a, b, cellKey(x, y, z)); continue; }
         const nv = world.cell(a, y, b), ni = info(nv), nl = cellLiquid(nv); if (!(me.open[f] & ni.open[OPP[f]]) || nl && (liqType(nl) !== WATER || under(a, y, b, WATER, ni))) continue;
         const n = liqAmount(nl), drops = !n && canDrop(a, y, b, WATER); let m = drops ? Math.min(L, 120) : L - n > SLACK ? L - n >> 1 : 0; if (!n && !drops && L <= MIN) m = 0; m = Math.min(m, ni.liquid.cap - n); if (m < 1) continue;
         L -= m; world.setLiquid(x, y, z, makeLiq(WATER, L)); world.setLiquid(a, y, b, makeLiq(WATER, n + m));
       }
       return true;
     }
+    /** may river water of column q leave towards column o? Out of the river, and over the edge of a fall that has stopped: what still stands there runs down */
+    const opens = (q, o) => !o || o.fall?.on === false && o.part !== q.part;
     /** wakes a river cell if water could leave it sideways */
-    const beside = (x, y, z) => { for (const d of SIDE_DIRS) { const a = x + d[0], b = z + d[2]; if (courses.at(a, b) || !world.isLoaded(a, b)) continue; const v = world.cell(a, y, b); if (!info(v).full[0] || !cellId(v)) { activate(x, y, z); activate(a, y, b); return; } } };
-    // ---- waterfalls: a column under the edge of a river. The top cell is there while the river arrives above it (looked at every second), each cell below while the one above it is
+    const beside = (x, y, z) => { for (const d of SIDE_DIRS) { const a = x + d[0], b = z + d[2]; if (!opens(courses.at(x, z), courses.at(a, b)) || !world.isLoaded(a, b)) continue; const v = world.cell(a, y, b); if (!info(v).full[0] || !cellId(v)) { activate(x, y, z); activate(a, y, b); return; } } };
+    // ---- waterfalls: a column under the edge of a river. The top cell is there while the river arrives above it (looked at a few times a second), each cell below while the one above it is
     const falls = []; let fallsOf = -1;
     const stands = (x, y, z) => { const a = world.liquid(x, y + 1, z); if (liqType(a) === FALLING) return true; const q = courses.at(x, z), f = q?.fall; return !!f && y === Math.ceil(f.top - 1e-6) - 1 && f.on; };
     function fallen(x, y, z) {
@@ -238,9 +240,14 @@ export default {
     }
     function lookAtFalls() {
       if (fallsOf !== courses.version) { fallsOf = courses.version; falls.length = 0; for (const q of courses.cols.values()) if (q.fall) falls.push(q); }
+      // a fall stops and starts as one: it runs while the river arrives anywhere along its edge
+      const on = new Map(), known = new Map(); for (const q of falls) {
+        const f = q.fall; if (known.get(f.key) === false) continue; if (![-24, 0, 24].every(i => [-24, 0, 24].every(j => world.isLoaded(q.X + i, q.Z + j)))) { known.set(f.key, false); continue; }   // (what is not loaded is not dammed)
+        known.set(f.key, true); if (!on.get(f.key)) on.set(f.key, courses.running(q.X + f.x, q.Z + f.z));
+      }
       for (const q of falls) {
-        const f = q.fall, y = Math.ceil(f.top - 1e-6) - 1; if (!world.isLoaded(q.X, q.Z) || !world.isLoaded(q.X + f.x, q.Z + f.z)) continue; f.on = liqAmount(world.liquid(q.X + f.x, y, q.Z + f.z)) >= 60 && courses.running(q.X + f.x, q.Z + f.z);
-        const v = world.cell(q.X, y, q.Z), l = cellLiquid(v), i = info(v); if (f.on ? !l && i.liquid.cap && !i.full[2] : liqType(l) === FALLING) world.setLiquid(q.X, y, q.Z, f.on ? makeLiq(FALLING, i.liquid.cap) : 0); else if (l) activate(q.X, y, q.Z);
+        const f = q.fall; if (!known.get(f.key)) continue; const y = Math.ceil(f.top - 1e-6) - 1, a = q.X + f.x, b = q.Z + f.z, was = f.on; f.on = on.get(f.key); if (was && !f.on) for (let Y = y; Y > y - 4; Y--) activate(a, Y, b);
+        const above = liqAmount(world.liquid(a, y, b)) || liqAmount(world.liquid(a, y - 1, b)), v = world.cell(q.X, y, q.Z), l = cellLiquid(v), i = info(v), here = f.on && above; if (here ? !l && i.liquid.cap && !i.full[2] : liqType(l) === FALLING) world.setLiquid(q.X, y, q.Z, here ? makeLiq(FALLING, i.liquid.cap) : 0); else if (l) activate(q.X, y, q.Z);
       }
     }
     // ---- pressure: water rises where the water it is joined to stands higher
@@ -302,7 +309,7 @@ export default {
     }
     const c = [0, 0, 0];
     function step() {
-      leveled.clear(); rested.clear(); if (courses.size && stepNo % 7 === 0) lookAtFalls(); levelWork = riseWork = parts = 0; stepNo++;
+      leveled.clear(); rested.clear(); if (courses.size && stepNo % 4 === 0) lookAtFalls(); levelWork = riseWork = parts = 0; stepNo++;
       if (stepNo % 40 === 0) { for (const [k, g] of regions) if (g.until + 20 <= stepNo) regions.delete(k); for (const [k, until] of calm) if (Math.abs(until) <= stepNo) calm.delete(k); }
       for (const [k, at] of again) if (at <= stepNo) { again.delete(k); cellFromKey(k, c); activate(c[0], c[1], c[2]); }
       players = [...sessions].map(s => sessions.pos(s));
