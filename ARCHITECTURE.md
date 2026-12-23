@@ -127,6 +127,9 @@ Sprinting and being out of breath are poses there too, and what one does with th
 **The camera** (`camera.js`) is a box of .2 blocks, not a point: it stops at terrain and at everything in `physics.extraBoxes` (rafts, wheels, pistons), and next to a wall its near plane
 moves closer. Whatever asks "is there ground?" for a player uses `physics.solidAt` (terrain and moving things); `pointSolid` knows only the terrain.
 
+**Things in the hand** (`client/render/models/ItemViews.js`, `viewmodel.js`): blocks are held in front of the fist, plants and torches by the stalk; a tool without a model of its own
+is its icon with thickness (`buildPixels`, grip and size in `PIXELS`).
+
 **First person shows the real body** (`body.js`): the model without its head, hung under the eye, so every animation exists in both views; the camera itself is never moved by an animation.
 `viewmodel.js` draws the classic hand while nothing special goes on (`view.hands` says which of the two). Deaths and waking up (`game/survival/deaths.js`) are always seen from outside.
 **Wardrobe** (`game/avatar/client/parts.js`): `tbox`/`pbox` boxes (each a hair bigger than the last, so no two faces share a plane) and `vox`

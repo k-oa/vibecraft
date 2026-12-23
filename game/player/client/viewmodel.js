@@ -23,7 +23,7 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
     const vmRoot=new THREE.Group();vmScene.add(vmRoot);
     const V3=(x,y,z)=>new THREE.Vector3(x,y,z),ARM=.46;                // visible arm length (forearm + cuff), metres
     const SH={r:V3(.4,-.5,-.1),l:V3(-.4,-.5,-.1)};                  // shoulders, just below the bottom corners of the view
-    const IDLE_R=V3(.27,-.21,-.5),HIDE_L=V3(-.3,-.8,-.45),BOW_S=.85;   // resting right hand, left hand parked below the view, bow scale
+    const IDLE_R=V3(.27,-.21,-.5),HIDE_L=V3(-.3,-.8,-.45),BOW_S=.85,FRONT=V3(-.026,.062,-.08);   // resting right hand, left hand parked below the view, bow scale
     function vmArm(){
       const g=new THREE.Group(),skin=new THREE.Mesh(new THREE.BoxGeometry(.11,.11,ARM),mat(0xc68e6b));
       skin.position.z=ARM/2;g.add(skin);g.skin=skin;vmRoot.add(g);return g;                // forearm along +z, hand at z=ARM
@@ -50,10 +50,14 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
     const ease=k=>1-(1-k)*(1-k),noise=t=>Math.sin(13.1*t)+.6*Math.sin(17.7*t+1)+.4*Math.sin(23.3*t+2);
     function setHeldItem(){
       const t=hotbar.current();vm.item.clear();vm.kind=t.viewmodel==='bow'?'bow':t.viewmodel==='throw'?'throw':'hand';
-      if(t.kind==='liquid'||t.kind==='bucket'){const m=itemViews.held(t);m.position.set(0,0,0);m.rotation.set(.35,.75,.12);m.scale.setScalar(.75);vm.bucket=t.kind==='bucket'?m:null;vm.item.add(m)}
-  if(t.kind==='block'){const c=atlas.blockModel(t.block,.2,registry.shownState(t.block));c.rotation.set(.35,.75,.12);vm.item.add(c)}
-  else if(t.kind==='sword'||t.model&&!['bow','apple'].includes(t.model)){const h=itemViews.held(t);if(h){h.position.set(0,-.02,-.02);h.rotation.set(-1.05,.15,.22);vm.item.add(h)}}
-      if(vm.kind=='throw'){vm.apple=buildApple();vm.apple.scale.setScalar(.42);vm.apple.rotation.y=.6;vm.item.add(vm.apple)}
+      if(t.kind==='liquid'||t.kind==='bucket'){const m=itemViews.held(t);m.position.copy(FRONT);m.rotation.set(.35,.75,.12);m.scale.setScalar(.75);vm.bucket=t.kind==='bucket'?m:null;vm.item.add(m)}
+  if(t.kind==='block'){
+    if(itemViews.stalk(t)){const c=atlas.blockModel(t.block,.27);c.position.set(-.012,registry.shape[t.block]===SHAPE.TORCH?.1:.125,-.03);c.rotation.set(.12,.5,.1);vm.item.add(c)}   // the stalk in the fist
+    else{const s=registry.shape[t.block],c=atlas.blockModel(t.block,.2,registry.shownState(t.block));c.position.copy(FRONT);if(s===SHAPE.SLAB||s===SHAPE.LAYER)c.position.y+=.045;c.rotation.set(.35,.75,.12);vm.item.add(c)}}
+  else if(t.kind==='sword'||t.model&&!['bow','apple'].includes(t.model)){const h=itemViews.held(t);if(h){h.position.set(0,0,-.03);h.rotation.set(2.5,.15,.3);vm.item.add(h)}}
+  else if(t.kind==='food'){const m=buildApple(t.name==='baked_apple');m.scale.setScalar(.42);m.position.copy(FRONT);m.rotation.y=.6;vm.item.add(m)}
+  else{const p=itemViews.pixels(t);if(p){p.position.set(-.012,.05,-.03);p.rotation.set(-.15,.45,.12);vm.item.add(p)}}
+      if(vm.kind=='throw'){vm.apple=buildApple();vm.apple.scale.setScalar(.42);vm.apple.rotation.y=.6;vm.apple.position.copy(FRONT);vm.item.add(vm.apple)}
       vm.bowHolder.visible=vm.kind=='bow';vmRoot.scale.x=vm.kind=='bow'?-1:1;
     }
     events.on('tool',()=>{setHeldItem();S_.eq.x.set(0,-.38,.05);S_.eq.v.set(0,0,0)});   // equip: dip out and come back up

@@ -34,6 +34,7 @@
       "name": "fire",
       "label": "Fire",
       "image": "fire",
+      "pose": -0.6,
       "kind": "tap",
       "action": "ignite"
     },
@@ -41,6 +42,7 @@
       "name": "wrench",
       "label": "Wrench",
       "image": "wrench",
+      "pose": -0.6,
       "material": "metal",
       "kind": "tap",
       "action": "assemble"
@@ -49,6 +51,7 @@
       "name": "shock",
       "label": "Shock",
       "image": "shock",
+      "pose": -0.6,
       "kind": "tap",
       "action": "shock"
     },

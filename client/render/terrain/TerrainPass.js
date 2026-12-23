@@ -109,7 +109,7 @@ float bayer(vec2 p) { ivec2 q = ivec2(p) & 3; int i = q.x + q.y * 4; return (flo
 // blocks (G: all waves are whole multiples of it), so it goes on over every border between quads, chunks and levels of detail, and the numbers stay small far from the origin.
 // A current (flowTex, FlowMap.js: smooth from block to block) carries it along: two copies half a period apart, each only ever a little way from where it began, are mixed BEFORE
 // the colour is chosen, so the picture stays sharp. Never turn the pattern itself: far from the point it turns around, a hair's breadth of another angle is another picture.
-const float G = .09817477;
+const float G = .09817477, EDGE = .001;
 uniform sampler2D flowTex; uniform vec3 flowO;   // flowO: camera position in the flow map (0..1), blocks per second of its strongest value
 float net(vec2 p, float t) { p += vec2(sin(p.y * 9. * G + t * .8), cos(p.x * 8. * G - t * .7)) * .55; float a = sin(p.x * 17. * G + sin(p.y * 13. * G + t * .5)), b = sin(p.y * 19. * G - p.x * 7. * G - t * .45); return 1. - abs(a + b) * .5; }
 float ripple(vec2 p, vec2 vel, float t) {
@@ -135,9 +135,13 @@ float sunLit(vec3 q) {
 mediump float br(mediump float x) { mediump float f = clamp(x / 15., 0., 1.); return f / (4. - 3. * f); }   // Minecraft's curve
 void main(){
   if (fade < 1.) { float b = bayer(gl_FragCoord.xy); if (fade >= 0. ? b >= fade : b < -fade) discard; }   // two levels of detail share the pixels while one takes over from the other
-  mediump float m = smoothstep(150., 600., d) * k; vec3 tc = vec3(v, l); mediump vec4 c4; mediump vec3 c;
+  // The texture repeats, so at the very end of a face (and with antialiasing up to half a pixel past it) one would see the first row of the next block's: dashed lines
+  // along cut-out edges. inV: v kept inside its face. A plant is one picture: from afar, where texels are mixed, it stays half a mixed texel away from its rim
+  vec2 gx = dFdx(v), gy = dFdy(v), K = clamp(dbK, vec2(EDGE), dbQ.xy - EDGE) - dbK, inV = v + (axo == 0 ? K.yx : K);
+  if (axo == 3) { vec2 e = clamp(max(abs(gx), abs(gy)) * .5, vec2(EDGE), vec2(.5)); inV = clamp(v, e, 1. - e); }
+  mediump float m = smoothstep(150., 600., d) * k; vec3 tc = vec3(inV, l); mediump vec4 c4; mediump vec3 c;
   if ((fl & 3) != 0 && rotOn > .5) {   // per-block random turn / mirror
-    vec2 gx = dFdx(v), gy = dFdy(v), cf = axo == 3 ? vec2(0.) : floor(v), f = v - cf - .5;
+    vec2 cf = axo == 3 ? vec2(0.) : floor(inV), f = clamp(inV - cf - .5, EDGE - .5, .5 - EDGE);
     uint h = hsh(ivec3(cf.x, cf.y, 0) + hc + ivec3(0, 0, axo * 7919));
     if ((h & 4u) != 0u) { f.x = -f.x; gx.x = -gx.x; gy.x = -gy.x; }
     if ((fl & 1) != 0) { uint r = h & 3u;
@@ -145,7 +149,7 @@ void main(){
       else if (r == 2u) { f = -f; gx = -gx; gy = -gy; }
       else if (r == 3u) { f = vec2(f.y, -f.x); gx = vec2(gx.y, -gx.x); gy = vec2(gy.y, -gy.x); } }
     tc = vec3(f + .5, l); c4 = textureGrad(t, tc, gx, gy);
-  } else c4 = texture(t, tc);
+  } else c4 = textureGrad(t, tc, gx, gy);
   if ((fl & 4) != 0 ${lit ? '&& c4.a < (axo == 3 ? .5 : .5 - .5 * smoothstep(.45, .8, d / lodF))' : '&& axo == 3 && c4.a < .5'}) discard;   // see-through leaves close up; their holes fill with shade towards the first far level, whose crowns are solid
   if (m <= 0.) c = c4.rgb; else if (m >= 1.) c = textureLod(t, tc, 4.).rgb; else c = mix(c4.rgb, textureLod(t, tc, 4.).rgb, m);
   bool isW = abs(l - waterTile) < .5, water = isW && (alpha < 1. || nrm.y > .5);   // far water is opaque but looks the same
