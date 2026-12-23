@@ -321,7 +321,8 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   - Cost: Rapier steps `substeps` times per tick; bodies sleep; 20 tumbling logs add ~0.3 ms per tick on a desktop
     (`tools/tests/physics.test.mjs`). No CCD (Rapier panics on voxel time-of-impact); substeps prevent tunnelling.
 - **Structural integrity** (`game/structure`, after 7 Days to Die's overhangs): blocks must be held. Natural ground
-  (generated cells of a `ground` material: earth, stone, snow, sand, ice) is fixed to the world; everything built (and
+  (generated cells of a `ground` material: earth, stone, snow, sand, ice) is fixed to the world as long as it is part of the earth: a clump of fewer than 400 blocks
+  that was dug free on all sides is no support and falls (small islands that the generator made floating stay); everything built (and
   generated trees) is held by resting on something held (stability = the material's `support` + 1) or by a held
   neighbour beside or above it (stability − 1, at most its own `support`). Blocks left with no stability become
   `fallingBlock` entities that land as blocks again (`brittle` materials, leaves, break, and a falling block crashes

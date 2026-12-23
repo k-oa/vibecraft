@@ -6,6 +6,7 @@
 //   a block resting on a held block (or on an anchor)      stability = its own span + 1
 //   a block next to (or hanging under) a held block        stability = min(neighbour's stability - 1, its own span)
 //   a glued block (game/glue) next to a held block        stability = 16, however far out it is
+// Natural ground that was dug free on all sides (fewer than ISLET blocks, touching no other ground; not the small islands that float by themselves) is no anchor any more: it is a block like others, and falls.
 //   (so a stone block, span 8, on a pillar holds a bridge of 8 blocks out from the pillar)
 // A block of a weak material (foliage) only holds blocks of its own material: a log can't hang from a neighbour's leaves.
 // Blocks that end with no stability fall. A search that grows past MAX_CELLS is given up (treated as held), so huge
@@ -18,7 +19,7 @@ import { maskOf, piecesMeet } from '../../shared/world/pieces.js';
 
 const FACE = [3, 0, 1, 4, 5, 2];   // face index (shapes.js) of each direction of N6
 const N6 = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]];
-const MAX_CELLS = 4096, CHECKS_PER_TICK = 6, MAX_FALLING = 400;
+const ISLET = 400, MAX_CELLS = 4096, CHECKS_PER_TICK = 6, MAX_FALLING = 400;
 
 const structure = {
   name: 'structure', order: 48, deps: ['world', 'registry', 'events', 'rules', 'entities', 'ecs', 'physics', 'cellStates'],
@@ -33,12 +34,30 @@ const structure = {
       if (p.ground) ground[d.id] = 1; if (p.brittle) brittle[d.id] = 1; if (p.weak) weak[d.id] = 1;
       matOf[d.id] = d.material || '';
     }
-    const isAnchor = (x, y, z, id) => y <= rules.bedrockY || (ground[id] && world.isNatural(x, y, z));
+    const soil = (x, y, z, id) => ground[id] && world.isNatural(x, y, z), isAnchor = (x, y, z, id) => y <= rules.bedrockY || soil(x, y, z, id) && !islet(x, y, z);
+    // natural ground: part of the earth, or a clump that hangs in the air? Known until something changes: cell -> true = a clump
+    const clump = new Map(), q3 = [0, 0, 0];
+    const made = (x, y, z) => ground[cellId(world.terrain.genPacked(x, y, z))];   // as the generator made it
+    /** the ground joined to a cell, at most ISLET cells: {seen, free: it is all of it and hangs in the air} */
+    function flood(k0, is, known) {
+      const seen = new Set([k0]), stack = [k0];   // depth first and down first: in ordinary ground it is deep enough at once
+      while (stack.length) {
+        cellFromKey(stack.pop(), q3); const [a, b, c] = q3; if (b <= rules.bedrockY || seen.size >= ISLET) return { seen, free: false };
+        for (let n = 5; n >= 0; n--) { const d = N6[n], X = a + d[0], Y = b + d[1], Z = c + d[2]; if (Y < 0 || Y >= world.H) continue; if (!world.isLoaded(X, Z)) return { seen, free: false }; const k = cellKey(X, Y, Z); if (seen.has(k) || !is(X, Y, Z)) continue; if (known && clump.get(k) === false) return { seen, free: false }; seen.add(k); stack.push(k); }
+      }
+      return { seen, free: true };
+    }
+    function islet(x, y, z) {
+      const k0 = cellKey(x, y, z), was = clump.get(k0); if (was !== undefined) return was;
+      const { seen, free } = flood(k0, (a, b, c) => soil(a, b, c, world.id(a, b, c)), true), cut = free && !flood(k0, made, false).free;   // a small island that always floated goes on doing so
+      if (clump.size > 50000) clump.clear(); for (const k of seen) clump.set(k, cut); return cut;
+    }
     let queue = new Set();
     const fallingCount = () => c.fallingBlock.size;
     // removed / replaced: look at the neighbours; added: look at the block itself (it may be floating)
     const sys = { enabled: true, /** is the block here glued on (game/glue)? */ sticky: () => false };
     events.on('blockChanged', (x, y, z, id, old) => {
+      if (clump.size && (ground[id] || ground[old])) clump.clear();
       if (!sys.enabled || !world.isLoaded(x, z)) return;
       if (span[id] && !isAnchor(x, y, z, id)) queue.add(cellKey(x, y, z));
       for (const d of N6) queue.add(cellKey(x + d[0], y + d[1], z + d[2]));
