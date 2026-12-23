@@ -27,7 +27,7 @@ export function riverSource({ world, terrain, registry, liquids, rules, courses 
     if (c && Y >= c.top) return; if (!l || liqType(l) !== liquids.WATER || !open(X, Z, r)) return;
     out.x += r.x * r.k * R.speed; out.z += r.z * r.k * R.speed;
   };
-  /** does the river still arrive at this place (whatever becomes of it below)? */
-  const arrives = (x, z) => { const r = river(x, z); return !!r && wet(x, z) && runs(x, z, r, true); };
+  /** does the river still arrive at this place (whatever becomes of it below)? The place itself may be dry: at an edge it runs off as fast as it comes */
+  const arrives = (x, z) => { const r = river(x, z); if (!r) return false; const top = r.top ? Math.ceil(r.top) - 1 : SEA; return [0, 1].some(d => !registry.isOpaqueCube(cellId(world.cell(x, top - d, z)))) && runs(x, z, r, true); };
   return { at, river, arrives, tick: dt => { now += dt; }, /** what was found out about dams is looked up again */ forget: () => squares.clear() };
 }

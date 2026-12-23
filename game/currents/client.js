@@ -15,12 +15,21 @@ const currents = {
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3); mesh.count = 0; mesh.frustumCulled = false; mesh.userData.noTint = true; decals.afterWater(mesh);
     const list = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), LC = new THREE.Color(), v = { x: 0, y: 0, z: 0 };
     const level = (X, Z) => { const c = courses.at(X, Z); return c ? Math.ceil(c.top) - 1 : SEA; }, surface = (x, z) => { const X = Math.floor(x), Z = Math.floor(z), Y = level(X, Z); if (cellLiquid(world.cell(X, Y + 1, Z))) return 0; const h = movement.waterHeight(X, Y, Z); return h ? Y + Math.round(h * 8) / 8 : 0; }, run = (x, z) => current.at(x, level(Math.floor(x), Math.floor(z)) + .1, z, v);
-    let mist = 0;
+    let mist = 0; const feet = new Map();   // feet: where other falling water comes down near the camera ("x,z" -> {X, Y, Z}), found by looking at some columns every frame
+    const isFall = (X, Y, Z) => liqType(cellLiquid(world.cell(X, Y, Z))) === liquids.FALLING;
+    function lookForFeet(p) {
+      for (let n = 0; n < 14; n++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 16, X = Math.floor(p.x + Math.cos(a) * r), Z = Math.floor(p.z + Math.sin(a) * r); if (courses.at(X, Z)?.fall) continue; for (let Y = Math.floor(p.y) + 5, was = false; Y > p.y - 14; Y--) { const now = isFall(X, Y, Z); if (was && !now) { feet.set(X + ',' + Z, { X, Y, Z }); break; } was = now; } }
+    }
+    const spray = (X, y, Z) => { if (Math.random() < .55) PT.burst(2, { x: X + .5, y, z: Z + .5, color: 0xeaf6ff, size: .13, size2: .05, life: .55, g: 7 }, { p: .5, v: 1.3, vy: 1.7 }); };
     return {
       river, streaks: list,
       update(dt) {
         river.tick(dt); const p = cam.position; map.update(p.x, p.z); // spray where a fall comes down
-        if (falls.length && (mist -= dt) < 0) { mist = .06; for (const c of falls) { const Y = Math.ceil(c.top); if (Math.hypot(c.X - p.x, c.Z - p.z) > 40 || liqType(cellLiquid(world.cell(c.X, Y, c.Z))) !== liquids.FALLING) continue; if (Math.random() < .55) PT.burst(2, { x: c.X + .5, y: Y + .1, z: c.Z + .5, color: 0xeaf6ff, size: .13, size2: .05, life: .55, g: 7 }, { p: .5, v: 1.3, vy: 1.7 }); } }
+        lookForFeet(p);
+        if ((mist -= dt) < 0) {
+          mist = .06; for (const c of falls) { const Y = Math.ceil(c.top); if (Math.hypot(c.X - p.x, c.Z - p.z) < 40 && isFall(c.X, Y, c.Z)) spray(c.X, Y + .1, c.Z); }
+          for (const [k, c] of feet) if (!isFall(c.X, c.Y + 1, c.Z) || isFall(c.X, c.Y, c.Z) || Math.hypot(c.X - p.x, c.Z - p.z) > 24) feet.delete(k); else spray(c.X, c.Y + (movement.waterHeight(c.X, c.Y, c.Z) || 1) + .1, c.Z);
+        }
         const want = courses.size || Math.abs(p.y - SEA) < 45 ? Math.round(MAX * (.35 + .65 * options.values.particles)) : 0;
         for (let n = Math.min(12, want - list.length); n > 0; n--) {
           const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * FAR, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (!river.river(Math.floor(x), Math.floor(z))) continue;

@@ -114,8 +114,8 @@ const float G = .09817477, EDGE = .001;
 uniform sampler2D flowTex; uniform vec3 flowO;   // flowO: camera position in the flow map (0..1), blocks per second of its strongest value
 float net(vec2 p, float t) { p += vec2(sin(p.y * 9. * G + t * .8), cos(p.x * 8. * G - t * .7)) * .55; float a = sin(p.x * 17. * G + sin(p.y * 13. * G + t * .5)), b = sin(p.y * 19. * G - p.x * 7. * G - t * .45); return 1. - abs(a + b) * .5; }
 float ripple(vec2 p, vec2 vel, float t) {
-  if (dot(vel, vel) < .002) return net(p, t); float T = 2.4, h = t / T + .3 * sin(p.x * 3. * G + sin(p.y * 2. * G)) + .3 * sin(p.y * 4. * G), u = fract(h), w = fract(h + .5);
-  return mix(net(p - vel * (u - .5) * T, t * .6), net(p + vec2(23., 37.) - vel * (w - .5) * T, t * .6), abs(u - .5) * 2.);
+  float run = smoothstep(.04, .7, length(vel)), still = run < 1. ? net(p, t) : 0.; if (run <= 0.) return still; float T = 2.4, h = t / T + .3 * sin(p.x * 3. * G + sin(p.y * 2. * G)) + .3 * sin(p.y * 4. * G), u = fract(h), w = fract(h + .5);
+  return mix(still, mix(net(p - vel * (u - .5) * T, t * .6), net(p + vec2(23., 37.) - vel * (w - .5) * T, t * .6), abs(u - .5) * 2.), run);   /* from still to running water without a border */
 }
 uint hsh(ivec3 c) { uvec3 u = uvec3(c); uint h = u.x * 73856093u ^ u.y * 19349663u ^ u.z * 83492791u; h ^= h >> 13u; h *= 1274126177u; return h ^ (h >> 16u); }
 in vec2 dbK; flat in vec3 dbQ; flat in int dbId; uniform int dbg; uniform float meshId;
@@ -154,9 +154,10 @@ void main(){
   if ((fl & 4) != 0 ${lit ? '&& c4.a < (axo == 3 ? .5 : .5 - .5 * smoothstep(.45, .8, d / lodF))' : '&& axo == 3 && c4.a < .5'}) discard;   // see-through leaves close up; their holes fill with shade towards the first far level, whose crowns are solid
   if (m <= 0.) c = c4.rgb; else if (m >= 1.) c = textureLod(t, tc, 4.).rgb; else c = mix(c4.rgb, textureLod(t, tc, 4.).rgb, m);
   bool isW = abs(l - waterTile) < .5, water = isW && (alpha < 1. || nrm.y > .5);   // far water is opaque but looks the same
+  if (isW && axo != 1 && under <= 0. && dot(nrm, wp) > 0.) discard;   // the far side of a waterfall, from inside: it would show as a dark strip through the water
   if (isW) {   // four blues from light to dark; far away only their average
     vec2 p = v + vec2(hc.xy & 255); p = (floor(p * 16.) + .5) / 16.; float far = smoothstep(26., 80., d), n;   // up on the surface p is (z, x)
-    if (axo == 1) { vec2 vel = (texture(flowTex, wp.xz / 256. + flowO.xy).rg * 255. - 128.) / 127. * flowO.z; if (flw.z > .5) vel = flw.xy * .28; n = ripple(p, vel.yx, waveT) + min(length(vel), 2.5) * .012; }   // (water that runs down a slope tells for itself)
+    if (axo == 1) { vec2 vel = (texture(flowTex, wp.xz / 256. + flowO.xy).rg * 255. - 128.) / 127. * flowO.z; n = ripple(p, vel.yx, waveT) + min(length(vel), 2.5) * .012; }   // (never by the direction of one block's own slope: that is a seam at every block)
     else n = flw.z > .5 ? net(vec2(p.x * 3., p.y * .5 + waveT * 1.9), waveT * .4) + .07 : net(p, waveT);
     vec3 w = n > .965 ? vec3(.70, .92, 1.) : n > .84 ? vec3(.36, .74, .97) : n > .45 ? vec3(.27, .62, .92) : vec3(.235, .56, .875); c = mix(w, vec3(.28, .635, .925), far);
   }

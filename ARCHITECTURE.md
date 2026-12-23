@@ -280,7 +280,9 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
 - **Rivers that go downhill** (a trial: only the command `/river` makes one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
   against that height (`river` in fluids.js; a connected stretch shares what is missing), so it costs nothing until it is touched. A waterfall is the liquid `falling_water`: no volume, it stands below an edge while the river
   arrives there (`current.reach` blocks are looked at; all columns of one edge, `fall.key`, start and stop together), pushes down (`current.fall`) and turns water wheels.
-  When it stops, the water left at the edge is let out and runs down (`opens`). Test: `river.test.mjs`.
+  Ordinary water that falls is the same liquid on its way (`streams`, `pour` in fluids.js): the volume goes straight on to where it lands, `falling_water` stands in between as long as more comes and counts as air for everything else.
+  Where water streams (more than `RUSH` difference under the surface) the whole layer gives, so depth pushes; only the last bit is levelled exactly.
+  When a river's fall stops, the water left at the edge is let out and runs down (`opens`). Test: `river.test.mjs`.
 - **Belts** (`game/belts`; shape and states `shared/world/belts.js`; `rules.json` "belts"; after the Create mod): the item `belt` (action `belt`) runs from one tapped shaft to another; every cell is a block `belt`,
   state = axis + 3 x line + 12 x part (start, middle, end, an axle in the middle). In the network its cells drive each other at ratio 1 (`beltLinked`); its ends and axles are axles, its middle is not. A cell that misses one it
   needs (`beltNeeds`) turns into its shaft or air, and so on along the belt. It hangs between its axles however long it is (`tied` in game/structure).
@@ -394,7 +396,7 @@ sides with their own textures, roofs as a layer of their own, trunks. Corner sha
 cross-fade in half a second, pixel by pixel (`TerrainRenderer.swap/fading`, uniform `fade`, a Bayer pattern). `settle()` ends all fades: `vc.step` calls it, since a frozen game has no time for them.
 
 **Water surfaces** of different height are blended in `liquidMesher.js`: neighbours less than `BLEND` apart share the heights of their corners (`quadSlant`), bigger steps keep a side, level water stays
-flat merged pieces.
+flat merged pieces. The pattern on a surface comes from the place and the smooth current map only, never from one block's own slope (that is a seam at every block); `ripple` fades from still to running.
 
 **Water** is drawn in the shader (`net`, `ripple` in `TerrainPass.js`): a net of light lines that is a function of the place in the world alone, so it has no seams. A river carries it along
 by a smooth map of the current around the camera (`FlowMap.js`, filled by `game/currents/client.js`); water that runs down a slope has its direction in the 8 corner-shading bits of the quad

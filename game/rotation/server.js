@@ -48,8 +48,9 @@ const rotation = {
     function water(n, cells, wheels, dt) {
       let push = 0, hold = 0; const own = n.body ? n.body.body.linvel() : null;
       for (const q of cells) {
-        const fell = fluids.fell.get(cellKey(q.x, q.y, q.z)) || 0;
+        const key = cellKey(q.x, q.y, q.z), fell = fluids.fell.get(key) || 0;
         if (fell) { const m = fell / LIQ_FULL / dt * R.fall; push += m * R.fallSpeed * -q.t.y * R.radius; hold += m * R.radius * R.radius; continue; }
+        if (fluids.streams.has(key)) continue;   // falling water that is finite: only what really comes down counts
         const full = Math.min(1, liqAmount(cellLiquid(world.cell(q.x, q.y, q.z))) / LIQ_FULL); if (!full) continue;
         current.at(q.p.x, q.p.y, q.p.z, V); const s = Math.hypot(V.x, V.z); if (s) { const f = lee(n, wheels, { x: V.x / s, z: V.z / s }); V.x *= f; V.z *= f; } if (own) { V.x -= own.x; V.y -= own.y; V.z -= own.z; }
         push += R.river * full * (V.x * q.t.x + V.y * q.t.y + V.z * q.t.z) * R.radius; hold += R.river * full * R.radius * R.radius;
