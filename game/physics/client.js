@@ -188,6 +188,14 @@ function buildMesh(cells, registry, shapes, atlas, light = null) {
   for (const [k, b] of cells) {
     const def = registry.def(b.id); if (def.machine?.wheel || def.rotor && def.render === 'model' || registry.shape[b.id] === SHAPE.TORCH) continue;   // drawn by their own views
     const x = kx(k), y = ky(k), z = kz(k), cube = registry.isOpaqueCube(b.id);
+    if (registry.shape[b.id] === SHAPE.CROSS) {   // plants: two diagonal planes, seen from both sides
+      const t = registry.tile(b.id, 0); if (light) light.corner([x + .5, y + .5, z + .5], 1, 1, q); else q[0] = q[1] = q[2] = 0;
+      for (const [x0, z0, x1, z1] of [[.0625, .0625, .9375, .9375], [.0625, .9375, .9375, .0625]]) {
+        const o = pos.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(x + (u ? x1 : x0), y + v * .9, z + (u ? z1 : z0)); uv.push((t + (u ? .995 : .005)) / NT, v); col.push(1, 1, 1); glow.push(q[0], q[1], q[2], 1); }
+        idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2);
+      }
+      continue;
+    }
     const bs = cube ? [[0, 0, 0, 1, 1, 1]] : shapes.info(b.id, b.state).boxes;
     for (const bx of bs) for (let f = 0; f < 6; f++) {
       if (cube) { const [dx, dy, dz] = N6[f], nx = x + dx, ny = y + dy, nz = z + dz; if (nx >= 0 && ny >= 0 && nz >= 0 && nx < 256 && ny < 256 && nz < 256 && solid(key(nx, ny, nz))) continue; }

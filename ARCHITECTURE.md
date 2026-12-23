@@ -252,6 +252,9 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   settled), but it pushes. `terrain.river(x, z)` gives direction and strength from the noise that carved the river: its middle is a contour line of that noise, which is
   taken as a stream function, so the flow follows every bend. It counts only in cells that still hold water and where a walk through the river water gets `reach` blocks
   both up- and downstream, looked up again every `look` seconds: a dam or a closed gate stops it. Players, animals, bodies, machines and water wheels ask the service.
+- **What hangs on a machine** (`game/physics/server.js`): `hung` = blocks.json "attached" (torches, plants: one block holds them, and they go with it), `loose` = no collision and not attached (vines, cobwebs: they
+  cling to anything and hold nothing). `gridFromWorld` takes along what hangs on the blocks it gets (`hanging`), whoever asks for a machine; `intoWorld` sets what holds before what hangs. Neither has weight, a
+  collider or buoyancy; what "breaksInLiquid" goes when its machine sinks. Test: `hanging.test.mjs`.
 - **Slimeball** (`game/glue`; `rules.json` "glue"; after the merging glue of Create Aeronautics): two tapped sides (`join.js`: how the one has to stand against the other, upright, in quarter turns), then the
   lighter machine is carried over in `time` seconds as a ghost (`physicsWorld.ghost/put`: it touches nothing on the way) and becomes part of the heavier one (`intoGrid`) or of the world (`intoWorld`). In the world its
   blocks are in the persistent cell layer `glue`: `game/structure` (hook `sticky`) lets them hang on anything that is held, without counting how far out. The glue goes when its block does.
