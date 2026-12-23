@@ -14,6 +14,9 @@
 //    (puddles stay puddles, like Project 2's last level).
 //  - Pressure (communicating vessels again, now from below): a full cell with room above it rises as long as the water it is joined to through full cells has a
 //    higher surface somewhere (`rise`): a pit that is joined to the lake by a tunnel fills to the level of the lake. What rises is taken from that surface.
+//  - Rivers that go downhill (shared/physics/Courses.js) rest too, but against the height their course gives them, not level: a connected stretch shares what is missing or too much
+//    (`river`), so a bucket out of it lowers all of it by a hair. Water beside a course follows the ordinary rules with it.
+//  - Falling water (the liquid falling_water) stands below the edge of a river as long as that still arrives there: no volume, nobody can take it. It reaches down to the first water or ground.
 //  - Displacement: when a block change leaves a cell with more liquid than room, the excess rises through the liquid
 //    above it (a column of full water cells) to the first cell with room, else goes sideways, else is deleted.
 // Only cells touched by a change are simulated ('block' activates a cell and its 6 neighbours). Budget per step:
@@ -33,8 +36,9 @@ const AS_FULL = 4;    // a cell that lacks no more than this passes pressure on 
 const DRAIN_R = 5;   // a thin film looks this far along the floor for a way down (Minecraft's water looks 4 blocks)
 
 export default {
-  name: 'fluids', order: 30, deps: ['world', 'registry', 'shapes', 'events', 'rules', 'sessions'],
-  create({ world, registry, shapes, events, rules, sessions }) {
+  name: 'fluids', order: 30, deps: ['world', 'registry', 'shapes', 'events', 'rules', 'sessions', 'courses', 'liquids'],
+  create({ world, registry, shapes, events, rules, sessions, courses, liquids }) {
+    const FALLING = liquids.FALLING, WATER = liquids.WATER;
     const near = new Set(), far = new Set(), NEAR2 = rules.fluids.nearRadius ** 2;
     const active = { get size() { return near.size + far.size; } };   // for stats and tests
     let players = [];
@@ -47,7 +51,7 @@ export default {
     // ---- displacement: a block now leaves less room than the liquid in its cell
     function displace(x, y, z) {
       const v = world.cell(x, y, z), l = cellLiquid(v); if (!l) return;
-      const cap = info(v).liquid.cap; const L = liqAmount(l); if (L <= cap) return;
+      const cap = info(v).liquid.cap; const L = liqAmount(l); if (L <= cap) return; if (liqType(l) === FALLING) { world.setLiquid(x, y, z, makeLiq(FALLING, cap)); return; }
       const T = liqType(l); let extra = L - cap;
       world.setLiquid(x, y, z, makeLiq(T, cap));
       // up through the liquid above (pressure): skip full cells of the same liquid, fill the first one with room
@@ -107,7 +111,7 @@ export default {
         if (full) levelWork++; const me = cells[i];
         for (let q = 0; q < 4; q++) {
           const d = SIDE_DIRS[q], f = SIDE_FACE[q], na = me.a + d[0], nb = me.b + d[2], nk = cellKey(na, y, nb);
-          if (seen.has(nk) || !me.info.open[f]) continue; if (!world.isLoaded(na, nb)) { me.edge = true; continue; }
+          if (seen.has(nk) || !me.info.open[f]) continue; if (courses.size && courses.at(na, nb)) { me.edge = true; continue; } if (!world.isLoaded(na, nb)) { me.edge = true; continue; }
           const nv = world.cell(na, y, nb), nl = cellLiquid(nv), ni = info(nv);
           if (!nl || liqType(nl) !== T || (me.info.open[f] & ni.open[OPP[f]]) !== 255 || under(na, y, nb, T, ni)) { if (ni.open[OPP[f]]) me.edge = true; continue; }   // dry, a partly closed face or deeper water: local rule
           if (cells.length >= LIMIT) { whole = false; me.edge = true; continue; }
@@ -130,6 +134,7 @@ export default {
     const cellAt = (x, y, z) => { const v = world.cell(x, y, z); return { a: x, b: z, info: info(v), n: liqAmount(cellLiquid(v)), m: 0, edge: false }; };
     function stepLiquid(x, y, z, k, v) {
       const l = cellLiquid(v), T = liqType(l); let L = liqAmount(l);
+      if (T === FALLING) return fallen(x, y, z); const course = courses.size ? courses.at(x, z) : null; if (course && T === WATER && y >= course.bed - 8 && river(x, y, z, course)) return;
       const me = info(v), fit = me.liquid;
       if (L > fit.cap) { displace(x, y, z); return; }
       if (y > 0 && !me.full[3]) {
@@ -143,7 +148,7 @@ export default {
       let levelled = leveled.has(k); const deep = under(x, y, z, T, me);
       if (!levelled && !deep) for (let q = 0; q < 4; q++) {
         const d = SIDE_DIRS[q], f = SIDE_FACE[q], a = x + d[0], b = z + d[2];
-        if (!world.isLoaded(a, b)) continue;
+        if (!world.isLoaded(a, b) || courses.size && courses.at(a, b)) continue;
         const nv = world.cell(a, y, b), nl = cellLiquid(nv);
         if (!nl || liqType(nl) !== T || (me.open[f] & info(nv).open[OPP[f]]) !== 255 || under(a, y, b, T, info(nv))) continue;
         if (Math.abs(info(nv).liquid.height(liqAmount(nl)) - fit.height(L)) * 240 > (regions.has(k) ? SLACK : 1.5)) { levelled = level(x, y, z, T); break; }
@@ -159,7 +164,7 @@ export default {
         if (nl && under(a, y, b, T, ni)) continue;   // it fills from above
         if (levelled && nl && gate === 255) continue;   // already level with this neighbour; only spread onto dry cells
         const nf = ni.liquid, n = liqAmount(nl), hs = fit.height(L), hd = nf.height(n), sill = sillOf(gate);
-        if (nl && gate === 255 && (hs - hd) * 240 <= SLACK && regions.has(k)) continue;   // so small a step in large water rests, or it would wander over the whole sea
+        if (nl && gate === 255 && (hs - hd) * 240 <= SLACK && (regions.has(k) || courses.size && courses.at(a, b))) continue;   // so small a step in large water rests, or it would wander over the whole sea
         if (hs <= hd || n >= nf.cap || hs <= sill + 1e-6) continue;   // water only passes above the lowest opening
         // half the surface difference, weighted by the free area at each surface; never leave less than a thin film
         const as = fit.areaAt(hs), ad = nf.areaAt(hd);
@@ -179,6 +184,65 @@ export default {
         if (m > 0) { world.setLiquid(x, y, z, makeLiq(T, L - m)); world.setLiquid(a, y, b, makeLiq(T, n + m)); }
       }
     }
+    // ---- rivers that go downhill
+    const STRETCH = 1024, rested = new Set();
+    /** the water of one column of a course: its cells from the surface down to the ground, what is in them, what belongs in them; null when something stands in the river there */
+    function column(x, z, q) {
+      const y1 = Math.ceil(q.top - 1e-6) - 1; if (!world.isLoaded(x, z)) return null; const cells = []; let have = 0, want = 0, room = 0;
+      for (let y = y1 + 1; y > y1 - 12 && y >= 0; y--) {
+        const v = world.cell(x, y, z), i = info(v), l = cellLiquid(v), cap = i.liquid.cap; if (!cap || cellId(v) && i.full[2] && y <= y1) { if (y === y1) return null; if (y > y1) continue; break; }
+        if (l && liqType(l) !== WATER) { if (y > y1) continue; return null; } const n = liqAmount(l); if (y > y1 && !n) { continue; }
+        cells.push([y, cap, n]); have += n; room += cap; want += Math.max(0, Math.min(cap, Math.round((q.top - y) * 240))); if (i.full[3]) break;
+      }
+      return cells.length ? { x, z, q, cells, have, want, room, m: 0, edge: false } : null;
+    }
+    /** the river at rest: every column of the connected stretch as much below (or above) its own height as the others. false = this cell is not river water */
+    function river(x, y, z, q) {
+      if (y > Math.ceil(q.top)) return false; const k0 = cellKey(x, 0, z); if (!rested.has(k0)) {
+        if (levelWork > LEVEL_BUDGET) { activate(x, y, z); return true; }
+        const first = column(x, z, q); if (!first) return false; const seen = new Set([k0]), list = [first]; let off = 0; const miss = first.have - first.want;
+        for (let i = 0; i < list.length; i++) {
+          const c = list[i]; off = Math.max(off, Math.abs(c.have - c.want - miss)); levelWork++;
+          for (const d of SIDE_DIRS) {
+            const a = c.x + d[0], b = c.z + d[2], k = cellKey(a, 0, b); if (seen.has(k)) continue; const o = courses.at(a, b); if (!o || o.part !== c.q.part) { c.edge = true; continue; } if (list.length >= STRETCH) continue;
+            const e = column(a, b, o); if (!e) { c.edge = true; continue; } seen.add(k); list.push(e);
+          }
+        }
+        // e = how far every column is off its height, so that all the water has a place
+        let total = 0; for (const c of list) total += c.have; let lo = -3000, hi = 3000; for (let i = 0; i < 40; i++) { const e = (lo + hi) / 2; let s = 0; for (const c of list) s += Math.max(0, Math.min(c.room, c.want + e)); if (s > total) hi = e; else lo = e; }
+        let rest = total; for (const c of list) { c.m = Math.floor(Math.max(0, Math.min(c.room, c.want + lo))); rest -= c.m; } for (let i = 0; rest > 0 && i < list.length * 4; i++) { const c = list[i % list.length]; if (c.m < c.room) { c.m++; rest--; } } if (rest > 0) list[0].m += rest;
+        quiet = true; const wake = [];
+        try { for (const c of list) {
+          rested.add(cellKey(c.x, 0, c.z)); let m = c.m, did = Math.abs(c.m - c.have) > 0; for (let i = c.cells.length; i--;) { const [Y, cap, n] = c.cells[i], w = i ? Math.min(cap, m) : m; m -= w; if (w !== n) { world.setLiquid(c.x, Y, c.z, makeLiq(WATER, w)); did = true; } } if (did && c.edge) wake.push(c);
+        } } finally { quiet = false; }
+        for (const c of wake) for (const [Y] of c.cells) if (cellLiquid(world.cell(c.x, Y, c.z))) beside(c.x, Y, c.z);
+      }
+      // out over a broken bank, or into a hole beside it: the ordinary way, half the difference
+      const v = world.cell(x, y, z), me = info(v); let L = liqAmount(cellLiquid(v)); if (!L) return true;
+      for (let j = 0; j < 4 && L > 0; j++) {
+        const d = SIDE_DIRS[j], a = x + d[0], b = z + d[2], f = SIDE_FACE[j]; if (courses.at(a, b)) continue; if (!world.isLoaded(a, b)) { wait(a, b, cellKey(x, y, z)); continue; }
+        const nv = world.cell(a, y, b), ni = info(nv), nl = cellLiquid(nv); if (!(me.open[f] & ni.open[OPP[f]]) || nl && (liqType(nl) !== WATER || under(a, y, b, WATER, ni))) continue;
+        const n = liqAmount(nl), drops = !n && canDrop(a, y, b, WATER); let m = drops ? Math.min(L, 120) : L - n > SLACK ? L - n >> 1 : 0; if (!n && !drops && L <= MIN) m = 0; m = Math.min(m, ni.liquid.cap - n); if (m < 1) continue;
+        L -= m; world.setLiquid(x, y, z, makeLiq(WATER, L)); world.setLiquid(a, y, b, makeLiq(WATER, n + m));
+      }
+      return true;
+    }
+    /** wakes a river cell if water could leave it sideways */
+    const beside = (x, y, z) => { for (const d of SIDE_DIRS) { const a = x + d[0], b = z + d[2]; if (courses.at(a, b) || !world.isLoaded(a, b)) continue; const v = world.cell(a, y, b); if (!info(v).full[0] || !cellId(v)) { activate(x, y, z); activate(a, y, b); return; } } };
+    // ---- waterfalls: a column under the edge of a river. The top cell is there while the river arrives above it (looked at every second), each cell below while the one above it is
+    const falls = []; let fallsOf = -1;
+    const stands = (x, y, z) => { const a = world.liquid(x, y + 1, z); if (liqType(a) === FALLING) return true; const q = courses.at(x, z), f = q?.fall; return !!f && y === Math.ceil(f.top - 1e-6) - 1 && f.on; };
+    function fallen(x, y, z) {
+      if (!stands(x, y, z)) { world.setLiquid(x, y, z, 0); return; }
+      if (y > 0 && !info(world.cell(x, y, z)).full[3]) { const v = world.cell(x, y - 1, z), i = info(v), l = cellLiquid(v); if (!i.full[2] && i.liquid.cap && (!l || liqType(l) === WATER && liqAmount(l) < MIN)) world.setLiquid(x, y - 1, z, makeLiq(FALLING, i.liquid.cap)); }
+    }
+    function lookAtFalls() {
+      if (fallsOf !== courses.version) { fallsOf = courses.version; falls.length = 0; for (const q of courses.cols.values()) if (q.fall) falls.push(q); }
+      for (const q of falls) {
+        const f = q.fall, y = Math.ceil(f.top - 1e-6) - 1; if (!world.isLoaded(q.X, q.Z) || !world.isLoaded(q.X + f.x, q.Z + f.z)) continue; f.on = liqAmount(world.liquid(q.X + f.x, y, q.Z + f.z)) >= 60 && courses.running(q.X + f.x, q.Z + f.z);
+        const v = world.cell(q.X, y, q.Z), l = cellLiquid(v), i = info(v); if (f.on ? !l && i.liquid.cap && !i.full[2] : liqType(l) === FALLING) world.setLiquid(q.X, y, q.Z, f.on ? makeLiq(FALLING, i.liquid.cap) : 0); else if (l) activate(q.X, y, q.Z);
+      }
+    }
     // ---- pressure: water rises where the water it is joined to stands higher
     const SEARCH = 700, calm = new Map(), again = new Map(), asked = new Set();   // asked: cells that found only water that is not full yet; they ask again when some cell has filled up (filled)
     const filled = (was, now, cap) => { if (asked.size && now >= cap - AS_FULL && was < cap - AS_FULL) { for (const k of asked) if (!again.has(k)) again.set(k, stepNo + 1); asked.clear(); calm.clear(); } };
@@ -192,7 +256,11 @@ export default {
       const mine = to + ai.liquid.height(has), seen = new Set([k0]), byY = new Map([[y, [[x, y, z]]]]); let top = y, low = y, n = 0, open = false;   // highest first: the way to a surface goes up
       while (n < SEARCH) {
         while (top >= low && !byY.get(top)?.length) top--; if (top < low) break;
-        const [a, b, d] = byY.get(top).pop(), v = world.cell(a, b, d), i = info(v), l = liqAmount(cellLiquid(v)); n++;
+        const [a, b, d] = byY.get(top).pop(); if (courses.size && (a !== x || d !== z) && courses.at(a, d)) {   // a river: as high as it stands here, not further up
+          let Y = b; while (Y + 1 < world.H && cellLiquid(world.cell(a, Y + 1, d)) >> 8 === T) Y++; const l = liqAmount(world.liquid(a, Y, d)), h = Y + l / 240, m = Math.min(l, room, Math.floor((h - mine) * 120)); n++;
+          if (h - mine > SLACK / 240 && m > 0) { riseWork += n; world.setLiquid(a, Y, d, makeLiq(T, l - m)); world.setLiquid(x, to, z, makeLiq(T, has + m)); filled(has, has + m, ai.liquid.cap); activate(x, y, z); return; } continue;
+        }
+        const v = world.cell(a, b, d), i = info(v), l = liqAmount(cellLiquid(v)); n++;
         if (!under(a, b, d, T, i) && (a !== x || d !== z) && b > y) {   // a surface: does it stand higher than ours?
           const h = b + i.liquid.height(l), m = b > to ? Math.min(l, room) : Math.min(room, Math.floor((h - mine) * 120));
           if (h - mine > SLACK / 240 && m > 0) { riseWork += n; world.setLiquid(a, b, d, makeLiq(T, l - m)); world.setLiquid(x, to, z, makeLiq(T, has + m)); filled(has, has + m, ai.liquid.cap); activate(x, y, z); return; }
@@ -234,7 +302,7 @@ export default {
     }
     const c = [0, 0, 0];
     function step() {
-      leveled.clear(); levelWork = riseWork = parts = 0; stepNo++;
+      leveled.clear(); rested.clear(); if (courses.size && stepNo % 7 === 0) lookAtFalls(); levelWork = riseWork = parts = 0; stepNo++;
       if (stepNo % 40 === 0) { for (const [k, g] of regions) if (g.until + 20 <= stepNo) regions.delete(k); for (const [k, until] of calm) if (Math.abs(until) <= stepNo) calm.delete(k); }
       for (const [k, at] of again) if (at <= stepNo) { again.delete(k); cellFromKey(k, c); activate(c[0], c[1], c[2]); }
       players = [...sessions].map(s => sessions.pos(s));

@@ -277,6 +277,9 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   closed; `mesh` joins any two axles that meet with it. Opposite sides turn against each other. A solid box; two of its cogs are to be seen, on sides next to each other (they mesh over the edge), the other two
   axles just come out. State = axis across the ring + 3 x which two sides (`boxSides`, `boxOf`; turned with a machine by `rotState`). The two blocks only differ in how they are put (`boxState`: whatever lets most
   axles beside it in; else flat, or `"upright"`; the cogs on top and towards the player). Drawn as a box that stands with two `gear` and two `stub` models (`BOXES`). Test: `gearbox.test.mjs`.
+- **Rivers that go downhill** (a trial: only the command `/river` makes one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
+  against that height (`river` in fluids.js; a connected stretch shares what is missing), so it costs nothing until it is touched. A waterfall is the liquid `falling_water`: no volume, it stands below an edge while the river
+  arrives there (`current.reach` blocks are looked at), pushes down (`current.fall`) and turns water wheels. Test: `river.test.mjs`.
 - **Belts** (`game/belts`; shape and states `shared/world/belts.js`; `rules.json` "belts"; after the Create mod): the item `belt` (action `belt`) runs from one tapped shaft to another; every cell is a block `belt`,
   state = axis + 3 x line + 12 x part (start, middle, end, an axle in the middle). In the network its cells drive each other at ratio 1 (`beltLinked`); its ends and axles are axles, its middle is not. A cell that misses one it
   needs (`beltNeeds`) turns into its shaft or air, and so on along the belt. It hangs between its axles however long it is (`tied` in game/structure).

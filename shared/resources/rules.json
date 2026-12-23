@@ -30,8 +30,8 @@
   "nearRadius": 48
  },
  "current": {
-  "_doc": "Rivers (game/currents). speed = blocks/s in the middle of an ordinary river (swimSpeed is more, so one can swim up it). reach = how far the water must be open up- and downstream for it to run, looked up every look seconds.",
-  "speed": 1.6, "reach": 10, "look": 2
+  "_doc": "Rivers (game/currents). speed = blocks/s in the middle of an ordinary river (swimSpeed is more, so one can swim up it). reach = how far the water must be open up- and downstream for it to run, looked up every look seconds. fall = blocks/s a waterfall pushes down.",
+  "speed": 1.6, "reach": 10, "look": 2, "fall": 5
  },
  "fire": {
   "_doc": "Burning cells tick every tickSeconds (+- jitter fraction). Burn progress per second = progress.base + progress.perFace x burning faces; the block burns out when progress reaches its blocks.json fire.time. spread = chance per tick per candidate face. rain = chance per tick to go out in heavy rain.",

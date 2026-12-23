@@ -12,6 +12,7 @@ import { createMovement } from '../shared/physics/movement.js';
 import { Wind } from '../shared/physics/Wind.js';
 import { Current } from '../shared/physics/Current.js';
 import { Carry } from '../shared/physics/Carry.js';
+import { Courses } from '../shared/physics/Courses.js';
 import { connect, showError } from './net/connect.js';
 import { deviceName } from './net/lan.js';
 import { Options } from './config/Options.js';
@@ -71,6 +72,7 @@ async function start() {
     .register('wind', () => new Wind())
     .register('current', () => new Current())
     .register('carry', () => new Carry())
+    .register('courses', () => new Courses())
     .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind', 'current', 'carry'])))
     .register('renderer', () => createRenderer(options))
     .register('atlas', k => new Atlas(k.pick(['registry', 'shapes', 'events'])))

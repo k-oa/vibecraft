@@ -60,7 +60,7 @@ export function createMovement({ physics, shapes, rules, wind = null, current = 
     let top = wet ? P.swimSpeed : tilt < .75 ? P.walkSpeed * tilt / .75 : P.walkSpeed + (P.runSpeed - P.walkSpeed) * (tilt - .75) / .25;
     if (b.sprinting) top = P.runSpeed * P.sprint; else if (b.tired && !wet) top = Math.min(top, P.walkSpeed * .85);
     top *= (hold ? hold === 2 ? .28 : .3 : 1) * (b.web > 0 ? .4 : 1) * (1 - (b.weak || 0)) * (b.weakSword || 1) * heavy * (gid ? registry.slow[gid] : 1) * (slip ? 1.12 : 1); gale(p, push);
-    if (wet && current) { current.at(p.x, p.y + .4, p.z, air); const s = b.ground ? .5 : 1; push.x += air.x * s; push.z += air.z * s; }   // a river carries whoever is in it; feet on the ground hold half of it
+    if (wet && current) { current.at(p.x, p.y + .4, p.z, air); const s = b.ground ? .5 : 1; push.x += air.x * s; push.z += air.z * s; if (air.y < 0) b.vy = Math.max(b.vy + air.y * 4 * dt, Math.min(b.vy, air.y)); }   // a river carries whoever is in it; feet on the ground hold half of it
     b.carried = null; if (carry && b.ground && !wet && carry.under(p.x, p.y, p.z, belt)) { push.x += belt.x; push.z += belt.z; b.carried = { x: belt.x, z: belt.z }; }   // a belt takes along whoever stands on it (its slope is walked up like steps)
     const k = tilt > 0 ? top / tilt : 0;
     const tvx = (i.mx * c + i.mz * s) * k + push.x, tvz = (-i.mx * s + i.mz * c) * k + push.z, dvx = tvx - b.vx, dvz = tvz - b.vz, dl = Math.hypot(dvx, dvz);
