@@ -21,7 +21,11 @@ export const DEFAULTS = {
   // controls: the target button next to the sword's (off: you aim by looking, moves still find the nearest enemy)
   targetButton: false,
   // sound (audio/Sound.js) and things in the air (game/ambience): particles = how many, 0..1
-  volume: .7, music: true, particles: 1, shake: true,
+  volume: .7, music: true, voice: true, particles: 1, shake: true,
+  // game/feel: slow motion on finishing blows, a wider view and streaks at speed, phone vibration (off until wanted)
+  cinema: true, speedFx: true, vibration: false,
+  // pulling oneself up a ledge two blocks high with a second press of jump (off: it went off by accident while hopping up hills)
+  ledgeClimb: false,
   smoothLight: true, ao: 1, brightness: .5, dynLight: true, dirSun: false, shadows: true,
 };
 export class Options {
@@ -37,7 +41,7 @@ export class Options {
     const p = PRESETS[this.values.lodPreset];
     if (!p) return this.values['d' + sc];
     const H = globalThis.innerHeight || 720;
-    return Math.min(p.maxD2 * sc / 2, Math.round(sc * H / (4 * Math.tan(fovDeg * Math.PI / 360) * p.errorPx)));
+    return Math.max((p.minD2 || 0) * sc / 2, Math.min(p.maxD2 * sc / 2, Math.round(sc * H / (4 * Math.tan(fovDeg * Math.PI / 360) * p.errorPx))));
   }
   /** radius (blocks) the server should send world changes for: full-detail distance + one chunk */
   syncRadius() { return Math.max(96, (this.values.lod ? this.lodDistance(2) : Math.min(this.values.radius, 480)) + this.values.chunk * 2); }
@@ -47,6 +51,6 @@ export class Options {
 export const PRESETS = {
   ultra: { label: 'Ultra', errorPx: 1, maxD2: 480 },
   high: { label: 'High', errorPx: 2, maxD2: 320 },
-  balanced: { label: 'Balanced', errorPx: 3, maxD2: 200 },
-  low: { label: 'Low', errorPx: 6, maxD2: 120 },
+  balanced: { label: 'Balanced', errorPx: 2.4, maxD2: 200, minD2: 128 },
+  low: { label: 'Low', errorPx: 6, maxD2: 120, minD2: 64 },
 };

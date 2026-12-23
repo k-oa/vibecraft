@@ -22,7 +22,7 @@ export default {
       if (r.held === held) return; r.held = held; const m = c.model.get(e);
       if (m.item) { m.hand.remove(m.item); m.item = null; }
       const it = held ? items.byName.get(held) : null, v = it ? itemViews.held(it) : null;
-      if (v) { m.item = v; m.hand.add(v); } m.pose = it ? it.pose ?? (v ? -.55 : 0) : 0;
+      m.heldKind = it ? it.kind === 'block' ? 'block' : it.name : ''; if (v) { m.item = v; m.hand.add(v); } m.pose = it ? it.pose ?? (v ? -.55 : 0) : 0;
     }
     const target = new THREE.Vector3();
     return {

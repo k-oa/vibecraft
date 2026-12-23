@@ -21,7 +21,7 @@ export function installTestKit(V) {
     wait: s => sleep(s * 1000),
     // ---- time: frozen, the game only moves when stepped (only the last frame is drawn: fast without a graphics card)
     freeze() { V.paused = true; }, thaw() { V.paused = false; },
-    step(sec = .0167, dt = 1 / 60) { V.paused = true; const R = g('renderer').R, real = R.render, n = Math.max(1, Math.round(sec / dt)); for (let i = 0; i < n; i++) { if (i === n - 1) R.render = real; else R.render = () => {}; if (held) Object.assign(c.intent.get(P), held); if (pinned) pinned(); V.scheduler.update(dt); } R.render = real; return n; },
+    step(sec = .0167, dt = 1 / 60) { V.paused = true; const R = g('renderer').R, real = R.render, n = Math.max(1, Math.round(sec / dt)); for (let i = 0; i < n; i++) { if (i === n - 1) { R.render = real; g('terrainRenderer').settle?.(); } else R.render = () => {}; if (held) Object.assign(c.intent.get(P), held); if (pinned) pinned(); V.scheduler.update(dt); } R.render = real; return n; },
     // ---- the screen
     /** every window closed: inventory, settings, debug, console, creator, report */
     closeAll() { document.getElementById('inv').style.display = 'none'; for (const id of ['menu', 'debugMenu']) document.getElementById(id)?.classList.remove('open'); g('console').toggle(false); document.querySelector('#creator [data-act=cancel]')?.click(); document.getElementById('report')?.remove(); document.activeElement?.blur(); },

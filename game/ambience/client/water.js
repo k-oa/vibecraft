@@ -3,10 +3,10 @@
 export default {
   name: 'waterFx', order: 85.5, deps: ['ecs', 'player', 'movement', 'particles', 'splashes', 'decals', 'fall', 'renderer', 'system:weather', 'system:air', 'physics', 'sound', 'events', 'wind'],
   create({ ecs, player, movement, particles: P, splashes, decals, fall, renderer, 'system:weather': weather, 'system:air': air, physics, sound, events }) {
-    const c = ecs.c, was = new Map(), cam = renderer.cam, FOAM = [0xffffff, 0xe3f7ff, 0xbfe9ff]; let bub = 0;
-    ecs.onRemove('model', e => was.delete(e)); ecs.onRemove('rpos', e => was.delete(e));
+    const c = ecs.c, was = new Map(), fell = new Map(), cam = renderer.cam, FOAM = [0xffffff, 0xe3f7ff, 0xbfe9ff]; let bub = 0;
+    ecs.onRemove('model', e => was.delete(e)); ecs.onRemove('rpos', e => fell.delete(e));   // was: bodies with a model {wet, d, vy}; fell: everything else, true or false
     function splash(x, y, z, v, size = 1) {   // v = speed of the impact
-      const k = Math.min(1.6, v / 9) * size; if (k < .12) return;
+      const k = Math.min(1.6, v / 9) * size; if (!(k >= .12)) return;
       splashes.splash(x, y, z, k, size);
       for (let i = 0; i < 2; i++) decals.add({ x, y: y + .015, z, size: .4 * size, size2: (1.8 + i * 1.5) * (1 + k) * size, life: 1.1 + i * .5, a: .6, kind: 1 }); decals.add({ x, y: y + .012, z, size: .5 * size, size2: 1.7 * (1 + k) * size, life: 1.3, a: .7, kind: 4 });
       P.burst(Math.round(8 * k), { x, y: y - .5, z, color: FOAM, size: .07, life: .8, vy: 1.4, kind: 0, a: .6 }, { p: .4, v: .6 }); sound.play('splash', { x, y, z, vol: Math.min(1, .25 + k * .7), pitch: 1.25 - k * .3, gap: 60 });
@@ -29,7 +29,7 @@ export default {
           }
         }
         // animals, apples, arrows, lit TNT: a small splash each time they go in
-        for (const [e, r] of ecs.query('rpos')) { if (c.grid.has(e)) continue; const w = movement.waterHeight(Math.floor(r.x), Math.floor(r.y), Math.floor(r.z)) > 0, o = was.get(e); if (o === undefined) { was.set(e, w); continue; } if (w && o === false && r.vy < -2) splash(r.x, air.surfaceAt(r.x, r.y, r.z), r.z, -r.vy * .7, .5); if (o !== w) was.set(e, w); }
+        for (const [e, r] of ecs.query('rpos')) { if (c.grid.has(e) || c.model.has(e) && c.body.has(e)) continue; const w = movement.waterHeight(Math.floor(r.x), Math.floor(r.y), Math.floor(r.z)) > 0, o = fell.get(e); if (o === undefined) { fell.set(e, w); continue; } if (w && o === false && r.vy < -2) splash(r.x, air.surfaceAt(r.x, r.y, r.z), r.z, -r.vy * .7, .5); if (o !== w) fell.set(e, w); }
         // under water: bubbles and small bright specks drifting by
         const q = cam.position, st = weather.state.v;
         if (air.state.under) { if ((bub -= dt) < 0) { bub = .06; const x = q.x + (Math.random() - .5) * 16, y = q.y + (Math.random() - .5) * 8, z = q.z + (Math.random() - .5) * 16; if (y < air.state.surface - .3) { if (Math.random() < .2) P.burst(4, { x, y: y - 2, z, color: 0xd8f6ff, size: .07, size2: .13, life: 2, vy: 1.6, sway: .3, kind: 2, a: .55 }, { p: .2, v: .2 }); else P.add({ x, y, z, color: 0xbfeee6, size: .035, life: 3.5, vx: .1, vy: -.05, sway: .12, a: .5, fade: .5 }); } } }

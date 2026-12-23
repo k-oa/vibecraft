@@ -6,6 +6,7 @@
 const PX = 1.8 / 32;   // = character.js PX (not imported: the server reads the names from this file too)
 export const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k;
 const S = Math.sin, C = Math.cos, abs = Math.abs, TAU = 6.2832;
+const clamp01 = x => Math.max(0, Math.min(1, x));
 /** 0 -> 1 -> 0 over a gesture: in for `a` seconds, out for `b` */
 export const env = (T, d, a = .28, b = .35) => Math.min(sm(T / a), sm((d - T) / b));
 /** a bump: 0 outside t0..t1, 1 in the middle */
@@ -83,6 +84,14 @@ export const GESTURES = {
   shock: { dur: 1.2, pose(q, T, k) { const u = env(T, 1.2, .04, .3), j = S(T * 74) * .09, i = S(T * 61 + 1) * .09; q.both(-.35 + j, -1.35 + i, -.12 + j, k * u); q.torso((-.22 + j * .6) * k * u, i * .7 * k * u, j * .5 * k * u); q.head((-.4 + i) * k * u, j * 1.3 * k * u); q.legs(-.3 + j, .3 + i, .25 - j, .25 - i, k * u); q.down(-.07 * abs(S(T * 24)) * k * u); } },
   trip: { dur: 1.9, pose(q, T, k) { const f = sm(T / .3) * (1 - sm((T - 1.15) / .6)), land = sm((T - .24) / .08) * (1 - sm((T - .5) / .3)); q.m.hips.rotation.x += 1.42 * f * k; q.down((-.12 + .05 * land) * f * k); q.fwd(-.15 * f * k); q.both(-2.75, -.5, -.15 - .9 * sm((T - 1) / .3) * f, k * f); q.legs(.05 + S(T * 9) * .28 * f * (T < 1 ? 1 : 0), .5 * f, -.05 - S(T * 9) * .28 * f * (T < 1 ? 1 : 0), .5 * f, k * f); q.head(-.35 * f * k); } },
   flinch: { dur: .5, pose(q, T, k) { const u = sm(T / .05) * (1 - sm((T - .1) / .38)); q.torso(-.3 * k * u, .22 * k * u); q.head(-.3 * k * u, -.2 * k * u); q.both(-.8, -.55, -1.3, k * u * .8); q.down(.05 * k * u); } },
+  // with something in the hand (never mirrored). m.toss: how high the held thing flies (character.js moves and turns it)
+  toss: { dur: 3.3, pose(q, T, k) { const u = env(T, 3.3, .3, .4), n = Math.min(2, Math.floor((T - .35) / .85)), a = clamp01((T - .35 - n * .85) / .85), on = T > .35 && T < 2.9, h = on && a > .16 && a < .84 ? S((a - .16) / .68 * 3.1416) : 0, dip = on ? S(clamp01(a / .24) * 3.1416) + .8 * S(clamp01((a - .78) / .22) * 3.1416) : 0; q.R(-1.02 + .34 * dip - .3 * (on && a > .16 && a < .4 ? 1 : 0), .06, -.72, k * u); q.L(.12, .3, -1.0, k * u * .8); q.m.toss = h * (n === 1 ? 1.15 : .8) * k; q.m.tossT = T; q.head((-.42 * h + .14 * (1 - h)) * k * u, .12 * k * u); q.down(.035 * dip * k * u); q.side(.03 * k * u); } },
+  edge: { dur: 3.6, pose(q, T, k) { const u = env(T, 3.6, .45, .5), s = sm((T - .8) / 1.7); q.R(-1.0, .5, -.42, k * u); q.L(-1.15 - .3 * s, mix(-.55, -.3, s), mix(-1.1, -1.0, s), k * u); q.torso(.04 * k * u, -.16 * k * u); q.head(.1 * k * u, mix(-.32, .22, s) * k * u, .16 * k * u); q.legs(-.08, .14, .06, .06, k * u); q.tilt(0, .04 * k * u); } },
+  pluck: { dur: 3.2, pose(q, T, k) { const u = env(T, 3.2, .35, .4), n = [.7, 1.25, 1.8], p = n.reduce((a, x) => a + bump(T, x - .2, x + .16), 0), r = n.reduce((a, x) => a + (T > x ? Math.exp(-(T - x) * 9) * S((T - x) * 60) : 0), 0); q.R(-1.12, -.05, -.55 + r * .05, k * u); q.L(-1.02 + .1 * p, -.42 + .3 * p, -1.0 - .55 * p, k * u); q.head(.16 * k * u, .1 * k * u, -.22 * k * u); q.torso(0, .12 * k * u); } },
+  tinker: { dur: 2.6, pose(q, T, k) { const u = env(T, 2.6, .25, .35), a = T % .62 / .62, t = a < .7 ? sm(a / .7) : 1 - sm((a - .7) / .3); q.R(-1.0, .3 - .1 * t, -1.0, k * u); q.L(-1.0, -.4, -1.1, k * u); q.head(.3 * k * u, .05 * k * u, .1 * k * u); q.torso(.1 * k * u); if (T > .5 && T < 2.1) q.m.twirl = (T - .5) / 1.6 * TAU * 3 * k; } },
+  // reactions
+  shakeoff: { dur: 1.35, pose(q, T, k) { const u = env(T, 1.35, .16, .4), f = S(T * 46), g = S(T * 46 - 1); q.crouch(.34 * u, k * u); q.torso(.38 * k * u, f * .5 * k * u, g * .1 * k * u); q.head(.2 * k * u, S(T * 46 + .9) * .85 * k * u, f * .22 * k * u); q.R(-.35 + f * .5, -.75 - g * .2, -.4, k * u); q.L(-.35 - f * .5, .75 - g * .2, -.4, k * u); q.tilt(f * .16 * k * u); } },
+  shade: { dur: 3.8, pose(q, T, k) { const u = env(T, 3.8, .35, .5), y = S(T * 1.3) * .22; q.R(-2.28, .5, -1.62, k * u); q.L(.1, .3, -1.25, k * u); q.torso(-.07 * k * u, y * .3 * k * u); q.head(.1 * k * u, y * k * u); q.legs(-.06, .05, .1, .08, k * u); } },
   fish: { dur: 9, loop: true, pose(q, T, k) { const c = T < 1.1 ? 1 - T / 1.1 : 0, w = sm(c * 2.4) * (1 - sm(c * 2.4 - 1.4)); q.R(mix(-1.05, -2.7, w) + S(T * 1.6) * .03, .12, mix(-.62, -1.2, w), k); q.L(mix(-1.0, -2.5, w), -.3, mix(-.85, -1.4, w), k); q.torso(mix(.06, -.2, w) * k); q.head(.12 * k, S(T * .5) * .16 * k); } },
 };
 export const GNAMES = Object.keys(GESTURES), GI = Object.fromEntries(GNAMES.map((n, i) => [n, i]));

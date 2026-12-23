@@ -38,8 +38,8 @@ export class Hud {
     if (this.bar.children.length !== n + 1) { this.bar.innerHTML = H.slots.map((_, i) => `<div class="hs" data-i="${i}"></div>`).join('') + `<div class="hs more">${icon('bag')}</div>`; this.html = []; }
     H.slots.forEach((id, i) => {
       const it = this.items.get(id), d = this.bar.children[i], h = this.views.iconHTML(it) + (it.kind === 'bucket' ? `<em>${this.eighths()}</em>` : '');
-      if (this.html[i] !== h) { this.html[i] = h; d.innerHTML = h; } d.classList.toggle('on', i === H.index);
-    });
+      if (this.html[i] !== h) { this.html[i] = h; d.innerHTML = h; } const on = i === H.index; if (on && !d.classList.contains('on') && this.live) { d.classList.remove('hop'); void d.offsetWidth; d.classList.add('hop'); } d.classList.toggle('on', on);
+    }); this.live = true;
   }
   showPicked() { this.picked.textContent = this.hotbar.current().label; this.picked.classList.add('show'); clearTimeout(this.pickT); this.pickT = setTimeout(() => this.picked.classList.remove('show'), 1100); }
   /** inventory filter of an item: its block's cat (blocks.json), tools otherwise */

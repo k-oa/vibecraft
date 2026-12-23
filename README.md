@@ -113,6 +113,13 @@ Read **ARCHITECTURE.md** before adding features: it explains how the pieces talk
 `node tools/dev/vc.mjs info file.json` shows what is in it, `node tools/dev/vc.mjs replay file.json` plays it again. `/debug` in the console
 shows a Debug button: flying, noclip, invincible, hitboxes, time and weather, performance switches.
 
+**Alive:** faces follow what happens, characters play with what they hold, warm their hands at fires, shake off water and wave back. Plants give way to whoever walks through them, blows crack the ground,
+music turns tense near a hungry troll and to drums in a fight. The last blow of a fight runs in slow motion. First person shows your own body in every move. Voices, slow motion, the effect of
+speed and phone vibration (off at first) are in the settings.
+
+**Making friends:** hold out an apple and goblins keep the peace; feed one and it comes along; spare one that gives up and it remembers. Goblins blow a horn when a troll comes, and fight it together.
+Stand on the shoulders of a friendly troll for a moment and you sit down: the stick steers it, the sword button makes it strike, jump gets up.
+
 **Trolls** are two and a half times your size: forest, rock and frost ones. `/troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]` makes one.
 Speech bubbles show what kind of day it has. *Hungry*: it sees you and comes, grabs and eats you. It is faster than you run and slower than you sprint; in its hand,
 tap jump to wriggle free; three apples (or a sheep) fill it. *Neutral*: leaves you alone; climb on it once and it shakes you off, twice and it is angry.

@@ -2,6 +2,7 @@
 // limp under water, a hand reaching out of the quicksand, knocked flat, rigid and smoking after lightning, flailing in flames.
 // plight.d (module.js) starts it: cause + 16 * a die, so that everybody sees the same fall. Only the look is made here: poses on top of
 // every other one (T = seconds since the end), particles, sounds, light, and the camera of the one it happened to. The server wakes you after 3.5 s.
+// Then comes the waking up (rise): lying on the back, blinking, sitting up with a hand at the head, getting to the feet. A push on the stick hurries it.
 import { rig, sm, mix } from '../../client/render/models/gestures.js';
 import { bodyOf } from '../player/client/sitting.js';
 const S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), HALF = Math.PI / 2;
@@ -67,13 +68,25 @@ const WAYS = {
 
 export default {
   name: 'deaths', order: 73.5, deps: ['ecs', 'player', 'events', 'renderer', 'particles', 'arcs', 'sound', 'system:lighting', 'system:character', 'system:life', 'system:glider'],
-  create({ ecs, player, events, renderer, particles: P, arcs, sound, 'system:lighting': light, 'system:character': character }) {
+  create({ ecs, player, events, renderer, particles: P, arcs, sound, 'system:lighting': light, 'system:character': character, 'system:life': life }) {
     const c = ecs.c, cam = renderer.cam, now = new Map();
     /** a point of the lying or standing body in the world: h = up the body in blocks */
     const at = (s, m, p, h) => { const a = m.hips.rotation.x, b = m.hips.rotation.z, y = m.root.rotation.y, up1 = C(a) * C(b) * h, f = S(a) * h + m.hips.position.z, x = -S(b) * h; return [p.x + S(y) * f + C(y) * x, p.y + up1 + m.hips.position.y, p.z + C(y) * f - S(y) * x]; };
+    const up2 = new Map();
+    function rise(e, m, t, b, dt, w) {
+      const me = e === player, i = me ? c.intent.get(e) : null, hurry = me && (Math.hypot(i.mx, i.mz) > .2 || i.jump) && w.T > .5; w.T += dt * (hurry ? 2.2 : 1); const T = w.T, q = rig(m), p = t.pos; q.mirror = false;
+      if (T >= w.len || b.wet || !b.ground && T > 1) { up2.delete(e); if (me && w.first) c.view.get(e).first = true; m.noFlow = false; return; } b.face = null; if (me) { b.stun = Math.max(b.stun || 0, T < w.len - .5 ? .06 : 0); const v = c.view.get(e); v.first = false; v.outside = .3; }
+      // flat -> sitting -> squatting -> standing; the head comes up late, a hand goes to it while one sits
+      const sit1 = up(T, 1.15, 1.75), get = up(T, 2.1, 2.45), stand = up(T, 2.35, 2.9), lie = 1 - sit1; q.pitch(-HALF * lie, 0); lift(m, q, LIE, lie); if (lie > .001) limp(q, lie, -1);
+      const s = sit1 * (1 - get), k = get * (1 - stand); if (s > .001) { q.sit(s, .16 - .2 * up(T, 1.7, 2)); q.L(.55, .35, -.12, s); const h = up(T, 1.5, 1.75) * (1 - up(T, 2.05, 2.2)); q.R(mix(.5, -2.35, h), mix(-.35, .3, h), mix(-.15, -1.95, h), s); q.head(.22 * s, S((T - 1.6) * 17) * .3 * h, .1 * h); }
+      if (k > .001) { q.crouch(1.15 * k, k); q.torso(.7 * k); q.both(-.5, -.1, -.75, k); q.head(-.35 * k); } q.torso(.12 * S(stand * 3.1416) * -1);
+      const open = T > .62 && T < .76 || T > .95 && T < 1.02 || T > 1.12; if (!open) m.blinkT = -.01; if (me && T < w.len - .3) events.emit('face', T < 1.2 ? 'sleepy' : T < 2.1 ? 'dizzy' : 'calm', .15);
+      if (w.at !== 1 && T > 1.2) { w.at = 1; sound.play('voice', { v: 'hm', f: 200, x: p.x, y: p.y + 1, z: p.z, vol: .4 }); for (let n = 0; n < 5; n++) P.add({ x: p.x + R(-.4, .4), y: p.y + .1, z: p.z + R(-.4, .4), vy: R(.3, .8), color: 0xd8ccb8, size: .1, size2: .35, life: .6, kind: 2, a: .4, lit: true }); }
+    }
     character.addPose((e, m, t, b, dt) => {
       const pl = c.plight.get(e), d = pl ? pl.d : 0; let s = now.get(e);
-      if (!d) { if (s) { now.delete(e); m.dead = false; m.hips.scale.setScalar(1); m.spin = 0; m.noFlow = false; m.soot = 0; m.hips.rotation.order = 'XYZ'; if (s.first && e === player) c.view.get(e).first = true; if (e === player) { const v = c.view.get(e); v.pull = 0; } } return; }
+      if (!d) { if (s) { now.delete(e); m.dead = false; m.hips.scale.setScalar(1); m.spin = 0; m.noFlow = false; m.soot = 0; m.hips.rotation.order = 'XYZ'; up2.set(e, { T: 0, first: s.first, len: 3 }); if (e === player) { const v = c.view.get(e); v.pull = 0; v.pitch = -.35; } } const w = up2.get(e); if (w) rise(e, m, t, b, dt, w); return; }
+      up2.delete(e);
       if (!s) { now.set(e, s = { T: 0, last: -1, d }); if (e === player) { const v = c.view.get(e); s.first = v.first; v.first = false; } }
       s.last = s.T; s.T += dt; m.dead = true; m.noFlow = false; m.spin = 0; m.twirl = 0; const T = s.T, p = t.pos, q = rig(m), kind = d & 15, far = Math.hypot(p.x - cam.position.x, p.z - cam.position.z) > 60; q.mirror = false; b.face = null;
       const w = s.w || (s.w = {
@@ -86,8 +99,8 @@ export default {
       }); s.dt = dt; (WAYS[kind] || WAYS[5])(q, m, T, d >> 4, w);
       m.blinkT = kind === 6 && T < 1 ? m.blinkT : -.01;   // eyes shut
       if (e === player) {   // the camera backs off and drifts round, then it gets dark until one wakes up
-        const v = c.view.get(e); v.first = false; v.calm = 0; v.pull = Math.min(1.2, (v.pull || 0) + dt); v.yaw += dt * .16; if (kind !== 3) v.pitch += (-.42 - v.pitch) * Math.min(1, dt * .9); if (T > 2.6) events.emit('flash', [.04, .03, .08], Math.min(1, (T - 2.6) / .75), 1.1); }
+        const v = c.view.get(e); v.first = false; v.outside = .3; v.calm = 0; v.pull = Math.min(1.2, (v.pull || 0) + dt); v.yaw += dt * .16; if (kind !== 3) v.pitch += (-.42 - v.pitch) * Math.min(1, dt * .9); if (T > 2.6) events.emit('flash', [.04, .03, .08], Math.min(1, (T - 2.6) / .75), 1.1); }
     });
-    return { ways: WAYS, now };
+    life.rising = up2; return { ways: WAYS, now, rising: up2 };
   },
 };

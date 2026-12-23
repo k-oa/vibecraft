@@ -47,7 +47,12 @@ export function installWidgets(ui) {
   // the sword: its buttons, the charge ring, the blade's energy
   const atk = $('attack'); ui.on('combat', v => { document.body.classList.toggle('sword', !!v); if (!v) return; atk.style.setProperty('--c', v.charge); atk.style.setProperty('--e', v.energy); atk.style.setProperty('--ch', v.charge >= 1 ? '#fbff86' : '#8ff8e2'); atk.classList.toggle('full', v.energy >= 1); atk.classList.toggle('rage', v.rage); $('target').classList.toggle('on', v.lock); });
   // hearts: with the sword in hand, or when some are missing
-  const hearts = $('hearts'), url = `url(${iconURL('heart')})`; let hpWas = 10; const drawHearts = () => { const hp = ui.get('vitals')?.hp ?? 10, on = hp < 10 || !!ui.get('combat'); hearts.style.display = on ? 'block' : 'none'; if (on) hearts.innerHTML = [0, 1, 2, 3, 4].map(i => { const f = hp - i * 2; return f >= 2 ? `<i style="background-image:${url}"></i>` : f === 1 ? `<i class="h"><i class="e" style="background-image:${url};position:absolute;left:0"></i><b style="background-image:${url}"></b></i>` : `<i class="e" style="background-image:${url}"></i>`; }).join(''); if (hp < hpWas) { hearts.classList.remove('hurt'); void hearts.offsetWidth; hearts.classList.add('hurt'); } hpWas = hp; }; ui.on('vitals', drawHearts); ui.on('combat', drawHearts);
+  const hearts = $('hearts'), url = `url(${iconURL('heart')})`; let hpWas = 10; const drawHearts = () => {
+    const hp = ui.get('vitals')?.hp ?? 10, on = hp < 10 || !!ui.get('combat'); hearts.style.display = on ? 'block' : 'none';
+    // full, half, empty; a heart that has just been lost breaks away (.gone), one that came back springs in (.back), and the last ones beat (.low)
+    const lost = i => Math.min(2, Math.max(0, hpWas - i * 2)) - Math.min(2, Math.max(0, hp - i * 2));
+    if (on) hearts.innerHTML = [0, 1, 2, 3, 4].map(i => { const f = hp - i * 2, n = lost(i), gone = n > 0 ? `<u class="gone${n < 2 ? (f >= 1 ? ' r' : ' l') : ''}" style="background-image:${url}"></u>` : '', back = n < 0 ? ' back' : ''; return f >= 2 ? `<i class="f${back}" style="background-image:${url}">${gone}</i>` : f === 1 ? `<i class="h${back}"><s style="background-image:${url}"></s><b style="background-image:${url}"></b>${gone}</i>` : `<i><s style="background-image:${url}"></s>${gone}</i>`; }).join('');
+    hearts.classList.toggle('low', hp <= 3 && hp > 0); if (hp < hpWas) { hearts.classList.remove('hurt'); void hearts.offsetWidth; hearts.classList.add('hurt'); } hpWas = hp; }; ui.on('vitals', drawHearts); ui.on('combat', drawHearts);
   let built = null, builtN = 0;
   ui.on('radial', r => {
     if (!r) { radial.style.display = 'none'; return; }

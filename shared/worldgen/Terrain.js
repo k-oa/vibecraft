@@ -299,6 +299,17 @@ export function createTerrain(cfg, reg, liquids) {
     if (!c) { t = treeB(Math.floor(x / TC.cell), Math.floor(z / TC.cell)); c = t && t.h >= SEA - 1 && t.v.cols.get(x - t.x + 64 + (z - t.z + 64) * 128); }
     if (!c || c[1] < 1) return null; FF.top = t.h + c[1]; FF.bottom = t.h + c[0]; FF.id = c[2]; return FF;
   }
+  /** everything a far cell needs to know about one column besides its ground (one object, reused): floating land roof0..roof1 with its three blocks, and what
+   *  stands on the ground or on that land: tree0..tree1, its leaves and what is under them (a trunk where the column has one). 0 = there is none */
+  const FC = { roof0: 0, roof1: 0, roofTop: 0, roofSoil: 0, roofRock: 0, tree0: 0, tree1: 0, leaf: 0, trunk: 0 };
+  function farColumn(x, z) {
+    const k = column(x, z), b = BL[CB[k]]; FC.roof0 = CO0[k]; FC.roof1 = CO1[k]; FC.tree0 = FC.tree1 = FC.trunk = 0; if (CO1[k]) { FC.roofTop = b.topId; FC.roofSoil = b.soilId; FC.roofRock = b.bands ? BANDS[0] : b.cliffId; }
+    const L = landmark(Math.floor(x / LC), Math.floor(z / LC)); let t = L, c = L && L.v.cols.get(x - L.x + 64 + (z - L.z + 64) * 128);
+    if (!c) { t = treeB(Math.floor(x / TC.cell), Math.floor(z / TC.cell)); c = t && t.h >= SEA - 1 && t.v.cols.get(x - t.x + 64 + (z - t.z + 64) * 128); }
+    if (c && c[1] >= 1) { FC.tree0 = t.h + c[0]; FC.tree1 = t.h + c[1]; FC.leaf = c[2]; FC.trunk = c[3] || 0; } return FC;
+  }
+  /** what a slope is made of under its top block (soil, or bare rock where it is steep) */
+  const farRock = (x, z, h) => under(h, Math.floor(x), Math.floor(z));
   const canopyBottom = (x, z) => { if (BC) return farFeature(x, z) ? FF.bottom : -1; const t = tree(Math.floor(x / TC.cell), Math.floor(z / TC.cell)); return t ? t[1] + 4 : -1; };
   // Apples: 0..max per tree, hanging under the lowest leaf layer (y = trunk base + 4), never under the trunk.
   const RING = []; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (dx || dz) RING.push([dx, dz]);
@@ -477,5 +488,5 @@ export function createTerrain(cfg, reg, liquids) {
   const volcanoes = (x, z, r) => { const out = [], C = BC.cell; for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) { const c = cellAt(i, j); if (c.b.shape !== 'volcano' || Math.hypot(c.px - x, c.pz - z) > r) continue; const X = Math.floor(c.px), Z = Math.floor(c.pz), k = column(X, Z); if (CL[k]) out.push({ x: X, y: CH[k], z: Z }); } return out; };
   /** the cave biome at a point under the ground, or null above it */
   const underAt = (x, y, z) => { if (!CV || y > 150) return null; x = Math.floor(x); z = Math.floor(z); return y < height(x, z) - 5 ? CV.biome(x, z) : null; };
-  return { H, SEA, B, SEA_LIQ, river, genLiquid, genPacked, canopyTop, canopyBottom, coldBelow: TEMP.coldBelow, treeCell: TC.cell, height, surf, cold, temperature, tree, treeApples, gen, genState, fill, oreAt, hash, farFeature: BC ? farFeature : null, biome, biomeAt: BC ? biomeAt : null, biomes: BL, caves: CV, volcanoes: BC ? volcanoes : null, roofAt: BC ? roofAt : () => null, rugged: BC ? (x, z) => { epicHeight(x, z); return RUG.v; } : () => 0, under: underAt, zone: (x, y, z) => underAt(x, y, z) || biome(Math.floor(x), Math.floor(z)), landmark: BC ? landmark : () => null, landmarkCell: LC };
+  return { H, SEA, B, SEA_LIQ, river, genLiquid, genPacked, canopyTop, canopyBottom, coldBelow: TEMP.coldBelow, treeCell: TC.cell, height, surf, cold, temperature, tree, treeApples, gen, genState, fill, oreAt, hash, farFeature: BC ? farFeature : null, farColumn, farRock, biome, biomeAt: BC ? biomeAt : null, biomes: BL, caves: CV, volcanoes: BC ? volcanoes : null, roofAt: BC ? roofAt : () => null, rugged: BC ? (x, z) => { epicHeight(x, z); return RUG.v; } : () => 0, under: underAt, zone: (x, y, z) => underAt(x, y, z) || biome(Math.floor(x), Math.floor(z)), landmark: BC ? landmark : () => null, landmarkCell: LC };
 }

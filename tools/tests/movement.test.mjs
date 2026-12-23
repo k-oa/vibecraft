@@ -83,6 +83,8 @@ ok(ledge.airborne > 5, `walking off a ledge still falls (${ledge.airborne} frame
   T = 1; while (o.tired && T < 20) { sprintFor(q, o, .1, still); T += .1; } ok(o.stamina === 1 && Math.abs(T - 5) < .4, `run out completely it takes ${T.toFixed(1)} s to fill`);
   o.stamina = .02; o.rest = 0; T = 0; while (o.stamina < 1 && T < 20) { sprintFor(q, o, .1, still); T += .1; } ok(!o.tired && T <= 2.1, `otherwise it is full after ${T.toFixed(1)} s`);
   sprintFor(q, o, 1, { mx: 1, mz: 0, jump: false }); ok(o.stamina === 1 && Math.abs(Math.hypot(o.vx, o.vz) - R.runSpeed) < .2, 'running costs nothing');
+  // rafts and other moving things are solid for whoever asks solidAt (balancing on an edge, sitting, the camera), not for pointSolid
+  const physics = k.get('physics'), old = physics.extraBoxes; physics.extraBoxes = () => [[X, 190, Z, X + 1, 191, Z + 1]]; ok(physics.solidAt(X + .5, 190.5, Z + .5) && !physics.solidAt(X + 1.5, 190.5, Z + .5) && !physics.pointSolid(X + .5, 190.5, Z + .5), 'what floats counts as ground'); physics.extraBoxes = old;
 }
 
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

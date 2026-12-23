@@ -296,12 +296,13 @@ export const EYES = {
   gentle: ['.K', 'KI', 'WD'], fierce: ['K..', 'KKK', '.DI'], doll: ['KKK', 'KIH', 'KDD'], puppy: ['KH', 'KK', 'II'],
 };
 const EXPR_EYES = {
-  happy: ['.K.', 'K.K'], laugh: ['K..', '.KK', 'K..'], surprised: ['WWW', 'WKW', 'WWW'],
+  calm: ['K.K', '.K.'], hurt: ['K.K', '.K.', 'K.K'], dizzy: ['KK.', 'K.K', '.KK'], scared: ['WWW', 'WKW', 'WWW'], yawn: ['.K.', 'K.K'], happy: ['.K.', 'K.K'], laugh: ['K..', '.KK', 'K..'], surprised: ['WWW', 'WKW', 'WWW'],
 };
+const FIERCE = new Set(['angry', 'focus', 'effort']);
 /** expr: {id: expression id string, blink: bool} */
 export function paintFace(canvas, app, opts, expr = {}, dims = dimsOf(opts.sizes[app.size], opts.genders[app.gender].armWidth)) {
   const P = painter(canvas, dims); P.skin = app.skin;
-  const ex = expr.id || 'neutral', blink = !!expr.blink && !['happy', 'laugh', 'surprised', 'wink'].includes(ex);
+  const ex = expr.id || 'neutral', blink = !!expr.blink && !['happy', 'laugh', 'surprised', 'wink', 'calm', 'hurt', 'dizzy', 'yawn'].includes(ex);
   const F = (x, y, c) => { if (x >= 0 && x < 8 && y >= 0 && y < 8) P.px('head', 'base', 'front', x, y, c); };
   P.rect('head', 'base', 'front', 0, 0, 8, 8, app.skin);
   if (opts.hair[app.hair].id !== 'bald') { P.rect('head', 'base', 'front', 0, 0, 8, 1, app.hairColor); F(0, 1, app.hairColor); F(7, 1, app.hairColor); }
@@ -319,35 +320,38 @@ export function paintFace(canvas, app, opts, expr = {}, dims = dimsOf(opts.sizes
   const eye = (mirror, kind) => {
     if (kind === 'closed') return draw(['K'.repeat(w)], mirror);
     if (EXPR_EYES[kind]) return draw(EXPR_EYES[kind], mirror, Math.min(x0, 1));
-    if (kind === 'sleepy') return draw(['K'.repeat(w), shape[shape.length - 1]], mirror);
+    if (kind === 'sleepy' || kind === 'tired') return draw(['K'.repeat(w), shape[shape.length - 1]], mirror);
     draw(shape, mirror);
   };
   const kind = blink ? 'closed' : ex;
   // angry / sad: the upper lid slants (always visible, even when bangs hide the brows)
-  const slant = mirror => { if (blink || w < 2) return; const X = i => mirror ? 7 - x0 - i : x0 + i; if (ex === 'angry') { F(X(0), top, app.skin); F(X(w - 1), top, LASH); } else if (ex === 'sad') { F(X(w - 1), top, app.skin); F(X(0), top, LASH); } };
+  const slant = mirror => { if (blink || w < 2) return; const X = i => mirror ? 7 - x0 - i : x0 + i; if (FIERCE.has(ex)) { F(X(0), top, app.skin); F(X(w - 1), top, LASH); } else if (ex === 'sad') { F(X(w - 1), top, app.skin); F(X(0), top, LASH); } };
   if (ex === 'wink') { eye(false, 'happy'); eye(true, blink ? 'closed' : 'neutral'); }
-  else for (const m of [false, true]) { eye(m, ['neutral', 'shy', 'angry', 'sad'].includes(kind) ? 'neutral' : kind); slant(m); }
+  else for (const m of [false, true]) { eye(m, ['neutral', 'shy', 'angry', 'sad', 'focus', 'effort'].includes(kind) ? 'neutral' : kind); slant(m); }
   // brows for angry / sad (inner end low = angry, high = sad)
   const bw = Math.max(2, w), bx = Math.min(x0, 8);
-  if (ex === 'angry' || ex === 'sad') for (const m of [false, true]) {
+  const fierce = FIERCE.has(ex); if (fierce || ex === 'sad' || ex === 'scared' || ex === 'tired') for (const m of [false, true]) {
     const X = i => m ? 7 - bx - i : bx + i, hi = top - 2, lo = top - 1;
-    if (ex === 'angry') { F(X(0), hi, brow); for (let i = 1; i < bw; i++) F(X(i), lo, brow); }
+    if (fierce) { F(X(0), hi, brow); for (let i = 1; i < bw; i++) F(X(i), lo, brow); }
     else { F(X(bw - 1), hi, brow); for (let i = 0; i < bw - 1; i++) F(X(i), lo, brow); }
   }
   if (ex === 'sad' && !blink) F(x0, bottom + 1, 0x9fd0ff);                                                // a tear
   // cheeks
   const cheek = opts.cheeks[app.cheeks].id, blushRow = bottom + 1, BL = mix(app.skin, 0xff5a7a, .45);
-  if (cheek === 'blush' || ex === 'shy' || ex === 'laugh' || ex === 'happy') { F(1, blushRow, BL); F(6, blushRow, BL); if (ex === 'shy') { F(0, blushRow, BL); F(7, blushRow, BL); } }
+  if (cheek === 'blush' || ex === 'shy' || ex === 'laugh' || ex === 'happy' || ex === 'calm') { F(1, blushRow, BL); F(6, blushRow, BL); if (ex === 'shy') { F(0, blushRow, BL); F(7, blushRow, BL); } }
   if (cheek === 'freckles') { const fc = mix(app.skin, 0x7a4a2a, .4); F(1, blushRow, fc); F(2, blushRow + 1, fc); F(6, blushRow, fc); F(5, blushRow + 1, fc); }
+  if (ex === 'tired' || ex === 'scared') F(7, Math.max(1, top - 1), 0x9fd0ff);   // a drop of sweat
   // mouth
   const m = Math.min(7, bottom + 2), MC = mix(shade(app.skin, .58), 0x7a2a3a, .3), pts = {
     small: [[3, m], [4, m]], smile: [[2, m - 1], [3, m], [4, m], [5, m - 1]], cat: [[2, m - 1], [3, m], [4, m - 1]], fang: [[3, m], [4, m]],
-    frown: [[2, m], [3, m - 1], [4, m - 1], [5, m]], open: [[3, m - 1], [4, m - 1], [3, m], [4, m]], wavy: [[2, m], [3, m - 1], [4, m], [5, m - 1]],
+    frown: [[2, m], [3, m - 1], [4, m - 1], [5, m]], open: [[3, m - 1], [4, m - 1], [3, m], [4, m]], wavy: [[2, m], [3, m - 1], [4, m], [5, m - 1]], grit: [[2, m], [5, m], [2, m - 1], [5, m - 1]], wide: [[2, m - 1], [3, m - 1], [4, m - 1], [5, m - 1], [2, m], [3, m], [4, m], [5, m]],
   };
-  const byExpr = { happy: 'smile', laugh: 'open', angry: 'frown', sad: 'frown', surprised: 'open', sleepy: 'small', wink: 'cat', shy: 'wavy' };
+  const byExpr = { happy: 'smile', laugh: 'open', angry: 'frown', sad: 'frown', surprised: 'open', sleepy: 'small', wink: 'cat', shy: 'wavy', focus: 'small', effort: 'grit', hurt: 'grit', scared: 'wavy', dizzy: 'wavy', tired: 'open', calm: 'smile', yawn: 'wide' };
   const mouth = byExpr[ex] || opts.mouths[app.mouth].id;
   for (const [x, y] of pts[mouth] || []) F(x, y, MC);
   if (mouth === 'fang') F(4, m + 1 > 7 ? m : m + 1, WHITE);
+  if (mouth === 'grit') for (const y of [m - 1, m]) { F(3, y, y === m ? 0xd8dee8 : WHITE); F(4, y, y === m ? 0xd8dee8 : WHITE); }
+  if (mouth === 'wide') { F(3, m, 0xe86a7a); F(4, m, 0xe86a7a); }
   if (mouth === 'open' && ex === 'laugh') F(3, m, 0xe86a7a);
 }
 

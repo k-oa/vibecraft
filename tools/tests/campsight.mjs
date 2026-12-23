@@ -1,3 +1,4 @@
+// Only for tests: does the plan of a camp leave its places free and in sight of each other? (Goblins find their way with game/trolls/path.js.)
 // Ways through a goblin camp. Tents (open at the front), the fence (four gaps), the fire, the stash and the stump are simple shapes; between
 // them lie some forty points (tent corners and doors, both sides of the gaps, around the round things) with every pair that sees each other joined.
 // The shortest routes are worked out once per plan, since all camps of a kind have the same plan (worked out when the first goblin asks). way(x, z, tx, tz, plan) -> the next point to walk to (camp

@@ -807,6 +807,7 @@
   },
   {
    "name": "goblin",
+   "vaults": true,
    "props": {
     "flammable": {
      "spread": 0.06
@@ -839,7 +840,7 @@
    "label": "Troll",
    "move": "walk",
    "w": 1.05,
-   "h": 4,
+   "h": 3.94,
    "speed": 1.15,
    "run": 5.8,
    "turn": 2.6,

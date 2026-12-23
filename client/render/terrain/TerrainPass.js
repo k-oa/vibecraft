@@ -23,6 +23,7 @@
 // 4x blue, 8x violet, 16x magenta, 32x orange, 64x red); greedy paints every quad of several blocks its own colour and
 // single-block faces grey, with dark quad edges, so merging is visible. Both: LOD colours, singles darker, edges on.
 // Frame order (systems/render.js): clear -> drawOpaque -> three.js scene (characters, apples, effects) -> drawTransparent.
+import { N as FN, MOST } from './FlowMap.js';
 import { THREE } from '../../lib/three.js';
 import { SKY_GLSL, SKY_UNIFORMS, setSkyGL } from '../sky/skyShader.js';
 import { CLOUD } from '../../../shared/atmosphere/atmosphere.js';
@@ -34,8 +35,9 @@ layout(location=1) in ivec2 qb;   // w*8, h*8
 ${lit ? 'layout(location=2) in uvec4 qc;   // corner block light r|g<<5|b<<10\nlayout(location=3) in uvec2 qd;   // corner sky light, AO, flip' : ''}
 uniform mat4 viewProj; uniform mat4 view; uniform vec3 origin;   // origin = chunk origin - camera position
 uniform int qbase; uniform float lodSc;   // debug views: index of the first quad of this draw, chunk scale
-uniform float waveT, breeze; uniform vec2 bdir; uniform vec3 feet;   // plants: time, wind strength, the player's feet (camera-relative)
+uniform float waveT, breeze; uniform vec2 bdir; uniform vec3 feet; uniform vec4 bodies[8];   // plants: time, wind strength, the player's feet, and who else walks about (camera-relative; w = how wide)
 uniform ivec2 wo;   // chunk origin in world blocks (texture variation hash)
+uniform float waterTile; flat out vec3 flw;   // water: which way it runs and how fast (z: the bare number)
 flat out int fl, axo; flat out ivec3 hc;   // tile flags, axis, world cell of the quad's plane (x/z in-plane parts added per pixel)
 out vec2 v; flat out float l; out mediump float s; out float d; out vec3 wp; flat out vec3 nrm;
 out vec2 dbK; flat out vec3 dbQ; flat out int dbId;
@@ -57,7 +59,7 @@ void main(){
     P = O + vec3(sign(wq), 0., 1.) * abs(wq) * k.x + vec3(0., float(qb.y) * .125 * k.y * duck, 0.);
     if (k.y > .5) {   // the top sways in the wind and leans away from someone walking through
       vec2 q = O.xz + vec2(wo); float g = breeze * (.5 + .5 * sin(q.x * .13 + q.y * .09 - waveT * 1.1)); P.xz += vec2(sin(waveT * 1.9 + q.x * .8 + q.y * .5), cos(waveT * 1.5 + q.x * .4 - q.y * .9)) * (.022 + .06 * g) + bdir * (.02 + .16 * g) * (.7 + .3 * sin(waveT * 3.1 + q.x * .9 + q.y * .6));
-      vec3 away = O + vec3(.5, 0., .5) + origin - feet; float fd = length(away.xz); if (abs(away.y) < 1.3 && fd < 1.15) P.xz += away.xz / max(fd, .05) * (1.15 - fd) * .42;
+      for (int i = 0; i < 8; i++) { vec4 B = bodies[i]; if (B.w <= 0.) break; vec3 away = O + vec3(.5, 0., .5) + origin - B.xyz; float fd = length(away.xz), rr = B.w + .45; if (abs(away.y) < 1.3 && fd < rr) { float k = (rr - fd) / rr; P.xz += away.xz / max(fd, .05) * k * min(rr * .62, .85); P.y -= k * k * .42 * float(qb.y) * .125; } }   // pushed aside, and pressed down underneath
     }
     // gusts run over a meadow as long bright waves; the tips catch the light
     vec2 g2 = O.xz + vec2(wo); vec2 wd = normalize(bdir + vec2(.001)); float along = dot(g2, wd), side = dot(g2, vec2(-wd.y, wd.x)), wv = sin(along * .16 - waveT * 1.5 + sin(side * .07 + waveT * .2) * 1.6) * .6 + sin(along * .37 - waveT * 2.3 + side * .11) * .4;
@@ -81,14 +83,16 @@ void main(){
   ${lit ? `int ci = int(k.x) + 2 * int(k.y);
   uint rgb = qc[ci], sk = ci < 3 ? (qd.x >> uint(5 * ci)) & 31u : qd.y & 31u;
   lv = vec4(float(rgb & 31u), float((rgb >> 5) & 31u), float((rgb >> 10) & 31u), float(sk)) * .5;
-  ao = float((qd.y >> uint(5 + 2 * ci)) & 3u);` : 'lv = vec4(0., 0., 0., 15.); ao = 3.;'}
+  ao = float((qd.y >> uint(5 + 2 * ci)) & 3u); flw = vec3(0.);
+  /* water has one light for a whole piece: what little shade a bank throws would show the pieces, so it only darkens where it is really dark */
+  if (abs(l - waterTile) < .5) { uint q = (qd.y >> 5u) & 255u; float an = float(q & 31u) * .19635, sp = float(q >> 5u); flw = vec3(cos(an), sin(an), sp) * vec3(sp, sp, 1.); ao = 3.; lv.a = min(15., lv.a * 1.5); }` : 'flw = vec3(0.); lv = vec4(0., 0., 0., 15.); ao = 3.;'}
   dbK = k * vec2(qb) * .125; dbQ = vec3(vec2(qb) * .125, lodSc); dbId = qbase + gl_InstanceID;   // debug views
   vec3 w = P + origin; wp = w;
   d = length((view * vec4(w, 0.)).xyz);
   gl_Position = viewProj * vec4(w, 1.);
 }`;
 const FS = (lit) => `#version 300 es
-precision highp float; precision highp sampler2DArray;
+precision highp float; precision highp int; precision highp sampler2DArray;   // int: without this phones compute in 16 bits, and the hash that turns every block's tile comes out the same for all
 uniform sampler2DArray t; uniform mediump float k; uniform mediump float alpha;
 ${SKY_GLSL}
 uniform sampler2D cloudTex; uniform vec4 cloudP; uniform float waveT, waterTile, under, wetK; uniform vec4 fog, cave;   // fog: colour, density per block (sandstorm, blizzard, water)
@@ -99,7 +103,19 @@ uniform sampler2D dynTex; uniform vec3 dynOrigin; uniform float dynSize, dynOn;
 uniform highp sampler2D sh0, sh1; uniform vec2 sh0o, sh1o; uniform float sh0n, sh1n, sh1c, shOn, camY;
 in vec2 v; flat in float l; in mediump float s; in float d; in vec3 wp; flat in vec3 nrm;
 in mediump vec4 lv; in mediump float ao; out vec4 o;
-flat in int fl, axo; flat in ivec3 hc; uniform float rotOn;
+flat in int fl, axo; flat in ivec3 hc; flat in vec3 flw; uniform float rotOn, fade, lodF;   // fade: how much of a mesh is there while levels of detail change (below 0: on its way out); lodF: where the next level begins
+float bayer(vec2 p) { ivec2 q = ivec2(p) & 3; int i = q.x + q.y * 4; return (float(int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)[i]) + .5) / 16.; }
+// The pattern on water: a net of bright crests that wanders by itself, drawn in the 16 pixels of a block. It is a function of the place in the world alone and repeats every 64
+// blocks (G: all waves are whole multiples of it), so it goes on over every border between quads, chunks and levels of detail, and the numbers stay small far from the origin.
+// A current (flowTex, FlowMap.js: smooth from block to block) carries it along: two copies half a period apart, each only ever a little way from where it began, are mixed BEFORE
+// the colour is chosen, so the picture stays sharp. Never turn the pattern itself: far from the point it turns around, a hair's breadth of another angle is another picture.
+const float G = .09817477;
+uniform sampler2D flowTex; uniform vec3 flowO;   // flowO: camera position in the flow map (0..1), blocks per second of its strongest value
+float net(vec2 p, float t) { p += vec2(sin(p.y * 9. * G + t * .8), cos(p.x * 8. * G - t * .7)) * .55; float a = sin(p.x * 17. * G + sin(p.y * 13. * G + t * .5)), b = sin(p.y * 19. * G - p.x * 7. * G - t * .45); return 1. - abs(a + b) * .5; }
+float ripple(vec2 p, vec2 vel, float t) {
+  if (dot(vel, vel) < .002) return net(p, t); float T = 2.4, h = t / T + .3 * sin(p.x * 3. * G + sin(p.y * 2. * G)) + .3 * sin(p.y * 4. * G), u = fract(h), w = fract(h + .5);
+  return mix(net(p - vel * (u - .5) * T, t * .6), net(p + vec2(23., 37.) - vel * (w - .5) * T, t * .6), abs(u - .5) * 2.);
+}
 uint hsh(ivec3 c) { uvec3 u = uvec3(c); uint h = u.x * 73856093u ^ u.y * 19349663u ^ u.z * 83492791u; h ^= h >> 13u; h *= 1274126177u; return h ^ (h >> 16u); }
 in vec2 dbK; flat in vec3 dbQ; flat in int dbId; uniform int dbg; uniform float meshId;
 vec3 lodCol(float sc) { return sc < 1.5 ? vec3(.2, .85, .3) : sc < 3. ? vec3(.2, .85, .9) : sc < 6. ? vec3(.25, .4, 1.) : sc < 12. ? vec3(.6, .3, 1.) : sc < 24. ? vec3(1., .3, .85) : sc < 48. ? vec3(1., .6, .15) : vec3(1., .2, .2); }
@@ -118,6 +134,7 @@ float sunLit(vec3 q) {
 }
 mediump float br(mediump float x) { mediump float f = clamp(x / 15., 0., 1.); return f / (4. - 3. * f); }   // Minecraft's curve
 void main(){
+  if (fade < 1.) { float b = bayer(gl_FragCoord.xy); if (fade >= 0. ? b >= fade : b < -fade) discard; }   // two levels of detail share the pixels while one takes over from the other
   mediump float m = smoothstep(150., 600., d) * k; vec3 tc = vec3(v, l); mediump vec4 c4; mediump vec3 c;
   if ((fl & 3) != 0 && rotOn > .5) {   // per-block random turn / mirror
     vec2 gx = dFdx(v), gy = dFdy(v), cf = axo == 3 ? vec2(0.) : floor(v), f = v - cf - .5;
@@ -129,11 +146,17 @@ void main(){
       else if (r == 3u) { f = vec2(f.y, -f.x); gx = vec2(gx.y, -gx.x); gy = vec2(gy.y, -gy.x); } }
     tc = vec3(f + .5, l); c4 = textureGrad(t, tc, gx, gy);
   } else c4 = texture(t, tc);
-  if ((fl & 4) != 0 && c4.a < .5 ${lit ? '' : '&& d < 420.'}) discard;
+  if ((fl & 4) != 0 ${lit ? '&& c4.a < (axo == 3 ? .5 : .5 - .5 * smoothstep(.45, .8, d / lodF))' : '&& axo == 3 && c4.a < .5'}) discard;   // see-through leaves close up; their holes fill with shade towards the first far level, whose crowns are solid
   if (m <= 0.) c = c4.rgb; else if (m >= 1.) c = textureLod(t, tc, 4.).rgb; else c = mix(c4.rgb, textureLod(t, tc, 4.).rgb, m);
   bool isW = abs(l - waterTile) < .5, water = isW && (alpha < 1. || nrm.y > .5);   // far water is opaque but looks the same
-  if (alpha >= 1. && axo != 3) c *= mix(.3, 1., c4.a);   // leaf holes with fancy leaves off (or far LOD): a darker leaf colour
-  mediump vec3 bl = lv.rgb;
+  if (isW) {   // four blues from light to dark; far away only their average
+    vec2 p = v + vec2(hc.xy & 255); p = (floor(p * 16.) + .5) / 16.; float far = smoothstep(26., 80., d), n;   // up on the surface p is (z, x)
+    if (axo == 1) { vec2 vel = (texture(flowTex, wp.xz / 256. + flowO.xy).rg * 255. - 128.) / 127. * flowO.z; if (flw.z > .5) vel = flw.xy * .28; n = ripple(p, vel.yx, waveT) + min(length(vel), 2.5) * .012; }   // (water that runs down a slope tells for itself)
+    else n = flw.z > .5 ? net(vec2(p.x * 3., p.y * .5 + waveT * 1.9), waveT * .4) + .07 : net(p, waveT);
+    vec3 w = n > .965 ? vec3(.70, .92, 1.) : n > .84 ? vec3(.36, .74, .97) : n > .45 ? vec3(.27, .62, .92) : vec3(.235, .56, .875); c = mix(w, vec3(.28, .635, .925), far);
+  }
+  if (alpha >= 1. && axo != 3) c *= mix(.5, 1., c4.a);   // leaf holes with fancy leaves off (or far LOD): a darker leaf colour
+  mediump vec3 bl = lv.rgb; float near1 = ${lit ? 'smoothstep(.5, .92, d / lodF)' : '1.'}, sky = lv.a > 6. ? mix(lv.a, 15., near1) : lv.a, aoN = mix(ao, 2.75, near1);   // corner shading and shade fade out before the far level, which has none, takes over
   ${lit ? `if (dynOn > 0.) {
     vec3 q = wp + nrm * .5 - dynOrigin;
     if (all(greaterThan(q, vec3(0.))) && all(lessThan(q, vec3(dynSize)))) bl = max(bl, dynAt(q) * 15.9375);   // 255/16
@@ -145,7 +168,7 @@ void main(){
     if (cloudP.w > 0. && nl > 0.) { float up = (${(CLOUD.base).toFixed(1)} - wp.y - camY) / max(sunDir.y, .12); if (up > 0.) nl *= 1. - cloudP.w * smoothstep(.12, .8, texture(cloudTex, (wp.xz + sunDir.xz * up) * cloudP.z + cloudP.xy).r); }
     S3 = skyAmb * mix(1., face, .45) + sunCol * nl;
   }
-  mediump vec3 L = br(lv.a) * sun * S3 + vec3(br(bl.r), br(bl.g), br(bl.b)) * face;
+  mediump vec3 L = br(sky) * sun * S3 + vec3(br(bl.r), br(bl.g), br(bl.b)) * face;
   if (cave.a > 0.) L += cave.rgb * cave.a * (1. - br(lv.a)) * (.45 + .55 * face);   // the faint light of a cave (biomes.json glow)
   L = min(L, vec3(1.));
   L = mix(L, 1. - (1. - L) * (1. - L) * (1. - L) * (1. - L), gamma);
@@ -157,13 +180,13 @@ void main(){
     c = (dbg & 1) != 0 ? lodCol(dbQ.z) * ((dbg & 2) != 0 && single ? .55 : 1.) : g;
     if ((dbg & 2) != 0) { vec2 e = min(dbK, dbQ.xy - dbK), fw = fwidth(dbK) * 1.5; if (e.x < fw.x || e.y < fw.y) c *= .25; }
   }
-  c *= L * mix(1., .4 + .2 * ao, aoStr);
+  c *= L * mix(1., .4 + .2 * aoN, aoStr);
   float al = alpha < 1. && !water ? mix(.14, .86, c4.a) : alpha; vec3 vdir = normalize(wp);   // glass and slime: the tile's own see-through parts
   if (under > 0. && alpha >= 1.) c *= 1. + caus(wp.xz + cloudP.xy / cloudP.z + wp.y * .3) * br(lv.a) * under * 1.5 * max(nrm.y, .25) * exp(-d * .025);   // light dancing on the sea floor
   if (wetK > 0. && alpha >= 1. && nrm.y > .5) { float o2 = step(14., lv.a) * wetK; c *= 1. - .22 * o2; c = mix(c, skyAt(vec3(vdir.x, abs(vdir.y) + .05, vdir.z)), o2 * .42 * pow(1. - abs(vdir.y), 4.)); }   // rain-wet ground: darker, glossy at flat angles
   if (water && nrm.y > .5 && vdir.y < 0. && dbg == 0) {   // water: mirrors the sky, more at flat angles, with soft pixel waves and sun glints
-    float near = exp(-d * .012), snap = 1. - smoothstep(40., 90., d); vec2 wq = floor(v * 8.) / 8., off = (v - wq - .0625) * snap; vdir = normalize(wp - vec3(off.y, 0., off.x));   // the mirror is made of the water's own pixels
-    float w1 = sin(wq.x * 1.7 + waveT * 1.3) * cos(wq.y * 1.3 - waveT), w2 = sin((wq.x + wq.y) * 2.9 - waveT * 1.9);
+    float near = exp(-d * .012), snap = 1. - smoothstep(40., 90., d); vec2 wv = v + vec2(hc.xy & 255), wq = floor(wv * 8.) / 8., off = (wv - wq - .0625) * snap; vdir = normalize(wp - vec3(off.y, 0., off.x));   // the mirror is made of the water's own pixels
+    float w1 = sin(wq.x * 17. * G + waveT * 1.3) * cos(wq.y * 13. * G - waveT), w2 = sin((wq.x + wq.y) * 30. * G - waveT * 1.9);
     vec3 rd = normalize(vec3(vdir.x + (w1 + w2 * .5) * .07 * near, abs(vdir.y) + .015, vdir.z + (w2 - w1 * .5) * .07 * near));
     float fr = pow(1. - abs(vdir.y), 3.), open = br(lv.a); vec3 R = skyAt(rd);
     float gl = pow(max(dot(rd, skSun), 0.), 260.); gl = mix(gl, gl > .55 ? 1. : gl > .18 ? .45 : 0., snap); gl *= 1. * step(0., skSun.y) * (shOn > .5 ? sunLit(wp + nrm * .5) : 1.);
@@ -175,7 +198,7 @@ void main(){
   if (fog.a > 0.) { float f = 1. - exp(-pow(d * fog.a, 1.35)); c = mix(c, fog.rgb, f); al = mix(al, 1., f); }
   o = vec4(c + dith(gl_FragCoord.xy), al);
 }`;
-const UNIFORMS = ['wo', 'rotOn', 'qbase', 'lodSc', 'dbg', 'meshId', 'viewProj', 'view', 'origin', 't', 'k', 'alpha', 'sun', 'gamma', 'aoStr', 'dirMode', 'skyAmb', 'sunCol', 'cloudTex', 'cloudP', 'waveT', 'waterTile', 'under', 'wetK', 'fog', 'cave', 'breeze', 'bdir', 'feet', ...SKY_UNIFORMS, 'sunDir', 'dynTex', 'dynOrigin', 'dynSize', 'dynOn', 'sh0', 'sh1', 'sh0o', 'sh1o', 'sh0n', 'sh1n', 'sh1c', 'shOn', 'camY'];
+const UNIFORMS = ['fade', 'lodF', 'wo', 'rotOn', 'qbase', 'lodSc', 'dbg', 'meshId', 'viewProj', 'view', 'origin', 't', 'k', 'alpha', 'sun', 'gamma', 'aoStr', 'dirMode', 'skyAmb', 'sunCol', 'cloudTex', 'cloudP', 'waveT', 'waterTile', 'under', 'wetK', 'fog', 'cave', 'breeze', 'bdir', 'feet', 'bodies', 'flowTex', 'flowO', ...SKY_UNIFORMS, 'sunDir', 'dynTex', 'dynOrigin', 'dynSize', 'dynOn', 'sh0', 'sh1', 'sh0o', 'sh1o', 'sh0n', 'sh1n', 'sh1c', 'shOn', 'camY'];
 
 export class TerrainPass {
   constructor(R, atlasTex) {
@@ -200,9 +223,12 @@ export class TerrainPass {
     this.cloudTex = gl.createTexture(); this.cloudVer = -1; this.cloudShadow = 0; this.waterTile = 6;
     gl.bindTexture(gl.TEXTURE_2D, this.cloudTex); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindTexture(gl.TEXTURE_2D, null);
+    // the current in the water around (FlowMap.js, set by game/currents)
+    this.flow = null; this.flowVer = -1; this.flowTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.flowTex); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 1, 1, 0, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array([128, 128])); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.bindTexture(gl.TEXTURE_2D, null);
     // sun shadow horizon maps (R32F, read with texelFetch: no filtering needed)
     this.shTex = [0, 1].map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, p, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([-1e9])); return t; });
-    gl.bindTexture(gl.TEXTURE_2D, null); this.shLv = [{ x0: 0, z0: 0, N: 0, cell: 1 }, { x0: 0, z0: 0, N: 0, cell: 4 }]; this.shPending = [null, null]; this.shadowOn = 0;
+    gl.bindTexture(gl.TEXTURE_2D, null); this.shLv = [{ x0: 0, z0: 0, N: 0, cell: 1 }, { x0: 0, z0: 0, N: 0, cell: 4 }]; this.shPending = [null, null]; this.shadowOn = 0; this.lodFar = 1e9;
   }
   _program(lit) {
     const gl = this.gl, sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('terrain shader: ' + gl.getShaderInfoLog(s)); return s; };
@@ -217,6 +243,7 @@ export class TerrainPass {
     if (!rgb) { this.dynOn = 0; this.dynPending = null; return; }
     this.dynPending = { rgb, S, o: [x0, y0, z0] };
   }
+  _uploadFlow() { const gl = this.gl, F = this.flow; this.flowVer = F.version; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.flowTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, FN, FN, 0, gl.RG, gl.UNSIGNED_BYTE, F.data); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0); }
   _uploadDynamic() {
     const gl = this.gl, { rgb, S, o } = this.dynPending; this.dynPending = null;
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.dynTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -255,8 +282,9 @@ export class TerrainPass {
     gl.uniformMatrix4fv(u.viewProj, false, this.vp.elements); gl.uniformMatrix4fv(u.view, false, this.rot.elements);
     gl.uniform1i(u.t, 0); gl.uniform1i(u.dbg, this.debugView); gl.uniform1f(u.rotOn, this.rotate); gl.uniform1f(u.k, this.smooth); gl.uniform1f(u.alpha, transparent ? .65 : 1);
     gl.uniform1f(u.sun, L.sun); gl.uniform1f(u.gamma, L.gamma); gl.uniform1f(u.aoStr, L.ao); gl.uniform1f(u.dirMode, L.dir);
-    gl.uniform3fv(u.skyAmb, L.skyAmb); gl.uniform3fv(u.sunCol, L.sunCol); setSkyGL(gl, u, this.sky); gl.uniform1f(u.waveT, this.sky.time % 1000); gl.uniform1f(u.waterTile, this.waterTile); const A = this.sky.air; gl.uniform1f(u.under, A.under); gl.uniform1f(u.wetK, A.wet); gl.uniform1f(u.breeze, A.breeze || 0); gl.uniform2f(u.bdir, A.bx || 0, A.bz || 0); const F = A.feet; if (F) gl.uniform3f(u.feet, F.x - cp.x, F.y - cp.y, F.z - cp.z); else gl.uniform3f(u.feet, 0, 1e6, 0); gl.uniform4f(u.fog, A.fog[0], A.fog[1], A.fog[2], A.fog[3]); gl.uniform4f(u.cave, A.cave[0], A.cave[1], A.cave[2], A.cave[3]);
+    gl.uniform3fv(u.skyAmb, L.skyAmb); gl.uniform3fv(u.sunCol, L.sunCol); setSkyGL(gl, u, this.sky); gl.uniform1f(u.waveT, this.sky.time % 1000); gl.uniform1f(u.waterTile, this.waterTile); gl.uniform1f(u.lodF, this.lodFar); const A = this.sky.air; gl.uniform1f(u.under, A.under); gl.uniform1f(u.wetK, A.wet); gl.uniform1f(u.breeze, A.breeze || 0); gl.uniform2f(u.bdir, A.bx || 0, A.bz || 0); const F = A.feet; if (F) gl.uniform3f(u.feet, F.x - cp.x, F.y - cp.y, F.z - cp.z); else gl.uniform3f(u.feet, 0, 1e6, 0); { const Q = this._bod || (this._bod = new Float32Array(32)), L = A.bodies; for (let i = 0; i < 8; i++) { const b = L && L[i]; Q[i * 4] = b ? b.x - cp.x : 0; Q[i * 4 + 1] = b ? b.y - cp.y : 0; Q[i * 4 + 2] = b ? b.z - cp.z : 0; Q[i * 4 + 3] = b ? b.r : 0; } gl.uniform4fv(u.bodies, Q); } gl.uniform4f(u.fog, A.fog[0], A.fog[1], A.fog[2], A.fog[3]); gl.uniform4f(u.cave, A.cave[0], A.cave[1], A.cave[2], A.cave[3]);
     const W = this.sky.weather, CP = CLOUD.N * CLOUD.cell, md = v => ((v % CP) + CP) % CP / CP; gl.uniform1i(u.cloudTex, 4); gl.uniform4f(u.cloudP, md(cp.x - W.ox), md(cp.z - W.oz), 1 / CP, this.cloudShadow); gl.uniform3fv(u.sunDir, L.sunDir);
+    { const f = v => ((v % 256) + 256) % 256 / 256; gl.uniform1i(u.flowTex, 5); gl.uniform3f(u.flowO, f(cp.x), f(cp.z), this.flow ? MOST : 0); }
     gl.uniform1i(u.dynTex, 1); gl.uniform1f(u.dynOn, this.dynOn); gl.uniform1f(u.dynSize, this.dynSize || 1);
     gl.uniform3f(u.dynOrigin, this.dynOrigin[0] - cp.x, this.dynOrigin[1] - cp.y, this.dynOrigin[2] - cp.z);
     const s0 = this.shLv[0], s1 = this.shLv[1];
@@ -276,10 +304,11 @@ export class TerrainPass {
     if (this.dynPending) this._uploadDynamic();
     if (this.shPending[0] || this.shPending[1]) this._uploadShadows();
     if (this.cloudVer !== this.sky.clouds.shadowVersion) this._uploadClouds();
+    if (this.flow && this.flowVer !== this.flow.version) this._uploadFlow();
     for (const P of this.progs) this._use(P, cam, transparent);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, glTex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.dynTex);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.shTex[0]); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.shTex[1]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.cloudTex); gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.shTex[0]); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.shTex[1]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.cloudTex); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.flowTex); gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     if (transparent) {
       gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -296,7 +325,7 @@ export class TerrainPass {
     for (const it of items) {
       const lit = it.lit ? 1 : 0, P = this.progs[lit];
       if (lit !== this.curLit) { gl.useProgram(P.p); gl.bindVertexArray(lit ? this.vao : this.vaoFlat); this.curLit = lit; }
-      gl.uniform3f(P.u.origin, it.ox - cp.x, -cp.y, it.oz - cp.z); gl.uniform2i(P.u.wo, it.ox, it.oz);
+      gl.uniform3f(P.u.origin, it.ox - cp.x, -cp.y, it.oz - cp.z); gl.uniform2i(P.u.wo, it.ox, it.oz); gl.uniform1f(P.u.fade, it.fade ?? 1);
       if (this.debugView) { gl.uniform1f(P.u.lodSc, it.sc || 1); gl.uniform1f(P.u.meshId, (it.id2 || 0) % 997); }
       gl.bindBuffer(gl.ARRAY_BUFFER, it.buf);
       const r = it.ranges, stride = lit ? 24 : 12;
@@ -310,7 +339,7 @@ export class TerrainPass {
       }
     }
   }
-  _end() { const gl = this.gl; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.POLYGON_OFFSET_FILL); for (let u = 1; u < 5; u++) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); this.R.resetState(); }
+  _end() { const gl = this.gl; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.POLYGON_OFFSET_FILL); for (let u = 1; u < 6; u++) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); this.R.resetState(); }
   drawOpaque(items, cam) { this.calls = 0; this.quads = 0; this._begin(cam, false); this._draw(items, cam); this._end(); }
   drawTransparent(items, cam) { if (!items.length) return; this._begin(cam, true); this._draw(items, cam); this._end(); }
 }

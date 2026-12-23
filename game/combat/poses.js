@@ -65,6 +65,18 @@ const P = {   // [time, what changes against the key before]
     [3.5, { ax: -.9, az: .95, ux: .6, uy: .9, hy: -.4 }],
     [3.75, { ax: -.6, az: .3, al: -.5, bx: .2, bz: .5, ux: .2, uy: .3, uz: 0, hy: -.14, hz: .1, hr: .1, rx: .4, rl: .3, lx: -.45, ll: .5, bd: -1.4 }],
   ],
+  thrust: [   // the body lies in the water (life.js): arms along it are ahead at -3. Coiled, then one long line from the toes to the tip
+    [.14, { ax: -.9, az: -.55, al: -2.0, bx: -2.6, bz: .1, bl: -.2, ux: .22, uy: -.6, uz: 0, rx: -.75, rl: 1.5, lx: -.95, ll: 1.7, bd: .1 }],
+    [.26, { ax: -2.85, az: .05, al: -.04, bx: .25, bz: .3, bl: -.15, ux: -.16, uy: .55, rx: .3, rl: .1, lx: .22, ll: .16, bd: .12 }],
+    [.48, { ax: -2.8, az: .08, al: -.06, bx: .35, bz: .35, uy: .6, rx: .12, rl: .2, lx: .3, ll: .1, bd: .1 }],
+    [.86, { ax: -1.5, az: -.35, al: -.8, bx: -1.2, bz: .6, bl: -.7, ux: 0, uy: 0, rx: -.2, rl: .6, lx: .1, ll: .3, bd: -1.0 }],
+  ],
+  draw: [
+    [.16, { ax: -2.3, az: 1.0, al: -1.1, bx: -.6, bz: .9, bl: -.5, ux: .1, uy: .95, uz: -.1, rx: .4, rl: .5, lx: -.7, ll: 1.1, bd: -.4 }],
+    [.32, { ax: -2.0, az: -.2, al: -.1, bx: -1.6, bz: .6, uy: -.1, rx: -.3, rl: .7, lx: .2, ll: .5, bd: .05 }],
+    [.46, { ax: -1.6, az: -1.35, al: -.05, bx: -2.3, bz: .1, bl: -.5, ux: -.05, uy: -.95, uz: .14, rx: -.7, rl: .9, lx: .45, ll: .3, bd: .1 }],
+    [.95, { ax: -1.3, az: -.5, al: -.7, bx: -1.3, bz: .5, bl: -.7, ux: 0, uy: 0, uz: 0, rx: 0, rl: .4, lx: 0, ll: .5, bd: -1.0 }],
+  ],
 };
 // the keys as arrays, holes filled from the key before
 const KEYS = MOVES.map(mv => { let last = {}; return P[mv.name].map(([t, k]) => { last = { ...last, ...k }; return { t, v: Float32Array.from(CH, n => last[n] ?? 0) }; }); });
@@ -86,10 +98,11 @@ export const combatPoses = {
   create({ 'system:character': character, 'system:combat': combat, player, ecs }) {
     void ecs; const state = new WeakMap(), now = new Float32Array(N), set = (o, k) => { for (const n in k) o[CH.indexOf(n)] = k[n]; };
     const read = (m, o) => { const p = m.P; set(o, { ax: p.armR.rotation.x, az: p.armR.rotation.z, al: p.armR.lower.rotation.x, bx: p.armL.rotation.x, bz: p.armL.rotation.z, bl: p.armL.lower.rotation.x, ux: m.upper.rotation.x, uy: m.upper.rotation.y, uz: m.upper.rotation.z, hy: m.hips.position.y, hz: 0, hr: 0, ht: m.hips.rotation.z, rx: p.legR.rotation.x, rl: p.legR.lower.rotation.x, lx: p.legL.rotation.x, ll: p.legL.lower.rotation.x, bd: REST }); return o; };
-    function write(m, o, w, legs) {
+    /** swim: the body's own angle in the water is left alone */
+    function write(m, o, w, legs, swim = false) {
       const p = m.P, R = (r, k, v) => { r[k] = mix(r[k], v, w); }, L = (r, k, v) => { r[k] = mix(r[k], v, w * legs); };
       R(p.armR.rotation, 'x', o[0]); R(p.armR.rotation, 'z', o[1]); R(p.armR.lower.rotation, 'x', Math.min(0, o[2])); R(p.armL.rotation, 'x', o[3]); R(p.armL.rotation, 'z', o[4]); R(p.armL.lower.rotation, 'x', Math.min(0, o[5]));
-      R(m.upper.rotation, 'x', o[6]); R(m.upper.rotation, 'y', o[7]); R(m.upper.rotation, 'z', o[8]); m.hips.position.y = mix(m.hips.position.y, o[9], w); m.hips.position.z = o[10] * w; m.hips.rotation.y = o[11] * w; R(m.hips.rotation, 'z', o[12]);
+      R(m.upper.rotation, 'x', o[6]); R(m.upper.rotation, 'y', o[7]); R(m.upper.rotation, 'z', o[8]); if (!swim) { m.hips.position.y = mix(m.hips.position.y, o[9], w); m.hips.position.z = o[10] * w; m.hips.rotation.y = o[11] * w; R(m.hips.rotation, 'z', o[12]); }
       L(p.legR.rotation, 'x', o[13]); L(p.legR.lower.rotation, 'x', Math.max(0, o[14])); L(p.legL.rotation, 'x', o[15]); L(p.legL.lower.rotation, 'x', Math.max(0, o[16]));
       const turn = Math.max(-1.1, Math.min(1.1, -(o[7] + o[11]) * .85)); R(p.head.rotation, 'y', turn); R(p.head.rotation, 'x', -o[6] * .75);   // the eyes stay on the enemy
     }
@@ -101,10 +114,10 @@ export const combatPoses = {
       if (a && a.mv && (a.t >= 0 || a.i !== M.slam)) {
         if (q.act !== a) { if (q.w > .03) q.from.set(q.last); else read(m, q.from); q.act = a; q.twirl = 0; }
         sample(KEYS[a.i], a.t, q.from, now); q.last.set(now); q.w = 1; q.legs = a.i === M.whirlwind || a.i === M.finish || a.i === M.slam ? 1 : 1 - .5 * sm(m.sp / 5) * (a.t > a.mv.next ? 1 : 0);
-        write(m, now, 1, q.legs); blade = now[17]; m.spin = turned(a.mv.name, a.t); if (a.i === M.finish) blade -= TAU * sm((a.t - .72) / .34);   // the twirl
+        q.swim = !!a.mv.water; write(m, now, 1, q.legs, q.swim); blade = now[17]; m.spin = turned(a.mv.name, a.t); if (a.i === M.finish) blade -= TAU * sm((a.t - .72) / .34);   // the twirl
         if (a.i === M.whirlwind) { const k = Math.min(1, a.t * 2) * sm((3.1 - a.t) * 4); m.hips.rotation.x = .1 * Math.sin(m.spin * .33) * k; m.hips.position.y += .05 * Math.sin(a.t * 9) * k; }
       } else {
-        q.act = null; if (q.w > .01) { q.w = a && a.dodge ? 0 : q.w * Math.exp(-dt * 9); write(m, q.last, sm(q.w), q.legs); blade = mix(REST, q.last[17], sm(q.w)); }
+        q.act = null; if (q.w > .01) { q.w = a && a.dodge ? 0 : q.w * Math.exp(-dt * 9); write(m, q.last, sm(q.w), q.legs, q.swim); blade = mix(REST, q.last[17], sm(q.w)); }
         if (a && a.dodge) {   // back flip, side hop or roll, stretched and rounded
           const d = a.dodge, k = Math.min(1, d.t / DODGE.dur), arc = Math.sin(k * 3.1416), tuck = Math.sin(Math.min(1, k * 1.15) * 3.1416);
           if (d.kind === 0) { flip(m, -TAU * sm(k * 1.06), .95); m.hips.position.y += arc * .3; A.x = mix(A.x, -2.7, arc); L.x = mix(L.x, -2.7, arc); U.x = -.35 * arc; } else if (d.kind === 2) { flip(m, TAU * sm(k * 1.04), .55); m.hips.position.y -= arc * .12; A.x = mix(A.x, -1.2, arc); L.x = mix(L.x, -1.2, arc); U.x = .7 * tuck; }

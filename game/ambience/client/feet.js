@@ -12,8 +12,8 @@ export default {
     function ground(x, y, z) { for (const Y of [Math.floor(y + .3), Math.floor(y + .3) - 1]) { const v = world.cell(Math.floor(x), Y, Math.floor(z)), id = cellId(v); if (!id) continue; const bs = physics.collisionBoxes(Math.floor(x), Y, Math.floor(z)); let top = 0; for (const b of bs) top = Math.max(top, b[4]); if (snow.has(id) && registry.def(id).name === 'snow_layer') top = Math.max(top, (cellState(v) || 1) / 8); if (top > 0 && Y + top <= y + .35) return { id, y: Y + top }; } return null; }
     function step(e, x, y, z, yaw, side, wet, local, run, size = 1) {
       const px = x + Math.cos(yaw) * .13 * side * size, pz = z - Math.sin(yaw) * .13 * side * size, g = ground(px, y, pz); if (!g || y - g.y > .3) return; const m = material(g.id), snowy = snow.has(g.id) || m === 'snow';
-      if (snowy) { decals.add({ x: px, y: g.y + .012, z: pz, yaw, size: .42 * size, life: 70, a: .75, color: 0x7f9fd0, kind: 0 }); P.burst(2, { x: px, y: g.y + .05, z: pz, color: 0xffffff, size: .06, life: .5, vy: .9, g: 7, lit: true }, { p: .1, v: .5 }); }
-      else if (wet > 15) decals.add({ x: px, y: g.y + .012, z: pz, yaw, size: .42 * size, life: m === 'sand' ? 40 : 10, a: (m === 'sand' ? .5 : .3) * Math.min(1, wet / 60), color: m === 'sand' ? 0x7a4a34 : 0x1f2a44, kind: 0 });
+      if (snowy) { decals.add({ x: px, y: g.y + .012, z: pz, yaw, size: .42 * size, life: 70, a: .7, color: 0x8fd3ff, kind: 0 }); P.burst(2, { x: px, y: g.y + .05, z: pz, color: 0xffffff, size: .06, life: .5, vy: .9, g: 7, lit: true }, { p: .1, v: .5 }); }
+      else if (wet > 15) decals.add({ x: px, y: g.y + .012, z: pz, yaw, size: .42 * size, life: m === 'sand' ? 40 : 10, a: (m === 'sand' ? .5 : .3) * Math.min(1, wet / 60), color: m === 'sand' ? 0x9e4539 : 0x323353, kind: 0 });
       if (run && soft(m) && !snowy) P.burst(2, { x: px, y: g.y + .06, z: pz, color: atlas.palette(g.id), size: .07, life: .45, vy: .8, g: 6, lit: true, a: .9 }, { p: .1, v: .5 });
       sound.play('step', { x, y, z, mat: soundOf(m), vol: (local ? .55 : .8) * (run ? 1.15 : .85) * size, gap: local ? 0 : 60 });
     }

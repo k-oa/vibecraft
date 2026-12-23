@@ -15,7 +15,7 @@ const combat = {
   create({ ecs, net, player, events, hotbar, ui, resources, 'system:critterView': view, particles: P, decals, sound, renderer, flight, physics, 'system:lighting': light, replica, movement }) {
     const c = ecs.c, K = resources.critters.kinds, cam = renderer.cam, acts = new Map(), trails = trailPool(renderer), mark = reticle(renderer), ghost = ghosts(renderer, THREE);
     const S = { held: false, first: false, cur: null, want: 0, combo: 0, comboT: 0, down: false, charge: 0, full: false, lock: null, dodge: null, wait: 0, rage: 0, stop: 0, slam: false, energy: 0 };
-    const tr = () => c.transform.get(player), body = () => c.body.get(player), able = () => S.held && !flight.isFlying && !c.climb.has(player) && !body().ride && !(body().stun > 0) && !body().wet && !body().cling;
+    const tr = () => c.transform.get(player), body = () => c.body.get(player), able = () => S.held && !flight.isFlying && !c.climb.has(player) && !body().ride && !(body().stun > 0) && !body().cling;
     const alive = e => { const cr = c.critter.get(e); return cr && c.rpos.has(e) && cr.hp > 0 && cr.state !== 8; };
     /** where the stick points in the world (or null) */
     function stick() { const i = c.intent.get(player), y = c.view.get(player).yaw; if (Math.hypot(i.mx, i.mz) < .25) return null; const s = Math.sin(y), co = Math.cos(y); return Math.atan2(i.mx * co + i.mz * s, -i.mx * s + i.mz * co); }
@@ -32,13 +32,15 @@ const combat = {
       const lunge = Math.min(mv.lunge * (gap > 8 ? .7 : 1), Math.max(0, gap - .75) * 5.6);   // never step into the target
       S.cur = { i, mv, t: 0, n: 0, yaw, lunge, two: false }; S.want = 0; b.face = yaw; acts.set(player, S.cur); net.send('swing', { move: i, yaw }); trail(player, mv, yaw); if (i === M.whirlwind) S.energy = 0;
       if (i === M.whirlwind) { events.emit('flash', [.78, .66, 1], .35, 3); sound.play('perfect', { pitch: .7, gap: 0 }); }
-      sound.play('swing', { pitch: i === M.finish || i === M.spin ? .75 : i === M.flurry ? 1.5 : .95 + S.combo * .06, vol: i === M.flurry ? .5 : 1, gap: 0 });
+      if (mv.water) { const p = t.pos, ph = c.view.get(player).pitch, f = Math.cos(ph); sound.play('swim', { pitch: .7, vol: 1.2, gap: 0 }); for (let n = 0; n < 16; n++) P.add({ x: p.x + Math.sin(yaw) * R(0, 1) + R(-.3, .3), y: p.y + R(.5, 1.4), z: p.z + Math.cos(yaw) * R(0, 1) + R(-.3, .3), vx: Math.sin(yaw) * R(1, 5) * f, vy: R(.4, 1.6) + Math.sin(ph) * 3, vz: Math.cos(yaw) * R(1, 5) * f, color: [0xffffff, 0x8ff8e2, 0x8fd3ff][n % 3], size: R(.06, .14), size2: .2, life: R(.6, 1.2), drag: 2.4, sway: .3, kind: 2, a: .7 }); }
+      sound.play('swing', { pitch: mv.water ? .55 : i === M.finish || i === M.spin ? .75 : i === M.flurry ? 1.5 : .95 + S.combo * .06, vol: i === M.flurry ? .5 : 1, gap: 0 });
     }
     function trail(e, mv, yaw) { if (mv === MOVES[M.slam]) return; trails.add(e, mv, yaw); if (mv === MOVES[M.whirlwind]) { trails.add(e, mv, yaw, 1); trails.add(e, mv, yaw, 2); } }   // the storm has three rings
     function attack() {
       if (!able() || S.slam) return; const b = body();   // a slam cannot be started again or turned into another move before it lands
       if (S.cur && S.cur.t < S.cur.mv.next || S.dodge && S.dodge.t < .16) { S.want = BUFFER; return; }
       if (S.rage > 0) return start(M.flurry);
+      if (b.wet && !b.ground) { S.sea = S.comboT > 0 ? !S.sea : false; const i = S.sea ? M.draw : M.thrust; S.comboT = MOVES[i].dur + .4; return start(i); }   // swimming: thrust and draw take turns
       if (!b.ground && b.vy < 6 && !S.dodge && (S.lock !== null || b.vy < 3) && !(b.coyote > 0)) { if (S.slammed) return; b.glide = false; b.vy = 5; S.slam = S.slammed = true; S.cur = null; b.face = stick() ?? tr().yaw; acts.set(player, { i: M.slam, mv: MOVES[M.slam], t: -1, yaw: b.face }); sound.play('swing', { pitch: .8, gap: 0 }); return; }
       const i = COMBO[S.comboT > 0 ? S.combo : 0]; S.combo = (S.comboT > 0 ? S.combo : 0) + 1; if (S.combo >= COMBO.length) S.combo = 0; S.comboT = MOVES[i].dur + .3; start(i);
     }
@@ -58,9 +60,10 @@ const combat = {
         for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, v = R(5, 8.5); P.add({ x: p0.x + Math.sin(a) * .7, y: p0.y + .12, z: p0.z + Math.cos(a) * .7, vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: R(.2, 1.4), color: [0xe8e0d0, 0xb8a890, 0xffffff][i % 3], size: .3, size2: .8, life: R(.4, .7), kind: 2, a: .5, lit: true }); }
         P.burst(14, { x: p0.x, y: p0.y + .2, z: p0.z, color: [0x8a7a6a, 0xb8a890], size: .16, size2: .1, life: .7, g: 16, kind: 0, lit: true }, { p: .8, v: 6, vy: 6 }); if (last) { sound.play('thud', { gap: 0 }); sound.play('hitbig', { pitch: .6, gap: 0 }); events.emit('flash', [.85, .75, 1], .3, 4); }
       } else if (cur.i === M.whirlwind) { if (cur.n % 2 === 0) sound.play('swing', { pitch: .8 + cur.n * .045, vol: .9, gap: 0 }); decals.add({ x: p0.x, y: p0.y + .02, z: p0.z, size: mv.reach + .6, size2: .8, life: .3, a: .3, color: 0xc8a8ff, kind: 1 }); }
+      { const f = Math.min(1.5, mv.reach * .55); events.emit('blade', p0.x + Math.sin(cur.yaw) * f, p0.y + .9, p0.z + Math.cos(cur.yaw) * f); if ((cur.i === M.slam || last) && body().ground) events.emit('crack', p0.x + Math.sin(cur.yaw) * .4, p0.y, p0.z + Math.cos(cur.yaw) * .4, mv.reach * (last ? 1.5 : 1.15)); }
       if (!hits.length) return; S.stop = Math.max(S.stop, mv.stop); S.comboT += mv.stop;
       for (const [e, k, q, head] of hits) {
-        view.hit(e, mv.stop + .03); const x = q.x + (t.pos.x - q.x) * .35, y = Math.min(q.y + k.h * .65, t.pos.y + 1.3), z = q.z + (t.pos.z - q.z) * .35, big = mv.dmg >= 9 || head;
+        view.hit(e, mv.stop + .03); events.emit('landed', e, mv.dmg >= 9 || head); const x = q.x + (t.pos.x - q.x) * .35, y = Math.min(q.y + k.h * .65, t.pos.y + 1.3), z = q.z + (t.pos.z - q.z) * .35, big = mv.dmg >= 9 || head;
         P.add({ x, y, z, color: 0xffffff, size: big ? 1.5 : 1, size2: .1, life: .11, kind: 1, a: 1 }); if (head) crown(k, q, c.critter.get(e).yaw); P.burst(big ? 16 : 9, { x, y, z, color: [0xffffff, 0xfbff86, 0xf9c22b, 0x8ff8e2], size: .13, size2: .02, life: .3, g: 9, kind: 0 }, { p: .1, v: big ? 7 : 5, vy: 1.5 });
         sound.play(big ? 'hitbig' : 'hit', { x, y, z, gap: 12, pitch: k.h > 2.5 ? .7 : k.h < .6 ? 1.3 : 1 });
       }
@@ -83,10 +86,10 @@ const combat = {
     }
     const api = {
       CHARGE,
-      S, acts, attack, dodge,
+      S, acts, attack, dodge, start,
       /** press and release of the attack button (or a finger held on the world) */
       press() { S.down = true; S.charge = 0; attack(); },
-      release() { const ready = S.charge >= CHARGE; S.down = false; if (ready && able() && !S.slam) { S.comboT = 0; S.combo = 0; if (S.cur || S.dodge) S.want = 0; start(S.energy >= 100 ? M.whirlwind : M.spin); } S.charge = 0; },
+      release() { const ready = S.charge >= CHARGE; S.down = false; if (ready && able() && !S.slam) { S.comboT = 0; S.combo = 0; if (S.cur || S.dodge) S.want = 0; if (body().wet && !body().ground) return start(M.draw), void (S.charge = 0); start(S.energy >= 100 ? M.whirlwind : M.spin); } S.charge = 0; },
       target() { if (!S.held) return; S.auto = false; if (S.lock !== null) { const n = choose(), near = n !== null && K[c.critter.get(n).kind].bite; S.lock = near && !S.once ? n : null; S.once = !S.once; } else { S.lock = choose(); S.once = false; } sound.play('ui', { vol: .7 }); },
       /** jump button while locked on: with the stick aside or back it dodges */
       jump() { if (!S.held || S.lock === null) return false; const st = stick(); if (st === null) return false; const t = tr(), q = c.rpos.get(S.lock); if (!q) return false; return Math.abs(wrap(st - Math.atan2(q.x - t.pos.x, q.z - t.pos.z))) > .75 && dodge(st); },
@@ -102,7 +105,7 @@ const combat = {
         }
         const cur = S.cur; if (cur) {
           cur.t += dt; while (cur.n < cur.mv.hits.length && cur.t >= cur.mv.hits[cur.n]) { strike(cur); cur.n++; }
-          const l = cur.lunge * Math.exp(-Math.max(0, cur.t) * 6.6), st = cur.i === M.whirlwind || cur.i === M.spin ? stick() : null, w = st === null ? 0 : cur.i === M.whirlwind ? 5.6 * Math.min(1, cur.t * 3) * (cur.t > 3.05 ? .25 : 1) : 2.4; b.drive = { x: Math.sin(cur.yaw) * l + (w ? Math.sin(st) * w : 0), z: Math.cos(cur.yaw) * l + (w ? Math.cos(st) * w : 0) }; b.face = cur.yaw; if (cur.i === M.whirlwind) storm(cur, t, dt);
+          const sea = cur.mv.water, l = cur.lunge * Math.exp(-Math.max(0, cur.t) * (sea ? 3.4 : 6.6)) * (sea ? Math.cos(v.pitch) : 1), st = cur.i === M.whirlwind || cur.i === M.spin ? stick() : null, w = st === null ? 0 : cur.i === M.whirlwind ? 5.6 * Math.min(1, cur.t * 3) * (cur.t > 3.05 ? .25 : 1) : 2.4; b.drive = { x: Math.sin(cur.yaw) * l + (w ? Math.sin(st) * w : 0), z: Math.cos(cur.yaw) * l + (w ? Math.cos(st) * w : 0) }; b.face = cur.yaw; if (sea && l > .8) b.vy = Math.sin(v.pitch) * cur.lunge * Math.exp(-cur.t * 3.4); if (cur.i === M.whirlwind) storm(cur, t, dt);
           if (cur.t >= cur.mv.next && S.want > 0) attack(); else if (cur.t >= cur.mv.next && stick() !== null && !S.down && cur.t > cur.mv.next + .06) { S.cur = null; acts.delete(player); }   // walking on cuts the follow-through
           else if (cur.t >= cur.mv.dur) { S.cur = null; acts.delete(player); }
         }

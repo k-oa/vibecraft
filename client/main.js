@@ -106,7 +106,7 @@ async function start() {
   if (new URLSearchParams(location.search).has('dev')) import('./debug/TestKit.js').then(m => m.installTestKit(V));   // globalThis.vc, see tools/dev
   (function frame(now) {
     // the first rAF timestamp can be earlier than `last` on Android, so dt is clamped to [0, 0.05]
-    const real = now - last, dt = Math.max(0, Math.min(.05, real / 1000)); last = now;
+    const real = now - last, dt = Math.max(0, Math.min(.05, real / 1000)) * (V.pace ?? 1); last = now;   // pace: slow motion (game/feel/client/cinema.js)
     if (loading && !loading.done && tr.readyAt(pos.x, pos.z)) { loading.done = true; loading.style.opacity = 0; setTimeout(() => { loading.style.display = 'none'; }, 500); }
     if (!V.paused) { scheduler.update(dt); recorder.frame(dt, real); }
     requestAnimationFrame(frame);

@@ -1,7 +1,7 @@
 // Flat marks on the ground and on water (service 'decals'): footprints, ripples, wakes, scorch marks. A ring of MAX quads;
 // the oldest is reused. Everything happens in the shader from the time it was made, so standing marks cost nothing.
 // They are drawn in the pixels of the world (16 per block, not turned with the mark) and dissolve pixel by pixel.
-//   decals.add({x, y, z, yaw, size, size2, life, a, color, kind})   kind 0 footprint, 1 ripple ring, 2 wake (V), 3 scorch, 4 foam
+//   decals.add({x, y, z, yaw, size, size2, life, a, color, kind})   kind 0 footprint, 1 ripple ring, 2 wake (V), 3 scorch, 4 foam, 5 cracks (glowing at first)
 import { THREE } from '../../lib/three.js';
 const MAX = 480;
 export class Decals {
@@ -18,14 +18,15 @@ float h2(vec2 p) { p = fract(p * vec2(.1234, .4561)); p += dot(p, p + 45.32); re
 void main(){ vec2 px = floor(w2 * 16.), q = (px + .5) / 16. - vCtr; float hz = max(rot.z, .03); vec2 u = vec2(q.x * rot.x - q.y * rot.y, q.x * rot.y + q.y * rot.x) / hz;   // the pixel of the world this fragment lies in
   float a = 0., r = length(u), p1 = .0625 / hz, keep = 1. - age, n = h2(px + rot.w * 91.); vec3 c = col.rgb;
   if (kind < .5) { a = abs(u.x) < .5 && abs(u.y) < .95 && abs(u.y + .3) > .13 ? col.a : 0.; if (n < (age - .75) * 4.) a = 0.; }
-  else if (kind < 1.5) { float d = abs(r - (1. - p1)); if (d < p1 * .75 && n < keep * 1.5) a = col.a; else if (abs(r - .55) < p1 * .6 && n < keep * .8) { a = col.a * .6; c *= vec3(.72, .9, 1.); } }
-  else if (kind < 2.5) { float e = .1 + (u.y + 1.) * .42; if (abs(abs(u.x) - e) < p1 * 1.1 && u.y > -.95 && n < keep * 1.2 * (1. - max(u.y, 0.) * .7)) a = col.a; }
+  else if (kind < 1.5) { float d = abs(r - (1. - p1)); if (d < p1 * .75 && n < keep * 1.5) a = col.a; else if (abs(r - .55) < p1 * .6 && n < keep * .8) { a = col.a * .75; c = mix(c, vec3(.56, .97, .89), step(.9, min(c.r, c.b))); } }
+  else if (kind < 2.5) { float e = .1 + (u.y + 1.) * .42; if (abs(abs(u.x) - e) < p1 * 1.1 && u.y > -.95 && n < keep * 1.2 * (1. - max(u.y, 0.) * .7)) { a = col.a; if (n < keep * .55) c = vec3(.56, .97, .89); } }
   else if (kind < 3.5) { float e = .72 + .22 * sin(atan(u.y, u.x) * 5. + rot.w * 6.) ; if (r < e * .7) a = col.a; else if (r < e && mod(px.x + px.y, 2.) < .5) a = col.a; if (n < (age - .8) * 5.) a = 0.; }
-  else { if (r < 1. && n < keep * (1.15 - r * .8)) { a = col.a; if (n > keep * .5) c *= vec3(.78, .93, 1.); } }
+  else if (kind > 4.5) { float an = atan(u.y, u.x) / 6.28319 * 8. + rot.w * 8., id = floor(an), sg = floor(r * 7.), bend = (h2(vec2(id * 3.1 + sg, sg * 1.7 + rot.w)) - .5) * .62, f = abs(fract(an) - .5 + bend) * r * .9, len = .5 + .5 * h2(vec2(id, rot.w * 40.)), w = p1 * (.95 - .75 * r); if (f < max(w, p1 * .34) && r < len && r > .12) a = col.a * (1. - .45 * r); else if (abs(r - .36 - .1 * h2(vec2(id, 7.))) < p1 * .55 && h2(vec2(id, 3. + rot.w)) > .45) a = col.a; else if (r < .2 && n < .38) a = col.a * .8; float hot = 1. - smoothstep(.0, .05, age); c = mix(c, r < .5 ? vec3(.98, .76, .17) : vec3(.98, .42, .11), hot * step(.3, n + hot * .5)); if (n < (age - .7) * 3.6) a = 0.; }
+  else { if (r < 1. && n < keep * (1.15 - r * .8)) { a = col.a; c = n > keep * .62 ? vec3(.30, .61, .90) : n > keep * .34 ? vec3(.56, .97, .89) : c; } }
   if (a < .01) discard; gl_FragColor = vec4(c * light, a); }` });
     const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.renderOrder = 20; m.userData.noTint = true; renderer.scene.add(m);
     // marks on water must be drawn after the water itself (the terrain's transparent pass)
-    this.water = m.clone(); this.waterScene = new THREE.Scene(); this.waterScene.add(this.water); this.water.frustumCulled = false; this.wmat = this.mat.clone(); this.wmat.fragmentShader = this.mat.fragmentShader.replace('void main(){', 'void main(){ if (kind < .5 || (kind > 2.5 && kind < 3.5)) discard;'); this.water.material = this.wmat; this.mat.fragmentShader = this.mat.fragmentShader.replace('void main(){', 'void main(){ if ((kind > .5 && kind < 2.5) || kind > 3.5) discard;');
+    this.water = m.clone(); this.waterScene = new THREE.Scene(); this.waterScene.add(this.water); this.water.frustumCulled = false; this.wmat = this.mat.clone(); this.wmat.fragmentShader = this.mat.fragmentShader.replace('void main(){', 'void main(){ if (kind < .5 || (kind > 2.5 && kind < 3.5) || kind > 4.5) discard;'); this.water.material = this.wmat; this.mat.fragmentShader = this.mat.fragmentShader.replace('void main(){', 'void main(){ if ((kind > .5 && kind < 2.5) || (kind > 3.5 && kind < 4.5)) discard;');
   }
   /** something else drawn after the water (light shafts, splashes) */
   afterWater(o) { this.waterScene.add(o); (this.extra ||= []).push(o); }

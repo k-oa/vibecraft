@@ -19,7 +19,7 @@ export const WEAPONS = [
   { name: 'leg', material: 'meat', reach: 1.6, dmg: 1, wind: .42, rest: [.8, 1.4], kb: 6, burns: 6, food: true, move: 'smash' },
   { name: 'pan', material: 'metal', reach: 1.7, dmg: 2, wind: .55, rest: [1, 1.8], kb: 11, burns: 0, move: 'smash' },
 ];
-export const SAY = ['', 'alert', 'what', 'meat', 'heart', 'laugh', 'sleep', 'skull', 'star', 'fire', 'bow', 'spear', 'music', 'fish', 'sun', 'moon', 'flower', 'angry', 'dots', 'mushroom', 'sheep', 'hat', 'tear', 'bolt', 'rain', 'ball', 'club', 'cold', 'swirl', 'thumb'];
+export const SAY = ['', 'alert', 'what', 'meat', 'heart', 'laugh', 'sleep', 'skull', 'star', 'fire', 'bow', 'spear', 'music', 'fish', 'sun', 'moon', 'flower', 'angry', 'dots', 'mushroom', 'sheep', 'hat', 'tear', 'bolt', 'rain', 'ball', 'club', 'cold', 'swirl', 'thumb', 'horn', 'flag'];
 export const S = Object.fromEntries(SAY.map((n, i) => [n || 'none', i]));
 export const TALK = ['meat', 'heart', 'laugh', 'skull', 'star', 'fire', 'bow', 'spear', 'music', 'fish', 'sun', 'moon', 'flower', 'angry', 'dots', 'mushroom', 'sheep', 'hat', 'ball', 'club', 'thumb', 'swirl', 'what'].map(n => S[n]);
 /** small repeatable random numbers from a goblin's `look` */
