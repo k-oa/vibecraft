@@ -2,7 +2,8 @@
 // An emote = {icon, label, dur, pose(m, t, dur)}; pose() runs inside the character system AFTER the base animation.
 // m = model {P:{head,body,armL,armR,legL,legR}, upper, hand, ...}. The player keeps facing and the camera goes 3rd
 // person while an emote plays. Moving or jumping cancels it.
-// Other modules add wheel entries with addRadial({icon, label, run()}) (actions only: no faces). The wheel
+// Three are enough for a thumb: greet, dance, sit. What a body feels it shows by itself (life.js, face.js).
+// Other modules add wheel entries with addRadial({icon, label, run()}). The wheel
 // shows emotes first, then the added entries, in a circle.
 
 import { rig, sm, mix, env } from '../../../client/render/models/gestures.js';
@@ -12,17 +13,6 @@ export const EMOTES = [
   { icon: 'wave', label: 'Hi', dur: 2.4, pose(m, t, d) {
     const q = rig(m), dip = hump(t, 0, .12, .14, .32), k = env(t, d, .34, .4), w = S(t * 10.5), u = S(t * 5.2); q.mirror = false; q.crouch(.32 * dip, 1); q.torso(.16 * dip, .25 * dip);
     q.R(-2.95 + w * .06, -.42 + w * .42, -.3 - w * .22, k); q.L(.12, .32 + u * .04, -.55, k); q.torso(-.07 * k, -.12 * k, .13 * k + w * .02 * k); q.head(-.12 * k, .1 * k, -.2 * k + u * .05 * k); q.legs(.02, .02, .3, .75, k * .9); q.side(-.045 * k); q.tilt(0, .06 * k); q.down(-.02 * Math.abs(w) * k);
-  } },
-  // winds up low, two jumps with fists in the air and heels to the back, lands in a star
-  { icon: 'cheer', label: 'Cheer', dur: 2.5, pose(m, t, d) {
-    const q = rig(m), k = env(t, d, .12, .35), h = a => { const x = (t - a) / .56; return x > 0 && x < 1 ? 4 * x * (1 - x) : 0; }, wind = hump(t, 0, .16, .2, .34) + hump(t, .84, .92, .95, 1.06), j1 = h(.28), j2 = h(1), j = j1 + j2, star = hump(t, 1.56, 1.72, 2.1, 2.5); q.mirror = false;
-    q.crouch(.75 * wind + .35 * hump(t, 1.54, 1.6, 1.64, 1.8), 1); q.torso(.3 * wind - .16 * j); m.hips.position.y += .42 * j; q.both(mix(.5, -3.0, sm((j + star) * 2.4)), mix(-.3, -.32 - .1 * S(t * 20), 1), mix(-1.2, -.12, sm((j + star) * 2)), k); q.legs(j1 > j2 ? .55 * j : -.75 * j, 1.5 * j, j1 > j2 ? -.75 * j : .55 * j, 1.5 * j, Math.min(1, j * 2)); q.head((-.3 * (j + star) + .15 * wind) * k, .2 * S(t * 7) * star);
-    if (star > 0) { const a = .34 * star; m.P.legR.rotation.z -= a; m.P.legL.rotation.z += a; q.down(.04 * star); q.torso(-.1 * star, 0, S(t * 12) * .05 * star); }
-  } },
-  // one foot slides back, a hand sweeps round to the heart, the other rests on the back; a deep bow, held, and up again with a look
-  { icon: 'curtsy', label: 'Bow', dur: 2.8, pose(m, t, d) {
-    const q = rig(m), a = hump(t, 0, .45, 2.35, 2.8), b = hump(t, .45, 1.0, 1.65, 2.2), o = hump(t, .05, .4, .5, .95); q.mirror = false; q.R(mix(-1.5, -.95, b), mix(-1.15 * o, .52, sm((t - .4) / .5)), mix(-.25, -1.75, sm((t - .4) / .5)), a); q.L(.62, .28, -1.35, a);
-    q.legs(.42 * a, .5 * a, -.32 * a - .1 * b, .28 * b + .1 * a, a); q.torso(.86 * b - .06 * a, .1 * o); q.head(.34 * b - .12 * hump(t, 2.0, 2.3, 2.5, 2.8)); q.down(.07 * a + .04 * b); q.fwd(-.12 * b);
   } },
   // four bars at 124 beats a minute: side steps with claps, rolling arms with the hips going, a turn on the spot, and a finger to the sky
   { icon: 'dance', label: 'Dance', dur: 7.75, pose(m, t, d) {

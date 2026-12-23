@@ -13,7 +13,7 @@ the time of day... each in its own folder, declaring what it replicates. Single 
 Worker over the same binary protocol as online play, and `server/node/main.mjs` is a dedicated multiplayer server.
 
 New in the merged game: client / server / shared split, data-driven blocks and items, slabs, stairs, snow layers,
-transparent blocks (water now; glass is one JSON entry), a character creator (body size and type, eyes, expressions,
+transparent blocks (water now; glass is one JSON entry), a character creator (body size and type, eyes, a face with feelings,
 hairstyles, ears, tails, hats, outfits, chest physics; backpack > Character), cold regions with snow and frozen sea, iron ore, apples on
 generated trees, water and sand simulated everywhere (no infinite sources: oceans can drain), collision against the
 real block shapes, Minecraft lighting with RGB colours (sky + block light, smooth lighting, ambient occlusion,
@@ -69,7 +69,7 @@ joins. The host's phone runs the server, so keep VibeCraft open on it while othe
 
 ![All 25 outfits, front and back](docs/images/characters.png)
 
-Backpack > Character: body type (slim or classic arms), height (8, 10 or 12 px), 12 eye shapes, expressions,
+Backpack > Character: body type (slim or classic arms), height (8, 10 or 12 px), 5 eye shapes, a face that feels and looks around,
 11 hairstyles with two-tone colors, cat / fox / elf / bunny ears, cat, fox and demon tails, 17 kinds of headwear, 25 outfits with custom
 colors (capes and hair move in the wind), and chest options with physics. Every combination uses the same animations. See ARCHITECTURE.md §12.
 

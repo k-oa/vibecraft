@@ -15,6 +15,7 @@ Everything has a material (`materials.json`): burning, conducting, wetness, floa
 ```
 node tools/dev/vc.mjs shot plains 180            the player from the front in a biome
 node tools/dev/vc.mjs wardrobe headwear --head   sheet of hats (outfit, hair, ears, tail; --female; ids)
+node tools/dev/vc.mjs faces                      every feeling (columns) on every eye shape
 node tools/dev/vc.mjs flicker                    faces of outfits that share a plane (must be 0)
 node tools/dev/vc.mjs anims idle sword --fps     films of how a player moves (idle wake ground change emotes use sword water air)
 node /path/script.mjs importing tools/dev/walkers.mjs   do goblins and trolls get stuck? (world(seed, at), meter)
@@ -47,5 +48,7 @@ Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather stor
 - A panel must open on click (release), not on pointerdown, or the release lands on the panel.
 - In a browser film the server goes on in real time: use a `stone` troll and set `troll.act` / `n` in the page to film one act.
 - Java: anonymous classes only, no lambdas (dx cannot translate them).
+- Poses are not filtered any more (character.js `flow` only melts sudden changes of pose): write curves as they should look, a shaky one shows.
+- Goblins melt their parts into one mesh (`bake`, looks.js): anything that moves by itself must be in `nodes` or be skipped there, as the face is.
 - Terrain must stay the same on every side: `genPacked` and `fill` agree (caves.test.mjs).
 - No emoji in the interface (pixel icons in `client/ui/icons.js`), pixelated effects, no screen shake when building.

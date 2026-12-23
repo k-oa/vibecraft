@@ -23,7 +23,7 @@ export default {
   components: {
     player: { sync: 'all', fields: { name: 'str' } },
     // what other clients need to draw a player (its owner predicts it, so the owner does not receive it)
-    // face = facial expression (index into appearance.json expressions, game/avatar)
+    // face = feeling: row of appearance.json expressions + SHUT, WINK (client/render/models/face.js)
     avatar: { sync: 'all', fields: { yaw: 'f32', ground: 'bool', anim: 'i8', held: 'str', face: 'u8', glide: 'bool', crouch: 'bool', fly: 'bool', sprint: 'bool', tired: 'bool', cling: 'bool' } },
     // counts per item name + water in the bucket (1/240ths of a cell); only its owner sees it
     inventory: { sync: 'owner', fields: { items: { $list: { name: 'str', count: 'u16' } }, bucket: 'u16' } },
