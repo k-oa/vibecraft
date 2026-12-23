@@ -10,12 +10,12 @@ import { mix, dk, lt } from '../../avatar/client/paint.js';
 import { dice, isFemale } from '../shared.js';
 export const SCALE = .87;
 const SKIN = [0x91db69, 0xa6e07a, 0x7fd49a, 0xbce06a, 0x6fcf8a, 0x9fd84f], HAIR = [0x2e222f, 0x3e2731, 0x241f38, 0x3a2a2a, 0x2b2140, 0x1f2a30], EYES = [0xf9a21b, 0xfb6b1d, 0xc7409a, 0x4d9be6, 0x905ea9, 0x0eaf9b], CLOTH = [[0xb07848, 0xe83b3b], [0x9e6a48, 0xf9c22b], [0xc9a06a, 0x30a7b0], [0x8a5a4a, 0xf79617], [0xd0b080, 0xa03a58], [0x7a6a58, 0x91db69]];
-const HAIRS = ['bob', 'long', 'ponytail', 'twintails', 'bun', 'braid', 'wavy', 'messy', 'short'], HATS = ['feathers', 'skull', 'fur', 'leaf', 'bone', 'feathers', 'hood', 'horns'], EYE = ['puppy', 'puppy', 'puppy', 'sparkle', 'round'];
+const HAIRS = ['bob', 'long', 'ponytail', 'twintails', 'bun', 'braid', 'wavy', 'messy', 'short'], HATS = ['feathers', 'skull', 'fur', 'leaf', 'bone', 'feathers', 'hood', 'horns'], EYE = ['puppy', 'round', 'dot', 'soft'];
 
 export function appearanceOf(look, opts) {
   const r = dice(look), f = isFemale(look), pick = l => l[Math.floor(r() * l.length)], id = (l, x) => Math.max(0, opts[l].findIndex(e => e.id === x)), [a, b] = pick(CLOTH), sl = (lo, hi) => Math.round(lo + r() * (hi - lo));
   let hat = r() < .5 ? pick(HATS) : 'none'; if (!f && hat === 'bone') hat = 'feathers';
-  return sanitize({ ...defaults(opts, f ? 1 : 0), size: 1, skin: pick(SKIN), eyes: id('eyes', f && r() < .25 ? 'doll' : pick(EYE)), eyeColor: pick(EYES), eyeY: 0, eyeGap: 0, mouth: id('mouths', pick(['fang', 'smile', 'cat', 'cat'])), cheeks: r() < .85 ? id('cheeks', 'blush') : 0,
+  return sanitize({ ...defaults(opts, f ? 1 : 0), size: 1, skin: pick(SKIN), eyes: id('eyes', pick(EYE)), eyeColor: pick(EYES), eyeY: 0, eyeGap: 0, cheeks: r() < .85 ? id('cheeks', 'blush') : 0,
     hair: id('hair', f ? pick(HAIRS) : 'bald'), hairColor: pick(HAIR), hairAccent: 0, accentColor: b, ears: 0, tail: 0, headwear: id('headwear', hat), outfit: id('outfits', 'tribal'), outfitColor: a, outfitAccent: b,
     // the same chest as the players have, every slider somewhere else
     bust: f ? sl(12, 92) : 0, bustSep: sl(0, 100), bustHeight: sl(25, 75), bustLift: sl(20, 90), bustPhysics: true, bustBounce: sl(35, 90), bustFloppy: sl(20, 75) }, opts);
@@ -38,7 +38,7 @@ function bake(m) {
   const inv = new THREE.Matrix4(), M = new THREE.Matrix4();
   for (const n of nodes) {
     if (n.isMesh && n === m.P.armL.joint) continue; const skin = [], rest = [];
-    const walk = o => { if (o !== n && nodes.has(o)) return; if (o.isMesh && !Object.values(m.P).some(p => p.joint === o)) (o.material === m.material ? skin : rest).push(o); for (const k of o.children) walk(k); }; walk(n); if (skin.length + rest.length < 2 && !rest.length) continue; inv.copy(n.matrixWorld).invert();
+    const walk = o => { if (o !== n && nodes.has(o) || o.userData.face) return; if (o.isMesh && !Object.values(m.P).some(p => p.joint === o)) (o.material === m.material ? skin : rest).push(o); for (const k of o.children) walk(k); }; walk(n); if (skin.length + rest.length < 2 && !rest.length) continue; inv.copy(n.matrixWorld).invert();
     const melt = (list, uvOf) => {
       const pos = [], nor = [], uv = [], idx = []; for (const o of list) { const ge = o.geometry.clone().applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)), b = pos.length / 3, f = uvOf ? uvOf(o) : null, u = ge.attributes.uv; pos.push(...ge.attributes.position.array); nor.push(...ge.attributes.normal.array); for (let i = 0; i < u.count; i++) { if (f) { const [a, c] = f(u.getX(i), u.getY(i)); uv.push(a, c); } else uv.push(u.getX(i), u.getY(i)); } for (const i of ge.index.array) idx.push(i + b); ge.dispose(); }
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setIndex(idx); return G;

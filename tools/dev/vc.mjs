@@ -3,6 +3,7 @@
 //   node tools/dev/vc.mjs run 'await vc.go("plains"); await shot("a")'      or a file: run my.mjs.txt
 //   node tools/dev/vc.mjs shot plains [side] [pitch] [dist]                 one picture of the player somewhere
 //   node tools/dev/vc.mjs wardrobe headwear [ids...] [--head] [--female]    a sheet of outfits / headwear / hair / ears / tail
+//   node tools/dev/vc.mjs faces                                             every feeling on every eye shape
 //   node tools/dev/vc.mjs flicker                                           every part of every outfit: faces that share a plane
 //   node tools/dev/vc.mjs anims [ground change emotes use sword water air] [--fps]   films of how a player moves (tools/dev/anims.mjs)
 //   node tools/dev/vc.mjs deaths                                            films of every way to go down
@@ -53,6 +54,7 @@ try {
   if (cmd === 'run') await exec(fs.existsSync(rest[0]) ? fs.readFileSync(rest[0], 'utf8') : rest[0]);
   else if (cmd === 'shot') { await vc.cmd('/time 10:30'); await vc.go(rest[0] || 'plains'); await vc.freeze(); await vc.hud(false); await vc.step(.5); await vc.cam({ side: +(rest[1] || 180), pitch: +(rest[2] || -.2), dist: +(rest[3] || 4) }); await vc.step(); await shot('shot'); print(await vc.state()); }
   else if (cmd === 'wardrobe') { const key = rest[0] || 'outfit', list = rest.length > 1 ? rest.slice(1) : await page(k => { const o = vibecraft.container.get('resources').appearance, L = { outfit: 'outfits', headwear: 'headwear', hair: 'hair', ears: 'ears', tail: 'tails' }[k]; return o[L].map(x => x.id); }, key); save('wardrobe_' + key, await vc.wardrobe(list.map(id => ({ gender: O.female ? 'female' : 'male', [key]: id })), { head: !!O.head, views: O.head ? [30, 90, 200] : [25, 205], cell: O.head ? 170 : 160 })); }
+  else if (cmd === 'faces') save('faces', await vc.faces());
   else if (cmd === 'flicker') { const looks = await page(() => { const o = vibecraft.container.get('resources').appearance, L = { headwear: 'headwear', ears: 'ears', tail: 'tails', hair: 'hair' }, r = []; for (const g of ['male', 'female']) { for (const x of o.outfits) r.push({ gender: g, outfit: x.id }); } for (const [k, l] of Object.entries(L)) for (const x of o[l]) r.push({ [k]: x.id }); return r; }), r = await vc.flicker(looks); r.forEach(l => print(l)); print(`${looks.length} looks, ${r.length} places that would flicker`); if (r.length) process.exitCode = 1; }
   else if (cmd === 'anims') {
     const { GROUPS } = await import('./anims.mjs'); await vc.cmd('/survival off'); await vc.cmd('/time 11:00'); await vc.cmd('/weather clear now'); await vc.hud(false);

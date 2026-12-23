@@ -3,14 +3,14 @@
 // 0xRRGGBB, sliders are 0..100. One flat record = one replicated component (cheap to diff and send).
 export const FIELDS = {
   gender: 'u8', size: 'u8', skin: 'u32',
-  eyes: 'u8', eyeColor: 'u32', eyeY: 'i8', eyeGap: 'u8', mouth: 'u8', cheeks: 'u8',
+  eyes: 'u8', eyeColor: 'u32', eyeY: 'i8', eyeGap: 'u8', cheeks: 'u8',
   hair: 'u8', hairColor: 'u32', hairAccent: 'u8', accentColor: 'u32',
   ears: 'u8', tail: 'u8', headwear: 'u8',
   outfit: 'u8', outfitColor: 'u32', outfitAccent: 'u32',
   bust: 'u8', bustSep: 'u8', bustHeight: 'u8', bustLift: 'u8', bustPhysics: 'bool', bustBounce: 'u8', bustFloppy: 'u8',
 };
 /** which list (appearance.json) bounds each choice field */
-const LISTS = { gender: 'genders', size: 'sizes', eyes: 'eyes', mouth: 'mouths', cheeks: 'cheeks', hair: 'hair', hairAccent: 'hairAccents', ears: 'ears', tail: 'tails', headwear: 'headwear', outfit: 'outfits' };
+const LISTS = { gender: 'genders', size: 'sizes', eyes: 'eyes', cheeks: 'cheeks', hair: 'hair', hairAccent: 'hairAccents', ears: 'ears', tail: 'tails', headwear: 'headwear', outfit: 'outfits' };
 const SLIDERS = ['bust', 'bustSep', 'bustHeight', 'bustLift', 'bustBounce', 'bustFloppy'];
 const COLORS = ['skin', 'eyeColor', 'hairColor', 'accentColor', 'outfitColor', 'outfitAccent'];
 
@@ -42,7 +42,7 @@ export function randomAppearance(opts, rnd = Math.random) {
   const gender = idx(opts.genders), outfit = idx(opts.outfits);
   return sanitize({
     ...defaults(opts, gender), size: idx(opts.sizes), skin: pick(P.skin), eyes: idx(opts.eyes), eyeColor: pick(P.eyes), eyeY: idx([-1, 0, 1]) - 1,
-    mouth: idx(opts.mouths), cheeks: rnd() < .5 ? 1 : idx(opts.cheeks), hair: idx(opts.hair) % (opts.hair.length - 1), hairColor: pick(P.hair),
+    cheeks: rnd() < .5 ? 1 : idx(opts.cheeks), hair: idx(opts.hair) % (opts.hair.length - 1), hairColor: pick(P.hair),
     hairAccent: rnd() < .6 ? 0 : idx(opts.hairAccents), accentColor: pick(P.hair), ears: rnd() < .5 ? 0 : idx(opts.ears), tail: rnd() < .6 ? 0 : idx(opts.tails),
     headwear: rnd() < .5 ? 0 : idx(opts.headwear), outfit, outfitColor: opts.outfits[outfit].colors[0], outfitAccent: opts.outfits[outfit].colors[1],
     bust: gender === 1 ? 15 + idx(new Array(60)) : 0,

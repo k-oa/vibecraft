@@ -46,8 +46,8 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
       const c=2*Math.sqrt(k)*z,n=Math.max(1,Math.ceil(dt/.008)),h=dt/n,a=V3(0,0,0);
       for(let i=0;i<n;i++){a.copy(target).sub(s.x).multiplyScalar(k).addScaledVector(s.v,-c);s.v.addScaledVector(a,h);s.x.addScaledVector(s.v,h)}
     }
-    const S_={rh:spring(.32,-.32,-.5),lh:spring(-.32,-.7,-.4),bowRot:spring(0,0,0),itemRot:spring(0,0,0),sway:spring(0,0,0),eq:spring(0,0,0)};
-    const ease=k=>1-(1-k)*(1-k),noise=t=>Math.sin(13.1*t)+.6*Math.sin(17.7*t+1)+.4*Math.sin(23.3*t+2);
+    const S_={rh:spring(.32,-.32,-.5),lh:spring(-.32,-.7,-.4),bowRot:spring(0,0,0),itemRot:spring(0,0,0),sway:spring(0,0,0),eq:spring(0,0,0),turn:spring(0,0,0)};   // eq: where the hand is on its way (taking something out, landing); turn: how the thing in it still swings
+    const ease=k=>1-(1-k)*(1-k),hump=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t)),noise=t=>Math.sin(13.1*t)+.6*Math.sin(17.7*t+1)+.4*Math.sin(23.3*t+2);
     function setHeldItem(){
       const t=hotbar.current();vm.item.clear();vm.kind=t.viewmodel==='bow'?'bow':t.viewmodel==='throw'?'throw':'hand';
       if(t.kind==='liquid'||t.kind==='bucket'){const m=itemViews.held(t);m.position.copy(FRONT);m.rotation.set(.35,.75,.12);m.scale.setScalar(.75);vm.bucket=t.kind==='bucket'?m:null;vm.item.add(m)}
@@ -60,7 +60,7 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
       if(vm.kind=='throw'){vm.apple=buildApple();vm.apple.scale.setScalar(.42);vm.apple.rotation.y=.6;vm.apple.position.copy(FRONT);vm.item.add(vm.apple)}
       vm.bowHolder.visible=vm.kind=='bow';vmRoot.scale.x=vm.kind=='bow'?-1:1;
     }
-    events.on('tool',()=>{setHeldItem();S_.eq.x.set(0,-.38,.05);S_.eq.v.set(0,0,0)});   // equip: dip out and come back up
+    events.on('tool',()=>{setHeldItem();S_.eq.x.set(.03,-.34,.05);S_.eq.v.set(0,0,0);S_.turn.x.set(.35,-.8,.3);S_.turn.v.set(0,0,0);vm.swing=0});   // equip: comes up from below, turned away, swings in a little too far and settles
     events.on('use',()=>{if(vm.kind=='hand'&&!(vm.put>0))vm.swing=1e-4});
     events.on('placing',(it,at)=>{if(at)vm.put=1e-4});   // placing: a push forward with the open palm; the block leaves, the next one pops into the hand
     events.on('release',(t,power)=>{vm.rel={t:0,power,kind:vm.kind,from:S_.rh.x.clone()}});
@@ -122,10 +122,11 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
         // layers: look sway (hands lag behind camera turns), walk bob, breathing, landing, equip
         const dy=wrap(v.yaw-vm.lastYaw),dp=v.pitch-vm.lastPitch;vm.lastYaw=v.yaw;vm.lastPitch=v.pitch;
         const lim=(x,a)=>Math.max(-a,Math.min(a,x)),inv=1/Math.max(dt,1e-3);
-        springTo(S_.sway,V3(lim(dy*inv*.007,.04),lim(-dp*inv*.007,.035),0),dt,90,.7);
-        springTo(S_.eq,V3(0,0,0),dt,70,.8);
-        const move=smooth(.1,.9,m.sp),run=smooth(2.6,4.4,m.sp),f=m.phase,amp=move*(1+.3*run)*(d?.3:1);   // walk/run bob, kept small
-        const off=V3(.006*Math.sin(f)*amp,(.005*Math.cos(2*f)-.003)*amp+.004*Math.sin(vm.t*2)-.06*m.land+.02*m.air,0)
+        const b=c.body.get(player);springTo(S_.sway,V3(lim(dy*inv*.007,.04),lim(-dp*inv*.007,.035)-lim((b.ground?0:b.vy)*.0022,.022),0),dt,90,.7);   // the hand is late in the air, too
+        if(m.tk<=dt*1.5&&vm.tk>m.tk)S_.eq.v.y-=.2;if(m.lt<=dt*1.5&&vm.lt>m.lt){S_.eq.v.y-=.55*(m.ll||0);S_.turn.v.x-=1.6*(m.ll||0)}vm.tk=m.tk;vm.lt=m.lt;   // take-off and landing push it down, it comes up by itself
+        springTo(S_.eq,V3(0,0,0),dt,120,.55);springTo(S_.turn,V3(0,0,0),dt,130,.42);
+        const move=smooth(.1,.9,m.sp),run=smooth(2.6,4.4,m.sp),f=m.phase,amp=move*(1+.45*run)*(d?.3:1);   // walk/run bob, kept small (nobody gets sick): the hand rises with every step and sways with every other one, the thing in it turns against that
+        const off=V3(.0075*Math.sin(f)*amp,(.006*Math.cos(2*f)-.003)*amp+.004*Math.sin(vm.t*2),.004*Math.cos(f)*amp)
           .add(S_.sway.x).add(S_.eq.x);off.x*=vmRoot.scale.x;   // sway/bob keep their screen direction when mirrored
         // right hand
         let rh=vm.rel?relClip(vm.rel,dt):null;
@@ -152,15 +153,16 @@ const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(70,1,.01,10);a
         if(rh){S_.rh.x.copy(rh);S_.rh.v.set(0,0,0)}else springTo(S_.rh,P.rh,dt,vm.kind=='throw'&&d?140:170,.7);
         const hand=S_.rh.x.clone();if(!rh)hand.add(off);
         if(P.shake&&vm.kind=='throw')hand.addScaledVector(V3(1,.7,.4),P.shake*noise(vm.t+3));
-        let swingRot=0;
-        if(vm.swing>0){vm.swing+=dt/.3;const s=Math.sin(Math.PI*Math.min(1,Math.pow(vm.swing,.7)));
-          hand.add(V3(-.1*s,-.06*s+.05*Math.sin(Math.PI*2*Math.min(1,vm.swing)),-.12*s));swingRot=s;if(vm.swing>=1)vm.swing=0}
+        let sx=0,sy=0,sz=0;
+        // use: pulled back, whipped across the view, held for a blink at the end, home a little too far. The thing in the hand turns more than the hand and comes later
+        if(vm.swing>0){vm.swing+=dt;const t=vm.swing,w=hump(t,0,.05,.06,.12),h=hump(t,.05,.12,.2,.38),o=hump(t,.32,.39,.41,.52),h2=hump(t,.07,.15,.23,.42);
+          hand.add(V3(.045*w-.13*h+.012*o,.06*w-.035*h+.018*o,.05*w-.17*h+.012*o));sx=.35*w-1.15*h2+.14*o;sy=-.2*w+.35*h2-.06*o;sz=-.15*w+.3*h2-.05*o;if(t>=.52)vm.swing=0}
         let ps=1;
         if(vm.put>0){vm.put+=dt;const t=vm.put,k=t/.36,push=t<.07?t/.07:Math.max(0,1-(t-.07)/.2),e=push*push*(3-2*push);hand.add(V3(-.09*e,.075*e,-.2*e));
           const u=Math.max(0,Math.min(1,(t-.13)/.22));ps=t<.05?1:u<=0?.001:back(u);if(k>=1){vm.put=0;ps=1}}
         vm.item.scale.setScalar(ps);
         placeArm(vm.r,SH.r,hand);
-        vm.item.position.copy(hand);vm.item.rotation.set(-.9*swingRot,0,0);
+        vm.item.position.copy(hand);{const T=S_.turn.x;vm.item.rotation.set(sx+T.x+.018*Math.cos(2*f)*amp+S_.sway.x.y*1.2,sy+T.y-.035*Math.sin(f)*amp-S_.sway.x.x*1.6,sz+T.z+.02*Math.sin(f)*amp+.008*Math.sin(vm.t*1.3))}
         if(vm.apple)vm.apple.visible=count(c.inventory.get(player),'apple')>0;if(vm.bucket)vm.bucket.userData.setLevel((c.inventory.get(player).bucket||0)/30)&&!(vm.rel&&vm.rel.kind=='throw');
       },
     };

@@ -80,7 +80,7 @@ export default {
       const sit1 = up(T, 1.15, 1.75), get = up(T, 2.1, 2.45), stand = up(T, 2.35, 2.9), lie = 1 - sit1; q.pitch(-HALF * lie, 0); lift(m, q, LIE, lie); if (lie > .001) limp(q, lie, -1);
       const s = sit1 * (1 - get), k = get * (1 - stand); if (s > .001) { q.sit(s, .16 - .2 * up(T, 1.7, 2)); q.L(.55, .35, -.12, s); const h = up(T, 1.5, 1.75) * (1 - up(T, 2.05, 2.2)); q.R(mix(.5, -2.35, h), mix(-.35, .3, h), mix(-.15, -1.95, h), s); q.head(.22 * s, S((T - 1.6) * 17) * .3 * h, .1 * h); }
       if (k > .001) { q.crouch(1.15 * k, k); q.torso(.7 * k); q.both(-.5, -.1, -.75, k); q.head(-.35 * k); } q.torso(.12 * S(stand * 3.1416) * -1);
-      const open = T > .62 && T < .76 || T > .95 && T < 1.02 || T > 1.12; if (!open) m.blinkT = -.01; if (me && T < w.len - .3) events.emit('face', T < 1.2 ? 'sleepy' : T < 2.1 ? 'dizzy' : 'calm', .15);
+      const open = T > .62 && T < .76 || T > .95 && T < 1.02 || T > 1.12; if (!open) m.asleep = .1; if (me && T < w.len - .3) events.emit('face', T < 2.1 ? 'tired' : 'neutral', .15);
       if (w.at !== 1 && T > 1.2) { w.at = 1; sound.play('voice', { v: 'hm', f: 200, x: p.x, y: p.y + 1, z: p.z, vol: .4 }); for (let n = 0; n < 5; n++) P.add({ x: p.x + R(-.4, .4), y: p.y + .1, z: p.z + R(-.4, .4), vy: R(.3, .8), color: 0xd8ccb8, size: .1, size2: .35, life: .6, kind: 2, a: .4, lit: true }); }
     }
     character.addPose((e, m, t, b, dt) => {
@@ -97,7 +97,7 @@ export default {
         sparks() { light.addSource(p.x, p.y + 1, p.z, S(s.T * 60) > 0 ? [15, 15, 15] : [5, 9, 12]); if (Math.random() < s.dt * 45) { const a = at(s, m, p, R(.2, 1.8)), z = at(s, m, p, R(.2, 1.8)); arcs.add({ a: [a[0] + R(-.7, .7), a[1], a[2] + R(-.7, .7)], b: [z[0] + R(-.6, .6), z[1], z[2] + R(-.6, .6)], w: .045, life: .12, jag: .3, color: Math.random() < .3 ? 0xfff2a0 : 0x8ff8ff }); } this.puff(40, { y: 1.8, r: .5, color: [0xffffff, 0x8ff8ff, 0xfff2a0], size: .09, size2: .02, life: .3, vy: 1, kind: 1 }); if (Math.random() < s.dt * 12) this.sound('zap', { gap: 60, vol: .7 }); },
         flames(k) { light.addSource(p.x, p.y + 1, p.z, [14 * k, 8 * k, 2 * k]); this.puff(80 * k, { all: true, y: 1.8, r: .3, color: FIRE, size: .2, size2: .04, life: .5, vy: 2.2, a: .95 }); if (Math.random() < s.dt * 8) this.sound('fizz', { vol: .25, gap: 100 }); },
       }); s.dt = dt; (WAYS[kind] || WAYS[5])(q, m, T, d >> 4, w);
-      m.blinkT = kind === 6 && T < 1 ? m.blinkT : -.01;   // eyes shut
+      if (!(kind === 6 && T < 1)) m.asleep = .1;   // eyes shut
       if (e === player) {   // the camera backs off and drifts round, then it gets dark until one wakes up
         const v = c.view.get(e); v.first = false; v.outside = .3; v.calm = 0; v.pull = Math.min(1.2, (v.pull || 0) + dt); v.yaw += dt * .16; if (kind !== 3) v.pitch += (-.42 - v.pitch) * Math.min(1, dt * .9); if (T > 2.6) events.emit('flash', [.04, .03, .08], Math.min(1, (T - 2.6) / .75), 1.1); }
     });
