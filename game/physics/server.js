@@ -41,7 +41,7 @@ const physicsWorld = {
   create({ ecs, world, registry, shapes, rules, events, entities, sessions, wind, current, 'system:structure': structure, 'system:players': players, items, validator, actions, cellStates, physics, 'system:matter': matter }) {
     const P = rules.physics, c = ecs.c, G = P.gravity;
     const rw = new RAPIER.World({ x: 0, y: -G, z: 0 });
-    rw.timestep = 1 / (20 * P.substeps);
+    rw.timestep = 1 / (20 * P.substeps); rw.integrationParameters.numSolverIterations = P.solverIterations;
     const props = id => registry.props(id) || {};
     const density = id => props(id).density ?? 1;
     const machine = id => registry.def(id)?.machine || null;
@@ -53,12 +53,18 @@ const physicsWorld = {
     // ---- terrain sections ---------------------------------------------------------------------------------------
     const sections = new Map();   // "sx,sy,sz" -> {colliders: [], used: tick, dirty}
     let tick = 0;
+    // ---- how blocks feel to bodies, from the same numbers players feel (blocks.json slip, bounce) and the material's friction. Ice decides alone how slippery it
+    // is and slime how much it throws back; two ordinary surfaces meet in the middle
+    const surface = { friction: [], bounce: [], key: [] }; for (const d of registry.defs) if (d) { const slip = registry.slip[d.id], f = surface.friction[d.id] = slip ? (1 - slip) * 2 : d.props?.friction ?? P.friction, e = surface.bounce[d.id] = registry.bounce[d.id]; surface.key[d.id] = f.toFixed(3) + (slip ? 's' : '') + '_' + e.toFixed(2); }
+    const RULE = RAPIER.CoefficientCombineRule, feel = (desc, id, still = 0) => { desc.setFriction(surface.friction[id]).setRestitution(surface.bounce[id] || still); if (registry.slip[id]) desc.setFrictionCombineRule(RULE.Min); if (surface.bounce[id]) desc.setRestitutionCombineRule(RULE.Max); return desc; };
+    const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
     const secKey = (sx, sy, sz) => sx + ',' + sy + ',' + sz;
     function buildSection(sx, sy, sz) {
-      const vox = [], cols = [], x0 = sx * S, y0 = sy * S, z0 = sz * S;
-      // shaped blocks (slabs, stairs, snow layers, beams): their boxes, with runs of identical boxes along x merged
-      // into one cuboid (a snowfield is a few long slabs, not thousands of colliders)
-      const runs = new Map();   // "y,z,box" -> [[xStart, xEnd], ...]
+      const cols = [], x0 = sx * S, y0 = sy * S, z0 = sz * S, faces = new Map();   // faces: voxel shapes by what they feel like and how thick they are
+      // full blocks, and what covers its whole cell (slabs, snow layers), are voxel shapes: Rapier knows the faces that are hidden between two voxels, so nothing
+      // that slides over them catches on an edge that is not there. The rest (stairs, beams, posts): their boxes, with runs of identical boxes along x merged
+      const runs = new Map();   // "surface,y,z,box" -> [[xStart, xEnd], ...]
+      const voxel = (id, x, y, z, low, h) => { const u = surface.key[id], k = h === 1 && !low ? u : u + '|' + y + '|' + low + '|' + h; let f = faces.get(k); if (!f) faces.set(k, f = { id, list: [], y: h === 1 && !low ? 0 : y + low, h }); if (h === 1 && !low) f.list.push(x, y, z); else f.list.push(x, 0, z); };
       for (let y = 0; y < S; y++) {
         const wy = y0 + y; if (wy < 0 || wy >= world.H) continue;
         for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) {
@@ -66,10 +72,11 @@ const physicsWorld = {
           if (!id || !registry.collision[id]) continue;
           const info = shapes.info(id, cellState(v));
           if (!info.collides) continue;
-          if (registry.shape[id] === SHAPE.CUBE || info.boxes.length === 1 && isFull(info.boxes[0])) { vox.push(x, y, z); continue; }
-          if (registry.flows[id]) { if (info.boxes[0] && info.boxes[0][4] >= .5) vox.push(x, y, z); continue; }   // loose sand: full or nothing
+          if (registry.shape[id] === SHAPE.CUBE || info.boxes.length === 1 && isFull(info.boxes[0])) { voxel(id, x, y, z, 0, 1); continue; }
+          if (registry.flows[id]) { if (info.boxes[0] && info.boxes[0][4] >= .5) voxel(id, x, y, z, 0, 1); continue; }   // loose sand: full or nothing
+          const q = info.boxes[0]; if (info.boxes.length === 1 && q[0] <= 0 && q[2] <= 0 && q[3] >= 1 && q[5] >= 1) { voxel(id, x, y, z, q[1], q[4] - q[1]); continue; }
           for (const b of info.boxes) {
-            const k = y + ',' + z + ',' + b.join(','); let r = runs.get(k);
+            const k = id + ',' + y + ',' + z + ',' + b.slice(0, 6).join(','); let r = runs.get(k);
             if (!r) runs.set(k, r = []);
             const last = r[r.length - 1];
             if (last && last[1] === x - 1 && b[0] <= 0 && b[3] >= 1) last[1] = x; else r.push([x, x]);
@@ -77,16 +84,23 @@ const physicsWorld = {
         }
       }
       for (const [k, list] of runs) {
-        const [y, z, ...b] = k.split(',').map(Number);
+        const [id, y, z, ...b] = k.split(',').map(Number);
         for (const [xa, xb] of list) {
           const w = (xb - xa) + (b[3] - b[0]);
           const d = RAPIER.ColliderDesc.cuboid(w / 2, (b[4] - b[1]) / 2, (b[5] - b[2]) / 2)
-            .setTranslation(x0 + xa + b[0] + w / 2, y0 + y + (b[1] + b[4]) / 2, z0 + z + (b[2] + b[5]) / 2).setCollisionGroups(GROUPS.terrain).setFriction(.8);
-          cols.push(rw.createCollider(d));
+            .setTranslation(x0 + xa + b[0] + w / 2, y0 + y + (b[1] + b[4]) / 2, z0 + z + (b[2] + b[5]) / 2).setCollisionGroups(GROUPS.terrain);
+          cols.push(rw.createCollider(feel(d, id)));
         }
       }
-      if (vox.length) cols.push(rw.createCollider(RAPIER.ColliderDesc.voxels(new Int32Array(vox), { x: 1, y: 1, z: 1 }).setTranslation(x0, y0, z0).setCollisionGroups(GROUPS.terrain).setFriction(.8)));
+      cols.faces = [];
+      for (const f of faces.values()) { const col = rw.createCollider(feel(RAPIER.ColliderDesc.voxels(new Int32Array(f.list), { x: 1, y: f.h, z: 1 }).setTranslation(x0, y0 + f.y, z0).setCollisionGroups(GROUPS.terrain), f.id)); cols.push(col); cols.faces.push({ col, y: f.y, h: f.h }); }
       return cols;
+    }
+    /** voxel shapes that touch tell each other which faces are covered: the ones of this section among themselves and with those of its neighbours */
+    function join(list, sx, sy, sz) {
+      const pair = (a, b, i, j, k) => { if (a.h !== b.h) return; const dy = (b.y - a.y) / a.h + j * S / a.h; if (Math.abs(dy - Math.round(dy)) < 1e-6 && Math.abs(dy) <= S / a.h + 1) a.col.combineVoxelStates(b.col, i * S, Math.round(dy), k * S); };
+      for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) pair(list[a], list[b], 0, 0, 0);
+      for (const [i, j, k] of SIDES) { const o = sections.get(secKey(sx + i, sy + j, sz + k)); if (o && !o.dirty) for (const a of list) for (const b of o.colliders.faces || []) pair(a, b, i, j, k); }
     }
     const isFull = b => b[0] <= 0 && b[1] <= 0 && b[2] <= 0 && b[3] >= 1 && b[4] >= 1 && b[5] >= 1;
     function dropSection(s) { for (const col of s.colliders) rw.removeCollider(col, false); s.colliders = []; }
@@ -103,13 +117,14 @@ const physicsWorld = {
             if (builtThisTick >= P.sectionBudget) { ok = false; continue; }
             builtThisTick++;
             if (s) dropSection(s); else sections.set(k, s = { colliders: [] });
-            s.colliders = buildSection(sx, sy, sz); s.dirty = false; s.used = tick;
+            s.colliders = buildSection(sx, sy, sz); s.dirty = false; s.used = tick; join(s.colliders.faces, sx, sy, sz);
           }
         }
       return ok;
     }
     events.on('blockChanged', (x, y, z) => {
-      const s = sections.get(secKey(Math.floor(x / S), Math.floor(y / S), Math.floor(z / S))); if (s) s.dirty = true;
+      // a block at a section's edge also covers faces of the next section
+      const mark = (a, b, d) => { const s = sections.get(secKey(Math.floor(a / S), Math.floor(b / S), Math.floor(d / S))); if (s) s.dirty = true; }; mark(x, y, z); for (const [i, j, k] of SIDES) mark(x + i, y + j, z + k);
     });
 
     // ---- bodies ---------------------------------------------------------------------------------------------------
@@ -151,25 +166,24 @@ const physicsWorld = {
         if (!registry.collision[blk.id]) continue;
         const bxs = shapes.info(blk.id, blk.state).boxes;
         if (!(bxs.length === 1 && isFull(bxs[0]))) {   // beams, slabs, stairs: their real boxes (a beam deck is thin)
-          for (const q of bxs) add(RAPIER.ColliderDesc.cuboid((q[3] - q[0]) / 2 - (host ? LOOSE : SKIN), (q[4] - q[1]) / 2 - (host ? LOOSE : SKIN), (q[5] - q[2]) / 2 - (host ? LOOSE : SKIN))
-            .setTranslation(x + (q[0] + q[3]) / 2, y + (q[1] + q[4]) / 2, z + (q[2] + q[5]) / 2).setDensity(density(blk.id) * snug(q[3] - q[0], q[4] - q[1], q[5] - q[2])).setFriction(.7).setCollisionGroups(GROUPS.grid), host);
+          for (const q of bxs) add(feel(RAPIER.ColliderDesc.cuboid((q[3] - q[0]) / 2 - (host ? LOOSE : SKIN), (q[4] - q[1]) / 2 - (host ? LOOSE : SKIN), (q[5] - q[2]) / 2 - (host ? LOOSE : SKIN))
+            .setTranslation(x + (q[0] + q[3]) / 2, y + (q[1] + q[4]) / 2, z + (q[2] + q[5]) / 2).setDensity(density(blk.id) * snug(q[3] - q[0], q[4] - q[1], q[5] - q[2])).setCollisionGroups(GROUPS.grid), blk.id, .05), host);
           continue;
         }
         // brittle blocks (leaves) only touch players and small things: a canopy never props up a falling tree
-        const d = (isBrittle(blk.id) ? 's' : 'h') + density(blk.id) + (host ? '/' + b.slides.indexOf(host) : ''); let list = byDensity.get(d); if (!list) byDensity.set(d, list = []);
-        list.push(x, y, z);
+        const soft = isBrittle(blk.id), d = soft + '/' + density(blk.id) + '/' + surface.key[blk.id] + '/' + b.slides.indexOf(host); let part = byDensity.get(d); if (!part) byDensity.set(d, part = { soft, dens: density(blk.id), id: blk.id, host, list: [] });
+        part.list.push(x, y, z);
       }
       b.center = { x: cx / Math.max(1, n), y: cy / Math.max(1, n), z: cz / Math.max(1, n) };
       for (const [k] of cellMap) r2 = Math.max(r2, (kx(k) + .5 - b.center.x) ** 2 + (ky(k) + .5 - b.center.y) ** 2 + (kz(k) + .5 - b.center.z) ** 2);
       b.r = Math.sqrt(r2) + .9;
       // hard blocks: cuboids from a greedy merge of the cells (a log is one box; cheaper than voxels against terrain);
-      // soft ones (leaves): one voxel shape that only meets players and small things
-      for (const [d, list] of byDensity) {   // key: s|h (soft/hard) + density / slide
-        const soft = d[0] === 's', [dn, sn] = d.slice(1).split('/'), dens = +dn, host = sn === undefined ? null : b.slides[+sn];
-        if (soft) { b.colliders.push(rw.createCollider(RAPIER.ColliderDesc.voxels(new Int32Array(list), { x: 1, y: 1, z: 1 }).setDensity(dens).setFriction(.7).setCollisionGroups(GROUPS.soft), host ? host.body : b.body)); continue; }
+      // soft ones (leaves): one voxel shape that only meets players and small things (unless there is nothing but leaves: then they have to land on something)
+      for (const { soft, dens, id, host, list } of byDensity.values()) {
+        if (soft) { b.colliders.push(rw.createCollider(feel(RAPIER.ColliderDesc.voxels(new Int32Array(list), { x: 1, y: 1, z: 1 }).setDensity(dens).setCollisionGroups(b.brittle === cellMap.size ? GROUPS.grid : GROUPS.soft), id), host ? host.body : b.body)); continue; }
         for (const [x0, y0, z0, x1, y1, z1] of greedyBoxes(list))
-          add(RAPIER.ColliderDesc.cuboid((x1 - x0) / 2 - (host ? LOOSE : SKIN), (y1 - y0) / 2 - (host ? LOOSE : SKIN), (z1 - z0) / 2 - (host ? LOOSE : SKIN)).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
-            .setDensity(dens * snug(x1 - x0, y1 - y0, z1 - z0)).setFriction(.7).setRestitution(.05).setCollisionGroups(GROUPS.grid), host);
+          add(feel(RAPIER.ColliderDesc.cuboid((x1 - x0) / 2 - (host ? LOOSE : SKIN), (y1 - y0) / 2 - (host ? LOOSE : SKIN), (z1 - z0) / 2 - (host ? LOOSE : SKIN)).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+            .setDensity(dens * snug(x1 - x0, y1 - y0, z1 - z0)).setCollisionGroups(GROUPS.grid), id, .05), host);
       }
       // wheels: a cylinder on a revolute joint around the axle, at the wheel cell's centre
       const q = b.body.rotation();
