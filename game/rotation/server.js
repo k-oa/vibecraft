@@ -11,7 +11,7 @@ const rotation = {
     const R = rules.rotation, spin = cellStates.layer('spin'), kind = []; for (const d of registry.defs) if (d) kind[d.id] = d.rotor || null;
     // ---- where they are. World: cell keys; found again when a column comes back (they only exist as edits)
     const placed = new Set(), c3 = [0, 0, 0];
-    events.on('blockChanged', (x, y, z, id, old) => { if (kind[id]) placed.add(cellKey(x, y, z)); else if (kind[old]) { placed.delete(cellKey(x, y, z)); spin.set(x, y, z, 0); } });
+    events.on('blockChanged', (x, y, z, id, old) => { if (kind[id]) { const k = cellKey(x, y, z); if (id !== old) placed.delete(k); placed.add(k); } else if (kind[old]) { placed.delete(cellKey(x, y, z)); spin.set(x, y, z, 0); } });
     events.on('columnLoaded', col => { for (const i of col.changed) { const x = col.cx * COL + (i & 15), y = i >> 8, z = col.cz * COL + (i >> 4 & 15); if (kind[world.id(x, y, z)]) placed.add(cellKey(x, y, z)); } });
     events.on('columnUnloading', col => { for (const k of placed) { cellFromKey(k, c3); if (F(c3[0] / COL) === col.cx && F(c3[2] / COL) === col.cz) placed.delete(k); } });
     const seenCells = new WeakMap();   // a machine's cell map -> its rotors
@@ -21,10 +21,10 @@ const rotation = {
     /** all rotors: id -> {id, kind, axis, x, y, z (own lattice), e, k, at (middle in the world), body} */
     function nodes() {
       const out = new Map();
-      for (const k of placed) { cellFromKey(k, c3); const [x, y, z] = c3, v = world.cell(x, y, z), t = kind[v & 4095]; if (!t) { placed.delete(k); continue; } out.set('w' + x + ',' + y + ',' + z, { id: 'w' + x + ',' + y + ',' + z, kind: t, axis: cellState(v) % 3, x, y, z, pre: 'w', at: { x: x + .5, y: y + .5, z: z + .5 } }); }
+      for (const k of placed) { cellFromKey(k, c3); const [x, y, z] = c3, v = world.cell(x, y, z), t = kind[v & 4095]; if (!t) { placed.delete(k); continue; } out.set('w' + x + ',' + y + ',' + z, { id: 'w' + x + ',' + y + ',' + z, kind: t, axis: cellState(v), x, y, z, pre: 'w', at: { x: x + .5, y: y + .5, z: z + .5 } }); }
       if (matter.grids.size) for (const [e, cells] of matter.grids.bodies()) {
         const l = onMachine(cells); if (!l.length) continue; const sh = matter.grids.shift(e), b = bodies.bodies.get(e), pre = 'g' + e + ':';   // ids count from where the machine's origin was at first
-        for (const k of l) { const q = cells.get(k), x = kx(k), y = ky(k), z = kz(k), id = pre + [x - (sh & 255), y - (sh >> 8 & 255), z - (sh >> 16 & 255)]; out.set(id, { id, kind: kind[q.id], axis: q.state % 3, x, y, z, e, k, pre, sh, at: bodies.cellWorld(b, k, { x: 0, y: 0, z: 0 }), body: b, cells }); }
+        for (const k of l) { const q = cells.get(k), x = kx(k), y = ky(k), z = kz(k), id = pre + [x - (sh & 255), y - (sh >> 8 & 255), z - (sh >> 16 & 255)]; out.set(id, { id, kind: kind[q.id], axis: q.state, x, y, z, e, k, pre, sh, at: bodies.cellWorld(b, k, { x: 0, y: 0, z: 0 }), body: b, cells }); }
       }
       return out;
     }
@@ -57,14 +57,25 @@ const rotation = {
       return [push, hold];
     }
 
+    // ---- hand cranks: whoever took hold of one turns it until they let go or walk away
+    const hands = new Map();   // node id -> {s, way}
+    sessions.on('crank', (s, m) => {
+      for (const [id, h] of hands) if (h.s === s) hands.delete(id); if (!m.on) return; let id = 'w' + [m.x, m.y, m.z];
+      if (m.e) { if (!bodies.bodies.has(m.e)) return; const sh = matter.grids.shift(m.e); id = 'g' + m.e + ':' + [m.x - (sh & 255), m.y - (sh >> 8 & 255), m.z - (sh >> 16 & 255)]; }
+      hands.set(id, { s, way: m.back ? -1 : 1 });
+    });
+    events.on('leave', s => { for (const [id, h] of hands) if (h.s === s) hands.delete(id); });
+    /** who does not hold on any more */
+    function letGo(all) { for (const [id, h] of hands) { const n = all.get(id), p = sessions.pos(h.s); if (n?.kind === 'crank' && p && Math.hypot(p.x - n.at.x, p.y + 1 - n.at.y, p.z - n.at.z) <= R.crank.reach) continue; hands.delete(id); h.s.send('crank_off', {}); } }
+
     function snap(n) {
-      for (const s of sessions) { const p = sessions.pos(s); if (Math.hypot(p.x - n.at.x, p.y - n.at.y, p.z - n.at.z) < 12) s.say('These cogs turned against each other'); }
+      for (const s of sessions) { const p = sessions.pos(s); if (Math.hypot(p.x - n.at.x, p.y - n.at.y, p.z - n.at.z) < 12) s.say('These parts turned against each other: the last one broke'); }
       if (n.e === undefined) world.set(n.x, n.y, n.z, 0); else { const map = new Map(n.cells); map.delete(n.k); bodies.setCells(n.e, map); }
     }
 
     function step(dt) {
       if (!placed.size && !matter.grids.size) { if (speeds.size) speeds.clear(); return; }
-      const all = nodes(), wheels = [...all.values()].filter(n => n.kind === 'wheel'), done = new Set(), gens = new Map(), next = new Map(), near = (n, d) => beside(all, n, d); let watch = null;
+      const all = nodes(), wheels = [...all.values()].filter(n => n.kind === 'wheel'), done = new Set(), gens = new Map(), next = new Map(), near = (n, d) => beside(all, n, d); let watch = null; if (hands.size) letGo(all);
       for (const n0 of all.values()) {
         if (n0.kind === 'generator' || done.has(n0)) continue;
         // everything that turns together (shared/world/rotors.js), each with its own gear ratio r. The sums are seen from the first: a torque there counts r times, a mass or a brake r x r
@@ -72,6 +83,7 @@ const rotation = {
         for (const n of list) {
           const m = R.mass[n.kind] || .1, r = Math.abs(n.r); mass += m * r * r; p0 += m * n.r * (speeds.get(n.id) || 0); top = Math.max(top, r);
           for (const d of TOUCH) { const a = axleAt(n.kind, n.axis, d), g = a && near(n, d); if (g?.kind === 'generator') ends.set(g.id, Math.abs(ends.get(g.id) || 0) > r ? ends.get(g.id) : n.r * a.s); }
+          if (n.kind === 'crank') { const h = hands.get(n.id); if (h) { push += R.crank.speed * R.crank.strength * h.way * (n.axis > 2 ? 1 : -1) * n.r; hold += R.crank.strength * r * r; } continue; }   // clockwise for whoever stands in front of it
           if (n.kind !== 'wheel') continue;
           const cells = ring(n); if (!cells) { stuck = true; continue; } watch ||= new Map(); for (const q of cells) watch.set(cellKey(q.x, q.y, q.z), 0);
           const [p, h] = water(n, cells, wheels, dt); push += p * n.r; hold += h * r * r; limit = Math.min(limit, R.maxSpeed / r);

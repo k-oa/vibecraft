@@ -4,7 +4,7 @@ import { THREE } from '../../lib/three.js';
 import { buildBow, buildApple, buildSword, buildPixels, BOW } from './items.js';
 import { iconURL, itemPixels } from '../../ui/icons.js';
 // things without a model of their own: their icon, with thickness. grip = the pixel in the hand, turn = around the line of sight
-const PIXELS = { wrench: { u: .022, cx: 5, cy: 12, turn: .72 }, fire: { cx: 8, cy: 14.5, glow: true }, shock: { u: .022, cx: 7, cy: 13, glow: true }, slimeball: { u: .015, cx: 8, cy: 13.5, deep: 6 } };
+const PIXELS = { wrench: { u: .022, cx: 5, cy: 12, turn: .72 }, fire: { cx: 8, cy: 14.5, glow: true }, shock: { u: .022, cx: 7, cy: 13, glow: true }, slimeball: { u: .015, cx: 8, cy: 13.5, deep: 6 }, belt: { u: .02, cx: 8, cy: 11, deep: 4 } };
 import { SHAPE } from '../../../shared/registry/BlockRegistry.js';
 
 export class ItemViews {

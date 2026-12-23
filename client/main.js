@@ -11,6 +11,7 @@ import { VoxelPhysics } from '../shared/physics/VoxelPhysics.js';
 import { createMovement } from '../shared/physics/movement.js';
 import { Wind } from '../shared/physics/Wind.js';
 import { Current } from '../shared/physics/Current.js';
+import { Carry } from '../shared/physics/Carry.js';
 import { connect, showError } from './net/connect.js';
 import { deviceName } from './net/lan.js';
 import { Options } from './config/Options.js';
@@ -69,7 +70,8 @@ async function start() {
     .register('physics', k => new VoxelPhysics(k.get('registry'), k.get('shapes'), k.get('world')))
     .register('wind', () => new Wind())
     .register('current', () => new Current())
-    .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind', 'current'])))
+    .register('carry', () => new Carry())
+    .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind', 'current', 'carry'])))
     .register('renderer', () => createRenderer(options))
     .register('atlas', k => new Atlas(k.pick(['registry', 'shapes', 'events'])))
     .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world'), registry: k.get('registry') }))

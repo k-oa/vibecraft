@@ -277,6 +277,13 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   closed; `mesh` joins any two axles that meet with it. Opposite sides turn against each other. A solid box; two of its cogs are to be seen, on sides next to each other (they mesh over the edge), the other two
   axles just come out. State = axis across the ring + 3 x which two sides (`boxSides`, `boxOf`; turned with a machine by `rotState`). The two blocks only differ in how they are put (`boxState`: whatever lets most
   axles beside it in; else flat, or `"upright"`; the cogs on top and towards the player). Drawn as a box that stands with two `gear` and two `stub` models (`BOXES`). Test: `gearbox.test.mjs`.
+- **Belts** (`game/belts`; shape and states `shared/world/belts.js`; `rules.json` "belts"; after the Create mod): the item `belt` (action `belt`) runs from one tapped shaft to another; every cell is a block `belt`,
+  state = axis + 3 x line + 12 x part (start, middle, end, an axle in the middle). In the network its cells drive each other at ratio 1 (`beltLinked`); its ends and axles are axles, its middle is not. A cell that misses one it
+  needs (`beltNeeds`) turns into its shaft or air, and so on along the belt. It hangs between its axles however long it is (`tied` in game/structure).
+  **What it carries** asks the service `carry` (`shared/physics/Carry.js`, the source is `game/belts/shared.js`, the same on both sides, from the layer `spin`): players (movement.js, `b.carried`), animals, entities with `phys`, and
+  Rapier bodies: for those a run of belt cells is one smooth collider without friction, and `carried` pushes them towards the speed of the band. Sloping belts have boxes that reach into the cell above (`VoxelPhysics.tall`).
+  On a machine a belt carries players only. Test: `belts.test.mjs`.
+- **Hand crank** (rotor `crank`, `crankHand` in game/rotation/client.js): message `crank` = this player holds on (until they tap it again, attack or are further away than `crank.reach`). It pulls towards a speed like a motor.
 - **Rotation** (`game/rotation`; `rules.json` "rotation"): blocks with `"rotor"`. What turns together (cogs, above) has one speed: torques count r times, masses and loads r x r. The torque of a wheel is the sum over the 8
   cells around its axle: water there drags the paddle towards its own speed (`current`), and what the automaton moved from such a cell into the one below
   (`system:fluids`.`fell`, counted only for cells that ask) pushes by its weight. Overshot, undershot, stuck or drowned wheels follow from that. Generators call `shock.feed` again
@@ -625,6 +632,7 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
 | How far a slimeball reaches, how fast it pulls | `rules.json` "glue" |
 | Which cogs mesh, where a tapped one goes | `shared/world/rotors.js` |
+| Belts: where they can run, their shape | `shared/world/belts.js` (numbers: `rules.json` "belts") |
 | How strong rivers, water wheels and generators are | `rules.json` "current", "rotation" |
 | Whether a piston can move a block, sticky blocks | `blocks.json`: `"push": "never"`, `"glue": true` |
 | A small (1/8) version of a block | `blocks.json`: `"shape": "chunks"`, the same `material` and textures, `fullBlock` |

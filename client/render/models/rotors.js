@@ -1,7 +1,8 @@
 // Models of things that turn (game/rotation): shaft, water wheel, cog, large cog, gearbox (a box, two times `gear`, two times `stub`); the axle along +y, 1 = one block, with teeth at angle 0 and every 360 / teeth degrees
 // (that is what shared/world/rotors.js counts on). Boxes with the game's own block textures, 16 pixels to a block, shaded by vertex colours.
 import { THREE } from '../../lib/three.js';
-import { TEETH, TOUCH, axleAt, boxSides } from '../../../shared/world/rotors.js';
+import { TEETH, TOUCH, AXLE, axleAt, boxSides } from '../../../shared/world/rotors.js';
+import { RADIUS, partOf, lineDir } from '../../../shared/world/belts.js';
 const PLANK = 'oak_planks', DARK = 'spruce_planks', BAR = 'darkoak_planks', IRON = 'iron', LOG = 'beam', TAU = Math.PI * 2;
 /** boxes -> one geometry. box: [w, h, d, x, y, z, turn around the axle, tile, tint = 1] */
 function build(list, tiles) {
@@ -56,7 +57,22 @@ function gear() {
   return l;
 }
 const stub = () => [[.3, .1, .3, 0, .45, 0, 0, LOG], [.34, .03, .34, 0, .475, 0, 0, IRON, .95]];
-const MAKE = { gearbox: box, gear, stub, shaft: axle, wheel, cog: () => cog(TEETH.cog), large_cog: () => cog(TEETH.large_cog) }, made = new Map();
+// belts: the axle is +y, x = the way the belt runs, z = away from it. Eight ribs, four to a block (six to a block at 45 degrees), run round it; each model has as many as fit and is moved by
+// less than the gap between two
+const W = .875, SKIN = .05, SLOPE = Math.SQRT2;
+/** the two strips of a cell in the middle; half: up to the axle, and round it */
+const strip = (l, half = false) => {
+  const out = [-1, 1].map(s => [half ? l / 2 : l, W, SKIN, half ? -l / 4 : 0, 0, s * (RADIUS - SKIN / 2), 0, 'belt', s > 0 ? 1.1 : .9]), n = 10, step = Math.PI / n;
+  if (half) for (let i = 0; i < n; i++) { const a = (i + .5) * step; out.push([2 * RADIUS * Math.tan(step / 2) + .004, W - (i & 1) * .004, SKIN, 0, 0, RADIUS - SKIN / 2, a, 'belt', 1]); } return out;
+};
+const ribs = (n, gap) => Array.from({ length: n }, (_, i) => [.06, W + .02, .035, i * gap, 0, RADIUS, 0, 'belt', 1.7]);
+const roundRibs = () => Array.from({ length: 4 }, (_, i) => [.06, W + .02, .035, 0, 0, RADIUS, i * Math.PI / 4, 'belt', 1.7]);
+const drum = () => [...axle(), ...[0, 1, 2, 3].map(i => [.5, .8 + i * .004, .207, 0, 0, 0, i * Math.PI / 4, i & 1 ? PLANK : DARK, i & 1 ? 1 : 1.25])];
+export const RIBS = { flat: [.25, 4], slope: [SLOPE / 6, 6] };   // [gap, how many to a cell]
+/** hand crank: a foot on the block, an arm on the axle, a handle to hold. y = away from the block */
+const foot = () => [[.42, .1, .42, 0, -.45, 0, 0, DARK, 1.1], [.3, .06, .3, 0, -.38, 0, 0, IRON, .75]];
+const crank = () => [[.17, .5, .17, 0, -.2, 0, 0, LOG], [.26, .13, .26, 0, .06, 0, 0, IRON, .85], [.56, .1, .16, .22, .062, 0, 0, PLANK, 1.1], [.18, .13, .2, .44, .064, 0, 0, IRON, .75], [.11, .34, .11, .44, .28, 0, 0, DARK, 1.35], [.14, .05, .14, .44, .45, 0, 0, PLANK, 1.2]];
+const MAKE = { strip: () => strip(1), strip_end: () => strip(1, true), slope: () => strip(SLOPE), slope_end: () => strip(SLOPE, true), ribs4: () => ribs(4, .25), ribs2: () => ribs(2, .25), ribs6: () => ribs(6, SLOPE / 6), ribs3: () => ribs(3, SLOPE / 6), ribs_round: roundRibs, drum, foot, crank, gearbox: box, gear, stub, shaft: axle, wheel, cog: () => cog(TEETH.cog), large_cog: () => cog(TEETH.large_cog) }, made = new Map();
 /** kind = "rotor" in blocks.json; atlas: the block textures (its canvasTex goes on it). Shared: do not dispose */
 export function rotorGeometry(kind, atlas) { if (!made.has(kind)) made.set(kind, build(MAKE[kind](), atlas.names)); return made.get(kind); }
 const Y = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3();
@@ -71,5 +87,10 @@ export function gearboxModel(atlas, state = 0) {
   const g = new THREE.Group(), m = rotorMaterial(atlas), B = BOXES[state], add = (k, q) => { const o = new THREE.Mesh(rotorGeometry(k, atlas), m); o.quaternion.copy(q); g.add(o); return o; };
   add('gearbox', B.q); for (const c of B.parts) add(c.kind, c.q).rotateY(c.f); return g;
 }
+/** how a cell of a belt lies: {q, slope, part}; x of its model = the way it runs, y = its axle */
+export const BELTS = Array.from({ length: 48 }, (_, st) => { const X = new THREE.Vector3(...lineDir(st)).normalize(), A = new THREE.Vector3(...AXLE[st].a), Z = new THREE.Vector3().crossVectors(X, A); return { q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, A, Z)), slope: Math.abs(X.x * X.y * X.z) + Math.abs(X.x * X.y) + Math.abs(X.y * X.z) + Math.abs(X.x * X.z) > .1, part: partOf(st) }; });
+/** how a hand crank stands, by its state; s: it turns by s * angle around its model's axle */
+export const CRANKS = Array.from({ length: 6 }, (_, st) => ({ q: new THREE.Quaternion().setFromUnitVectors(Y, D.set(...AXLE[st].a).multiplyScalar(st > 2 ? -1 : 1)), s: st > 2 ? -1 : 1 }));
+export function crankModel(atlas, state = 0) { const g = new THREE.Group(), m = rotorMaterial(atlas); for (const k of ['foot', 'crank']) { const o = new THREE.Mesh(rotorGeometry(k, atlas), m); o.quaternion.copy(CRANKS[state].q); g.add(o); } return g; }
 export const rotorMaterial = atlas => new THREE.MeshBasicMaterial({ map: atlas.canvasTex, vertexColors: true });
 export const ROTOR_R = { shaft: .5, wheel: WHEEL_R, cog: .57, large_cog: 1.05, gearbox: .5 };

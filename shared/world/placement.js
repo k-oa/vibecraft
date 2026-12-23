@@ -15,6 +15,7 @@
 import { SHAPE, } from '../registry/BlockRegistry.js';
 import { LEVELS } from './shapes.js';
 import { rotorPlace, fits, boxState } from './rotors.js';
+import { partOf, PART } from './belts.js';
 import { maskOf, pieceAhead } from './pieces.js';
 import { cellId, cellState, cellLiquid } from './coords.js';
 
@@ -53,8 +54,9 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
     const to = pieceAhead(hit.sub & 7, hit.face), [x, y, z] = to.out ? hit.prev : [hit.x, hit.y, hit.z], v = access.cell(x, y, z), id = cellId(v);
     return addPiece(reg, blockId, x, y, z, id, cellState(v), to.i);
   }
+  if (def.rotor === 'shaft' && reg.def(hid)?.rotor === 'belt' && partOf(hst) === PART.MIDDLE) return { x: hit.x, y: hit.y, z: hit.z, id: hid, state: hst + 12 * (PART.PULLEY - PART.MIDDLE) };   // an axle in the middle of a belt
   if (def.rotor) {
-    const spot = rotorPlace(def.rotor, d => { const v = access.cell(hit.x + d[0], hit.y + d[1], hit.z + d[2]), id = cellId(v), o = reg.def(id); return { kind: o?.rotor, axis: cellState(v) % 3, free: !id || reg.replaceable[id] }; }, hit.face, [(hit.px ?? hit.x + .5) - hit.x - .5, hit.py - hit.y - .5, (hit.pz ?? hit.z + .5) - hit.z - .5], { upright: def.upright, look });
+    const spot = rotorPlace(def.rotor, d => { const v = access.cell(hit.x + d[0], hit.y + d[1], hit.z + d[2]), id = cellId(v), o = reg.def(id); return { kind: o?.rotor, axis: cellState(v), free: !id || reg.replaceable[id] }; }, hit.face, [(hit.px ?? hit.x + .5) - hit.x - .5, hit.py - hit.y - .5, (hit.pz ?? hit.z + .5) - hit.z - .5], { upright: def.upright, look });
     if (spot === false) return null; if (spot) return { x: hit.x + spot.d[0], y: hit.y + spot.d[1], z: hit.z + spot.d[2], id: blockId, state: def.axis ? spot.axis : 0 };
   }
   // 1. grow the tapped block itself
@@ -75,9 +77,9 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
   else if (shape === SHAPE.LAYER) state = 1;
   else if (shape === SHAPE.PISTON) state = faceBack(look);
   else if (shape === SHAPE.FLUID) state = LEVELS;
-  else if (def.rotor === 'gearbox') state = boxState(d => { const v = access.cell(x + d[0], y + d[1], z + d[2]); return { kind: reg.def(cellId(v))?.rotor, axis: cellState(v) % 3 }; }, def.upright, look);
+  else if (def.rotor === 'gearbox') state = boxState(d => { const v = access.cell(x + d[0], y + d[1], z + d[2]); return { kind: reg.def(cellId(v))?.rotor, axis: cellState(v) }; }, def.upright, look);
   else if (shape === SHAPE.POST || def.axis) state = axleFor(def, AXIS_OF_FACE[hit.face], look);   // along the tapped face's axis
-  if (def.rotor && !fits(def.rotor, state, d => { const v = access.cell(x + d[0], y + d[1], z + d[2]), o = reg.def(cellId(v)); return o?.rotor ? { kind: o.rotor, axis: cellState(v) % 3 } : null; })) return null;   // no room beside a large cog
+  if (def.rotor && !fits(def.rotor, state, d => { const v = access.cell(x + d[0], y + d[1], z + d[2]), o = reg.def(cellId(v)); return o?.rotor ? { kind: o.rotor, axis: cellState(v) } : null; })) return null;   // no room beside a large cog
   return { x, y, z, id: blockId, state };
 }
 

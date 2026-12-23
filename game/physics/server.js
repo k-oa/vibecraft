@@ -9,7 +9,8 @@
 import RAPIER from '../../shared/lib/rapier/rapier.mjs';
 import { cellId, cellState, cellLiquid, liqAmount, LIQ_FULL } from '../../shared/world/coords.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
-import { TEETH, toothed, rotorPlace, fits, boxSides, boxOf } from '../../shared/world/rotors.js';
+import { partOf, PART, carries, lineDir, beltLinked, RADIUS } from '../../shared/world/belts.js';
+import { linksOn, toothed, rotorPlace, fits, turnRotor } from '../../shared/world/rotors.js';
 import { AXIS_OF_FACE, TORCH_STATE_OF_FACE, addPiece, axleFor, supports } from '../../shared/world/placement.js';
 import { torchSupport, torchSupportFace, turnTorch } from '../../shared/world/shapes.js';
 import { maskOf, pieceAhead, piecesMeet, turnPieces, piecesOf, pieceMid } from '../../shared/world/pieces.js';
@@ -39,8 +40,8 @@ const S = 16, AXES = [{ x: 0, y: 1, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 0, 
 
 const physicsWorld = {
   name: 'physicsWorld', order: 52,
-  deps: ['ecs', 'world', 'registry', 'shapes', 'rules', 'events', 'entities', 'sessions', 'wind', 'current', 'system:structure', 'system:players', 'items', 'validator', 'actions', 'cellStates', 'physics', 'system:matter'],
-  create({ ecs, world, registry, shapes, rules, events, entities, sessions, wind, current, 'system:structure': structure, 'system:players': players, items, validator, actions, cellStates, physics, 'system:matter': matter }) {
+  deps: ['ecs', 'world', 'registry', 'shapes', 'rules', 'events', 'entities', 'sessions', 'wind', 'current', 'carry', 'system:structure', 'system:players', 'items', 'validator', 'actions', 'cellStates', 'physics', 'system:matter'],
+  create({ ecs, world, registry, shapes, rules, events, entities, sessions, wind, current, carry, 'system:structure': structure, 'system:players': players, items, validator, actions, cellStates, physics, 'system:matter': matter }) {
     const P = rules.physics, c = ecs.c, G = P.gravity;
     const rw = new RAPIER.World({ x: 0, y: -G, z: 0 });
     rw.timestep = 1 / (20 * P.substeps); rw.integrationParameters.numSolverIterations = P.solverIterations;
@@ -49,7 +50,7 @@ const physicsWorld = {
     const machine = id => registry.def(id)?.machine || null;
     const small = id => registry.shape[id] === SHAPE.CHUNKS;
     /** the cells whose teeth a cog at k holds on to, without touching its block */
-    const teeth = (k, b, map) => { const kind = registry.def(b.id)?.rotor; if (!TEETH[kind]) return []; const to = d => { const x = kx(k) + d[0], y = ky(k) + d[1], z = kz(k) + d[2]; return x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? -1 : key(x, y, z); }; return toothed(kind, b.state % 3, d => { const o = map.get(to(d)), r = o && registry.def(o.id)?.rotor; return r ? { kind: r, axis: o.state % 3 } : null; }).map(to); };
+    const teeth = (k, b, map) => { const kind = registry.def(b.id)?.rotor; if (!linksOn(kind)) return []; const to = d => { const x = kx(k) + d[0], y = ky(k) + d[1], z = kz(k) + d[2]; return x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? -1 : key(x, y, z); }; return toothed(kind, b.state, d => { const o = map.get(to(d)), r = o && registry.def(o.id)?.rotor; return r ? { kind: r, axis: o.state } : null; }).map(to); };
     const torch = id => registry.shape[id] === SHAPE.TORCH;
     /** what hangs on one block and goes with it: torches, and plants, which stand on the block below. loose: what clings to anything (vines, cobwebs) and holds nothing */
     const hung = id => !!registry.attached[id], stateOf = t => torch(t.id) ? t.state : 0, loose = id => !!id && !registry.collision[id] && !hung(id) && !registry.def(id).holds && !registry.flows[id];
@@ -69,7 +70,7 @@ const physicsWorld = {
     const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
     const secKey = (sx, sy, sz) => sx + ',' + sy + ',' + sz;
     function buildSection(sx, sy, sz) {
-      const cols = [], x0 = sx * S, y0 = sy * S, z0 = sz * S, faces = new Map();   // faces: voxel shapes by what they feel like and how thick they are
+      const cols = [], bands = [], x0 = sx * S, y0 = sy * S, z0 = sz * S, faces = new Map();   // faces: voxel shapes by what they feel like and how thick they are
       // full blocks, and what covers its whole cell (slabs, snow layers), are voxel shapes: Rapier knows the faces that are hidden between two voxels, so nothing
       // that slides over them catches on an edge that is not there. The rest (stairs, beams, posts): their boxes, with runs of identical boxes along x merged
       const runs = new Map();   // "surface,y,z,box" -> [[xStart, xEnd], ...]
@@ -79,6 +80,7 @@ const physicsWorld = {
         for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) {
           const v = world.cell(x0 + x, wy, z0 + z), id = cellId(v);
           if (!id || !registry.collision[id]) continue;
+          if (registry.def(id).rotor === 'belt' && carries(cellState(v))) { bands.push([x0 + x, wy, z0 + z, id, cellState(v)]); continue; }
           const info = shapes.info(id, cellState(v));
           if (!info.collides) continue;
           if (registry.shape[id] === SHAPE.CUBE || info.boxes.length === 1 && isFull(info.boxes[0])) { voxel(id, x, y, z, 0, 1); continue; }
@@ -100,6 +102,16 @@ const physicsWorld = {
             .setTranslation(x0 + xa + b[0] + w / 2, y0 + y + (b[1] + b[4]) / 2, z0 + z + (b[2] + b[5]) / 2).setCollisionGroups(GROUPS.terrain);
           cols.push(rw.createCollider(feel(d, id)));
         }
+      }
+      // belts that carry: one smooth board from end to end, round at the ends, without friction: the band takes along what lies on it (carried)
+      const at = new Map(bands.map(q => [q.slice(0, 3).join(), q])), slick = (d, id) => cols.push(rw.createCollider(feel(d, id).setFriction(0).setFrictionCombineRule(RULE.Min).setCollisionGroups(GROUPS.terrain)));
+      for (const q of bands) {
+        const d = lineDir(q[4]), next = (c, s) => { const o = at.get([c[0] + d[0] * s, c[1] + d[1] * s, c[2] + d[2] * s].join()); return o && beltLinked(c[4], o[4], d.map(v => v * s || 0)) ? o : null; }; if (next(q, -1)) continue;
+        let last = q; for (let o; (o = next(last, 1));) last = o; const u0 = partOf(q[4]) === PART.START ? 0 : .5, u1 = partOf(last[4]) === PART.END ? 0 : .5, a = [0, 1, 2].map(i => q[i] + .5 - d[i] * u0), b = [0, 1, 2].map(i => last[i] + .5 + d[i] * u1), w = 7 / 16, alongX = d[0] !== 0;
+        // seen from the side it is a stadium; where it goes on in the next section it is round too and reaches in there, so nothing catches on the seam
+        const e = d.map(v => v / Math.hypot(...d)), n = alongX ? [-e[1], e[0], 0] : [0, e[2], -e[1]], pts = [];
+        for (const [p, s] of [[a, -1], [b, 1]]) for (let k = 0; k <= 8; k++) { const t = (k / 8 - .5) * Math.PI, c = Math.cos(t) * RADIUS * s, h = Math.sin(t) * RADIUS; for (const side of [-w, w]) for (let i = 0; i < 3; i++) pts.push(p[i] + e[i] * c + n[i] * h + (i === (alongX ? 2 : 0) ? side : 0)); }
+        const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(pts)); if (hull) slick(hull, q[3]);
       }
       cols.faces = [];
       for (const f of faces.values()) { const col = rw.createCollider(feel(RAPIER.ColliderDesc.voxels(new Int32Array(f.list), { x: 1, y: f.h, z: 1 }).setTranslation(x0, y0 + f.y, z0).setCollisionGroups(GROUPS.terrain), f.id)); cols.push(col); cols.faces.push({ col, y: f.y, h: f.h }); }
@@ -390,7 +402,7 @@ const physicsWorld = {
       if (hung(b.cells.get(k).id) && !torch(b.cells.get(k).id)) { if (!m.y || !b.cells.has(key(m.x, m.y - 1, m.z))) return; m = { ...m, y: m.y - 1, face: 2, sub: 0, at: [0, .5, 0] }; k = key(m.x, m.y, m.z); }   // tapping a plant means the block it stands on, as in the world
       if (!validator.canUse(s, it) || torch(b.cells.get(k).id)) return;   // nothing hangs on a torch
       if (hung(it.block)) { if (torch(it.block) ? !(TORCH_STATE_OF_FACE[m.face] >= 0) : m.face !== 2) return; if (!supports(registry, shapes, b.cells.get(k).id, b.cells.get(k).state, m.face)) return; }   // like in the world: a full side or top
-      const tiny = small(it.block) ? pieceAhead(m.sub & 7, m.face) : null, rotor = registry.def(it.block).rotor, cellAt = (x, y, z) => { const o = x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? null : b.cells.get(key(x, y, z)); return { kind: o && registry.def(o.id).rotor, axis: o ? o.state % 3 : 0, free: !o }; };
+      const tiny = small(it.block) ? pieceAhead(m.sub & 7, m.face) : null, rotor = registry.def(it.block).rotor, cellAt = (x, y, z) => { const o = x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? null : b.cells.get(key(x, y, z)); return { kind: o && registry.def(o.id).rotor, axis: o ? o.state : 0, free: !o }; };
       const from = () => { const w = cellWorld(b, k), q = sessions.pos(s), r = b.body.rotation(); return qrot({ x: -r.x, y: -r.y, z: -r.z, w: r.w }, { x: w.x - q.x, y: w.y - q.y, z: w.z - q.z }); };   // the way the player looks, seen from the machine
       const spot = rotor ? rotorPlace(rotor, d => cellAt(m.x + d[0], m.y + d[1], m.z + d[2]), m.face, m.at.length === 3 ? m.at : [0, 0, 0], { upright: registry.def(it.block).upright, look: from() }) : null; if (spot === false) return s.say('No room for it there');
       const [dx, dy, dz] = spot ? spot.d : tiny && !tiny.out ? [0, 0, 0] : N6[m.face] || [0, 1, 0];
@@ -398,14 +410,14 @@ const physicsWorld = {
       if (x > 255 || y > 255 || z > 255) return s.say('The machine cannot grow that way');
       // growing below its local origin: move every cell up one and the origin down one (the blocks stay where they are)
       if (x < 0 || y < 0 || z < 0) { const by = [Math.max(0, -x), Math.max(0, -y), Math.max(0, -z)]; if (!grow(m.e, by)) return s.say('The machine cannot grow that way'); x += by[0]; y += by[1]; z += by[2]; }
-      const map = new Map(b.cells);
+      const map = new Map(b.cells); { const o = map.get(k); if (rotor === 'shaft' && registry.def(o.id).rotor === 'belt' && partOf(o.state) === PART.MIDDLE) { map.set(k, { id: o.id, state: o.state + 12 * (PART.PULLEY - PART.MIDDLE) }); return setCells(m.e, map); } }   // an axle in the middle of a belt
       const nk = key(x, y, z);
       if (tiny) { const was = map.get(nk), n = addPiece(registry, it.block, x, y, z, was ? was.id : 0, was ? was.state : 0, tiny.i); if (n) { map.set(nk, { id: n.id, state: n.state }); setCells(m.e, map); } return; }
       if (map.has(nk) && !(hung(map.get(nk).id) && registry.replaceable[map.get(nk).id] && map.get(nk).id !== it.block)) return;   // a block takes the place of a plant
       const def = registry.def(it.block);
       if (registry.breaksInLiquid[it.block]) { const w = cellWorld(b, nk); if (world.liquid(Math.floor(w.x), Math.floor(w.y), Math.floor(w.z))) return; }
       const state = torch(it.block) ? TORCH_STATE_OF_FACE[m.face] : spot ? def.axis ? spot.axis : 0 : registry.shape[it.block] === SHAPE.POST || def.axis ? axleFor(def, AXIS_OF_FACE[m.face], { z: 1 }) : registry.shape[it.block] === SHAPE.PISTON ? m.face : 0;
-      if (rotor && !fits(rotor, state, d => { const q = [x + d[0], y + d[1], z + d[2]], o = q.some(v => v < 0 || v > 255) ? null : map.get(key(...q)), r = o && registry.def(o.id).rotor; return r ? { kind: r, axis: o.state % 3 } : null; })) return s.say('No room for it there');
+      if (rotor && !fits(rotor, state, d => { const q = [x + d[0], y + d[1], z + d[2]], o = q.some(v => v < 0 || v > 255) ? null : map.get(key(...q)), r = o && registry.def(o.id).rotor; return r ? { kind: r, axis: o.state } : null; })) return s.say('No room for it there');
       map.set(nk, { id: it.block, state }); setCells(m.e, map);
     });
     // using an item on a machine is using it: the same handlers as in the world (services/Actions), which get `grid` {e, k} (the block) beside `hit` (the
@@ -427,7 +439,7 @@ const physicsWorld = {
       const list = [[x, y, z]], seen = new Set([x + ',' + y + ',' + z]);
       const blkAt = q => { const v = world.cell(q[0], q[1], q[2]); return { id: cellId(v), state: cellState(v) }; };
       for (let i = 0; i < list.length; i++) {
-        { const [cx, cy, cz] = list[i], me = blkAt(list[i]), kind = registry.def(me.id)?.rotor; for (const d of TEETH[kind] ? toothed(kind, me.state % 3, d => { const o = blkAt([cx + d[0], cy + d[1], cz + d[2]]), r = registry.def(o.id)?.rotor; return r ? { kind: r, axis: o.state % 3 } : null; }) : []) { const q = [cx + d[0], cy + d[1], cz + d[2]], qk = q.join(','); if (!seen.has(qk)) { seen.add(qk); list.push(q); } } }   // and cogs by their teeth
+        { const [cx, cy, cz] = list[i], me = blkAt(list[i]), kind = registry.def(me.id)?.rotor; for (const d of linksOn(kind) ? toothed(kind, me.state, d => { const o = blkAt([cx + d[0], cy + d[1], cz + d[2]]), r = registry.def(o.id)?.rotor; return r ? { kind: r, axis: o.state } : null; }) : []) { const q = [cx + d[0], cy + d[1], cz + d[2]], qk = q.join(','); if (!seen.has(qk)) { seen.add(qk); list.push(q); } } }   // and cogs by their teeth
       for (let f = 0; f < 6; f++) {
         const [dx, dy, dz] = N6[f], q = [list[i][0] + dx, list[i][1] + dy, list[i][2] + dz], qk = q.join(',');
         if (seen.has(qk) || !linked(blkAt(list[i]), blkAt(q), f)) continue; seen.add(qk);
@@ -481,7 +493,7 @@ const physicsWorld = {
     }
     // quarter turns around y change x and z axes (beams, wheels)
     function rotState(blk, turns) {
-      if (registry.def(blk.id).rotor === 'gearbox') return boxOf(...boxSides(blk.state).map(d => { const v = qrot(rotQ(turns > 3 ? turns : turns & 3), { x: d[0], y: d[1], z: d[2] }); return [v.x, v.y, v.z].map(Math.round); }));
+      const rotor = registry.def(blk.id).rotor; if (rotor && rotor !== 'generator') return turnRotor(rotor, blk.state, d => { const v = qrot(rotQ(turns > 3 ? turns : turns & 3), { x: d[0], y: d[1], z: d[2] }); return [v.x, v.y, v.z].map(n => Math.round(n) || 0); });
       if (turns > 3) { const d = AXES[blk.state % 3], v = qrot(rotQ(turns), d); return registry.def(blk.id).axis || registry.shape[blk.id] === SHAPE.POST ? (Math.abs(v.y) > .5 ? 0 : Math.abs(v.x) > .5 ? 1 : 2) | blk.state & ~3 : blk.state; }   // tipped over (tips)
       const def = registry.def(blk.id), sh = registry.shape[blk.id]; if (sh === SHAPE.TORCH) return turnTorch(blk.state, turns); if (sh === SHAPE.PISTON || sh === SHAPE.PISTON_HEAD) { let f = blk.state & 7; for (let t = (turns % 4 + 4) % 4; t > 0; t--) f = [5, 4, 2, 3, 0, 1][f]; return f | blk.state & 8; } if (small(blk.id)) return turnPieces(maskOf(blk.state), turns);
       if ((registry.shape[blk.id] === SHAPE.POST || def.axis) && (turns & 1) && blk.state % 3) return (blk.state % 3 === 1 ? 2 : 1) | (blk.state & ~3);
@@ -576,6 +588,23 @@ const physicsWorld = {
       let x = 0, y = 0, z = 0, n = 0; const add = k => { const w = cellWorld(b, k, tmp); x += w.x; y += w.y; z += w.z; n++; };
       if (b.kind === 'grid') { for (const k of b.burners) if (b.cells.get(k).state & 16) add(k); const f = b.states.get('fire'); if (!n && f) for (const k of f.keys()) add(k); }
       if (n) wind.hot.set(e, { x: x / n, y: y / n, z: z / n, n }); else wind.hot.delete(e);
+    }
+    const band = { x: 0, y: 0, z: 0, top: 0, slope: false };
+    /** where a body lies on belts (the middle of its blocks: a belt grips, it does not trip): [{x, y, z, vx, vy, vz, slope}, ...] */
+    function onBelts(b) {
+      const t = b.kind === 'grid' ? cellWorldCenter(b) : b.body.translation(); if (!carry.near || !carry.near(t.x, t.y, t.z, b.r)) return null; const out = [];
+      const look = (x, y, z, r) => { if (carry.under(x, y - r, z, band)) out.push({ x, y, z, vx: band.x, vy: band.y, vz: band.z, slope: band.slope }); };
+      if (b.kind === 'rigid') look(t.x, t.y, t.z, b.radius); else for (const [k, blk] of b.cells) { if (!registry.collision[blk.id]) continue; const w = cellWorld(b, k, tmp); look(w.x, w.y, w.z, .5); if (out.length > 64) break; }
+      if (!out.length) return null; let touch = false; for (const col of b.kind === 'rigid' ? [b.body.collider(0)] : b.colliders) { rw.contactPairsWith(col, () => { touch = true; }); if (touch) break; }
+      return touch || b.body.isSleeping() ? out : null;
+    }
+    /** a belt takes along what lies on it: towards its own speed (up a slope it bears the weight too), as hard as it grips */
+    function carried(b, spots) {
+      const rb = b.body, m = rb.mass() / spots.length, v = rb.linvel(), max = rules.belts.grip * G;
+      for (const q of spots) {
+        let x = (q.vx - v.x) / .12, y = 0, z = (q.vz - v.z) / .12; if (q.slope) { const h = Math.hypot(q.vx, q.vz), s = Math.hypot(h, q.vy) || 1, ux = q.vx / s, uy = q.vy / s, uz = q.vz / s, along = (v.x * ux + v.y * uy + v.z * uz), a = (s - along) / .12 + G * uy; if (h) { x = ux * a; y = uy * a; z = uz * a; } }
+        const l = Math.hypot(x, y, z), k = l > max ? max / l : 1; rb.addForceAtPoint({ x: x * k * m, y: y * k * m, z: z * k * m }, { x: q.x, y: q.y, z: q.z }, true);
+      }
     }
     function forces(b, dt) {
       const rb = b.body; rb.resetForces(false); rb.resetTorques(false);
@@ -709,13 +738,13 @@ const physicsWorld = {
         movePlayers();
         // terrain around awake bodies; a body whose ground is not ready waits
         for (const b of bodies.values()) {
-          const rb = b.body; if (rb.isSleeping() && !b.waiting) continue;
+          const rb = b.body, spots = onBelts(b); if (spots && rb.isSleeping() && spots.some(q => q.vx || q.vz)) rb.wakeUp(); if (rb.isSleeping() && !b.waiting) continue;
           const t = rb.translation(), v = rb.linvel(), ctr = b.kind === 'grid' ? cellWorldCenter(b) : t;
           const r = b.r + Math.min(8, Math.hypot(v.x, v.y, v.z) * dt * 2) + 1;
           const ready = ensure(ctr.x - r, ctr.y - r, ctr.z - r, ctr.x + r, ctr.y + r, ctr.z + r);
           if (rb.isEnabled() !== ready) { rb.setEnabled(ready); for (const s of b.slides || []) s.body.setEnabled(ready); for (const w of b.wheels || []) w.body.setEnabled(ready); }
           b.waiting = !ready;   // a disabled body counts as asleep: keep checking until its ground is built
-          forces(b, dt);
+          forces(b, dt); if (spots) carried(b, spots);
           if (b.kind === 'grid') shed(b, dt);
         }
         for (let i = 0; i < P.substeps; i++) rw.step();

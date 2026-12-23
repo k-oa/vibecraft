@@ -9,6 +9,7 @@ import { VoxelPhysics } from '../shared/physics/VoxelPhysics.js';
 import { createMovement } from '../shared/physics/movement.js';
 import { Wind } from '../shared/physics/Wind.js';
 import { Current } from '../shared/physics/Current.js';
+import { Carry } from '../shared/physics/Carry.js';
 import { loadModules, systemsOf } from '../shared/modules.js';
 import { ServerWorld } from './world/ServerWorld.js';
 import { CellStates } from './world/CellStates.js';
@@ -49,7 +50,8 @@ export async function createServer(resources, { seed, game, onError } = {}) {
     .register('physics', k => new VoxelPhysics(k.get('registry'), k.get('shapes'), k.get('world')))
     .register('wind', () => new Wind())
     .register('current', () => new Current())
-    .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind', 'current'])))
+    .register('carry', () => new Carry())
+    .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind', 'current', 'carry'])))
     .register('sessions', k => new Sessions({ ...k.pick(['ecs', 'schema', 'events']), onError: (err, m) => report('message ' + (m ? m.$type : '(undecodable)'), err) }))
     .register('commands', () => new Commands())
     .register('actions', () => new Actions())

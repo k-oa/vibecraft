@@ -34,6 +34,7 @@ node tools/tests/water.test.mjs
 node tools/tests/rotation.test.mjs
 node tools/tests/cogs.test.mjs
 node tools/tests/gearbox.test.mjs
+node tools/tests/belts.test.mjs
 node tools/tests/glue.test.mjs
 node tools/tests/hanging.test.mjs
 node tools/tests/contacts.test.mjs
