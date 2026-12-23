@@ -55,10 +55,25 @@ export function faceLight(p, py, d, own = -1, oy = 0) {
     const br = (AO[c] + 1) * (1 + Math.max(L[k], L[k + 1], L[k + 2], L[k + 3]));
     if (c === 0) b0 = br; else if (c === 1) b1 = br; else if (c === 2) b2 = br; else b3 = br;
   }
-  const flip = b0 + b3 > b1 + b2 ? 1 : 0;
+  pack(L, AO, b0 + b3 > b1 + b2 ? 1 : 0);
+  return uni ? CUR[0] | L[3] << 15 | AO[0] << 20 : -1;
+}
+function pack(L, AO, flip) {
   CUR[4] = L[3] | L[7] << 5 | L[11] << 10;
   CUR[5] = L[15] | (AO[0] | AO[1] << 2 | AO[2] << 4 | AO[3] << 6) << 5 | flip << 13;
-  return uni ? CUR[0] | L[3] << 15 | AO[0] << 20 : -1;
+}
+const L2 = new Int32Array(16), AO2 = new Int32Array(4);
+/** after faceLight: the face is only the part of box b (0..1 in the cell) of it, so its corners get the light of where they are in the whole face. Otherwise every
+ *  half of a block (stairs, small blocks) shows the shading of a whole one, with a dark band across the middle */
+export function partLight(d, b) {
+  if (!SMOOTH) return; const u = (d + 1) % 3, v = (d + 2) % 3, u0 = b[u], u1 = b[u + 3], v0 = b[v], v1 = b[v + 3]; if (u0 <= 0 && v0 <= 0 && u1 >= 1 && v1 >= 1) return;
+  const br = [0, 0, 0, 0];
+  for (let c = 0; c < 4; c++) {
+    const x = c & 1 ? u1 : u0, y = c & 2 ? v1 : v0, mix = (a, s, o) => (a[o] * (1 - x) + a[s + o] * x) * (1 - y) + (a[2 * s + o] * (1 - x) + a[3 * s + o] * x) * y, k = c * 4;
+    for (let q = 0; q < 4; q++) L2[k + q] = Math.round(mix(L, 4, q)); AO2[c] = Math.round(mix(AO, 1, 0));
+    CUR[c] = L2[k] | L2[k + 1] << 5 | L2[k + 2] << 10; br[c] = (AO2[c] + 1) * (1 + Math.max(L2[k], L2[k + 1], L2[k + 2], L2[k + 3]));
+  }
+  pack(L2, AO2, br[0] + br[3] > br[1] + br[2] ? 1 : 0);
 }
 /** set CUR from a key returned by faceLight (merged greedy rectangles) */
 export function lightFromKey(key) {
