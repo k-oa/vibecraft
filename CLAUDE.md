@@ -41,6 +41,8 @@ Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather stor
 - A `//` comment inside a shader or a long line eats the rest of the line: use `/* */` there. `node --check` does not see it.
 - Whole numbers in shaders: `precision highp int`, phones have 16 bits otherwise.
 - Two faces in one plane flicker: use `tbox`/`pbox`/`vox` from parts.js, or give every box its own size.
+- Dashed lines around cut-out textures: at the very edge of a face the texture wraps or shows its neighbour in the atlas, and antialiasing samples past the edge. Keep
+  texture coordinates a hair inside (`Atlas.stripU`, `inV` in TerrainPass.js); three.js maps are `centroid` (client/lib/three.js).
 - Things in the normal scene are painted over by water: use `decals.afterWater(mesh)`.
 - A panel must open on click (release), not on pointerdown, or the release lands on the panel.
 - In a browser film the server goes on in real time: use a `stone` troll and set `troll.act` / `n` in the page to film one act.

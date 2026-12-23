@@ -226,7 +226,7 @@ function buildBust(m, app) {
 // the breast boxes show the torso's front pixels (rows `top`..`top+h`, 4 columns of one half), so clothes continue on them
 function mapChestUV(geo, dims, layer, side, top, h) {
   const [x0, y0] = faceRect('body', layer, 'front', dims), cx = x0 + (side < 0 ? 0 : 4), T = 64, uv = geo.attributes.uv;
-  const rect = (x, y, w, hh) => [x / T, (x + w) / T, 1 - y / T, 1 - (y + hh) / T];
+  const e = .02, rect = (x, y, w, hh) => [(x + e) / T, (x + w - e) / T, 1 - (y + e) / T, 1 - (y + hh - e) / T];   // e: not a hair of the pixels beside it
   const front = rect(cx, y0 + top, 4, h), edgeL = rect(cx, y0 + top, 1, h), edgeR = rect(cx + 3, y0 + top, 1, h), topR = rect(cx, y0 + top, 4, 1), botR = rect(cx, y0 + top + h - 1, 4, 1);
   const faces = [edgeR, edgeL, topR, botR, front, front];   // +x, -x, +y, -y, +z, -z
   faces.forEach(([u0, u1, v0, v1], f) => { const i = f * 4; uv.setXY(i, u0, v0); uv.setXY(i + 1, u1, v0); uv.setXY(i + 2, u0, v1); uv.setXY(i + 3, u1, v1); });

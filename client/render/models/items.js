@@ -63,6 +63,20 @@ export function buildArrow(){
   g.add(vbox(1,1,.8,MAT.tip,0,0,.4,u));
   return g;
 }
+/** an item's icon with real thickness: every pixel a little block. rows: colours or null (ui/icons.js itemPixels); u = size of a pixel, (cx, cy) = the pixel (from the top left)
+ *  that sits at the origin; glow = shines by itself */
+export function buildPixels(rows,{u=.018,deep=2,cx=8,cy=8,glow=false}={}){
+  const pos=[],nor=[],col=[],C=new THREE.Color(),has=(x,y)=>!!(rows[y]&&rows[y][x]),h=u*deep/2;
+  const quad=(a,b,c,d,n,k)=>{C.set(k);const s=glow?.72+.28*Math.abs(n[2]):1;for(const p of [a,b,c,a,c,d]){pos.push(...p);nor.push(...n);col.push(C.r*s,C.g*s,C.b*s)}};
+  rows.forEach((r,y)=>r.forEach((k,x)=>{ if(!k)return;
+    const x0=(x-cx)*u,x1=x0+u,y1=(cy-y)*u,y0=y1-u;
+    quad([x0,y0,h],[x1,y0,h],[x1,y1,h],[x0,y1,h],[0,0,1],k);quad([x1,y0,-h],[x0,y0,-h],[x0,y1,-h],[x1,y1,-h],[0,0,-1],k);
+    if(!has(x+1,y))quad([x1,y0,h],[x1,y0,-h],[x1,y1,-h],[x1,y1,h],[1,0,0],k);if(!has(x-1,y))quad([x0,y0,-h],[x0,y0,h],[x0,y1,h],[x0,y1,-h],[-1,0,0],k);
+    if(!has(x,y-1))quad([x0,y1,h],[x1,y1,h],[x1,y1,-h],[x0,y1,-h],[0,1,0],k);if(!has(x,y+1))quad([x0,y0,-h],[x1,y0,-h],[x1,y0,h],[x0,y0,h],[0,-1,0],k);
+  }));
+  const g=new THREE.BufferGeometry();for(const [n,a] of [['position',pos],['normal',nor],['color',col]])g.setAttribute(n,new THREE.Float32BufferAttribute(a,3));
+  const m=new THREE.Mesh(g,glow?new THREE.MeshBasicMaterial({vertexColors:true}):new THREE.MeshLambertMaterial({vertexColors:true}));if(glow)m.userData.noTint=true;return m;
+}
 export function buildApple(baked){
   // stepped voxel apple at block-texel scale (1 voxel = 1/16 m, same as block pixels -> no mixels next to blocks):
   // octagonal 5px middle band, 3px caps, highlight voxel, stem and leaf. Boxes never overlap -> no z-fighting.

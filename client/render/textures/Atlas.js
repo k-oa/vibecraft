@@ -67,10 +67,12 @@ export class Atlas {
     else if (shape === SHAPE.CHUNKS) g.drawImage(this.canvas, side * 16, 0, 16, 16, 4, 4, 8, 8);
     return c.toDataURL();
   }
+  /** u in the strip of a place 0..1 in a tile; a hair inside, or the edge shows the tile beside it */
+  stripU(tile, x) { return (tile + Math.min(.998, Math.max(.002, x))) / this.NT; }
   /** cube textured with one tile on every face (liquids in the hand, bucket contents) */
   tileCube(tile, size, opacity = 1) {
     const geo = new THREE.BoxGeometry(size, size, size), uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, (tile + uv.getX(i)) / this.NT);
+    for (let i = 0; i < uv.count; i++) uv.setX(i, this.stripU(tile, uv.getX(i)));
     return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.canvasTex, transparent: opacity < 1, opacity }));
   }
   /** textured model of a block (held items, first-person): its real shape, centred, `size` metres wide */
@@ -83,7 +85,7 @@ export class Atlas {
       const t = reg.tile(id, 0), m = new THREE.MeshBasicMaterial({ map: this.canvasTex, alphaTest: .5, side: THREE.DoubleSide });
       for (const r of [Math.PI / 4, -Math.PI / 4]) {
         const geo = new THREE.PlaneGeometry(size, size), uv = geo.attributes.uv;
-        for (let i = 0; i < uv.count; i++) uv.setX(i, (t + uv.getX(i)) / NT);
+        for (let i = 0; i < uv.count; i++) uv.setX(i, this.stripU(t, uv.getX(i)));
         const p = new THREE.Mesh(geo, m); p.rotation.y = r; g.add(p);
       }
       return g;
@@ -98,7 +100,7 @@ export class Atlas {
         const ur = ax === 0 ? [b[2], b[5]] : [b[0], b[3]], vr = ax === 1 ? [b[2], b[5]] : [b[1], b[4]];
         for (let j = 0; j < 4; j++) {
           const i = f * 4 + j;
-          uv.setXY(i, (k + ur[0] + uv.getX(i) * (ur[1] - ur[0])) / NT, vr[0] + uv.getY(i) * (vr[1] - vr[0]));
+          uv.setXY(i, this.stripU(k, ur[0] + uv.getX(i) * (ur[1] - ur[0])), vr[0] + uv.getY(i) * (vr[1] - vr[0]));
         }
       }
       const m = new THREE.Mesh(geo, mat);

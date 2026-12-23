@@ -1,11 +1,17 @@
 // How items look: hotbar/inventory icon and the model held in the third-person hand (Project 2's held items).
 // Block items use the block's real shape (slabs, stairs, layers) with the atlas texture.
 import { THREE } from '../../lib/three.js';
-import { buildBow, buildApple, buildSword, BOW } from './items.js';
-import { iconURL } from '../../ui/icons.js';
+import { buildBow, buildApple, buildSword, buildPixels, BOW } from './items.js';
+import { iconURL, itemPixels } from '../../ui/icons.js';
+// things without a model of their own: their icon, with thickness. grip = the pixel in the hand, turn = around the line of sight
+const PIXELS = { wrench: { u: .022, cx: 5, cy: 12, turn: .72 }, fire: { cx: 8, cy: 14.5, glow: true }, shock: { u: .022, cx: 7, cy: 13, glow: true }, slimeball: { u: .015, cx: 8, cy: 13.5, deep: 6 } };
 import { SHAPE } from '../../../shared/registry/BlockRegistry.js';
 
 export class ItemViews {
+  /** the icon of an item as a thing that stands up (y) with its grip at the origin, or null */
+  pixels(it) { const P = PIXELS[it.name]; if (!P) return null; const g = new THREE.Group(), m = buildPixels(itemPixels(it.image), P); m.rotation.z = P.turn || 0; g.add(m); return g; }
+  /** plants and torches are held by their stalk */
+  stalk(it) { return it.kind === 'block' && (this.reg.shape[it.block] === SHAPE.CROSS || this.reg.shape[it.block] === SHAPE.TORCH); }
   constructor({ atlas, registry }) { this.atlas = atlas; this.reg = registry; this.iconCache = new Map(); }
   refresh() { this.iconCache.clear(); }
   /** HTML for an icon: the block's own shape, a tile, or a picture from client/ui/icons.js (items.json "image") */
@@ -20,6 +26,7 @@ export class ItemViews {
   /** Object3D for the right hand, or null */
   held(it) {
     if (it.kind === 'block') {
+      if (this.stalk(it)) { const g = new THREE.Group(), torch = this.reg.shape[it.block] === SHAPE.TORCH, m = this.atlas.blockModel(it.block, torch ? .4 : .36); m.position.set(0, torch ? .17 : .2, 0); g.add(m); g.rotation.x = Math.PI / 2 - .25; g.position.set(0, -.03, .05); return g; }   // upright when the arm points forward
       const st = this.reg.shownState(it.block);   // layers: show a few levels so they are visible
       const m = this.atlas.blockModel(it.block, .3, st); m.position.set(0, 0, .17); m.rotation.y = .6; return m;
     }
@@ -28,6 +35,8 @@ export class ItemViews {
     if (it.model === 'bow') { const w = new THREE.Group(), b = buildBow(); b.rotation.x = Math.PI / 2; b.position.y = BOW.grip; w.add(b); return w; }   // grip in the hand, bow upright when the arm points forward
     if (it.model === 'sword') return buildSword();
     if (it.model === 'apple') { const m = buildApple(); m.scale.setScalar(.55); m.position.set(0, -.06, .04); return m; }
+    if (it.kind === 'food') { const m = buildApple(it.name === 'baked_apple'); m.scale.setScalar(.55); m.position.set(0, -.06, .04); return m; }
+    const p = this.pixels(it); if (p) { const g = new THREE.Group(); p.rotation.y = Math.PI / 2; g.add(p); g.rotation.x = Math.PI / 2 - .3; g.position.set(0, -.04, .05); return g; }
     return null;
   }
 }
