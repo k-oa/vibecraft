@@ -1,1 +1,1 @@
-export const VERSION = '0.32.0';   // also in platform/android/AndroidManifest.xml (build.sh compares them)
+export const VERSION = '0.33.0';   // also in platform/android/AndroidManifest.xml (build.sh compares them)

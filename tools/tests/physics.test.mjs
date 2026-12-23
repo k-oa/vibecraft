@@ -78,7 +78,7 @@ let log = 0;
   ok(tilt(log) > 60, `it tipped over (${tilt(log).toFixed(0)}° from upright)`);
   const ctr = [...cells.keys()].reduce((s, kk) => s + kx(kk), 0) / cells.size, wx = p.x + ctr * 0;   // only a rough check of the side below
   ok([...cells.values()].every(b => b.id === id('wood')) && cells.size === 4, `it shed its leaves on landing and the log (${cells.size} blocks) stays a physics body`);
-  ok(c.pos.get(log).x < tx + .5, `it fell away from the player (log at x ${c.pos.get(log).x.toFixed(1)}, trunk was at ${tx})`);
+  { const mid = ph.bodies.get(log).body.worldCom().x; ok(mid < tx - .5, `it fell away from the player (middle of the log at x ${mid.toFixed(1)}, trunk was at ${tx})`); }
   const loose = [...c.rigid.keys()].filter(e => !c.anchor.has(e) && ph.bodies.has(e)).length;
   ok(apples0 === 0 || loose >= 1, `apples that hung on it fell as bodies (${loose} loose apples, ${apples0} were on it)`);
   ticks(20 * 4);
