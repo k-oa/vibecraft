@@ -28,6 +28,7 @@ node tools/tests/walk.test.mjs
 node tools/tests/trolls.test.mjs
 node tools/tests/chemistry.test.mjs
 node tools/tests/chunks.test.mjs
+node tools/tests/machinelight.test.mjs
 node tools/tests/piston.test.mjs
 node tools/tests/rotation.test.mjs
 node tools/tests/cogs.test.mjs

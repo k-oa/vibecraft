@@ -1,6 +1,7 @@
 // Torch model (Minecraft's: a 2x10x2-pixel stick whose top 2 pixels glow), made of boxes, fullbright (a torch is lit by
 // itself). Used for placed torches (systems/torches.js, instanced), held torches and the hotbar icon.
 import { THREE } from '../../lib/three.js';
+import { TORCH_WALL } from '../../../shared/world/shapes.js';
 
 const PX = 1 / 16;
 export const TORCH = { height: 10 * PX, lean: Math.PI / 8 };   // wall torches lean 22.5 degrees away from the wall
@@ -12,6 +13,13 @@ export function stickGeometry() {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
 }
 export function headGeometry() { const g = new THREE.BoxGeometry(2 * PX, 2 * PX, 2 * PX); g.translate(0, 9 * PX, 0); return g; }
+/** how a torch block of this state stands in its cell: {foot [x, y, z], turn (Euler x, z), tip (the flame)}. Wall torches lean away from the wall */
+const POSES = [0, 1, 2, 3, 4].map(st => {
+  if (!st) return { foot: [.5, 0, .5], turn: new THREE.Euler(), tip: [.5, 10 * PX, .5] };
+  const [dx, , dz] = TORCH_WALL[st - 1], foot = [.5 + dx * (.5 - PX), 3.5 * PX, .5 + dz * (.5 - PX)], turn = new THREE.Euler(-dz * TORCH.lean, 0, dx * TORCH.lean);
+  return { foot, turn, tip: new THREE.Vector3(0, 10 * PX, 0).applyEuler(turn).add(new THREE.Vector3(...foot)).toArray() };
+});
+export const torchPose = st => POSES[st] || POSES[0];
 /** a torch for the hand: bottom of the stick at the origin, `size` = metres per block */
 export function buildTorch(def, size = 1) {
   const g = new THREE.Group(), T = def.torch || {};

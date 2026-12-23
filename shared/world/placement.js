@@ -19,7 +19,7 @@ import { maskOf, pieceAhead } from './pieces.js';
 import { cellId, cellState, cellLiquid } from './coords.js';
 
 // tapped face -> torch state (the tapped block is the support): +x face -> support at -x = state 2, ...
-const TORCH_STATE_OF_FACE = [2, 1, 0, -1, 4, 3];
+export const TORCH_STATE_OF_FACE = [2, 1, 0, -1, 4, 3];
 // tapped face -> axis state (0 y, 1 x, 2 z): beams and wheels point along the face's normal
 export const AXIS_OF_FACE = [1, 1, 0, 0, 2, 2];
 

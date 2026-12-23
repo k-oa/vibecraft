@@ -63,27 +63,36 @@ export class Lighting {
     this.shadows.update(dt, this.r.cam.position, this.dirVec, this.O.shadows && (this.O.dirSun || this.cycle > 0) && this.dirStr > 0);
   }
   /** light levels at a point: [r, g, b, sky] (block light includes dynamic light) */
-  levels(x, y, z, out = this.lv) {
+  levels(x, y, z, out = this.lv, most = null) {   // most: the dynamic light is at most this much (a machine leaves out its own torches: they are baked into it)
     const v = this.tr.lightField.get(x, y, z);
     if (v < 0) { out[0] = out[1] = out[2] = 0; out[3] = 15; } else { out[0] = (v >> 8) & 15; out[1] = (v >> 4) & 15; out[2] = v & 15; out[3] = v >> 12; }
-    if (this.O.dynLight && this.tr.dyn.sample(x, y, z, this.dv)) for (let c = 0; c < 3; c++) out[c] = Math.max(out[c], this.dv[c]);
+    if (this.O.dynLight && this.tr.dyn.sample(x, y, z, this.dv)) for (let c = 0; c < 3; c++) out[c] = Math.max(out[c], most ? Math.min(most[c], this.dv[c]) : this.dv[c]);
     return out;
   }
-  /** colour multiplier for an object at (x,y,z) (THREE.Color) */
-  lightColor(x, y, z, out) {
-    const l = this.levels(x, y, z), g = this.O.brightness, s = br(l[3]) * this.sun, sea = this.skyView.air.under * Math.min(1, this.dayLight + .15), cv = this.skyView.air.cave; let k = 1;
+  /** what lights a thing at (x,y,z), in parts, for whoever adds light of its own (machines): sky [r,g,b] linear, block [r,g,b] 0..1 levels, sea: the least it can be.
+   *  colour = tone(sky + br(block)), see mix() */
+  parts(x, y, z, P, most = null) {
+    const l = this.levels(x, y, z, this.lv, most), s = br(l[3]) * this.sun, sea = this.skyView.air.under * Math.min(1, this.dayLight + .15), cv = this.skyView.air.cave; let k = 1;
     if (this.tr.pass.shadowOn) k = this.shadows.lit(x, y, z);
     if (this.tr.pass.cloudShadow) k *= 1 - this.tr.pass.cloudShadow * this.skyView.clouds.shadeAt(x, y, z);
-    const f = c => { let v = Math.min(1, s * (this.amb[c] * 1.12 + this.lit[c] * .62 * k) + br(l[c]) + cv[c] * cv[3] * (1 - br(l[3])) * .9); v = v + (1 - Math.pow(1 - v, 4) - v) * g; v = v * .96 + .03; return sea ? Math.max(v, sea * (.36 + .1 * c)) : v; };
+    for (let c = 0; c < 3; c++) { P.sky[c] = s * (this.amb[c] * 1.12 + this.lit[c] * .62 * k) + cv[c] * cv[3] * (1 - br(l[3])) * .9; P.block[c] = l[c] / 15; P.sea[c] = sea ? sea * (.36 + .1 * c) : 0; }
+    return P;
+  }
+  static newParts() { return { sky: [0, 0, 0], block: [0, 0, 0], sea: [0, 0, 0] }; }
+  /** parts -> colour multiplier. own: more block light [r,g,b] 0..1 */
+  mix(P, out, own = null) {
+    const g = this.O.brightness, f = c => { let v = Math.min(1, P.sky[c] + br(15 * (own ? Math.max(own[c], P.block[c]) : P.block[c]))); v = v + (1 - Math.pow(1 - v, 4) - v) * g; return Math.max(v * .96 + .03, P.sea[c]); };
     return out.setRGB(f(0), f(1), f(2));
   }
+  /** colour multiplier for an object at (x,y,z) (THREE.Color) */
+  lightColor(x, y, z, out) { return this.mix(this.parts(x, y, z, PARTS), out); }
   /** light an item emits when held: [r,g,b] or null */
   emitOf(item) {
     if (!item || item.kind !== 'block') return null;
     const e = this.reg.lightEmit[item.block]; return e ? [e >> 8, (e >> 4) & 15, e & 15] : null;
   }
 }
-const CLEAR = new THREE.Color();
+const CLEAR = new THREE.Color(), PARTS = Lighting.newParts();
 const DEFAULT_DIR = new THREE.Vector3(.4, 1, .6);
 
 /** multiply every mesh colour under `root` by `col` (materials are cloned once per mesh so shared ones stay untouched) */

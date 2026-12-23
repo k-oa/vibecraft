@@ -21,6 +21,8 @@ export const TORCH_WALL = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];   // s
 /** offset to the block a torch (state) hangs on */
 export const torchSupport = st => st ? TORCH_WALL[st - 1] : [0, -1, 0];
 /** face of the supporting block the torch touches (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z) */
+/** a wall torch after quarter turns around y (a machine that becomes part of the world again) */
+export const turnTorch = (st, turns) => { for (let t = (turns % 4 + 4) % 4; st && t > 0; t--) st = [0, 4, 3, 1, 2][st]; return st; };
 export const torchSupportFace = st => st ? [1, 0, 5, 4][st - 1] : 2;
 const OPP = [1, 0, 3, 2, 5, 4];
 // per face: axis, sign, the two in-plane axes (u, v)

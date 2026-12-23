@@ -453,6 +453,14 @@ leaves the middle of the box or an edit touches it (~1–3 ms in the worker; the
 sources move). Other players' held items arrive in their replicated `avatar` component (`held`); sources are added
 per frame through `system:lighting.addSource` (`game/player/client/heldLight.js`).
 
+**Machines** (`game/physics/gridLight.js`, `gridView` in `game/physics/client.js`). Torches (and whatever else lights the world) work on a machine in two ways.
+Whenever its blocks change, the world's light engine runs over the machine's own cells and the result is baked into its mesh (attribute `glow`: smooth
+light and corner shading per vertex, like the terrain's), so its walls block the light and it turns with the machine; the light of the place it is in is one value for all of it (uniforms,
+`Lighting.parts` / `mix`). On the world around it shines as dynamic light, like a held torch: `light.addSource(x, y, z, emit, machine)` every frame, at most 16 per
+machine. With machines around the box is 48³ instead of 32³. The machine leaves its own sources out when it asks for the dynamic light it stands in
+(`light.others`), or they would count twice. Not done: a machine's walls do not stop the light it throws on the world.
+Server (`game/physics/server.js`): a torch is linked only to the block it hangs on (`holds`), goes with it, comes along with the wrench both ways, and water puts it out.
+
 **Entities** (characters, first-person arms, apples, arrows) take the light at their position from the `LightField`
 and the dynamic box, through the same formula, as a colour multiplier (`tintObject` clones a mesh's material once).
 Torch models and flames are fullbright.

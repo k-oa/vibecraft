@@ -91,7 +91,7 @@ let DR = null, DA = null, DS = null, DL = null, DOUT = null;
 function dynJob({ x0, y0, z0, S, edits, src, same }) {
   const n = S * S * H, sX = H, sZ = H * S;
   // same box, no new edits: the masks from the last job are still valid, only the sources moved
-  if (!same || !DR || DR.x0 !== x0 || DR.z0 !== z0 || DR.y0 !== y0) {
+  if (!same || !DR || DR.WX !== S || DR.x0 !== x0 || DR.z0 !== z0 || DR.y0 !== y0) {
     if (!DA || DA.length < n) { DA = new Uint8Array(n); DS = new Uint8Array(n); DL = new Uint16Array(n); DOUT = new Uint8Array(n * 3); } else { DA.fill(0, 0, n); DS.fill(0, 0, n); DL.fill(0, 0, n); }
     let { maxY, minH } = T.fill(x0, z0, x0 + S - 1, z0 + S - 1, DA, DS, DL, x0, z0, sX, sZ, 1), yLow = Math.min(minH - 1, y0 - 1);
     for (let e = 0; e < edits.length; e += 4) {

@@ -15,7 +15,7 @@ const glue = {
     /** is the side still there? A machine that grew has moved its cells up */
     function fresh(p) {
       if (!p.e) return registry.collision[world.id(...p.cell)] ? p : null; const b = ph.bodies.get(p.e); if (!b?.cells) return null;
-      const now = shift(p.e), d = now - p.shift; if (d) { p.cell = [p.cell[0] + (d & 255), p.cell[1] + (d >> 8 & 255), p.cell[2] + (d >> 16 & 255)]; p.shift = now; } return b.cells.has(key(...p.cell)) ? p : null;
+      const now = shift(p.e), d = now - p.shift; if (d) { p.cell = [p.cell[0] + (d & 255), p.cell[1] + (d >> 8 & 255), p.cell[2] + (d >> 16 & 255)]; p.shift = now; } return registry.collision[b.cells.get(key(...p.cell))?.id] ? p : null;
     }
     const middle = p => { const n = N6[p.face], o = pose(p.e), w = qrot(o.q, { x: p.cell[0] + .5 + n[0] / 2, y: p.cell[1] + .5 + n[1] / 2, z: p.cell[2] + .5 + n[2] / 2 }); return { x: w.x + o.t.x, y: w.y + o.t.y, z: w.z + o.t.z }; };
     const pick = (s, p) => { if (p) picks.set(s.id, p); else picks.delete(s.id); s.send('glue_pick', { on: !!p, e: p?.e || 0, x: p?.cell[0] || 0, y: p?.cell[1] || 0, z: p?.cell[2] || 0, face: p?.face || 0 }); };
