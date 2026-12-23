@@ -5,7 +5,7 @@
 import { LIQ_EIGHTH } from '../../shared/world/coords.js';
 import { icon } from './icons.js';
 
-const CATS = [['all', 'All'], ['tools', 'Tools'], ['nature', 'Nature'], ['stone', 'Stone'], ['wood', 'Wood'], ['plants', 'Plants'], ['build', 'Building'], ['light', 'Lights'], ['machine', 'Machines'], ['fantasy', 'Magic'], ['cute', 'Cute']];
+const CATS = [['all', 'All'], ['tools', 'Tools'], ['nature', 'Nature'], ['stone', 'Stone'], ['wood', 'Wood'], ['plants', 'Plants'], ['build', 'Building'], ['light', 'Lights'], ['machine', 'Machines'], ['fantasy', 'Magic']];
 export class Hud {
   constructor({ hotbar, items, itemViews, events, ecs, player, ui }) {
     Object.assign(this, { hotbar, items, views: itemViews, events, ecs, player, ui });

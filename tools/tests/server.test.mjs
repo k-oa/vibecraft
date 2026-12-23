@@ -36,7 +36,7 @@ for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let y = S - 6; 
 for (let t = 0; t <= 6; t++) for (let y = S - 2; y <= S + 4; y++) world.set(ox + dx * t, y, oz + dz * t, 0);
 ticks(20 * 30);
 const pit = sumWater(px - 2, S - 6, pz - 2, 5, 8) / 8; ok(pit > 20, 'ocean water flowed into the pit: ' + pit.toFixed(1) + ' blocks');
-ok(wl(ox - dx * 2, S, oz - dz * 2) < 8, 'sea surface near the channel dropped: level ' + wl(ox - dx * 2, S, oz - dz * 2));
+{ let low = 0; for (let a = -40; a <= 40; a++) for (let b = -40; b <= 40; b++) { const v = world.cell(ox + a, S, oz + b), l = liqAmount(cellLiquid(v)) / LIQ_EIGHTH; if (l && l < 8 && !cellId(v)) { low++; } } ok(low > 300, `what the sea lost is spread over it: ${low} cells a little lower`); }
 Object.assign(tr, { x: sx, y: 80, z: sz }); ticks(40);
 // --- water fills the room left by partial blocks: snow layer, bottom slab, stairs, partial sand
 box(base, gy, bz0, 4);

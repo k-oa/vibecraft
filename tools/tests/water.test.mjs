@@ -1,0 +1,22 @@
+// Water stands level: holes at a large lake fill to the brim, pits joined by a tunnel fill to the level of the lake, nothing is lost, and then it is quiet (node tools/tests/water.test.mjs)
+import { testServer, fakeClient } from './load.mjs';
+import { cellId, cellLiquid, liqAmount, makeLiq, LIQ_FULL } from '../../shared/world/coords.js';
+let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const { server } = await testServer(), k = server.container, get = n => k.get(n); fakeClient(server);
+const w = get('world'), fl = get('system:fluids'), W = get('liquids').WATER, id = n => get('registry').id(n), p = () => get('ecs').c.pos.get([...get('sessions')][0].e); get('system:survival').on = false; get('system:structure').enabled = false; get('system:weather').set('clear', true);
+for (let i = 0; i < 60; i++) server.tick(); const X = Math.round(p().x), Z = Math.round(p().z), Y = 150, R = 34;
+const T = n => { for (let i = 0; i < n; i++) { Object.assign(p(), { x: X, y: Y + 6, z: Z }); server.tick(); } }; T(100);
+const at = (x, y, z) => w.cell(X + x, Y + y, Z + z), amt = (x, y, z) => liqAmount(cellLiquid(at(x, y, z))), put = (x, y, z, b, l = 0) => w.setCell(X + x, Y + y, Z + z, b ? id(b) : 0, 0, l ? makeLiq(W, l) : 0);
+/** a lake of 4 deep and `from`..R wide in x, in a stone plate that goes on to the west of it */
+const lake = from => { for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) for (let y = -6; y <= 3; y++) { const rock = y < 0 ? y < -4 || x < from || x === R || Math.abs(z) === R : false; put(x, y, z, rock ? 'stone' : '', !rock && y < 0 ? LIQ_FULL : 0); } T(40); };
+const sum = () => { let s = 0; for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) for (let y = -6; y <= 3; y++) s += amt(x, y, z); return s; };
+/** lowest and highest surface of open water, in 240ths of a block above the bottom of the top layer */
+const surface = () => { let lo = 1e9, hi = -1e9; for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) { let y = 3; while (y > -6 && !cellLiquid(at(x, y, z)) && !cellId(at(x, y, z))) y--; if (!cellLiquid(at(x, y, z))) continue; const h = (y + 1) * 240 + amt(x, y, z); lo = Math.min(lo, h); hi = Math.max(hi, h); } return [lo, hi]; };
+const until = (f, s) => { for (let i = 0; i < s * 20; i += 5) { if (f()) return i / 20; T(5); } return -1; };
+
+{ lake(-12); const all = sum(), n = (R + 12) * (R * 2 - 1); let dug = 0; for (let x = -19; x < -11; x++) for (let z = -4; z < 4; z++) for (let y = -4; y < 0; y++) if (cellId(at(x, y, z))) { put(x, y, z, ''); dug++; }
+  const t = until(() => { const [a, b] = surface(); return amt(-19, -1, -4) && b - a <= 6; }, 20), [lo, hi] = surface(); ok(n > 1024 && t >= 0 && t < 14, `a hole of ${dug} blocks at a lake of ${n} fills to the brim (${t} s, the surface differs by ${hi - lo} of 240)`); ok(sum() === all, 'nothing is lost'); const q = until(() => !fl.near.size, 30); ok(q >= 0, `then the water is quiet (${q} s)`); const want = 240 - dug * 240 / (n + dug / 4); ok(Math.abs(lo - want) < 8, `and stands as high as it should (${lo}, ${want.toFixed(0)})`); }
+{ lake(-12); const all = sum(); for (let x = -22; x <= -13; x++) put(x, -4, 0, ''); for (let y = -3; y < 0; y++) put(-22, y, 0, ''); const t = until(() => amt(-22, -1, 0) > 225, 20); if (t < 0) console.log('PIT', [-4,-3,-2,-1].map(y => amt(-22, y, 0)).join(), 'tunnel', [...Array(11)].map((_, i) => amt(-22 + i, -4, 0)).join(), 'lake', [-4,-3,-2,-1].map(y => amt(-11, y, 0)).join(), 'active', fl.near.size, fl.far.size, sum() - all); ok(t >= 0, `a pit at the end of a tunnel fills to the level of the lake (${amt(-22, -1, 0)} of 240 in its top block after ${t} s)`); T(200); ok(!amt(-22, 0, 0) && sum() === all, 'and does not run over; nothing is lost'); }
+{ lake(20); const box = (x0, x1, h) => { for (let x = x0; x <= x1; x++) for (let y = -4; y < 0; y++) put(x, y, 0, '', y < -4 + h ? LIQ_FULL : 0); }; box(0, 0, 4); box(4, 4, 0); for (let x = 1; x < 4; x++) put(x, -4, 0, ''); const full = () => [0, 4].map(x => [-4, -3, -2, -1].reduce((s, y) => s + amt(x, y, 0), 0)); const t = until(() => { const [a, b] = full(); return Math.abs(a - b) < 6 && a + b > 100; }, 20); ok(t >= 0, `two shafts joined at the bottom end up level (${full()} after ${t} s)`); }
+{ lake(-12); for (let x = -22; x <= -14; x++) put(x, -4, 0, ''); for (let y = -3; y < 0; y++) put(-22, y, 0, ''); T(100); ok(!amt(-22, -4, 0), 'a wall in between keeps it dry'); }
+console.log(bad ? bad + ' FAILED' : 'all water tests passed'); process.exit(bad ? 1 : 0);
