@@ -119,7 +119,7 @@ const grids = {
       return {
         grid: g.e, x, y, z, face, t, id: b.id, state: b.state, px: wp.x, py: wp.y, pz: wp.z, c: ['g', g.e, x, y, z, small ? sub : 0],
         onBreak: () => send('grid_break'),
-        onPlace: item => send('grid_place', { item: item.id, face }),
+        onPlace: item => send('grid_place', { item: item.id, face, at: [o.x + d.x * t - x - .5, o.y + d.y * t - y - .5, o.z + d.z * t - z - .5] }),
         onUse: item => send('grid_use', { item: item.id, face }),
         // fit an outline / crack box to this block: its shape's bounds, placed and turned with the grid
         fit(obj, grow) {

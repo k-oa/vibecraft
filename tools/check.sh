@@ -31,6 +31,8 @@ node tools/tests/chunks.test.mjs
 node tools/tests/machinelight.test.mjs
 node tools/tests/piston.test.mjs
 node tools/tests/rotation.test.mjs
+node tools/tests/cogs.test.mjs
+node tools/tests/glue.test.mjs
 node tools/tests/contacts.test.mjs
 node tools/tests/stress.test.mjs
 # the Android LAN layer on a desktop JVM (discovery, join, messages, disconnect); needs a JDK

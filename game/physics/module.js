@@ -14,7 +14,7 @@ export default {
   messages: {
     // a block of a grid (local cell coordinates): break it, place against its face, use an item on it
     grid_break: { dir: 'c2s', fields: { e: 'u32', x: 'u8', y: 'u8', z: 'u8', sub: 'u8' } },
-    grid_place: { dir: 'c2s', fields: { e: 'u32', item: 'u16', x: 'u8', y: 'u8', z: 'u8', face: 'u8', sub: 'u8' } },
+    grid_place: { dir: 'c2s', fields: { e: 'u32', item: 'u16', x: 'u8', y: 'u8', z: 'u8', face: 'u8', sub: 'u8', at: 'f32[]' } },   // at = where in the cell, from its middle
     grid_use: { dir: 'c2s', fields: { e: 'u32', item: 'u16', x: 'u8', y: 'u8', z: 'u8', face: 'u8', sub: 'u8' } },
   },
   components: {

@@ -20,7 +20,7 @@ export function pack(map) {
   return out;
 }
 /** connected groups of a cell map (6-neighbour), largest first. linked(a, b, face) = do the blocks at two neighbouring keys touch? */
-export function components(map, linked = null) {
+export function components(map, linked = null, more = null) {   // more(k, block) = other keys it holds on to (cogs by their teeth)
   const seen = new Set(), out = [];
   for (const k0 of map.keys()) {
     if (seen.has(k0)) continue;
@@ -31,6 +31,7 @@ export function components(map, linked = null) {
         const nx = x + dx, ny = y + dy, nz = z + dz; if (nx < 0 || ny < 0 || nz < 0 || nx > 255 || ny > 255 || nz > 255) continue;
         const nk = key(nx, ny, nz); if (map.has(nk) && !seen.has(nk) && (!linked || linked(map.get(k), map.get(nk), f))) { seen.add(nk); comp.push(nk); }
       }
+      if (more) for (const nk of more(k, map.get(k), map)) if (!seen.has(nk)) { seen.add(nk); comp.push(nk); }
     }
     out.push(comp);
   }
@@ -44,3 +45,5 @@ export function qrot(q, v, out = { x: 0, y: 0, z: 0 }) {
   return out;
 }
 export const qinv = q => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+/** the rotation b, then a */
+export const qmul = (a, b) => ({ x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z });
