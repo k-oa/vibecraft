@@ -1,5 +1,5 @@
-// rotation: things that turn, and what they drive. blocks.json "rotor": "wheel" (water wheel), "shaft", "generator". Wheels and shafts in one line along their axle turn
-// together; a generator at the end of the line makes the metal beside it live for as long as it turns. All of it works in the world and as part of a machine.
+// rotation: things that turn, and what they drive. blocks.json "rotor": "wheel" (water wheel), "shaft", "cog", "large_cog", "gearbox", "generator". Wheels and shafts in one line along their axle turn
+// together; cogs and gearboxes pass it on, faster, slower, round corners, the other way round (shared/world/rotors.js); a generator at the end of the line makes the metal beside it live for as long as it turns. All of it works in the world and as part of a machine.
 //
 // A water wheel is one block with paddles that reach a block further: the 8 cells around it, across its axle, must be free (else it is stuck). What turns it is worked
 // out from the water in those cells, with no special cases for kinds of wheels:

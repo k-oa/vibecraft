@@ -391,7 +391,7 @@ const physicsWorld = {
       if (!validator.canUse(s, it) || torch(b.cells.get(k).id)) return;   // nothing hangs on a torch
       if (hung(it.block)) { if (torch(it.block) ? !(TORCH_STATE_OF_FACE[m.face] >= 0) : m.face !== 2) return; if (!supports(registry, shapes, b.cells.get(k).id, b.cells.get(k).state, m.face)) return; }   // like in the world: a full side or top
       const tiny = small(it.block) ? pieceAhead(m.sub & 7, m.face) : null, rotor = registry.def(it.block).rotor, cellAt = (x, y, z) => { const o = x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? null : b.cells.get(key(x, y, z)); return { kind: o && registry.def(o.id).rotor, axis: o ? o.state % 3 : 0, free: !o }; };
-      const spot = rotor ? rotorPlace(rotor, d => cellAt(m.x + d[0], m.y + d[1], m.z + d[2]), m.face, m.at.length === 3 ? m.at : [0, 0, 0]) : null; if (spot === false) return s.say('No room for it there');
+      const spot = rotor ? rotorPlace(rotor, d => cellAt(m.x + d[0], m.y + d[1], m.z + d[2]), m.face, m.at.length === 3 ? m.at : [0, 0, 0], { upright: registry.def(it.block).upright, look: { z: 1 } }) : null; if (spot === false) return s.say('No room for it there');
       const [dx, dy, dz] = spot ? spot.d : tiny && !tiny.out ? [0, 0, 0] : N6[m.face] || [0, 1, 0];
       let x = m.x + dx, y = m.y + dy, z = m.z + dz;
       if (x > 255 || y > 255 || z > 255) return s.say('The machine cannot grow that way');

@@ -1,7 +1,7 @@
 // Rotation (server). See module.js. Every rules.rotation.step seconds: what turns together is put together, the water turns it, generators feed the metal beside them.
 import { cellKey, cellFromKey, cellLiquid, cellState, liqAmount, LIQ_FULL, COL } from '../../shared/world/coords.js';
 import { kx, ky, kz, key, qrot } from '../physics/cells.js';
-import { network, culprit } from '../../shared/world/rotors.js';
+import { network, culprit, axleAt, TOUCH } from '../../shared/world/rotors.js';
 import { AXLE, RING, toSpin } from './shared.js';
 const F = Math.floor;
 
@@ -70,8 +70,8 @@ const rotation = {
         // everything that turns together (shared/world/rotors.js), each with its own gear ratio r. The sums are seen from the first: a torque there counts r times, a mass or a brake r x r
         const { list, clash } = network(n0, near), ends = new Map(); let stuck = false, mass = 0, push = 0, hold = R.friction, p0 = 0, top = 0, limit = R.topSpeed; for (const n of list) done.add(n);
         for (const n of list) {
-          const m = R.mass[n.kind] || .1, r = Math.abs(n.r), a = AXLE[n.axis].a; mass += m * r * r; p0 += m * n.r * (speeds.get(n.id) || 0); top = Math.max(top, r);
-          for (const s of [1, -1]) { const g = near(n, a.map(v => v * s)); if (g?.kind === 'generator') ends.set(g.id, Math.abs(ends.get(g.id) || 0) > r ? ends.get(g.id) : n.r); }
+          const m = R.mass[n.kind] || .1, r = Math.abs(n.r); mass += m * r * r; p0 += m * n.r * (speeds.get(n.id) || 0); top = Math.max(top, r);
+          for (const d of TOUCH) { const a = axleAt(n.kind, n.axis, d), g = a && near(n, d); if (g?.kind === 'generator') ends.set(g.id, Math.abs(ends.get(g.id) || 0) > r ? ends.get(g.id) : n.r * a.s); }
           if (n.kind !== 'wheel') continue;
           const cells = ring(n); if (!cells) { stuck = true; continue; } watch ||= new Map(); for (const q of cells) watch.set(cellKey(q.x, q.y, q.z), 0);
           const [p, h] = water(n, cells, wheels, dt); push += p * n.r; hold += h * r * r; limit = Math.min(limit, R.maxSpeed / r);

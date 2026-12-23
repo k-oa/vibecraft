@@ -1,8 +1,8 @@
-// Rotation (client): water wheels, shafts and cogs, in the world and on machines, drawn turning (one draw for each kind); spray where paddles hit the water.
+// Rotation (client): water wheels, shafts, cogs and gearboxes, in the world and on machines, drawn turning (one draw for each kind); spray where paddles hit the water.
 // What turns together is worked out here as on the server (shared/world/rotors.js) and has one angle: so teeth stay in their gaps, whatever the speeds that are sent are rounded to.
 import { THREE } from '../../client/lib/three.js';
 import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
-import { rotorGeometry, rotorMaterial, WHEEL_R, ROTOR_R } from '../../client/render/models/rotors.js';
+import { rotorGeometry, rotorMaterial, GEARS, WHEEL_R, ROTOR_R } from '../../client/render/models/rotors.js';
 import { key, kx, ky, kz, stateLayer } from '../physics/cells.js';
 import { network } from '../../shared/world/rotors.js';
 import { fromSpin } from './shared.js';
@@ -10,7 +10,7 @@ import { fromSpin } from './shared.js';
 const rotorView = {
   name: 'rotorView', order: 61.5, deps: ['world', 'registry', 'atlas', 'renderer', 'lighting', 'cellStates', 'ecs', 'movement', 'splashes', 'sound', 'system:grids', 'system:outline'],
   create({ world, registry, atlas, renderer, lighting, cellStates, ecs, movement, splashes, sound, 'system:grids': grids, 'system:outline': outline }) {
-    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256 }, spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => MAX[kind(id)] ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
+    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256, gearbox: 256, gear: 1024 }, spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => MAX[kind(id)] ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
     for (const n in MAX) {
       const m = mesh[n] = new THREE.InstancedMesh(rotorGeometry(n, atlas), rotorMaterial(atlas), MAX[n]); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX[n] * 3).fill(1), 3); m.count = 0; m.frustumCulled = false; m.userData.noTint = true; renderer.scene.add(m);
     }
@@ -24,8 +24,10 @@ const rotorView = {
     const LIE = [new THREE.Quaternion(), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1))];
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), LC = new THREE.Color(), L2 = new THREE.Color(), n = {}; let relight = 0;
     function draw(o, m, wx, wy, wz) {
-      const s = mesh[o.t], i = n[o.t]++; if (i >= MAX[o.t]) { n[o.t]--; return; } q.setFromAxisAngle(UP, o.a).premultiply(LIE[o.axis]); M.compose(P.set(o.x + .5, o.y + .5, o.z + .5), q, ONE); if (m) M.premultiply(m); s.setMatrixAt(i, M);
-      lighting.lightColor(wx, wy, wz, LC); lighting.lightColor(wx, wy + 1, wz, L2); if (L2.r + L2.g + L2.b > LC.r + LC.g + LC.b) LC.copy(L2); s.setColorAt(i, LC);
+      lighting.lightColor(wx, wy, wz, LC); lighting.lightColor(wx, wy + 1, wz, L2); if (L2.r + L2.g + L2.b > LC.r + LC.g + LC.b) LC.copy(L2);
+      const one = (t, q) => { const s = mesh[t], i = n[t]; if (i >= MAX[t]) return; n[t]++; M.compose(P.set(o.x + .5, o.y + .5, o.z + .5), q, ONE); if (m) M.premultiply(m); s.setMatrixAt(i, M); s.setColorAt(i, LC); };
+      if (o.t !== 'gearbox') return one(o.t, q.setFromAxisAngle(UP, o.a).premultiply(LIE[o.axis]));
+      one(o.t, LIE[o.axis]); for (const g of GEARS[o.axis]) one('gear', q.setFromAxisAngle(UP, g.s * o.a + g.f).premultiply(g.q));   // the frame stands, its four cogs turn
     }
     const cam = renderer.cam.position;
     // the whole disc of a wheel or cog can be tapped with a slimeball (its solid part is only the axle)

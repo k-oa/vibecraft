@@ -273,6 +273,9 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   youngest one in a ring that cannot turn (the server breaks it); `rotorPlace` is where a rotor goes when another one is tapped; `toothed` = cogs that hold each other although their blocks do not
   touch (structure, wrench, machines). The rules are those of the Create mod; code and models are our own (Create's models are not free to use). Speeds above 12.7 rad/s do not fit in the `spin` layer:
   the client takes the speed from a slower rotor of the same network. `client/render/models/rotors.js`: boxes with block textures.
+- **Gearbox** (blocks `gearbox` and `vertical_gearbox`, one rotor; state = the axis across its ring of four small cogs): one node in the network. `axleAt(kind, axis, side)` = the speed and angle of the axle
+  that comes out of a side, null when closed; `mesh` joins any two axles that meet with it. Opposite sides turn against each other. The two blocks only differ in how they are put (`boxAxis`: whatever lets most
+  axles beside it in; else flat, or `"upright"`: the cogs face the player). Drawn as a frame that stands and four `gear` models (`GEARS`). Test: `gearbox.test.mjs`.
 - **Rotation** (`game/rotation`; `rules.json` "rotation"): blocks with `"rotor"`. What turns together (cogs, above) has one speed: torques count r times, masses and loads r x r. The torque of a wheel is the sum over the 8
   cells around its axle: water there drags the paddle towards its own speed (`current`), and what the automaton moved from such a cell into the one below
   (`system:fluids`.`fell`, counted only for cells that ask) pushes by its weight. Overshot, undershot, stuck or drowned wheels follow from that. Generators call `shock.feed` again
