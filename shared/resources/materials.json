@@ -18,6 +18,7 @@
       "fuses": {
         "into": "glass"
       },
+      "support": 1,
       "ground": true,
       "density": 1.6
     },

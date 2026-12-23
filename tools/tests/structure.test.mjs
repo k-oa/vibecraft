@@ -101,6 +101,23 @@ const count = (x0, x1, y0, y1, z0, z1, b) => { let n = 0; for (let x = x0; x <= 
   ok(blk(hx + 4, hy, hz) === id('stone') && blk(hx + 4, hy - 1, hz) === id('wood_slab'), 'a slab hanging under a held block stays');
 }
 
+// ---- natural ground holds as long as it is part of the earth: a clump that was dug free falls with what stands on it; a small island that always floated stays
+{
+  let q = null; for (let r = 0; r < 60 && !q; r += 2) for (let a = 0; a < 12 && !q; a++) { const x = X + Math.round(Math.cos(a * .52) * r), z = Z + Math.round(Math.sin(a * .52) * r), g = ground(x, z); let good = g > 3; for (let i = -2; i < 3 && good; i++) for (let j = -2; j < 3 && good; j++) { if (ground(x + i, z + j) !== g) good = false; for (let y = -2; y < 16 && good; y++) { const v = blk(x + i, g + y, z + j); if (y > 0 ? v : !v || registry.flows[v] || !world.isNatural(x + i, g + y, z + j)) good = false; } } if (good) q = [x, g, z]; }
+  const [cx, g1, cz] = q, dig = (x, y, z) => world.set(cx + x, g1 + y, cz + z, 0); world.set(cx, g1 + 1, cz, id('wood')); world.set(cx, g1 + 2, cz, id('wood')); settle();
+  for (let x = -1; x < 2; x++) for (let z = -1; z < 2; z++) if (x || z) { dig(x, 0, z); dig(x, -1, z); } settle(); ok(blk(cx, g1 + 2, cz) === id('wood') && blk(cx, g1, cz), 'a post on a pillar of earth stays');
+  const was = blk(cx, g1, cz); dig(0, -1, 0); settle(); ok(was && blk(cx, g1 + 2, cz) !== id('wood') && !world.isNatural(cx, g1, cz), 'dug free underneath it comes down, earth and all');
+  const nat = world.isNatural.bind(world), gen = world.terrain.genPacked, iy = g1 + 14, isle = (x, y, z) => y === iy && Math.abs(x - cx) < 3 && Math.abs(z - cz) < 3; st.enabled = false; for (let x = -2; x < 3; x++) for (let z = -2; z < 3; z++) world.set(cx + x, iy, cz + z, id('stone')); st.enabled = true;
+  world.isNatural = (x, y, z) => isle(x, y, z) && !!blk(x, y, z) || nat(x, y, z); world.terrain.genPacked = (x, y, z) => isle(x, y, z) ? id('stone') : gen.call(world.terrain, x, y, z);
+  world.set(cx, iy + 1, cz, id('wood')); world.set(cx + 2, iy, cz + 2, 0); settle(); ok(blk(cx, iy + 1, cz) === id('wood') && blk(cx + 1, iy, cz) === id('stone'), 'one can build and dig on a small island that floats by nature'); world.isNatural = nat; world.terrain.genPacked = gen;
+}
+
+// ---- sand is a block like others, on a beach and in the air
+{
+  const [cx, g1, cz] = flat(X - 14, Z - 14, 5, 1), y = g1 + 5; world.set(cx, y, cz, id('sand')); settle(); ok(blk(cx, y, cz) === 0 && blk(cx, g1 + 1, cz) === id('sand'), 'sand put in the air falls');
+  for (let a = g1 + 1; a <= y; a++) world.set(cx + 3, a, cz, id('sand')); world.set(cx + 4, y, cz, id('sand')); world.set(cx + 5, y, cz, id('sand')); settle(); ok(blk(cx + 4, y, cz) === id('sand') && !blk(cx + 5, y, cz), 'it reaches one block out from a pillar');
+}
+
 // ---- big structures cost a bounded amount of work: a 40x40 stone floor on one corner pillar
 {
   const fx = X + 40, fz = Z + 40;
