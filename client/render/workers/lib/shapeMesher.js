@@ -6,7 +6,7 @@
 // Flowing blocks (sand) follow Project 2's rules: the surface sits at level/8 (full when the same block is above), sides
 // between two cells of the same block show only the height difference, the top of a full cell is hidden by anything above.
 import { quad, JOB } from './buffers.js';
-import { faceLight, cellLight } from './lighting.js';
+import { faceLight, partLight, cellLight } from './lighting.js';
 import { SHAPE, RENDER } from '../../../../shared/registry/BlockRegistry.js';
 import { OPP, rectCovered, fluidHeightOf } from '../../../../shared/world/shapes.js';
 
@@ -72,7 +72,7 @@ export function meshShapes(a, st, kd, W, H, n, cOff, reg, shapes, o = 1, lit = f
         const f = fc.f;
         const ny = y + DY[f], j = i + DY[f] + sX * DX[f] + sZ * DZ[f];
         if (fc.boundary && hidden(j, ny, f, fc.rect, id, tr)) continue;
-        if (lit) { if (fc.boundary) faceLight(j, ny, f >> 1, i, y); else faceLight(i, y, f >> 1); }
+        if (lit) { if (fc.boundary) faceLight(j, ny, f >> 1, i, y); else faceLight(i, y, f >> 1); partLight(f >> 1, fc.box); }
         boxFace(x, y, z, fc.box, f, fc.box.length > 6 ? reg.boxTile(id, fc.box, f) : reg.faceTile[tb + f], tr);
       }
     }
