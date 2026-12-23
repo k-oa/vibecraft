@@ -292,6 +292,11 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
     a burning roof (`balloonFill` = updraft speed that fills it). Lift eases off with height and climb speed; the breeze
     carries it at `windPush` of the wind's speed. Water: every cell pushes up by the share of it under water (continuous, so floating bodies
     settle) and adds drag: wood floats, stone sinks.
+  - Contacts: terrain is one set of voxel shapes per 16³ section: full blocks, and one per layer for what covers its cell (slabs, snow), split by how the surface feels.
+    Shapes that touch are joined (`combineVoxelStates`: within a section and with its neighbours), or whatever slides across trips over an edge nobody sees. A block that changes at
+    a section's edge rebuilds the neighbour too. Friction and bounce come from the block (`slip`, `bounce` in `blocks.json`, the ones players feel) and the material (`friction`):
+    ice decides alone (Min), springy blocks too (Max), the rest is averaged; the same for blocks of machines. `solverIterations` keeps heavy loads on light towers standing.
+    `tools/tests/contacts.test.mjs`.
   - Cost: Rapier steps `substeps` times per tick; bodies sleep; 20 tumbling logs add ~0.3 ms per tick on a desktop
     (`tools/tests/physics.test.mjs`). No CCD (Rapier panics on voxel time-of-impact); substeps prevent tunnelling.
 - **Structural integrity** (`game/structure`, after 7 Days to Die's overhangs): blocks must be held. Natural ground
@@ -511,7 +516,7 @@ Faint → `faint` message → 3.5 s of falling over (deaths.js) → back to the 
 you alight (`V.burn`, half a heart per second). `system:survival` offers `hurt(s, n, cause)`, `web` to other systems (hunters in `game/critters`).
 Movement (`movement.js`): `sticky` and `mire` blocks, `b.web`, `b.weak`, `b.grav` (low gravity).
 
-**Ground feel** (`blocks.json` `slip`, `bounce`, `slow`, `hot`, `thorns` → typed arrays in BlockRegistry → `movement.js`): predicted, no server work.
+**Ground feel** (`blocks.json` `slip`, `bounce`, `slow`, `hot`, `thorns` → typed arrays in BlockRegistry → `movement.js`): predicted, no server work. Bodies feel `slip` and `bounce` too (game/physics).
 
 **Weather in the world** (`game/weather/server.js`): `WeatherState.local(x, y, z)` says what falls at a place (rain, snow, sand, ash) from biome and
 height. Rain soaks (`wet` 0..100 on everybody and everything: heavier, faster stamina loss, no fire above 60, shocks from further away) and puts
