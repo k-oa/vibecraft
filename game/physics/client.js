@@ -10,10 +10,13 @@ import { tintObject } from '../../client/render/lighting/Lighting.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { maskOf, pieceAt, pieceBox, pieceMid, piecesOf } from '../../shared/world/pieces.js';
 import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
+import { createGridLight } from './gridLight.js';
+import { torchPose } from '../../client/render/models/torch.js';
+import { Lighting } from '../../client/render/lighting/Lighting.js';
 import { key, kx, ky, kz, N6, unpack, stateCells, stateLayer } from './cells.js';
 
-const MID = { x: .5, y: .5, z: .5 };
-const SHADE = [.8, .8, 1, .55, .65, .65];   // per face (+x -x +y -y +z -z), like the terrain's fixed face shades
+const MID = { x: .5, y: .5, z: .5 }, HALF = [.5, .5, .5];
+const SHADE = [.8, .7, 1, .5, .9, .65];   // per face (+x -x +y -y +z -z), like the terrain's fixed face shades
 
 const grids = {
   name: 'grids', order: 18, deps: ['ecs', 'physics', 'player', 'registry', 'shapes', 'net', 'system:outline', 'rules', 'wind'],
@@ -130,8 +133,13 @@ const grids = {
     }
     selection.addPicker(raycast);
 
+    /** where the point p [x, y, z] (0..1) of cell k is in the world now, blocks on their way (pistons) included */
+    function place(g, k, p, out) {
+      const s = g.slides.length ? g.slides.find(o => o.keys.has(k)) : null, u = s ? s.u - 1 : 0, D = s ? N6[s.dir] : N6[0];
+      return out.set(kx(k) + p[0] + D[0] * u, ky(k) + p[1] + D[1] * u, kz(k) + p[2] + D[2] * u).applyMatrix4(g.m);
+    }
     return {
-      all, state, refreshCells, raycast,
+      all, state, refreshCells, raycast, place,
       update(dt) {
         const sup = support(), on = sup && sup[6];
         const k = Math.min(1, dt * 14);
@@ -166,9 +174,17 @@ const grids = {
 };
 
 // ---- meshes -----------------------------------------------------------------------------------------------------------
-function buildMesh(cells, registry, shapes, atlas) {
-  const pos = [], uv = [], col = [], idx = [], NT = atlas.NT;
+// light: {corner()} of the machine's own glowing blocks (gridLight.js), or null. Attribute `glow`: that light at the corner (r, g, b) and how open the corner is (the
+// shading in nooks, the same rule as the terrain's: client/render/workers/lib/lighting.js)
+function buildMesh(cells, registry, shapes, atlas, light = null) {
+  const pos = [], uv = [], col = [], idx = [], glow = [], q = [0, 0, 0], C = [0, 0, 0], br = [0, 0, 0, 0], NT = atlas.NT;
   const solid = k => { const b = cells.get(k); return b && registry.isOpaqueCube(b.id) && !registry.def(b.id).machine?.wheel; };
+  const full = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < 256 && y < 256 && z < 256 && solid(key(x, y, z)) ? 1 : 0;
+  /** 1 = open .. .4 = a corner between two walls */
+  const nook = (p, ax, s) => {
+    const u = (ax + 1) % 3, v = (ax + 2) % 3, at = (i, j) => { C[ax] = Math.floor(p[ax] + s * .01); C[u] = Math.floor(p[u] + i * .01); C[v] = Math.floor(p[v] + j * .01); return full(C[0], C[1], C[2]); };
+    const a = at(-1, -1), b = at(1, -1), c = at(-1, 1), d = at(1, 1); if (b && c || a && d) return .4; return 1 - .2 * (a + b + c + d);
+  };
   for (const [k, b] of cells) {
     const def = registry.def(b.id); if (def.machine?.wheel || def.rotor && def.render === 'model' || registry.shape[b.id] === SHAPE.TORCH) continue;   // drawn by their own views
     const x = kx(k), y = ky(k), z = kz(k), cube = registry.isOpaqueCube(b.id);
@@ -176,11 +192,16 @@ function buildMesh(cells, registry, shapes, atlas) {
     for (const bx of bs) for (let f = 0; f < 6; f++) {
       if (cube) { const [dx, dy, dz] = N6[f], nx = x + dx, ny = y + dy, nz = z + dz; if (nx >= 0 && ny >= 0 && nz >= 0 && nx < 256 && ny < 256 && nz < 256 && solid(key(nx, ny, nz))) continue; }
       quad(pos, uv, col, idx, x, y, z, bx, f, registry.boxTile(b.id, bx, f), NT, SHADE[f]);
+      for (let i = 0; i < 4; i++) {
+        const j = pos.length - 12 + i * 3, p = [pos[j], pos[j + 1], pos[j + 2]], s = f & 1 ? -1 : 1, open = nook(p, f >> 1, s); if (light) light.corner(p, f >> 1, s, q);
+        glow.push(q[0], q[1], q[2], open); br[i] = open * (.3 + Math.max(q[0], q[1], q[2]));
+      }
+      if (br[1] + br[3] > br[0] + br[2] + 1e-4) { const n = idx.length - 6, o = pos.length / 3 - 4, w = idx[n + 1] === o + 1; idx.splice(n, 6, ...(w ? [o + 1, o + 2, o + 3, o + 1, o + 3, o] : [o + 1, o + 3, o + 2, o + 1, o, o + 3])); }   // the two triangles meet along the brighter diagonal
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere();
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 4)); g.setIndex(idx); g.computeBoundingSphere();
   return g;
 }
 // one face of box b (cell-local 0..1) of the cell at x,y,z; texture coordinates like Atlas.blockModel
@@ -197,6 +218,18 @@ function quad(pos, uv, col, idx, x, y, z, b, f, tile, NT, shade) {
   if (flip) idx.push(base, base + 2, base + 1, base, base + 3, base + 2); else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
+/** the machines' material: the light of the place it is in (u: one value for all of it) and the baked light of its own torches, added up like the terrain's (Lighting.mix) */
+function gridMaterial(map, u) {
+  const m = new THREE.MeshBasicMaterial({ map, vertexColors: true, alphaTest: .5 });   /* leaves: cutout */
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = 'attribute vec4 glow; varying vec4 vGlow;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGlow = glow;');
+    s.fragmentShader = 'uniform vec3 gSky, gBlock, gSea; uniform float gGamma, gAo; varying vec4 vGlow;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 gl = clamp(max(vGlow.rgb, gBlock), 0., 1.); gl = min(vec3(1.), gSky + gl / (4. - 3. * gl)); vec3 gi = 1. - gl;
+      gl += (1. - gi * gi * gi * gi - gl) * gGamma; diffuseColor.rgb *= max(gl * .96 + .03, gSea) * mix(1., vGlow.a, gAo);`);
+  };
+  m.customProgramCacheKey = () => 'machine'; return m;
+}
 /** a wheel's geometry (axle along y): groups tread / face / face, used by placed wheels and by wheels of machines */
 function wheelGeometry(atlas, tile, WR) {
   const g = new THREE.CylinderGeometry(WR, WR, .5, 16), uvs = g.attributes.uv, done = new Set();
@@ -223,15 +256,15 @@ const wheelBlocks = {
 };
 
 const gridView = {
-  name: 'gridView', order: 61, deps: ['ecs', 'renderer', 'atlas', 'registry', 'shapes', 'lighting', 'arcs', 'system:lighting', 'system:grids', 'system:fireView', 'rules'],
-  create({ ecs, renderer, atlas, registry, shapes, lighting, arcs, 'system:lighting': light, 'system:grids': grids, 'system:fireView': fire, rules }) {
-    const c = ecs.c, MAX_FLAMES = 48, views = new Map(), LC = new THREE.Color(), LC2 = new THREE.Color(), P3 = new THREE.Vector3(), WR = rules.physics.wheelRadius;
-    const mat = new THREE.MeshBasicMaterial({ map: atlas.canvasTex, vertexColors: true, alphaTest: .5 }); /* leaves: cutout */
+  name: 'gridView', order: 61, deps: ['ecs', 'renderer', 'atlas', 'registry', 'shapes', 'lighting', 'arcs', 'system:lighting', 'system:grids', 'system:fireView', 'rules', 'liquids'],
+  create({ ecs, renderer, atlas, registry, shapes, lighting, arcs, liquids, 'system:lighting': light, 'system:grids': grids, 'system:fireView': fire, rules }) {
+    const c = ecs.c, MAX_FLAMES = 48, views = new Map(), LC = new THREE.Color(), LC2 = new THREE.Color(), PA = Lighting.newParts(), PB = Lighting.newParts(), OT = [0, 0, 0], REACH = 26, gl = createGridLight({ registry, liquids, shapes }), P3 = new THREE.Vector3(), WR = rules.physics.wheelRadius;
     const tread = new THREE.MeshBasicMaterial({ color: 0x5d6066 }), face = new THREE.MeshBasicMaterial({ map: atlas.canvasTex }), wheelTile = registry.tile(registry.id('wheel'), 0);
     const leafMat = new THREE.MeshBasicMaterial({ color: 0x52c46b }), leafGeo = new THREE.BoxGeometry(.18, .18, .18);
     const puffs = [];
     const dispose = v => { for (const f of v.burn) f.removeFromParent(); v.root.removeFromParent(); v.mesh.geometry.dispose(); for (const o of v.moving) o.mesh.geometry.dispose(); };
-    ecs.onRemove('grid', e => { const v = views.get(e); if (v) { dispose(v); views.delete(e); renderer.bump(); } });
+    const gone = v => { v.mat.dispose(); };
+    ecs.onRemove('grid', e => { const v = views.get(e); if (v) { dispose(v); gone(v); views.delete(e); renderer.bump(); } });
     function wheelMesh(axis) {
       const g = wheelGeometry(atlas, wheelTile, WR);
       const m = new THREE.Mesh(g, [tread, face, face]);
@@ -241,15 +274,17 @@ const gridView = {
     }
     function rebuild(v, g) {
       const old = v.shift === g.shift ? v.cells : null, still = g.slides.length ? new Map([...g.cells].filter(([k]) => !g.slides.some(s => s.keys.has(k)))) : g.cells; v.shift = g.shift; v.slideRev = g.slideRev;
-      v.mesh.geometry.dispose(); v.mesh.geometry = buildMesh(still, registry, shapes, atlas);
+      const baked = gl.bake(g.cells), light = baked && { corner: (p, ax, s, out) => gl.corner(baked, p, ax, s, out) };
+      v.src = baked ? gl.sources(g.cells) : [];
+      v.mesh.geometry.dispose(); v.mesh.geometry = buildMesh(still, registry, shapes, atlas, light);
       for (const o of v.moving) { o.mesh.geometry.dispose(); o.mesh.removeFromParent(); } v.moving = [];
-      for (const s of g.slides) for (const [cells, from] of [[new Map([...s.keys].filter(k => g.cells.has(k)).map(k => [k, g.cells.get(k)])), -1], [s.ghost, 0]]) if (cells.size) { const o = { s, from, mesh: new THREE.Mesh(buildMesh(cells, registry, shapes, atlas), mat.clone()) }; v.root.add(o.mesh); v.moving.push(o); }
+      for (const s of g.slides) for (const [cells, from] of [[new Map([...s.keys].filter(k => g.cells.has(k)).map(k => [k, g.cells.get(k)])), -1], [s.ghost, 0]]) if (cells.size) { const o = { s, from, mesh: new THREE.Mesh(buildMesh(cells, registry, shapes, atlas, light), v.mat) }; v.root.add(o.mesh); v.moving.push(o); }
       for (const w of v.wheels) w.holder.removeFromParent();
       v.wheels = []; v.flames = [];
       for (const f of v.fireMeshes) f.removeFromParent(); v.fireMeshes = [];
       for (const [k, b] of g.cells) {
         const def = registry.def(b.id);
-        if (def.machine?.wheel) { const w = wheelMesh(b.state % 3 === 2 ? 2 : 1); w.at = [kx(k) + .5, ky(k) + .5, kz(k) + .5]; w.slide = g.slides.find(s => s.keys.has(k)); w.holder.position.set(...w.at); v.root.add(w.holder); v.wheels.push(w); }
+        if (def.machine?.wheel) { const w = wheelMesh(b.state % 3 === 2 ? 2 : 1); w.at = [kx(k) + .5, ky(k) + .5, kz(k) + .5]; { const l = baked ? Math.max(0, baked.level(kx(k), ky(k), kz(k))) : 0; w.own = l ? [(l >> 8) / 15, (l >> 4 & 15) / 15, (l & 15) / 15] : null; } w.slide = g.slides.find(s => s.keys.has(k)); w.holder.position.set(...w.at); v.root.add(w.holder); v.wheels.push(w); }
         if (def.lit && b.state & 16) { const f = fire.flames(1, 4); f.scale.setScalar(.62); f.position.set(kx(k) + .5, ky(k) + .38, kz(k) + .5); v.root.add(f); v.fireMeshes.push(f); }
       }
       // leaves that came off: a short puff of leaf bits where they were
@@ -267,7 +302,7 @@ const gridView = {
         for (const [e, g] of grids.all) {
           if (!g.center) continue;
           let v = views.get(e);
-          if (!v) { v = { root: new THREE.Group(), mesh: new THREE.Mesh(new THREE.BufferGeometry(), mat.clone()), wheels: [], moving: [], fireMeshes: [], burn: [], rev: -1, cells: null }; v.root.add(v.mesh); v.root.matrixAutoUpdate = false; renderer.scene.add(v.root); views.set(e, v); }
+          if (!v) { const u = { gSky: { value: new THREE.Vector3(1, 1, 1) }, gBlock: { value: new THREE.Vector3() }, gSea: { value: new THREE.Vector3() }, gGamma: { value: 0 }, gAo: { value: 1 } }, mat = gridMaterial(atlas.canvasTex, u); v = { root: new THREE.Group(), mat, u, src: [], mesh: new THREE.Mesh(new THREE.BufferGeometry(), mat), wheels: [], moving: [], fireMeshes: [], burn: [], rev: -1, cells: null }; v.root.add(v.mesh); v.root.matrixAutoUpdate = false; renderer.scene.add(v.root); views.set(e, v); }
           if (v.rev !== g.rev || v.slideRev !== g.slideRev) rebuild(v, g);
           for (const o of v.moving) { const D = N6[o.s.dir], u = o.from + o.s.u; o.mesh.position.set(D[0] * u, D[1] * u, D[2] * u); }
           for (const w of v.wheels) if (w.slide) { const D = N6[w.slide.dir], u = w.slide.u - 1; w.holder.position.set(w.at[0] + D[0] * u, w.at[1] + D[1] * u, w.at[2] + D[2] * u); }
@@ -287,9 +322,16 @@ const gridView = {
             arcs.add({ a, b, w: .03, life: .07 + Math.random() * .09, jag: .2, color: Math.random() < .3 ? 0xfbff86 : 0x8ff8e2, fork: Math.random() < .25 ? 1 : 0 }); light.addSource(a[0], a[1], a[2], [5, 9, 11]);
           }
           // light: the brighter of the centre and above the top (the centre of a solid machine is inside blocks: dark)
-          const w = g.center.clone().applyMatrix4(g.m); lighting.lightColor(w.x, w.y, w.z, LC); lighting.lightColor(w.x, w.y + g.r, w.z, LC2);
-          if (LC2.r + LC2.g + LC2.b > LC.r + LC.g + LC.b) LC.copy(LC2);
-          tintObject(v.mesh, LC); for (const o of v.moving) tintObject(o.mesh, LC); for (const wh of v.wheels) tintObject(wh.holder, LC);
+          // its own torches are baked into its blocks: of the dynamic light only what others give counts here
+          const w = g.center.clone().applyMatrix4(g.m), own = v.src.length > 0, at = (y, P) => lighting.parts(w.x, y, w.z, P, own ? light.others(e, w.x, y, w.z, OT) : null);
+          let P = at(w.y, PA); lighting.mix(P, LC); lighting.mix(at(w.y + g.r, PB), LC2); if (LC2.r + LC2.g + LC2.b > LC.r + LC.g + LC.b) { LC.copy(LC2); P = PB; }
+          v.u.gSky.value.fromArray(P.sky); v.u.gBlock.value.fromArray(P.block); v.u.gSea.value.fromArray(P.sea); v.u.gGamma.value = lighting.O.brightness; v.u.gAo.value = lighting.O.ao;
+          for (const wh of v.wheels) tintObject(wh.holder, wh.own ? lighting.mix(P, LC2, wh.own) : LC);
+          // what glows on it lights the world around, like a torch in a hand; it goes along with whatever the machine does
+          for (const s of v.src) {
+            grids.place(g, s.k, registry.shape[s.c.id] === SHAPE.TORCH ? torchPose(s.c.state).tip : HALF, P3); const q = renderer.cam.position;
+            if (Math.abs(P3.x - q.x) < REACH && Math.abs(P3.y - q.y) < REACH && Math.abs(P3.z - q.z) < REACH) light.addSource(P3.x, P3.y, P3.z, s.emit, e);
+          }
         }
         for (let i = puffs.length - 1; i >= 0; i--) {
           const p = puffs[i]; p.t += dt; p.v.y -= 6 * dt; p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += dt * 4; p.m.scale.setScalar(Math.max(.01, 1 - p.t / 1.2));
