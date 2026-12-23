@@ -216,14 +216,15 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
     per tick (~every 26 s per cell) for slow, irregular changes (snow; later grass, crops, leaf decay)
 - **Automaton budget**: at most `rules.fluids.maxCellsPerStep` active cells per step, oldest first, 70% reserved for
   cells within `nearRadius` of a player (a far cascade never freezes the water next to you, and the backlog never starves),
-  and `levelCellsPerStep` for lake leveling; bodies too big to level (the sea) are skipped for ~6 s. A worst case
+  and `levelCellsPerStep` for lake leveling. Large water (the sea) is levelled in parts around the disturbance, 1024 and then 4096 cells (`REGIONS`, three parts a step at most, small ponds always),
+  only where that layer is its surface: deeper cells fill from above. Water rises too (`rise`): a pit joined to a lake below its surface fills to the level of the lake. Test: `water.test.mjs`. A worst case
   (generated sand slopes collapsing over a sea floor) stays around 4 ms average / 12 ms p95 per tick on a desktop CPU
   (`tools/tests/stress.test.mjs`); the backlog just drains more slowly.
 - **Flowing blocks** (`flows: true`: sand): Project 2's 8-level automaton in the block layer. Sand landing in water
   displaces the water upwards, so it sinks.
 - **Liquids** (water): fall into the free room below, then *communicating vessels*: water connected in a layer (up to
-  1024 cells) gets one common surface at once, so ponds level instantly; bigger bodies (the sea) use a local rule
-  (give a neighbour half the difference). A film of 1/8 or less does not spread (puddles stay) unless there is a way
+  1024 cells) gets one common surface at once, so ponds level instantly; bigger bodies (the sea) are levelled in parts
+  around the disturbance (see the automaton budget above), with a local rule in between (give a neighbour half the difference). A film of 1/8 or less does not spread (puddles stay) unless there is a way
   down within `DRAIN_R` (5) cells along the floor: then it runs towards it, so slopes and stairs drain completely
   instead of keeping a film on every terrace. **Shape-aware openings**: each block shape has a per-face mask of which
   1/8-height rows are open (`shapes.info().open`); water only passes a side face through rows open on both sides,
