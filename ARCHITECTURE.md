@@ -127,6 +127,9 @@ Sprinting and being out of breath are poses there too, and what one does with th
 **The camera** (`camera.js`) is a box of .2 blocks, not a point: it stops at terrain and at everything in `physics.extraBoxes` (rafts, wheels, pistons), and next to a wall its near plane
 moves closer. Whatever asks "is there ground?" for a player uses `physics.solidAt` (terrain and moving things); `pointSolid` knows only the terrain.
 
+**A block on its way to its place** (`client/render/models/blockTwin.js`, `game/ambience/client/building.js`) looks exactly like the one the terrain will draw: texture layout and random turn, corner
+light, corner shading and glow follow `TerrainPass.js` and `workers/lib/lighting.js`. Change one of them and change the other.
+
 **Things in the hand** (`client/render/models/ItemViews.js`, `viewmodel.js`): blocks are held in front of the fist, plants and torches by the stalk; a tool without a model of its own
 is its icon with thickness (`buildPixels`, grip and size in `PIXELS`).
 
