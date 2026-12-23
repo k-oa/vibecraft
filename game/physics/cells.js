@@ -47,3 +47,6 @@ export function qrot(q, v, out = { x: 0, y: 0, z: 0 }) {
 export const qinv = q => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 /** the rotation b, then a */
 export const qmul = (a, b) => ({ x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z });
+const R2 = Math.SQRT1_2, TILT = [[0, 0, 0, 1], [R2, 0, 0, R2], [1, 0, 0, 0], [-R2, 0, 0, R2], [0, 0, R2, R2], [0, 0, -R2, R2]];
+/** the 24 ways a block can stand: 0..3 quarter turns around y (upright), then the same after it was tipped over */
+export const rotQ = n => { const [x, y, z, w] = TILT[n >> 2], a = (n & 3) * Math.PI / 4; return qmul({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }, { x, y, z, w }); };

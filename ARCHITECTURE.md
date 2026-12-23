@@ -255,6 +255,9 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
 - **Slimeball** (`game/glue`; `rules.json` "glue"; after the merging glue of Create Aeronautics): two tapped sides (`join.js`: how the one has to stand against the other, upright, in quarter turns), then the
   lighter machine is carried over in `time` seconds as a ghost (`physicsWorld.ghost/put`: it touches nothing on the way) and becomes part of the heavier one (`intoGrid`) or of the world (`intoWorld`). In the world its
   blocks are in the persistent cell layer `glue`: `game/structure` (hook `sticky`) lets them hang on anything that is held, without counting how far out. The glue goes when its block does.
+  If one of the two is something that turns, `smart.js` lists the ways they can work together (axle to axle, teeth into teeth, axle against a block; all 24 orientations when no block has to stay upright, `rotQ`),
+  the least movement first, and the server takes the first with room in which every wheel can still turn. Picking: an item with `"wide"` (items.json) also hits the whole disc of a wheel or cog (`outline.addWide`)
+  and machines a finger's width beside the touch.
 - **Cogs** (`shared/world/rotors.js`, used by the server, the drawing, building and support): `mesh(kind, axis, kind, axis, d)` says whether one drives the other, how fast, and where
   their teeth touch; `network(first, beside)` walks everything that turns together and gives each rotor its ratio `r` and its angle `f` when the first is at 0 (so teeth go into gaps); `culprit` finds the
   youngest one in a ring that cannot turn (the server breaks it); `rotorPlace` is where a rotor goes when another one is tapped; `toothed` = cogs that hold each other although their blocks do not

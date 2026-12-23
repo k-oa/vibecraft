@@ -13,7 +13,7 @@ import { TEETH, toothed, rotorPlace, fits } from '../../shared/world/rotors.js';
 import { AXIS_OF_FACE, TORCH_STATE_OF_FACE, addPiece, axleFor, supports } from '../../shared/world/placement.js';
 import { torchSupport, torchSupportFace, turnTorch } from '../../shared/world/shapes.js';
 import { maskOf, pieceAhead, piecesMeet, turnPieces, piecesOf, pieceMid } from '../../shared/world/pieces.js';
-import { key, kx, ky, kz, N6, unpack, pack, components, qrot, qinv, qmul } from './cells.js';
+import { key, kx, ky, kz, N6, unpack, pack, components, qrot, qinv, qmul, rotQ } from './cells.js';
 
 await RAPIER.init();
 
@@ -366,7 +366,7 @@ const physicsWorld = {
 
     // ---- requests on grid blocks ---------------------------------------------------------------------------------------
     const REACH = rules.player.reach + 1.5;
-    function reachable(s, b, k) { const p = sessions.pos(s), w = cellWorld(b, k); return Math.hypot(w.x - p.x, w.y - p.y - 1.5, w.z - p.z) <= REACH; }
+    function reachable(s, b, k, more = 0) { const p = sessions.pos(s), w = cellWorld(b, k); return Math.hypot(w.x - p.x, w.y - p.y - 1.5, w.z - p.z) <= REACH + more; }
     sessions.on('grid_break', (s, m) => {
       const b = bodies.get(m.e), k = key(m.x, m.y, m.z); if (!b || !b.cells.has(k) || !reachable(s, b, k)) return;
       const map = new Map(b.cells), blk = map.get(k), left = small(blk.id) ? maskOf(blk.state) & ~(1 << (m.sub & 7)) : 0;
@@ -397,10 +397,10 @@ const physicsWorld = {
     // using an item on a machine is using it: the same handlers as in the world (services/Actions), which get `grid` {e, k} (the block) beside `hit` (the
     // cell of the world in front of the tapped face, for what is poured there)
     sessions.on('grid_use', (s, m) => {
-      const b = bodies.get(m.e), it = items.get(m.item), k = key(m.x, m.y, m.z); if (!b || !it || !b.cells.has(k) || !reachable(s, b, k)) return;
+      const b = bodies.get(m.e), it = items.get(m.item), k = key(m.x, m.y, m.z); if (!b || !it || !b.cells.has(k) || !reachable(s, b, k, it.wide ? 3.5 : 0)) return;
       const fn = it.action && ON_GRIDS.has(it.kind) && validator.canUse(s, it) && actions.get(it.action); if (!fn) return s.say('That does nothing to a machine');
       const w = cellWorld(b, k), d = qrot(b.body.rotation(), { x: N6[m.face]?.[0] || 0, y: N6[m.face]?.[1] || 0, z: N6[m.face]?.[2] || 0 }), at = [Math.floor(w.x), Math.floor(w.y), Math.floor(w.z)];
-      fn(s, { grid: { e: m.e, k, sub: m.sub & 7 }, hit: { x: at[0], y: at[1], z: at[2], face: m.face, py: w.y, prev: [Math.floor(w.x + d.x), Math.floor(w.y + d.y), Math.floor(w.z + d.z)] }, liquidHit: null, power: 1 }, it);
+      fn(s, { grid: { e: m.e, k, sub: m.sub & 7, at: m.at }, hit: { x: at[0], y: at[1], z: at[2], face: m.face, py: w.y, prev: [Math.floor(w.x + d.x), Math.floor(w.y + d.y), Math.floor(w.z + d.z)] }, liquidHit: null, power: 1 }, it);
     });
 
     // the wrench: a placed structure becomes a machine; a level, resting machine goes back into the world
@@ -438,8 +438,10 @@ const physicsWorld = {
       intoWorld(b, cells);
       s.say('The machine is part of the world again');
     }
-    /** a machine's blocks after `turns` quarter turns, its origin at `at`: [[x, y, z, id, state, key in the machine], ...] */
-    function moved(b, turns, at) { const q = { x: 0, y: Math.sin(turns * Math.PI / 4), z: 0, w: Math.cos(turns * Math.PI / 4) }; return [...b.cells].map(([k, blk]) => { const w = qrot(q, { x: kx(k) + .5, y: ky(k) + .5, z: kz(k) + .5 }); return [Math.floor(at.x + w.x), Math.floor(at.y + w.y), Math.floor(at.z + w.z), blk.id, rotState(blk, turns), k]; }); }
+    /** can all of its blocks lie on their side? (others are only turned around y) */
+    const tips = b => [...b.cells.values()].every(q => { const def = registry.def(q.id), sh = registry.shape[q.id]; return !registry.attached[q.id] && !def.machine?.wheel && (def.axis || sh === SHAPE.CUBE || sh === SHAPE.POST); });
+    /** a machine's blocks after `turns` quarter turns (rotQ), its origin at `at`: [[x, y, z, id, state, key in the machine], ...] */
+    function moved(b, turns, at) { const q = rotQ(turns < 0 ? turns + 4 : turns); return [...b.cells].map(([k, blk]) => { const w = qrot(q, { x: kx(k) + .5, y: ky(k) + .5, z: kz(k) + .5 }); return [Math.floor(at.x + w.x), Math.floor(at.y + w.y), Math.floor(at.z + w.z), blk.id, rotState(blk, turns), k]; }); }
     /** it becomes blocks of the world (cells from moved()) */
     function intoWorld(b, cells) {
       const states = cells.map(q => [...b.states].filter(([, m]) => m.has(q[5])).map(([n]) => n)); entities.remove(b.e);
@@ -449,7 +451,7 @@ const physicsWorld = {
     /** it becomes part of machine e: turned and moved as in moved(), seen from that machine */
     function intoGrid(b, turns, at, e) {
       let cells = moved(b, turns, at); const by = [0, 1, 2].map(i => Math.max(0, -Math.min(...cells.map(q => q[i])))); if (by.some(v => v) && !grow(e, by)) return false;
-      const on = bodies.get(e), map = new Map(on.cells), to = new Map(), q = { x: 0, y: Math.sin(turns * Math.PI / 4), z: 0, w: Math.cos(turns * Math.PI / 4) };
+      const on = bodies.get(e), map = new Map(on.cells), to = new Map(), q = rotQ(turns);
       for (const [x, y, z, id, state, k] of cells) { const n = key(x + by[0], y + by[1], z + by[2]); map.set(n, { id, state }); to.set(k, n); }
       for (const [name, m] of b.states) if (matter.stays(name)) for (const [k, v] of m) if (to.has(k)) statesOf(on, name).set(to.get(k), v);
       for (const [, rd] of c.riding) if (rd.grid === b.e) { const l = qrot(q, rd.l); rd.grid = e; rd.l = { x: l.x + at.x + by[0], y: l.y + at.y + by[1], z: l.z + at.z + by[2] }; }   // arrows stay in
@@ -465,6 +467,7 @@ const physicsWorld = {
     }
     // quarter turns around y change x and z axes (beams, wheels)
     function rotState(blk, turns) {
+      if (turns > 3) { const d = AXES[blk.state % 3], v = qrot(rotQ(turns), d); return registry.def(blk.id).axis || registry.shape[blk.id] === SHAPE.POST ? (Math.abs(v.y) > .5 ? 0 : Math.abs(v.x) > .5 ? 1 : 2) | blk.state & ~3 : blk.state; }   // tipped over (tips)
       const def = registry.def(blk.id), sh = registry.shape[blk.id]; if (sh === SHAPE.TORCH) return turnTorch(blk.state, turns); if (sh === SHAPE.PISTON || sh === SHAPE.PISTON_HEAD) { let f = blk.state & 7; for (let t = (turns % 4 + 4) % 4; t > 0; t--) f = [5, 4, 2, 3, 0, 1][f]; return f | blk.state & 8; } if (small(blk.id)) return turnPieces(maskOf(blk.state), turns);
       if ((registry.shape[blk.id] === SHAPE.POST || def.axis) && (turns & 1) && blk.state % 3) return (blk.state % 3 === 1 ? 2 : 1) | (blk.state & ~3);
       return blk.state;
@@ -667,7 +670,7 @@ const physicsWorld = {
 
     // ---- the tick ------------------------------------------------------------------------------------------------------
     return {
-      gridFromWorld, moved, intoWorld, intoGrid, ghost, put, setCells, slideCells, drive, railed, endSlide, release, grow, pusher, bodies, cellWorld, cellAt, grids, world: rw,
+      gridFromWorld, tips, moved, intoWorld, intoGrid, ghost, put, setCells, slideCells, drive, railed, endSlide, release, grow, pusher, bodies, cellWorld, cellAt, grids, world: rw,
       /** debug: counts for /physics */
       stats: () => ({ bodies: bodies.size, sections: sections.size, colliders: rw.colliders.len(), awake: [...bodies.values()].filter(b => !b.body.isSleeping()).length }),
       update(dt) {

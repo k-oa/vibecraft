@@ -120,7 +120,7 @@ const grids = {
         grid: g.e, x, y, z, face, t, id: b.id, state: b.state, px: wp.x, py: wp.y, pz: wp.z, c: ['g', g.e, x, y, z, small ? sub : 0],
         onBreak: () => send('grid_break'),
         onPlace: item => send('grid_place', { item: item.id, face, at: [o.x + d.x * t - x - .5, o.y + d.y * t - y - .5, o.z + d.z * t - z - .5] }),
-        onUse: item => send('grid_use', { item: item.id, face }),
+        onUse: item => send('grid_use', { item: item.id, face, at: [o.x + d.x * t - x - .5, o.y + d.y * t - y - .5, o.z + d.z * t - z - .5] }),
         // fit an outline / crack box to this block: its shape's bounds, placed and turned with the grid
         fit(obj, grow) {
           const bs = small ? [pieceBox(sub)] : shapes.info(b.id, b.state).boxes, bb = [1, 1, 1, 0, 0, 0];
@@ -139,7 +139,7 @@ const grids = {
       return out.set(kx(k) + p[0] + D[0] * u, ky(k) + p[1] + D[1] * u, kz(k) + p[2] + D[2] * u).applyMatrix4(g.m);
     }
     return {
-      all, state, refreshCells, raycast, place,
+      all, state, refreshCells, raycast, hitAt: makeHit, place,
       update(dt) {
         const sup = support(), on = sup && sup[6];
         const k = Math.min(1, dt * 14);
