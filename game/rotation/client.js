@@ -2,7 +2,7 @@
 // What turns together is worked out here as on the server (shared/world/rotors.js) and has one angle: so teeth stay in their gaps, whatever the speeds that are sent are rounded to.
 import { THREE } from '../../client/lib/three.js';
 import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
-import { rotorGeometry, rotorMaterial, GEARS, WHEEL_R, ROTOR_R } from '../../client/render/models/rotors.js';
+import { rotorGeometry, rotorMaterial, BOXES, WHEEL_R, ROTOR_R } from '../../client/render/models/rotors.js';
 import { key, kx, ky, kz, stateLayer } from '../physics/cells.js';
 import { network } from '../../shared/world/rotors.js';
 import { fromSpin } from './shared.js';
@@ -10,11 +10,11 @@ import { fromSpin } from './shared.js';
 const rotorView = {
   name: 'rotorView', order: 61.5, deps: ['world', 'registry', 'atlas', 'renderer', 'lighting', 'cellStates', 'ecs', 'movement', 'splashes', 'sound', 'system:grids', 'system:outline'],
   create({ world, registry, atlas, renderer, lighting, cellStates, ecs, movement, splashes, sound, 'system:grids': grids, 'system:outline': outline }) {
-    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256, gearbox: 256, gear: 1024 }, spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => MAX[kind(id)] ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
+    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256, gearbox: 256, gear: 512, stub: 512 }, spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => MAX[kind(id)] ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
     for (const n in MAX) {
       const m = mesh[n] = new THREE.InstancedMesh(rotorGeometry(n, atlas), rotorMaterial(atlas), MAX[n]); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX[n] * 3).fill(1), 3); m.count = 0; m.frustumCulled = false; m.userData.noTint = true; renderer.scene.add(m);
     }
-    let dirty = true, regroup = true; const onCell = (x, y, z, v) => { const k = cellKey(x, y, z), t = drawn(cellId(v)); if (t) { const o = list.get(k); list.set(k, { x, y, z, t, kind: t, axis: cellState(v) % 3, a: o ? o.a : 0, w: o ? o.w : 0 }); dirty = regroup = true; } else if (list.delete(k)) dirty = regroup = true; };
+    let dirty = true, regroup = true; const onCell = (x, y, z, v) => { const k = cellKey(x, y, z), t = drawn(cellId(v)); if (t) { const o = list.get(k); list.set(k, { x, y, z, t, kind: t, axis: cellState(v) % 3, state: cellState(v) % 12, a: o ? o.a : 0, w: o ? o.w : 0 }); dirty = regroup = true; } else if (list.delete(k)) dirty = regroup = true; };
     /** what turns together: [{list, th: the angle of its first, w: its speed}]; those that were turning go on where they are */
     function groups(all, at) { const out = [], done = new Set(); for (const o of all) { if (done.has(o)) continue; const g = network(o, at), was = g.list.find(q => q.w) || o; for (const q of g.list) done.add(q); out.push({ list: g.list, th: (was.a - was.f) / was.r, w: was.w / was.r }); } return out; }
     let nets = [];
@@ -27,7 +27,7 @@ const rotorView = {
       lighting.lightColor(wx, wy, wz, LC); lighting.lightColor(wx, wy + 1, wz, L2); if (L2.r + L2.g + L2.b > LC.r + LC.g + LC.b) LC.copy(L2);
       const one = (t, q) => { const s = mesh[t], i = n[t]; if (i >= MAX[t]) return; n[t]++; M.compose(P.set(o.x + .5, o.y + .5, o.z + .5), q, ONE); if (m) M.premultiply(m); s.setMatrixAt(i, M); s.setColorAt(i, LC); };
       if (o.t !== 'gearbox') return one(o.t, q.setFromAxisAngle(UP, o.a).premultiply(LIE[o.axis]));
-      one(o.t, LIE[o.axis]); for (const g of GEARS[o.axis]) one('gear', q.setFromAxisAngle(UP, g.s * o.a + g.f).premultiply(g.q));   // the frame stands, its four cogs turn
+      const B = BOXES[o.state]; one(o.t, B.q); for (const g of B.parts) one(g.kind, q.setFromAxisAngle(UP, g.s * o.a + g.f).premultiply(g.q));   // the box stands, its cogs and axles turn
     }
     const cam = renderer.cam.position;
     // the whole disc of a wheel or cog can be tapped with a slimeball (its solid part is only the axle)
@@ -65,7 +65,7 @@ const rotorView = {
         for (const g of nets) turn(g, o => spin.get(o.x, o.y, o.z)); for (const o of list.values()) wet(o, o.x + .5, o.y + .5, o.z + .5, dt);
         for (const [e, g] of grids.all) {
           let v = onGrids.get(e); if (!v || v.rev !== g.rev) {
-            const old = v && v.shift === g.shift ? v.at : new Map(), at = new Map(); for (const [k, b] of g.cells || []) { const t = drawn(b.id); if (t) { const o = old.get(k); at.set(k, { k, x: kx(k), y: ky(k), z: kz(k), t, kind: t, axis: b.state % 3, a: o ? o.a : 0, w: o ? o.w : 0 }); } }
+            const old = v && v.shift === g.shift ? v.at : new Map(), at = new Map(); for (const [k, b] of g.cells || []) { const t = drawn(b.id); if (t) { const o = old.get(k); at.set(k, { k, x: kx(k), y: ky(k), z: kz(k), t, kind: t, axis: b.state % 3, state: b.state % 12, a: o ? o.a : 0, w: o ? o.w : 0 }); } }
             onGrids.set(e, v = { rev: g.rev, shift: g.shift, at, nets: groups(at.values(), (n, d) => { const x = n.x + d[0], y = n.y + d[1], z = n.z + d[2]; return x < 0 || y < 0 || z < 0 ? null : at.get(key(x, y, z)); }) }); dirty = true;
           }
           if (!v.at.size) continue; moving = true; const S = stateLayer(ecs.c.gridState.get(e), 'spin'), sent = new Map(); if (S) S.cells.forEach((k, i) => sent.set(k, S.parts[i])); for (const q of v.nets) turn(q, o => sent.get(o.k) || 0);

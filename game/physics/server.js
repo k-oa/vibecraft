@@ -9,7 +9,7 @@
 import RAPIER from '../../shared/lib/rapier/rapier.mjs';
 import { cellId, cellState, cellLiquid, liqAmount, LIQ_FULL } from '../../shared/world/coords.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
-import { TEETH, toothed, rotorPlace, fits } from '../../shared/world/rotors.js';
+import { TEETH, toothed, rotorPlace, fits, boxSides, boxOf } from '../../shared/world/rotors.js';
 import { AXIS_OF_FACE, TORCH_STATE_OF_FACE, addPiece, axleFor, supports } from '../../shared/world/placement.js';
 import { torchSupport, torchSupportFace, turnTorch } from '../../shared/world/shapes.js';
 import { maskOf, pieceAhead, piecesMeet, turnPieces, piecesOf, pieceMid } from '../../shared/world/pieces.js';
@@ -391,7 +391,8 @@ const physicsWorld = {
       if (!validator.canUse(s, it) || torch(b.cells.get(k).id)) return;   // nothing hangs on a torch
       if (hung(it.block)) { if (torch(it.block) ? !(TORCH_STATE_OF_FACE[m.face] >= 0) : m.face !== 2) return; if (!supports(registry, shapes, b.cells.get(k).id, b.cells.get(k).state, m.face)) return; }   // like in the world: a full side or top
       const tiny = small(it.block) ? pieceAhead(m.sub & 7, m.face) : null, rotor = registry.def(it.block).rotor, cellAt = (x, y, z) => { const o = x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? null : b.cells.get(key(x, y, z)); return { kind: o && registry.def(o.id).rotor, axis: o ? o.state % 3 : 0, free: !o }; };
-      const spot = rotor ? rotorPlace(rotor, d => cellAt(m.x + d[0], m.y + d[1], m.z + d[2]), m.face, m.at.length === 3 ? m.at : [0, 0, 0], { upright: registry.def(it.block).upright, look: { z: 1 } }) : null; if (spot === false) return s.say('No room for it there');
+      const from = () => { const w = cellWorld(b, k), q = sessions.pos(s), r = b.body.rotation(); return qrot({ x: -r.x, y: -r.y, z: -r.z, w: r.w }, { x: w.x - q.x, y: w.y - q.y, z: w.z - q.z }); };   // the way the player looks, seen from the machine
+      const spot = rotor ? rotorPlace(rotor, d => cellAt(m.x + d[0], m.y + d[1], m.z + d[2]), m.face, m.at.length === 3 ? m.at : [0, 0, 0], { upright: registry.def(it.block).upright, look: from() }) : null; if (spot === false) return s.say('No room for it there');
       const [dx, dy, dz] = spot ? spot.d : tiny && !tiny.out ? [0, 0, 0] : N6[m.face] || [0, 1, 0];
       let x = m.x + dx, y = m.y + dy, z = m.z + dz;
       if (x > 255 || y > 255 || z > 255) return s.say('The machine cannot grow that way');
@@ -480,6 +481,7 @@ const physicsWorld = {
     }
     // quarter turns around y change x and z axes (beams, wheels)
     function rotState(blk, turns) {
+      if (registry.def(blk.id).rotor === 'gearbox') return boxOf(...boxSides(blk.state).map(d => { const v = qrot(rotQ(turns > 3 ? turns : turns & 3), { x: d[0], y: d[1], z: d[2] }); return [v.x, v.y, v.z].map(Math.round); }));
       if (turns > 3) { const d = AXES[blk.state % 3], v = qrot(rotQ(turns), d); return registry.def(blk.id).axis || registry.shape[blk.id] === SHAPE.POST ? (Math.abs(v.y) > .5 ? 0 : Math.abs(v.x) > .5 ? 1 : 2) | blk.state & ~3 : blk.state; }   // tipped over (tips)
       const def = registry.def(blk.id), sh = registry.shape[blk.id]; if (sh === SHAPE.TORCH) return turnTorch(blk.state, turns); if (sh === SHAPE.PISTON || sh === SHAPE.PISTON_HEAD) { let f = blk.state & 7; for (let t = (turns % 4 + 4) % 4; t > 0; t--) f = [5, 4, 2, 3, 0, 1][f]; return f | blk.state & 8; } if (small(blk.id)) return turnPieces(maskOf(blk.state), turns);
       if ((registry.shape[blk.id] === SHAPE.POST || def.axis) && (turns & 1) && blk.state % 3) return (blk.state % 3 === 1 ? 2 : 1) | (blk.state & ~3);

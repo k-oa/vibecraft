@@ -5,8 +5,8 @@
 //   - a small and a large cog, diagonal to each other: the other way round, the small one twice as fast
 //   - two large cogs at a right angle, one block off along each other's axle: round the corner, the same speed
 //   - a gearbox: four small cogs in a ring, each on an axle that comes out of one side. Neighbours in the ring turn against each other, so what goes in on one side comes
-//     out the other way round opposite, and round the corner on the two other sides. The two sides across the ring (state = that axis) are closed. "upright" (blocks.json): it is put
-//     with one of its axles up and one down
+//     out the other way round opposite, and round the corner on the two other sides. The two sides across the ring (state % 3 = that axis) are closed. Two of the four cogs are to be
+//     seen (boxSides). "upright" (blocks.json): it is put with one of its axles up and one down
 export const AXLE = [   // axis state -> the axle and the two directions across it: axle = u x w
   { a: [0, 1, 0], u: [0, 0, 1], w: [1, 0, 0] },
   { a: [1, 0, 0], u: [0, 1, 0], w: [0, 0, 1] },
@@ -63,18 +63,22 @@ export function fits(kind, axis, at) {
   if (TEETH[kind]) for (const d of TOUCH) { if (d[COORD[axis]]) continue; const o = at(d); if (o && TEETH[o.kind] && !d[COORD[o.axis]] && (o.kind === 'large_cog' || kind === 'large_cog')) return false; }
   return true;
 }
-/** Which way round a gearbox stands in a cell: so that most axles beside it go in, else lying flat; upright: one looks at its cogs. at(d) as below; look = {x, z} */
-export function boxAxis(at, upright, look = {}) {
-  const l = Math.abs(look.x || 0) > Math.abs(look.z || 0) ? 1 : 2; let best = 0, most = -1;
-  for (const axis of upright ? [l, 3 - l, 0] : [0, l, 3 - l]) { const n = TOUCH.filter(d => { const o = at(d); return o && axleAt('gearbox', axis, d) && (o.kind === 'generator' || axleAt(o.kind, o.axis, d.map(v => -v))); }).length; if (n > most) { most = n; best = axis; } }
-  return best;
+/** the two sides of a gearbox where one sees its cogs, neighbours in the ring: [d, d]. state = axis + 3 * (1: the first one is on the negative side, 2: the second one) */
+export function boxSides(state) { const c = COORD[state % 3], n = state / 3 | 0; return [0, 1, 2].filter(i => i !== c).map((i, k) => { const d = [0, 0, 0]; d[i] = n >> k & 1 ? -1 : 1; return d; }); }
+/** the state of a gearbox with its cogs on these two sides */
+export function boxOf(p, q) { const a = p.findIndex(v => v), b = q.findIndex(v => v), [f, g] = a < b ? [p[a], q[b]] : [q[b], p[a]]; return AXIS_AT[3 - a - b] + 3 * ((f < 0 ? 1 : 0) + (g < 0 ? 2 : 0)); }
+/** Which way round a gearbox stands in a cell (its state): so that most axles beside it go in, else lying flat, or upright. Its cogs are on top and towards whoever puts it. at(d) as below; look = {x, z} */
+export function boxState(at, upright, look = {}) {
+  const l = [look.x || 0, -1, look.z || 0], v = Math.abs(l[0]) > Math.abs(l[2]) ? 1 : 2; let best = 0, most = -1;
+  for (const axis of upright ? [3 - v, v, 0] : [0, 3 - v, v]) { const n = TOUCH.filter(d => { const o = at(d); return o && axleAt('gearbox', axis, d) && (o.kind === 'generator' || axleAt(o.kind, o.axis, d.map(v => -v))); }).length; if (n > most) { most = n; best = axis; } }
+  return boxOf(...boxSides(best).map(d => { const i = d.findIndex(v => v); d[i] = l[i] > 0 ? -1 : 1; return d; }));
 }
 /**
  * Where a rotor of this kind goes when it is put on another block. at(d) -> {kind, axis, free} of the cell d away from the tapped one; face = the tapped face;
- * p = where it was tapped, from the middle of the cell; how = {upright, look} for a gearbox. -> {d, axis}; null = nothing special about it; false = there is no room.
+ * p = where it was tapped, from the middle of the cell; how = {upright, look} for a gearbox. -> {d, axis} (for a gearbox its whole state); null = nothing special about it; false = there is no room.
  */
 export function rotorPlace(kind, at, face, p, how = {}) {
-  const me = at([0, 0, 0]), add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], box = kind === 'gearbox', good = (d, axis) => !at(d)?.free ? null : box ? { d, axis: boxAxis(e => at(add(d, e)), how.upright, how.look) } : fits(kind, axis, e => at(add(d, e))) ? { d, axis } : null;
+  const me = at([0, 0, 0]), add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], box = kind === 'gearbox', good = (d, axis) => !at(d)?.free ? null : box ? { d, axis: boxState(e => at(add(d, e)), how.upright, how.look) } : fits(kind, axis, e => at(add(d, e))) ? { d, axis } : null;
   const out = [0, 0, 0]; out[face >> 1] = face & 1 ? -1 : 1; const gear = me?.kind === 'gearbox';
   if (!turns(me?.kind) || gear && !axleAt('gearbox', me.axis, out)) {   // on anything else: an axle that ends there goes on, or it stands out from the face
     const front = out; if (box) return good(front) || false; let axis = -1; for (const d of TOUCH) { const o = at(add(front, d)); if (o && axleAt(o.kind, o.axis, d.map(v => -v))) { const x = AXIS_AT[d.findIndex(v => v)]; axis = axis === -1 || axis === x ? x : -2; } }

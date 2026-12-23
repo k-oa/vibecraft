@@ -14,7 +14,7 @@
 //            only on a face the block fills completely (Minecraft: no torch on a bottom slab's top or a snow layer).
 import { SHAPE, } from '../registry/BlockRegistry.js';
 import { LEVELS } from './shapes.js';
-import { rotorPlace, fits, boxAxis } from './rotors.js';
+import { rotorPlace, fits, boxState } from './rotors.js';
 import { maskOf, pieceAhead } from './pieces.js';
 import { cellId, cellState, cellLiquid } from './coords.js';
 
@@ -75,7 +75,7 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
   else if (shape === SHAPE.LAYER) state = 1;
   else if (shape === SHAPE.PISTON) state = faceBack(look);
   else if (shape === SHAPE.FLUID) state = LEVELS;
-  else if (def.rotor === 'gearbox') state = boxAxis(d => { const v = access.cell(x + d[0], y + d[1], z + d[2]); return { kind: reg.def(cellId(v))?.rotor, axis: cellState(v) % 3 }; }, def.upright, look);
+  else if (def.rotor === 'gearbox') state = boxState(d => { const v = access.cell(x + d[0], y + d[1], z + d[2]); return { kind: reg.def(cellId(v))?.rotor, axis: cellState(v) % 3 }; }, def.upright, look);
   else if (shape === SHAPE.POST || def.axis) state = axleFor(def, AXIS_OF_FACE[hit.face], look);   // along the tapped face's axis
   if (def.rotor && !fits(def.rotor, state, d => { const v = access.cell(x + d[0], y + d[1], z + d[2]), o = reg.def(cellId(v)); return o?.rotor ? { kind: o.rotor, axis: cellState(v) % 3 } : null; })) return null;   // no room beside a large cog
   return { x, y, z, id: blockId, state };

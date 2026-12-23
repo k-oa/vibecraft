@@ -106,7 +106,7 @@ export class BlockRegistry {
   /** tile of face f of one box of a shape: boxes of pistons know which part they are (shapes.js: [..6 numbers, part, the way it looks, sticky]) */
   boxTile(id, b, f) { const P = b.length > 6 && this.defs[id].partTiles; return !P ? this.faceTile[id * 6 + f] : b[6] === 1 && b[7] === f ? P[b[8] ? 4 : 2] : P[b[6] === 2 ? 3 : b[6]]; }
   /** the state in which a block is shown in the hand and in icons */
-  shownState(id) { const s = this.shape[id]; return s === SHAPE.LAYER ? 4 : s === SHAPE.CHUNKS ? 1 : s === SHAPE.PISTON ? 2 : 0; }
+  shownState(id) { const s = this.shape[id], d = this.defs[id]; return d.rotor === 'gearbox' ? d.upright ? 1 : 3 /* both cogs to be seen */ : s === SHAPE.LAYER ? 4 : s === SHAPE.CHUNKS ? 1 : s === SHAPE.PISTON ? 2 : 0; }
   tile(id, face) { return this.faceTile[id * 6 + face]; }
   /** blocks that take part in collision (player, apples, arrows, camera) */
   hasCollision(id) { return this.collision[id] === 1; }
