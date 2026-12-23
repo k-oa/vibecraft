@@ -17,7 +17,7 @@ transparent blocks (water now; glass is one JSON entry), a character creator (bo
 hairstyles, ears, tails, hats, outfits, chest physics; backpack > Character), cold regions with snow and frozen sea, iron ore, apples on
 generated trees, water and sand simulated everywhere (no infinite sources: oceans can drain), collision against the
 real block shapes, Minecraft lighting with RGB colours (sky + block light, smooth lighting, ambient occlusion,
-coloured torches, held torches light the world dynamically), structural integrity (built blocks reach out only as far
+coloured torches, held torches and torches on machines light the world dynamically), structural integrity (built blocks reach out only as far
 as their material allows; cut a tree and it falls), water that respects slab and stair shapes and drains down slopes,
 and smooth walking up and down stairs, and a paraglider (jump in the air to open it; hot air over fire lifts you).
 
