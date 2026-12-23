@@ -95,8 +95,8 @@
   "startHour": 8.5
  },
  "rotation": {
-  "_doc": "Water wheels, shafts, generators (game/rotation), looked at every step seconds. A paddle in water is dragged along with strength river x how full its cell is; every block of water that falls past the axle a second pushes with strength fall towards fallSpeed. lee / leeLoss: a wheel closer than lee blocks behind another gets up to leeLoss less of the river. load = what a generator holds back; it works from minSpeed (radians/s) and feeds reach x speed blocks of metal (at most maxReach), again every `every` seconds.",
-  "step": 0.3, "radius": 1.2, "river": 1.2, "fall": 1.5, "fallSpeed": 6, "lee": 12, "leeLoss": 0.55, "friction": 0.9, "wheelMass": 6, "shaftMass": 0.15, "maxSpeed": 5,
+  "_doc": "Water wheels, shafts, generators (game/rotation), looked at every step seconds. A paddle in water is dragged along with strength river x how full its cell is; every block of water that falls past the axle a second pushes with strength fall towards fallSpeed. lee / leeLoss: a wheel closer than lee blocks behind another gets up to leeLoss less of the river. load = what a generator holds back; it works from minSpeed (radians/s) and feeds reach x speed blocks of metal (at most maxReach), again every `every` seconds. mass = how long a kind takes to get going; maxSpeed of water wheels, topSpeed of anything geared up.",
+  "step": 0.3, "radius": 1.2, "river": 1.2, "fall": 1.5, "fallSpeed": 6, "lee": 12, "leeLoss": 0.55, "friction": 0.9, "mass": { "wheel": 6, "shaft": 0.15, "cog": 0.3, "large_cog": 1.2 }, "maxSpeed": 5, "topSpeed": 40,
   "load": 2, "minSpeed": 0.3, "reach": 60, "maxReach": 300, "every": 1.2
  },
  "piston": {

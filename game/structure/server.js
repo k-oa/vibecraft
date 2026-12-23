@@ -12,6 +12,7 @@
 import { cellKey, cellFromKey, cellId, cellState } from '../../shared/world/coords.js';
 
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
+import { TEETH, toothed } from '../../shared/world/rotors.js';
 import { maskOf, piecesMeet } from '../../shared/world/pieces.js';
 
 const FACE = [3, 0, 1, 4, 5, 2];   // face index (shapes.js) of each direction of N6
@@ -36,14 +37,17 @@ const structure = {
     const fallingCount = () => c.fallingBlock.size;
     // removed / replaced: look at the neighbours; added: look at the block itself (it may be floating)
     const sys = { enabled: true };
-    events.on('blockChanged', (x, y, z, id) => {
+    events.on('blockChanged', (x, y, z, id, old) => {
       if (!sys.enabled || !world.isLoaded(x, z)) return;
       if (span[id] && !isAnchor(x, y, z, id)) queue.add(cellKey(x, y, z));
       for (const d of N6) queue.add(cellKey(x + d[0], y + d[1], z + d[2]));
+      if (TEETH[cog(old)]) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) if (TEETH[cog(world.id(x + i, y + j, z + k))]) queue.add(cellKey(x + i, y + j, z + k));
     });
     const p = [0, 0, 0], small = id => registry.shape[id] === SHAPE.CHUNKS;
     /** small blocks hold only what they touch: is there a gap between (x,y,z) and its neighbour in direction n? */
     function gap(x, y, z, id, n, nid) { if (!small(id) && !small(nid)) return false; const d = N6[n]; return !piecesMeet(small(id) ? maskOf(world.state(x, y, z)) : 255, small(nid) ? maskOf(world.state(x + d[0], y + d[1], z + d[2])) : 255, FACE[n]); }
+    /** cogs hold each other by their teeth, also where their blocks only meet at an edge */
+    const cog = id => registry.def(id)?.rotor, teeth = (x, y, z, id) => TEETH[cog(id)] ? toothed(cog(id), world.state(x, y, z) % 3, d => { const v = world.cell(x + d[0], y + d[1], z + d[2]), r = cog(cellId(v)); return r ? { kind: r, axis: cellState(v) % 3 } : null; }) : [];
     /** returns the unheld cells of the structure containing (x,y,z), or [] (held / anchor / not a structure / too big) */
     function check(x, y, z) {
       const id0 = world.id(x, y, z); if (!span[id0] || isAnchor(x, y, z, id0)) return [];
@@ -66,6 +70,7 @@ const structure = {
           comp.set(k, nid); list.push(k);
           if (list.length > MAX_CELLS) return [];
         }
+        for (const d of teeth(cx, cy, cz, id)) { const k = cellKey(cx + d[0], cy + d[1], cz + d[2]); if (!comp.has(k)) { comp.set(k, world.id(cx + d[0], cy + d[1], cz + d[2])); list.push(k); } }
       }
       // propagate (worklist: a cell is looked at again whenever its stability rises; resting on a block can raise it, so
       // this is not a simple descending sweep). Values are small (<= 16), so each cell improves only a few times.
@@ -78,6 +83,7 @@ const structure = {
           const v = n === 5 ? span[nid] + 1 : Math.min(sv - 1, span[nid]);   // the neighbour above rests on this one
           if (v > (best.get(nk) || 0)) { best.set(nk, v); work.push(nk); }
         }
+        for (const d of teeth(cx, cy, cz, ck)) { const nk = cellKey(cx + d[0], cy + d[1], cz + d[2]), nid = comp.get(nk); if (nid === undefined) continue; const v = Math.min(sv - 1, span[nid]); if (v > (best.get(nk) || 0)) { best.set(nk, v); work.push(nk); } }
       }
       const out = []; for (const k of list) if (!best.get(k)) out.push(k);
       return out;

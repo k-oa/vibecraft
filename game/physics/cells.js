@@ -20,7 +20,7 @@ export function pack(map) {
   return out;
 }
 /** connected groups of a cell map (6-neighbour), largest first. linked(a, b, face) = do the blocks at two neighbouring keys touch? */
-export function components(map, linked = null) {
+export function components(map, linked = null, more = null) {   // more(k, block) = other keys it holds on to (cogs by their teeth)
   const seen = new Set(), out = [];
   for (const k0 of map.keys()) {
     if (seen.has(k0)) continue;
@@ -31,6 +31,7 @@ export function components(map, linked = null) {
         const nx = x + dx, ny = y + dy, nz = z + dz; if (nx < 0 || ny < 0 || nz < 0 || nx > 255 || ny > 255 || nz > 255) continue;
         const nk = key(nx, ny, nz); if (map.has(nk) && !seen.has(nk) && (!linked || linked(map.get(k), map.get(nk), f))) { seen.add(nk); comp.push(nk); }
       }
+      if (more) for (const nk of more(k, map.get(k), map)) if (!seen.has(nk)) { seen.add(nk); comp.push(nk); }
     }
     out.push(comp);
   }

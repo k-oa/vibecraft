@@ -1,12 +1,13 @@
-// Rotation (server). See module.js. Every rules.rotation.step seconds: lines of rotors are put together, the water turns them, generators feed the metal beside them.
+// Rotation (server). See module.js. Every rules.rotation.step seconds: what turns together is put together, the water turns it, generators feed the metal beside them.
 import { cellKey, cellFromKey, cellLiquid, cellState, liqAmount, LIQ_FULL, COL } from '../../shared/world/coords.js';
 import { kx, ky, kz, key, qrot } from '../physics/cells.js';
+import { network, culprit } from '../../shared/world/rotors.js';
 import { AXLE, RING, toSpin } from './shared.js';
 const F = Math.floor;
 
 const rotation = {
-  name: 'rotation', order: 55.55, deps: ['world', 'registry', 'liquids', 'rules', 'events', 'cellStates', 'current', 'system:fluids', 'system:matter', 'system:physicsWorld', 'system:shock'],
-  create({ world, registry, rules, events, cellStates, current, 'system:fluids': fluids, 'system:matter': matter, 'system:physicsWorld': bodies, 'system:shock': shock }) {
+  name: 'rotation', order: 55.55, deps: ['world', 'registry', 'liquids', 'rules', 'events', 'cellStates', 'current', 'sessions', 'system:fluids', 'system:matter', 'system:physicsWorld', 'system:shock'],
+  create({ world, registry, rules, events, cellStates, current, sessions, 'system:fluids': fluids, 'system:matter': matter, 'system:physicsWorld': bodies, 'system:shock': shock }) {
     const R = rules.rotation, spin = cellStates.layer('spin'), kind = []; for (const d of registry.defs) if (d) kind[d.id] = d.rotor || null;
     // ---- where they are. World: cell keys; found again when a column comes back (they only exist as edits)
     const placed = new Set(), c3 = [0, 0, 0];
@@ -56,29 +57,36 @@ const rotation = {
       return [push, hold];
     }
 
+    function snap(n) {
+      for (const s of sessions) { const p = sessions.pos(s); if (Math.hypot(p.x - n.at.x, p.y - n.at.y, p.z - n.at.z) < 12) s.say('These cogs turned against each other'); }
+      if (n.e === undefined) world.set(n.x, n.y, n.z, 0); else { const map = new Map(n.cells); map.delete(n.k); bodies.setCells(n.e, map); }
+    }
+
     function step(dt) {
       if (!placed.size && !matter.grids.size) { if (speeds.size) speeds.clear(); return; }
-      const all = nodes(), wheels = [...all.values()].filter(n => n.kind === 'wheel'), done = new Set(), gens = new Map(), next = new Map(); let watch = null;
+      const all = nodes(), wheels = [...all.values()].filter(n => n.kind === 'wheel'), done = new Set(), gens = new Map(), next = new Map(), near = (n, d) => beside(all, n, d); let watch = null;
       for (const n0 of all.values()) {
-        if (n0.kind === 'generator' || done.has(n0.id)) continue;
-        // the line along the axle, and the generators at its two ends
-        const line = [n0], ends = [], a = AXLE[n0.axis].a; done.add(n0.id);
-        for (const s of [1, -1]) for (let n = n0; ;) { const o = beside(all, n, a.map(v => v * s)); if (!o) break; if (o.kind === 'generator') { ends.push(o); break; } if (o.axis !== n0.axis) break; line.push(o); done.add(o.id); n = o; }
-        let w = line.reduce((t, n) => t + (speeds.get(n.id) || 0) * (n.kind === 'wheel' ? 1 : .02), 0) / line.reduce((t, n) => t + (n.kind === 'wheel' ? 1 : .02), 0), mass = 0, push = 0, hold = R.friction + ends.length * R.load, stuck = false;
-        for (const n of line) {
-          mass += n.kind === 'wheel' ? R.wheelMass : R.shaftMass; if (n.kind !== 'wheel') continue;
+        if (n0.kind === 'generator' || done.has(n0)) continue;
+        // everything that turns together (shared/world/rotors.js), each with its own gear ratio r. The sums are seen from the first: a torque there counts r times, a mass or a brake r x r
+        const { list, clash } = network(n0, near), ends = new Map(); let stuck = false, mass = 0, push = 0, hold = R.friction, p0 = 0, top = 0, limit = R.topSpeed; for (const n of list) done.add(n);
+        for (const n of list) {
+          const m = R.mass[n.kind] || .1, r = Math.abs(n.r), a = AXLE[n.axis].a; mass += m * r * r; p0 += m * n.r * (speeds.get(n.id) || 0); top = Math.max(top, r);
+          for (const s of [1, -1]) { const g = near(n, a.map(v => v * s)); if (g?.kind === 'generator') ends.set(g.id, Math.abs(ends.get(g.id) || 0) > r ? ends.get(g.id) : n.r); }
+          if (n.kind !== 'wheel') continue;
           const cells = ring(n); if (!cells) { stuck = true; continue; } watch ||= new Map(); for (const q of cells) watch.set(cellKey(q.x, q.y, q.z), 0);
-          const [p, h] = water(n, cells, wheels, dt); push += p; hold += h;
+          const [p, h] = water(n, cells, wheels, dt); push += p * n.r; hold += h * r * r; limit = Math.min(limit, R.maxSpeed / r);
         }
-        w = stuck ? 0 : (w * mass + push * dt) / (mass + hold * dt); w = Math.max(-R.maxSpeed, Math.min(R.maxSpeed, w)); if (Math.abs(w) < .04 && Math.abs(push) < .05) w = 0;
-        for (const n of line) next.set(n.id, w); for (const g of ends) if (Math.abs(w) > Math.abs(gens.get(g.id) || 0)) gens.set(g.id, w);
+        for (const r of ends.values()) hold += R.load * r * r; limit = Math.min(limit, R.topSpeed / top);
+        let w = p0 / mass; if (clash && (Math.abs(push) > .05 || Math.abs(w) > .05)) { snap(culprit([...all.values()].filter(n => list.includes(n)), near)); stuck = true; }   // cogs that turn against each other: the last one breaks
+        w = stuck || clash ? 0 : (w * mass + push * dt) / (mass + hold * dt); w = Math.max(-limit, Math.min(limit, w)); if (Math.abs(w) * top < .04 && Math.abs(push) < .05) w = 0;
+        for (const n of list) next.set(n.id, w * n.r); for (const [id, r] of ends) if (Math.abs(w * r) > Math.abs(gens.get(id) || 0)) gens.set(id, w * r);
       }
       fluids.fell = watch || new Map();   // the cells where the automaton counts what falls until the next step
-      for (const n of all.values()) if (n.kind === 'generator') { const w = gens.get(n.id) || 0; next.set(n.id, w); if (Math.abs(w) >= R.minSpeed && (fed.get(n.id) || 0) <= now) { fed.set(n.id, now + R.every); shock.feed(n.e === undefined ? { x: n.x, y: n.y, z: n.z } : { e: n.e, k: n.k }, reach(w)); } }
+      for (const n of all.values()) if (n.kind === 'generator') { if (n.e !== undefined && !bodies.bodies.has(n.e)) continue; const w = gens.get(n.id) || 0; next.set(n.id, w); if (Math.abs(w) >= R.minSpeed && (fed.get(n.id) || 0) <= now) { fed.set(n.id, now + R.every); shock.feed(n.e === undefined ? { x: n.x, y: n.y, z: n.z } : { e: n.e, k: n.k }, reach(w)); } }
       for (const id of fed.keys()) if (!all.has(id)) fed.delete(id);
       for (const [id, w] of next) {
         const n = all.get(id), old = shown.get(id) || 0, v = Math.abs(w - old) < .13 && (w !== 0 || !old) ? old : w; if (v) shown.set(id, v); else shown.delete(id);   // small changes are not worth sending
-        const q = toSpin(v); if (n.e === undefined) spin.set(n.x, n.y, n.z, q); else if ((matter.grids.get(n.e, 'spin', n.k)?.v || 0) !== q) matter.grids.set(n.e, 'spin', n.k, q ? { v: q, m: q } : null);
+        const q = toSpin(v); if (n.e === undefined) spin.set(n.x, n.y, n.z, q); else if (matter.grids.block(n.e, n.k) && (matter.grids.get(n.e, 'spin', n.k)?.v || 0) !== q) matter.grids.set(n.e, 'spin', n.k, q ? { v: q, m: q } : null);
       }
       for (const id of shown.keys()) if (!all.has(id)) shown.delete(id); speeds.clear(); for (const [id, w] of next) if (w) speeds.set(id, w);
     }

@@ -7,12 +7,14 @@
 //   Beams (post) and axis blocks (wheels): along the normal of the tapped face.
 //   Chunks: one small piece (hit.sub = the piece of the tapped cell under the finger) in front of the tapped face; the eighth
 //           makes the cell its full block. The result says which piece is new (`add`).
+//   Things that turn (shafts, cogs, wheels, generators): on another one they go where they join it (rotors.js), at the end of its axle or into its teeth.
 //   Pistons: look at whoever places them (up when one looks down at the ground).
 //   Flowing blocks are placed full (level 8). Other blocks go into the cell in front of the tapped face.
 //   Torches: on the top of a block (standing) or on its side (on the wall); never on a ceiling, never into a liquid, and
 //            only on a face the block fills completely (Minecraft: no torch on a bottom slab's top or a snow layer).
 import { SHAPE, } from '../registry/BlockRegistry.js';
 import { LEVELS } from './shapes.js';
+import { rotorPlace, fits } from './rotors.js';
 import { maskOf, pieceAhead } from './pieces.js';
 import { cellId, cellState, cellLiquid } from './coords.js';
 
@@ -51,6 +53,10 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
     const to = pieceAhead(hit.sub & 7, hit.face), [x, y, z] = to.out ? hit.prev : [hit.x, hit.y, hit.z], v = access.cell(x, y, z), id = cellId(v);
     return addPiece(reg, blockId, x, y, z, id, cellState(v), to.i);
   }
+  if (def.rotor) {
+    const spot = rotorPlace(def.rotor, d => { const v = access.cell(hit.x + d[0], hit.y + d[1], hit.z + d[2]), id = cellId(v), o = reg.def(id); return { kind: o?.rotor, axis: cellState(v) % 3, free: !id || reg.replaceable[id] }; }, hit.face, [(hit.px ?? hit.x + .5) - hit.x - .5, hit.py - hit.y - .5, (hit.pz ?? hit.z + .5) - hit.z - .5]);
+    if (spot === false) return null; if (spot) return { x: hit.x + spot.d[0], y: hit.y + spot.d[1], z: hit.z + spot.d[2], id: blockId, state: def.axis ? spot.axis : 0 };
+  }
   // 1. grow the tapped block itself
   if (shape === SHAPE.SLAB && hid === blockId && def.fullBlockId !== undefined) {
     const top = hst & 1;
@@ -70,6 +76,7 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
   else if (shape === SHAPE.PISTON) state = faceBack(look);
   else if (shape === SHAPE.FLUID) state = LEVELS;
   else if (shape === SHAPE.POST || def.axis) state = axleFor(def, AXIS_OF_FACE[hit.face], look);   // along the tapped face's axis
+  if (def.rotor && !fits(def.rotor, state, d => { const v = access.cell(x + d[0], y + d[1], z + d[2]), o = reg.def(cellId(v)); return o?.rotor ? { kind: o.rotor, axis: cellState(v) % 3 } : null; })) return null;   // no room beside a large cog
   return { x, y, z, id: blockId, state };
 }
 

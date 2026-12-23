@@ -252,7 +252,12 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   settled), but it pushes. `terrain.river(x, z)` gives direction and strength from the noise that carved the river: its middle is a contour line of that noise, which is
   taken as a stream function, so the flow follows every bend. It counts only in cells that still hold water and where a walk through the river water gets `reach` blocks
   both up- and downstream, looked up again every `look` seconds: a dam or a closed gate stops it. Players, animals, bodies, machines and water wheels ask the service.
-- **Rotation** (`game/rotation`; `rules.json` "rotation"): blocks with `"rotor"`. Rotors in one line along their axle turn together. The torque of a wheel is the sum over the 8
+- **Cogs** (`shared/world/rotors.js`, used by the server, the drawing, building and support): `mesh(kind, axis, kind, axis, d)` says whether one drives the other, how fast, and where
+  their teeth touch; `network(first, beside)` walks everything that turns together and gives each rotor its ratio `r` and its angle `f` when the first is at 0 (so teeth go into gaps); `culprit` finds the
+  youngest one in a ring that cannot turn (the server breaks it); `rotorPlace` is where a rotor goes when another one is tapped; `toothed` = cogs that hold each other although their blocks do not
+  touch (structure, wrench, machines). The rules are those of the Create mod; code and models are our own (Create's models are not free to use). Speeds above 12.7 rad/s do not fit in the `spin` layer:
+  the client takes the speed from a slower rotor of the same network. `client/render/models/rotors.js`: boxes with block textures.
+- **Rotation** (`game/rotation`; `rules.json` "rotation"): blocks with `"rotor"`. What turns together (cogs, above) has one speed: torques count r times, masses and loads r x r. The torque of a wheel is the sum over the 8
   cells around its axle: water there drags the paddle towards its own speed (`current`), and what the automaton moved from such a cell into the one below
   (`system:fluids`.`fell`, counted only for cells that ask) pushes by its weight. Overshot, undershot, stuck or drowned wheels follow from that. Generators call `shock.feed` again
   before the last wave has faded, which is a steady current; the faster they turn, the more blocks they reach. Same code for machines (`matter.grids`). Layer / gridState `spin`.
@@ -589,6 +594,7 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 |---|---|
 | Add a feature / system | a module: `game/<name>/module.js` + `server.js` and/or `client.js`, one line in `game/modules.js` (`docs/MODULES.md`) |
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
+| Which cogs mesh, where a tapped one goes | `shared/world/rotors.js` |
 | How strong rivers, water wheels and generators are | `rules.json` "current", "rotation" |
 | Whether a piston can move a block, sticky blocks | `blocks.json`: `"push": "never"`, `"glue": true` |
 | A small (1/8) version of a block | `blocks.json`: `"shape": "chunks"`, the same `material` and textures, `fullBlock` |

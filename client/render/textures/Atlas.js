@@ -1,7 +1,7 @@
 // Block textures. One 2D canvas strip (Project 2's atlas: tiles side by side, used for held blocks and icons) and the
 // same pixels as a texture array (Project 1's terrain shader: one 16x16 layer per tile, mipmapped).
 // Tile order = blocks.json "tiles". All tiles are painted by painters.js (original art, no texture pack).
-import { shaftGeometry, wheelGeometry } from '../models/rotors.js';
+import { rotorGeometry, rotorMaterial, ROTOR_R } from '../models/rotors.js';
 import { THREE } from '../../lib/three.js';
 import { paintTiles, oreOverlay } from './painters.js';
 import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
@@ -55,7 +55,7 @@ export class Atlas {
   blockIcon(id) {
     const shape = this.reg.shape[id], top = this.reg.tile(id, 2), side = this.reg.tile(id, 0);
     if (shape === SHAPE.TORCH) return torchIcon(this.reg.def(id));
-    if (shape === SHAPE.CROSS || this.reg.def(id).rotor === 'wheel') return this.tileURL(side);
+    if (shape === SHAPE.CROSS || shape !== SHAPE.CUBE && this.reg.def(id).rotor && this.reg.def(id).rotor !== 'shaft') return this.tileURL(side);
     if (shape === SHAPE.CUBE || shape === SHAPE.FLUID) return this.tileURL(top);
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
     const part = (t, sx, sy, w, h) => g.drawImage(this.canvas, t * 16 + sx, sy, w, h, sx, sy, w, h);
@@ -77,7 +77,7 @@ export class Atlas {
   blockModel(id, size, state = 0) {
     const reg = this.reg, g = new THREE.Group(), NT = this.NT;
     if (reg.shape[id] === SHAPE.TORCH) { const t = buildTorch(reg.def(id), size * 1.2); t.position.y = -size * .4; g.add(t); return g; }
-    const rotor = reg.def(id).render === 'model' && reg.def(id).rotor; if (rotor) { const m = new THREE.Mesh(rotor === 'wheel' ? wheelGeometry() : shaftGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true })); m.scale.setScalar(size * (rotor === 'wheel' ? .42 : 1)); m.rotation.x = rotor === 'wheel' ? Math.PI / 2 : 0; g.add(m); return g; }
+    const rotor = reg.def(id).render === 'model' && reg.def(id).rotor; if (rotor) { const m = new THREE.Mesh(rotorGeometry(rotor, this), rotorMaterial(this)), flat = rotor !== 'shaft'; m.scale.setScalar(flat ? size * .6 / ROTOR_R[rotor] : size); m.rotation.x = flat ? Math.PI / 2 : 0; g.add(m); return g; }
     const cut = reg.render[id] === RENDER.CUTOUT;
     if (reg.shape[id] === SHAPE.CROSS) {   // plants: two crossed planes
       const t = reg.tile(id, 0), m = new THREE.MeshBasicMaterial({ map: this.canvasTex, alphaTest: .5, side: THREE.DoubleSide });

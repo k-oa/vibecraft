@@ -60,6 +60,10 @@ export function shapeBoxes(shape, state) {
       const lo = 5 / 16, hi = 11 / 16, ax = [1, 0, 2][state % 3] ?? 1, b = [lo, lo, lo, hi, hi, hi]; b[ax] = 0; b[ax + 3] = 1;
       return [b];
     }
+    case SHAPE.COG: {   // a disc 6/16 thick across its axis (state as a post), and the axle through it
+      const ax = [1, 0, 2][state % 3] ?? 1, disc = [0, 0, 0, 1, 1, 1], end = s => { const b = [5 / 16, 5 / 16, 5 / 16, 11 / 16, 11 / 16, 11 / 16]; b[ax] = s ? 11 / 16 : 0; b[ax + 3] = s ? 1 : 5 / 16; return b; }; disc[ax] = 5 / 16; disc[ax + 3] = 11 / 16;
+      return [disc, end(0), end(1)];
+    }
     case SHAPE.CHUNKS: return piecesOf(maskOf(state)).map(pieceBox);
     case SHAPE.PISTON: { const f = (state & 7) % 6; return [along(f, 0, .75, 0, 1, 0), state & 8 ? along(f, .75, 1, .375, .625, 2) : along(f, .75, 1, 0, 1, 1)]; }
     case SHAPE.PISTON_HEAD: { const f = (state & 7) % 6; return [along(f, .75, 1, 0, 1, 1, state & 8 ? 1 : 0), along(f, 0, .75, .375, .625, 2)]; }
