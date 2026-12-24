@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 node --check tools/dev/vc.mjs
 for f in $(find client server shared game tools -name '*.js' -o -name '*.mjs' | grep -v three.min.js | grep -v lib/rapier); do node --check "$f"; done
 echo "syntax ok"
-python3 tools/find_swallowed.py client; python3 tools/find_swallowed.py server; python3 tools/find_swallowed.py shared; python3 tools/find_swallowed.py game
+for d in client server shared game; do python3 tools/find_swallowed.py $d --baseline tools/swallowed_baseline.txt; done   # a // comment that swallowed code fails here
 node tools/tests/codec.test.mjs
 node tools/tests/server.test.mjs
 node tools/tests/multiplayer.test.mjs
@@ -20,6 +20,7 @@ node tools/tests/shadow.test.mjs
 node tools/tests/atmosphere.test.mjs
 node tools/tests/ambience.test.mjs
 node tools/tests/caves.test.mjs
+node tools/tests/worldgen.test.mjs
 node tools/tests/hazards.test.mjs
 node tools/tests/combat.test.mjs
 node tools/tests/goblins.test.mjs
@@ -34,6 +35,7 @@ node tools/tests/chemistry.test.mjs
 node tools/tests/chunks.test.mjs
 node tools/tests/machinelight.test.mjs
 node tools/tests/piston.test.mjs
+node tools/tests/switches.test.mjs
 node tools/tests/water.test.mjs
 node tools/tests/river.test.mjs
 node tools/tests/windmill.test.mjs

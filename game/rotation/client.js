@@ -2,7 +2,7 @@
 // What turns together is worked out here as on the server (shared/world/rotors.js) and has one angle: so teeth stay in their gaps, whatever the speeds that are sent are rounded to.
 import { THREE } from '../../client/lib/three.js';
 import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
-import { rotorGeometry, rotorMaterial, BOXES, BELTS, CRANKS, RIBS, WHEEL_R, ROTOR_R, TILT } from '../../client/render/models/rotors.js';
+import { rotorGeometry, rotorMaterial, BOXES, BELTS, CRANKS, RIBS, WHEEL_R, ROTOR_R, TILT, LEVER, switchPose } from '../../client/render/models/rotors.js';
 import { key, kx, ky, kz, stateLayer } from '../physics/cells.js';
 import { network } from '../../shared/world/rotors.js';
 import { fromSpin } from './shared.js';
@@ -11,22 +11,32 @@ import { PART } from '../../shared/world/belts.js';
 const rotorView = {
   name: 'rotorView', order: 61.5, deps: ['world', 'registry', 'atlas', 'renderer', 'lighting', 'cellStates', 'ecs', 'movement', 'splashes', 'sound', 'system:grids', 'system:outline', 'rules'],
   create({ world, registry, atlas, renderer, lighting, cellStates, ecs, movement, splashes, sound, 'system:grids': grids, 'system:outline': outline, rules }) {
-    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256, gearbox: 256, gear: 512, stub: 512, strip: 1024, strip_end: 256, slope: 512, slope_end: 128, ribs4: 2048, ribs2: 512, ribs6: 1024, ribs3: 256, ribs_round: 384, drum: 512, foot: 64, crank: 64, windmill: 64, sails: 64 }, OURS = new Set(['wheel', 'shaft', 'cog', 'large_cog', 'gearbox', 'belt', 'crank', 'windmill', 'sails']), spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => OURS.has(kind(id)) ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
+    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256, gearbox: 256, gear: 512, stub: 512, strip: 1024, strip_end: 256, slope: 512, slope_end: 128, ribs4: 2048, ribs2: 512, ribs6: 1024, ribs3: 256, ribs_round: 384, drum: 512, foot: 64, crank: 64, windmill: 64, sails: 64, lever: 256, arm: 256, plate: 256, cap: 256 }, OURS = new Set(['wheel', 'shaft', 'cog', 'large_cog', 'gearbox', 'belt', 'crank', 'windmill', 'sails']), spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => OURS.has(kind(id)) ? kind(id) : registry.def(id)?.model || null, list = new Map(), onGrids = new Map(), mesh = {};
     for (const n in MAX) {
       const m = mesh[n] = new THREE.InstancedMesh(rotorGeometry(n, atlas), rotorMaterial(atlas), MAX[n]); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX[n] * 3).fill(1), 3); m.count = 0; m.frustumCulled = false; m.userData.noTint = true; renderer.scene.add(m);
     }
-    let dirty = true, regroup = true; const onCell = (x, y, z, v) => { const k = cellKey(x, y, z), t = drawn(cellId(v)); if (t) { const o = list.get(k); list.set(k, { x, y, z, t, kind: t, axis: cellState(v), state: cellState(v), a: o ? o.a : 0, w: o ? o.w : 0, tilt: o?.tilt }); dirty = regroup = true; } else if (list.delete(k)) dirty = regroup = true; };
+    // levers and buttons (game/switches) are drawn here too: they turn, in the world and on machines
+    const isSwitch = t => t === 'lever' || t === 'button', click = (t, on, x, y, z) => sound.play('place', { x, y, z, mat: 'wood', vol: .55, pitch: (t === 'lever' ? 1.25 : 1.7) * (on ? 1.15 : .9), gap: 30 });
+    let dirty = true, regroup = true; const onCell = (x, y, z, v) => { const k = cellKey(x, y, z), t = drawn(cellId(v)); if (t) { const o = list.get(k); if (o && o.t === t && isSwitch(t) && (o.state ^ cellState(v)) & 8) click(t, cellState(v) & 8, x + .5, y + .5, z + .5); list.set(k, { sw: o?.sw, x, y, z, t, kind: isSwitch(t) ? null : t, axis: cellState(v), state: cellState(v), a: o ? o.a : 0, w: o ? o.w : 0, tilt: o?.tilt }); dirty = regroup = true; } else if (list.delete(k)) dirty = regroup = true; };
     /** what turns together: [{list, th: the angle of its first, w: its speed}]; those that were turning go on where they are */
-    function groups(all, at) { const out = [], done = new Set(); for (const o of all) { if (done.has(o)) continue; const g = network(o, at), was = g.list.find(q => q.w) || o; for (const q of g.list) done.add(q); out.push({ list: g.list, th: (was.a - was.f) / was.r, w: was.w / was.r }); } return out; }
+    function groups(all, at) { const out = [], done = new Set(); for (const o of all) { if (!o.kind || done.has(o)) continue; const g = network(o, at), was = g.list.find(q => q.w) || o; for (const q of g.list) done.add(q); out.push({ list: g.list, th: (was.a - was.f) / was.r, w: was.w / was.r }); } return out; }
     let nets = [];
     world.onEdit(onCell); for (const [k, v] of world.edits) { const c = world.unkey(k); onCell(c[0], c[1], c[2], v); }
     ecs.onRemove('grid', e => { if (onGrids.delete(e)) dirty = true; });
     // the model's axle is +y: how it lies for an axis state
     const LIE = [new THREE.Quaternion(), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1))];
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), LC = new THREE.Color(), L2 = new THREE.Color(), n = {}; let relight = 0;
+    const UPS = new THREE.Vector3(), SIDE = new THREE.Vector3(0, 0, 1);
+    function part(o, m, t, q, along = 0) { const s = mesh[t], i = n[t]; if (i >= MAX[t]) return; n[t]++; P.set(along, 0, 0).applyQuaternion(q); M.compose(P.set(o.x + .5 + P.x, o.y + .5 + P.y, o.z + .5 + P.z), q, ONE); if (m) M.premultiply(m); s.setMatrixAt(i, M); s.setColorAt(i, LC); }
+    /** the handle goes over in a moment */
+    function swing(o, dt) { const to = o.state & 8 ? 1 : 0; if (o.sw === undefined) o.sw = to; if (o.sw !== to) { o.sw += Math.max(-dt * 9, Math.min(dt * 9, to - o.sw)); dirty = true; } }
     function draw(o, m, wx, wy, wz) {
       lighting.lightColor(wx, wy, wz, LC); lighting.lightColor(wx, wy + 1, wz, L2); if (L2.r + L2.g + L2.b > LC.r + LC.g + LC.b) LC.copy(L2);
-      const one = (t, q, along = 0) => { const s = mesh[t], i = n[t]; if (i >= MAX[t]) return; n[t]++; P.set(along, 0, 0).applyQuaternion(q); M.compose(P.set(o.x + .5 + P.x, o.y + .5 + P.y, o.z + .5 + P.z), q, ONE); if (m) M.premultiply(m); s.setMatrixAt(i, M); s.setColorAt(i, LC); };
+      const one = (t, q, along = 0) => part(o, m, t, q, along);
+      if (isSwitch(o.t)) {
+        const Q = switchPose(o.state), s = o.sw ?? (o.state & 8 ? 1 : 0); one(o.t === 'lever' ? 'lever' : 'plate', Q); UPS.set(0, o.t === 'lever' ? LEVER.joint : -s * LEVER.press, 0).applyQuaternion(Q);
+        const at = { ...o, x: o.x + UPS.x, y: o.y + UPS.y, z: o.z + UPS.z }; return part(at, m, o.t === 'lever' ? 'arm' : 'cap', o.t === 'lever' ? q.setFromAxisAngle(SIDE, (s * 2 - 1) * LEVER.tilt).premultiply(Q) : Q);   // up = off, down = on
+      }
       if (o.t === 'belt') return strap(o, one);
       if (o.t === 'crank') { const C = CRANKS[o.state % 6]; one('foot', C.q); return one('crank', q.setFromAxisAngle(UP, C.s * o.a).premultiply(C.q)); }
       if (o.t === 'windmill') { one('windmill', LIE[o.axis % 3]); one('shaft', q.setFromAxisAngle(UP, o.a).premultiply(LIE[o.axis % 3])); if (!running(wx, wy, wz)) one('sails', q.setFromAxisAngle(UP, o.tilt ?? TILT).premultiply(LIE[o.axis % 3])); return; }
@@ -82,14 +92,14 @@ const rotorView = {
           g.w += (to - g.w) * ease; if (Math.abs(g.w) < .01 && !v) g.w = 0; if (g.w) { g.th = (g.th + g.w * dt) % 6433.98; moving = true; for (const o of g.list) { o.w = g.w * o.r; o.a = g.th * o.r + o.f; } } else for (const o of g.list) { o.w = 0; o.a = g.th * o.r + o.f; }
         };
         if (regroup) { regroup = false; nets = groups(list.values(), (n, d) => list.get(cellKey(n.x + d[0], n.y + d[1], n.z + d[2]))); }
-        for (const g of nets) turn(g, o => spin.get(o.x, o.y, o.z)); for (const o of list.values()) { wet(o, o.x + .5, o.y + .5, o.z + .5, dt); creak(o, o.x + .5, o.y + .5, o.z + .5, dt); straighten(o, (x, y, z) => world.id(x, y, z), dt); } hubs.length = 0;
+        for (const g of nets) turn(g, o => spin.get(o.x, o.y, o.z)); for (const o of list.values()) { if (!o.kind) { swing(o, dt); continue; } wet(o, o.x + .5, o.y + .5, o.z + .5, dt); creak(o, o.x + .5, o.y + .5, o.z + .5, dt); straighten(o, (x, y, z) => world.id(x, y, z), dt); } hubs.length = 0;
         for (const [e, g] of grids.all) {
           let v = onGrids.get(e); if (!v || v.rev !== g.rev) {
-            const old = v && v.shift === g.shift ? v.at : new Map(), at = new Map(); for (const [k, b] of g.cells || []) { const t = drawn(b.id); if (t) { const o = old.get(k); at.set(k, { k, x: kx(k), y: ky(k), z: kz(k), t, kind: t, axis: b.state, state: b.state, a: o ? o.a : 0, w: o ? o.w : 0, tilt: o?.tilt }); } }
+            const old = v && v.shift === g.shift ? v.at : new Map(), at = new Map(); for (const [k, b] of g.cells || []) { const t = drawn(b.id); if (t) { const o = old.get(k); if (o && isSwitch(t) && (o.state ^ b.state) & 8 && g.m) { P.set(kx(k) + .5, ky(k) + .5, kz(k) + .5).applyMatrix4(g.m); click(t, b.state & 8, P.x, P.y, P.z); } at.set(k, { sw: o?.sw, k, x: kx(k), y: ky(k), z: kz(k), t, kind: isSwitch(t) ? null : t, axis: b.state, state: b.state, a: o ? o.a : 0, w: o ? o.w : 0, tilt: o?.tilt }); } }
             onGrids.set(e, v = { rev: g.rev, shift: g.shift, at, nets: groups(at.values(), (n, d) => { const x = n.x + d[0], y = n.y + d[1], z = n.z + d[2]; return x < 0 || y < 0 || z < 0 ? null : at.get(key(x, y, z)); }) }); dirty = true;
           }
           if (!v.at.size) continue; moving = true; const S = stateLayer(ecs.c.gridState.get(e), 'spin'), sent = new Map(); if (S) S.cells.forEach((k, i) => sent.set(k, S.parts[i])); for (const q of v.nets) turn(q, o => sent.get(o.k) || 0);
-          for (const o of v.at.values()) { P.set(o.x + .5, o.y + .5, o.z + .5).applyMatrix4(g.m); wet(o, P.x, P.y, P.z, dt); creak(o, P.x, P.y, P.z, dt); straighten(o, (x, y, z) => x < 0 || y < 0 || z < 0 ? 0 : g.cells.get(key(x, y, z))?.id, dt); if (o.t === 'sails') hubs.push(P.clone()); }
+          for (const o of v.at.values()) { if (!o.kind) { swing(o, dt); continue; } P.set(o.x + .5, o.y + .5, o.z + .5).applyMatrix4(g.m); wet(o, P.x, P.y, P.z, dt); creak(o, P.x, P.y, P.z, dt); straighten(o, (x, y, z) => x < 0 || y < 0 || z < 0 ? 0 : g.cells.get(key(x, y, z))?.id, dt); if (o.t === 'sails') hubs.push(P.clone()); }
         }
         if (!moving && !dirty && (!list.size || (relight += dt) < .5)) return; relight = 0; dirty = false; for (const t in mesh) n[t] = 0;
         for (const o of list.values()) draw(o, null, o.x + .5, o.y + .5, o.z + .5);

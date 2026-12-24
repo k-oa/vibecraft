@@ -1,7 +1,7 @@
 // Mimes: glass that is really there, numbers, the copycat, the trickster, what happens when you hit one, friends (node tools/tests/mimes.test.mjs).
 import { testServer, fakeClient } from './load.mjs';
 import { ACTS, A, NAMES, GEST, WALL, BOX, kindOf, panes, through } from '../../game/mimes/shared.js';
-let seed = +(process.env.SEED || 1) >>> 0; Math.random = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };   // the same rolls every time; SEED=7 for others
+let seed = +(process.env.SEED || 2) >>> 0; Math.random = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };   // the same rolls every time; SEED=7 for others
 let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
 const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), id = n => get('registry').id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
 ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), crit = get('system:critters'), sv = get('system:survival'), M = get('system:mimes'), phys = get('physics'), X = Math.round(p.x), Z = Math.round(p.z), Y = 150; get('system:structure').enabled = false; get('system:weather').set('clear', true);

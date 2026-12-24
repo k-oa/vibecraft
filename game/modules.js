@@ -18,6 +18,7 @@ export const MODULES = [
   'belts',         // belts over shafts: they turn them, and carry what lies on them
   'glue',          // the slimeball: joins machines to each other and to the world
   'piston',        // pistons: electricity pushes blocks, machines and creatures
+  'switches',      // levers, buttons, lamps and the weak red current
   'torches',       // attached blocks, torch models
   'apples',        // apples on trees, throwing
   'arrows',        // bow and arrows

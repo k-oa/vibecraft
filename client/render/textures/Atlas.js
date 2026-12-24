@@ -1,7 +1,7 @@
 // Block textures. One 2D canvas strip (Project 2's atlas: tiles side by side, used for held blocks and icons) and the
 // same pixels as a texture array (Project 1's terrain shader: one 16x16 layer per tile, mipmapped).
 // Tile order = blocks.json "tiles". All tiles are painted by painters.js (original art, no texture pack).
-import { gearboxModel, crankModel, windmillModel, rotorGeometry, rotorMaterial, ROTOR_R } from '../models/rotors.js';
+import { gearboxModel, crankModel, windmillModel, switchModel, rotorGeometry, rotorMaterial, ROTOR_R } from '../models/rotors.js';
 import { THREE } from '../../lib/three.js';
 import { paintTiles, oreOverlay } from './painters.js';
 import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
@@ -42,7 +42,7 @@ export class Atlas {
         if (a > 127) { d[o] = img[s]; d[o + 1] = img[s + 1]; d[o + 2] = img[s + 2]; d[o + 3] = 255; } else { d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 0; }
       }
     }
-    this.arrayTex.needsUpdate = true;
+    this.arrayTex.needsUpdate = true; this.version = (this.version || 0) + 1;   // TintView measures the tiles again
   }
   /** a few colours of a block's tile (chips, dust): [0xrrggbb, ...] */
   palette(id) {
@@ -55,7 +55,7 @@ export class Atlas {
   blockIcon(id) {
     const shape = this.reg.shape[id], top = this.reg.tile(id, 2), side = this.reg.tile(id, 0);
     if (shape === SHAPE.TORCH) return torchIcon(this.reg.def(id));
-    if (shape === SHAPE.CROSS || shape !== SHAPE.CUBE && this.reg.def(id).rotor && this.reg.def(id).rotor !== 'shaft') return this.tileURL(side);
+    if (shape === SHAPE.CROSS || shape === SHAPE.SWITCH || shape !== SHAPE.CUBE && this.reg.def(id).rotor && this.reg.def(id).rotor !== 'shaft') return this.tileURL(side);
     if (shape === SHAPE.CUBE || shape === SHAPE.FLUID) return this.tileURL(top);
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
     const part = (t, sx, sy, w, h) => g.drawImage(this.canvas, t * 16 + sx, sy, w, h, sx, sy, w, h);
@@ -81,6 +81,7 @@ export class Atlas {
     if (reg.shape[id] === SHAPE.TORCH) { const t = buildTorch(reg.def(id), size * 1.2); t.position.y = -size * .4; g.add(t); return g; }
     const rotor = reg.def(id).render === 'model' && reg.def(id).rotor;
     if (rotor === 'crank') { const m = crankModel(this, state); m.scale.setScalar(size); g.add(m); return g; }
+    if (reg.shape[id] === SHAPE.SWITCH) { const m = switchModel(this, reg.def(id).model); m.scale.setScalar(size * 1.5); g.add(m); return g; }
     if (rotor === 'windmill') { const m = windmillModel(this); m.scale.setScalar(size); g.add(m); return g; }
     if (rotor === 'belt') { g.add(this.tileCube(this.reg.tile(id, 0), size * .8)); return g; }
     if (rotor === 'gearbox') { const m = gearboxModel(this, state); m.scale.setScalar(size); g.add(m); return g; }

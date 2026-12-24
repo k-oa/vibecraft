@@ -2,12 +2,23 @@
 // water keeps to that height instead of to its neighbours. Service `courses`, the same on both sides.
 //   courses.at(x, z) -> {x, z: the way it runs (length 1), k: how hard, top: height of its surface, part: number of the stretch, source, mouth: it begins / ends here,
 //                        fall: {top, x, z} below an edge: the height of the river above, and the step up to it; key: which fall it belongs to} or null
-// Today a course is made by the command /river (testRiver); the generator can fill the same table later.
+// Courses come from the generator (terrain.course, the rivers of shared/worldgen/rivers.js; `gen`, asked once per column and kept) and from the
+// command /river (testRiver), which go first.
 const F = Math.floor, K = (x, z) => x * 67108864 + z;
 export class Courses {
-  constructor() { this.cols = new Map(); this.defs = []; this.version = 0; this.running = () => true; }
-  get size() { return this.cols.size; }
-  at(x, z) { return this.cols.get(K(x, z)) || null; }
+  constructor() { this.cols = new Map(); this.made = new Map(); this.gen = null; this.defs = []; this.version = 0; this.running = () => true; }
+  /** 0 when there are no rivers at all (callers skip the work) */
+  get size() { return this.cols.size + (this.gen ? 1 : 0); }
+  at(x, z) {
+    const k = K(x, z), c = this.cols.get(k); if (c || !this.gen) return c || null;
+    let g = this.made.get(k); if (g === undefined) { if (this.made.size > 400000) this.made.clear(); this.made.set(k, g = this.gen(x, z)); } return g;
+  }
+  /** the columns under the edges of waterfalls: those of /river, and the generator's within r blocks of the points [[x, z]] */
+  falls(points, r) {
+    const out = []; for (const q of this.cols.values()) if (q.fall) out.push(q);
+    if (this.genFalls) { const seen = new Set(); for (const [x, z] of points) for (const [X, Z] of this.genFalls(x, z, r)) { const k = K(X, Z); if (seen.has(k)) continue; seen.add(k); const q = this.at(X, Z); if (q?.fall) out.push(q); } }
+    return out;
+  }
   add(def) { const r = testRiver(def); this.defs.push(def); for (const q of r.cells) if (q.top !== undefined) this.cols.set(K(q.X, q.Z), q); this.version++; return r; }
 }
 const DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];

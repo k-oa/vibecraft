@@ -21,7 +21,7 @@ function flat(x, z, n, m = n) {
     const g = ground(qx, qz); let good = g > 0;
     for (let i = -1; i <= n && good; i++) for (let j = -1; j <= m && good; j++) {
       if (ground(qx + i, qz + j) !== g) good = false;
-      for (let y = g + 1; y < g + 16 && good; y++) if (blk(qx + i, y, qz + j)) good = false;
+      for (let y = g + 1; y < g + 16 && good; y++) { const b = blk(qx + i, y, qz + j); if (b && registry.hasCollision(b)) good = false; }   // grass and flowers do not count
     }
     if (good) return [qx, g, qz];
   }
@@ -103,7 +103,7 @@ const count = (x0, x1, y0, y1, z0, z1, b) => { let n = 0; for (let x = x0; x <= 
 
 // ---- natural ground holds as long as it is part of the earth: a clump that was dug free falls with what stands on it; a small island that always floated stays
 {
-  let q = null; for (let r = 0; r < 60 && !q; r += 2) for (let a = 0; a < 12 && !q; a++) { const x = X + Math.round(Math.cos(a * .52) * r), z = Z + Math.round(Math.sin(a * .52) * r), g = ground(x, z); let good = g > 3; for (let i = -2; i < 3 && good; i++) for (let j = -2; j < 3 && good; j++) { if (ground(x + i, z + j) !== g) good = false; for (let y = -2; y < 16 && good; y++) { const v = blk(x + i, g + y, z + j); if (y > 0 ? v : !v || registry.flows[v] || !world.isNatural(x + i, g + y, z + j)) good = false; } } if (good) q = [x, g, z]; }
+  let q = null; for (let r = 0; r < 120 && !q; r += 2) for (let a = 0; a < 12 && !q; a++) { const x = X + Math.round(Math.cos(a * .52) * r), z = Z + Math.round(Math.sin(a * .52) * r), g = ground(x, z); let good = g > 3; for (let i = -2; i < 3 && good; i++) for (let j = -2; j < 3 && good; j++) { if (ground(x + i, z + j) !== g) good = false; for (let y = -2; y < 16 && good; y++) { const v = blk(x + i, g + y, z + j); if (y > 0 ? v && registry.hasCollision(v) : !v || registry.flows[v] || !world.isNatural(x + i, g + y, z + j)) good = false; } } if (good) q = [x, g, z]; }
   const [cx, g1, cz] = q, dig = (x, y, z) => world.set(cx + x, g1 + y, cz + z, 0); world.set(cx, g1 + 1, cz, id('wood')); world.set(cx, g1 + 2, cz, id('wood')); settle();
   for (let x = -1; x < 2; x++) for (let z = -1; z < 2; z++) if (x || z) { dig(x, 0, z); dig(x, -1, z); } settle(); ok(blk(cx, g1 + 2, cz) === id('wood') && blk(cx, g1, cz), 'a post on a pillar of earth stays');
   const was = blk(cx, g1, cz); dig(0, -1, 0); settle(); ok(was && blk(cx, g1 + 2, cz) !== id('wood') && !world.isNatural(cx, g1, cz), 'dug free underneath it comes down, earth and all');

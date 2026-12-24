@@ -25,7 +25,7 @@ export class Sky {
   update(dt) {
     this.time += dt; const cam = this.r.cam.position, T = this.terrain, map = this.palette.cfg.biomes;
     if (this.forced) this.palette.setBiomes([[this.forced, 1]]);
-    else if (T.biomeAt) { const b = T.biomeAt(Math.floor(cam.x), Math.floor(cam.z)); this.palette.setBiomes((Array.isArray(b) ? b : [[b, 1]]).map(([n, w]) => [map[n] || 'default', w])); }
+    else if (T.biomeAt) { const b = T.biomeAt(Math.floor(cam.x), Math.floor(cam.z)); if (!this.own) { this.own = new Map(); for (const q of T.biomes || []) this.own.set(q.name, q.sky); } this.palette.setBiomes((Array.isArray(b) ? b : [[b, 1]]).map(([n, w]) => [map[n] || this.own.get(n) || 'default', w])); }   // sky.json biomes first, then the biome's own sky (biomes.json)
     else this.palette.setBiomes([['default', 1]]);
     this.palette.update(dt);
     this.clouds.update(dt, this.r.cam); this.dome.update(); if (this.hidden) { this.clouds.group.visible = false; if (this.dome.arc) this.dome.arc.visible = false; } this.dome.mesh.visible = !this.hidden;

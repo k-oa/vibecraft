@@ -126,32 +126,33 @@ function dynJob({ x0, y0, z0, S, edits, src, same }) {
 // distant terrain: flat-topped columns with greedy merging on top faces (Project 1), tree canopies and floating land included, no edits.
 // It has to look like the near one from afar: a gentle slope shows the side of its top block, a steeper one soil below that, a cliff bare rock
 // (Terrain.farRock), and single samples are asked for their real steepness only where the coarse heights say that it matters.
-let rT = null, rB = null, rI = null; const span = [];
+let rT = null, rB = null, rI = null, wT = null; const span = [];
 function meshFar(x0, z0, sc, out) {
-  const W = N + 2; ensureFar(N); const hs = farH, bs = farB, vis = farVis, half = sc * .5; if (!rT || rT.length < W * W) { rT = new Int16Array(W * W); rB = new Int16Array(W * W); rI = new Uint8Array(W * W * 3); }
+  const W = N + 2; ensureFar(N); const hs = farH, bs = farB, vis = farVis, half = sc * .5; if (!rT || rT.length < W * W) { rT = new Int16Array(W * W); rB = new Int16Array(W * W); rI = new Uint8Array(W * W * 3); wT = new Int16Array(W * W); }
   const HF = (x, z) => hs[Math.max(0, Math.min(W - 1, x + 1)) + Math.max(0, Math.min(W - 1, z + 1)) * W];
   const steep = (x, z, g) => { let lo = g, hi = g; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = HF(x + i, z + j); if (q < lo) lo = q; if (q > hi) hi = q; } return hi - lo >= 1.3 * sc ? undefined : 0; };   // undefined: let the terrain look closely
-  for (let z = -1; z <= N; z++) for (let x = -1; x <= N; x++) hs[(z + 1) * W + x + 1] = T.height(x0 + x * sc + half, z0 + z * sc + half);
+  // wT: the top of what is seen: the ground, or the water over it (the sea's level, or a lake's own: Terrain.waterAt)
+  for (let z = -1; z <= N; z++) for (let x = -1; x <= N; x++) { const i = (z + 1) * W + x + 1, X = x0 + x * sc + half, Z = z0 + z * sc + half, g = hs[i] = T.height(X, Z), w = T.waterAt ? T.waterAt(Math.floor(X), Math.floor(Z)) : g < SEA ? SEA : 0; wT[i] = w > g ? w : g; }
   for (let z = -1; z <= N; z++) {
     const wz = z0 + z * sc + half, row = (z + 1) * W;
     for (let x = -1; x <= N; x++) {
       const wx = x0 + x * sc + half, i = row + x + 1, g = hs[i], fx = Math.floor(wx), fz = Math.floor(wz);
-      bs[i] = g < SEA ? (T.cold(wx, wz) ? T.B.ICE : WATER_FAR) : T.surf(g, wx, wz, T.farFeature ? steep(x, z, g) : 0); cT[i] = cB[i] = rT[i] = rB[i] = 0;
+      bs[i] = wT[i] > g ? (T.cold(wx, wz) ? T.B.ICE : WATER_FAR) : T.surf(g, wx, wz, T.farFeature ? steep(x, z, g) : 0); cT[i] = cB[i] = rT[i] = rB[i] = 0;
       if (T.farFeature) {   // forests (Voxy-style: trees survive in LOD): sampled like the terrain, one point per cell
         const f = T.farColumn(fx, fz); if (f.roof1) { rT[i] = f.roof1 + 1; rB[i] = f.roof0; rI[i * 3] = f.roofTop; rI[i * 3 + 1] = f.roofSoil; rI[i * 3 + 2] = f.roofRock; }
-        const base = f.roof1 || Math.max(g, SEA); if (!TREES_FAR || f.tree1 <= base) continue; cT[i] = f.tree1 + 1; cI[i] = f.leaf; cS[i] = f.trunk || f.leaf;
+        const base = f.roof1 || wT[i]; if (!TREES_FAR || f.tree1 <= base) continue; cT[i] = f.tree1 + 1; cI[i] = f.leaf; cS[i] = f.trunk || f.leaf;
         const lo = base + 1, low = Math.max(f.tree0, lo); cB[i] = low - lo < 26 && sc > 2 ? lo : low; continue;   // very far away a crown reaches the ground: trunks are too thin to be hit
       }
-      const ct = TREES_FAR && g >= SEA ? T.canopyTop(fx, fz) : -1; cT[i] = ct > g ? ct + 1 : 0; cB[i] = ct > g ? T.canopyBottom(fx, fz) : 0; cI[i] = cS[i] = T.B.LEAVES;
+      const ct = TREES_FAR && wT[i] === g ? T.canopyTop(fx, fz) : -1; cT[i] = ct > g ? ct + 1 : 0; cB[i] = ct > g ? T.canopyBottom(fx, fz) : 0; cI[i] = cS[i] = T.B.LEAVES;
     }
   }
-  const ci = (x, z) => x + 1 + W * (z + 1), h = (x, z) => hs[ci(x, z)], blk = (x, z) => bs[ci(x, z)];
+  const ci = (x, z) => x + 1 + W * (z + 1), h = (x, z) => hs[ci(x, z)], top = (x, z) => wT[ci(x, z)], blk = (x, z) => bs[ci(x, z)];
   /** a side face from lo to hi */
   const face = (d, s, ox, oz, lo, hi, t) => { if (hi <= lo) return; if (d === 0) quad(ox, lo, oz, 0, 1, 0, 0, 0, 1, hi - lo, sc, t, 0, s, false); else quad(ox, lo, oz, 1, 0, 0, 0, 1, 0, sc, hi - lo, t, 2, s, false); };
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const vi = x + z * N; if (vis[vi]) continue;
-    const g = h(x, z), y = (g < SEA ? SEA : g) + 1, b = blk(x, z);
-    const same = (xx, zz) => { const g2 = h(xx, zz); return (g2 < SEA ? SEA : g2) + 1 === y && blk(xx, zz) === b; };
+    const y = top(x, z) + 1, b = blk(x, z);
+    const same = (xx, zz) => top(xx, zz) + 1 === y && blk(xx, zz) === b;
     let mw = 1; while (x + mw < N && !vis[x + mw + z * N] && same(x + mw, z)) mw++;
     let mh = 1;
     outer: while (z + mh < N) { for (let dx = 0; dx < mw; dx++) if (vis[x + dx + (z + mh) * N] || !same(x + dx, z + mh)) break outer; mh++; }
@@ -160,9 +161,9 @@ function meshFar(x0, z0, sc, out) {
   }
   const SIDES = [[0, 1, 1, 0], [0, -1, -1, 0], [2, 1, 0, 1], [2, -1, 0, -1]];
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const g = h(x, z); if (g < SEA) continue; const y = g + 1, b = blk(x, z); let rock = null;
+    const g = h(x, z); if (top(x, z) > g) continue; const y = g + 1, b = blk(x, z); let rock = null;
     for (const [d, s, dx, dz] of SIDES) {
-      const edge = x + dx < 0 || x + dx >= N || z + dz < 0 || z + dz >= N, real = Math.max(h(x + dx, z + dz), SEA) + 1, drop = y - real;
+      const edge = x + dx < 0 || x + dx >= N || z + dz < 0 || z + dz >= N, real = top(x + dx, z + dz) + 1, drop = y - real;
       let low = real; if (edge) low = Math.min(low, y) - sc; if (low >= y) continue;
       const ox = (x + (dx > 0)) * sc, oz = (z + (dz > 0)) * sc, f = d === 0 ? (s > 0 ? 0 : 1) : (s > 0 ? 4 : 5), ts = tileOf(b, f);
       if (!T.farRock || drop < 1.5 * sc) { face(d, s, ox, oz, low, y, ts); continue; }

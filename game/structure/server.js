@@ -15,7 +15,7 @@ import { cellKey, cellFromKey, cellId, cellState } from '../../shared/world/coor
 
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { linksOn, toothed } from '../../shared/world/rotors.js';
-import { maskOf, piecesMeet } from '../../shared/world/pieces.js';
+import { maskOf, piecesMeet, piecesOf } from '../../shared/world/pieces.js';
 
 const FACE = [3, 0, 1, 4, 5, 2];   // face index (shapes.js) of each direction of N6
 const N6 = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]];
@@ -64,8 +64,8 @@ const structure = {
       if (linksOn(cog(old))) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) if (linksOn(cog(world.id(x + i, y + j, z + k)))) queue.add(cellKey(x + i, y + j, z + k));
     });
     const p = [0, 0, 0], small = id => registry.shape[id] === SHAPE.CHUNKS;
-    /** small blocks hold only what they touch: is there a gap between (x,y,z) and its neighbour in direction n? */
-    function gap(x, y, z, id, n, nid) { if (!small(id) && !small(nid)) return false; const d = N6[n]; return !piecesMeet(small(id) ? maskOf(world.state(x, y, z)) : 255, small(nid) ? maskOf(world.state(x + d[0], y + d[1], z + d[2])) : 255, FACE[n]); }
+    /** small blocks hold only what they touch, but a whole block above some of them lies on them (as on a slab: it cannot get any lower): is there a gap between (x,y,z) and its neighbour in direction n? */
+    function gap(x, y, z, id, n, nid) { if (!small(id) && !small(nid) || n === 0 && !small(id) || n === 5 && !small(nid)) return false; const d = N6[n]; return !piecesMeet(small(id) ? maskOf(world.state(x, y, z)) : 255, small(nid) ? maskOf(world.state(x + d[0], y + d[1], z + d[2])) : 255, FACE[n]); }
     /** a belt hangs between its axles, however long it is */
     const belt = new Uint8Array(4096); for (const d of registry.defs) if (d?.rotor === 'belt') belt[d.id] = 1; const tied = (x, y, z, id) => belt[id] || sys.sticky(x, y, z);
     /** cogs hold each other by their teeth, also where their blocks only meet at an edge */
@@ -126,13 +126,23 @@ const structure = {
       }
       events.emit('collapse', keys.length);
     }
+    /** something that fell comes to rest around cell (x, y, z). Small pieces go down by halves, also into a cell that has some already, until they lie on something: left in the air they would fall again and again */
+    function rest(x, y, z, id, state) {
+      const free = v => !cellId(v) || registry.replaceable[cellId(v)];
+      if (!small(id)) { if (small(world.id(x, y, z))) y++; if (!free(world.cell(x, y, z))) return null; world.set(x, y, z, id, state); return [x, y, z]; }
+      const all = piecesOf(maskOf(state)), at = (i, h) => { const Y = h + (i >> 1 & 1); return [Y >> 1, i & 5 | (Y & 1) << 1]; };   // h: its height in half blocks
+      const fits = h => h >= 0 && all.every(i => { const [Y, j] = at(i, h), v = world.cell(x, Y, z); return cellId(v) === id ? !(maskOf(cellState(v)) >> j & 1) : free(v); });
+      let h = y * 2; for (let n = 0; n < 4 && !fits(h); n++) h++; if (!fits(h)) return null; while (fits(h - 1)) h--;
+      const cells = new Map(); for (const i of all) { const [Y, j] = at(i, h); cells.set(Y, (cells.get(Y) || 0) | 1 << j); }
+      for (const [Y, m] of cells) { const v = world.cell(x, Y, z), sum = cellId(v) === id ? maskOf(cellState(v)) | m : m, whole = registry.def(id).fullBlockId; if (sum === 255 && whole !== undefined) world.set(x, Y, z, whole, 0); else world.set(x, Y, z, id, sum); }
+      return [x, h >> 1, z];
+    }
     // falling blocks: straight down with gravity; they land in the first free cell above something solid
     const G = 20;
     function land(e, fb, pos) {
       const x = Math.floor(pos.x), z = Math.floor(pos.z); let y = Math.floor(pos.y);
       while (y > 0 && !physics.solidCell(x, y - 1, z) && y > pos.y - 2) y--;
-      const here = world.id(x, y, z);
-      if (!brittle[fb.id] && (!here || registry.replaceable[here])) { world.set(x, y, z, fb.id, fb.state); events.emit('landed', e, x, y, z); }
+      const at = !brittle[fb.id] && rest(x, y, z, fb.id, fb.state); if (at) events.emit('landed', e, ...at);
       entities.remove(e);
     }
     sys.teeth = teeth; sys.cellOf = k => cellFromKey(k, [0, 0, 0]); sys.keyOf = cellKey;
@@ -147,7 +157,7 @@ const structure = {
     function drop(x, y, z, id, state) {
       if (brittle[id]) return;
       let ly = y; while (ly > 0 && (!physics.solidCell(x, ly - 1, z) || crush(x + .5, ly - .5, z + .5))) ly--;
-      const here = world.id(x, ly, z); if (!here || registry.replaceable[here]) world.set(x, ly, z, id, state);
+      rest(x, ly, z, id, state);
     }
     return Object.assign(sys, {
       check,

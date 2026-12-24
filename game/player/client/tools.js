@@ -14,6 +14,7 @@ export default {
       use(sx, sy) {
         const h = sel.pick(sx, sy), it = hotbar.current(), a = picker.pick(sel.ray.ray, h ? h.t : 10);
         const q = { ray: sel.ray.ray, t: h ? h.t : 40, used: false }; events.emit('tap', q); if (q.used) return;   // somebody else wants this tap (the figures of the zoo)
+        if (h && !a && registry.def(h.id)?.tap) return events.emit(registry.def(h.id).tap, h);   // levers and buttons, whatever one holds (game/switches)
         if (h && !a && it.kind !== 'tap' && registry.def(h.id)?.rotor === 'crank') return events.emit('crank', h);   // a hand crank is turned, whatever one holds (tools do what they do; game/rotation)
         if (h && !a && it.kind !== 'tap' && it.kind !== 'block' && registry.def(h.id)?.rotor === 'windmill') return events.emit('windmill', h);   // it is started and stopped (game/windmill)
         if (it.kind === 'sword') return events.emit('attack', 'tap');
