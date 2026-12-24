@@ -10,7 +10,7 @@
     else if (d.t === 'h') found.push({ ip: d.from, port: d.port, fp: d.fp, name: d.name });
     else if (d.t === 'open' && hosting) { const id = nextId++; byPeer.set(d.from, id); byId.set(id, d.from); ev.push('o ' + id + ' ' + d.from); }
     else if (d.t === 'msg') { const id = hosting ? byPeer.get(d.from) : 0; if (id !== undefined) ev.push('m ' + id + ' ' + d.b); }
-    else if (d.t === 'close') { const id = hosting ? byPeer.get(d.from) : 0; if (id !== undefined) ev.push('c ' + id); }
+    else if (d.t === 'close') { globalThis.byes = (globalThis.byes || 0) + 1; const id = hosting ? byPeer.get(d.from) : 0; if (id !== undefined) ev.push('c ' + id); }
   };
   addEventListener('pagehide', () => { for (const to of byId.values()) bc.postMessage({ t: 'close', to, from: me }); if (hostPeer) bc.postMessage({ t: 'close', to: hostPeer, from: me }); });
   globalThis.Lan = {
