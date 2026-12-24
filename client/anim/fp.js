@@ -86,7 +86,7 @@ fp('stab.down', (f, t) => { f.hideItem = false; const d = lin(t, 0, .08) ** 2, k
 fp('stab.quick', (f, t, a) => { f.hideItem = false; const u = snap(t, .01, .11, .12), z = 1 - ramp(t, .17, .27), d = a.n === 1 ? u : 1 - u; if (a.n === 3) { f.mr(-.1 * u * z, .02, -.24 * u * z); f.turn(-1.2 * z, 0, 0); } else { f.r(mix(.4, -.28, d), -.27, -.48, z); f.turn(-1.1 * z, mix(-1, 1.1, d) * z, 0); } });
 
 // ---- with the hands in one's own view while the body plays: greeting, dancing, sitting
-fp(['emote.hi', 'wave'], (f, t) => { const k = snap(t, .14, .18, .1) * (1 - ramp(t, 1.5, 1.9)), w = S(t * 11); f.r(.32 + .035 * w, .1, -.5, min(1, k)); });
+for (const [name, end] of [['emote.hi', 2.4], ['wave', 1.9]]) fp(name, (f, t) => { const k = snap(t, .1, .22, .1) * (1 - ramp(t, end - .4, end)), w = S(t * 10.5); f.r(.32 + .035 * w, .1, -.5, min(1, k)); });
 fp('clap', (f, t) => { const u = on(t, 0, .14, 1.9, 2.2), s = .5 + .5 * S(t * 16); f.both(.05 + .1 * s, -.24, -.46, u); });
 fp('joy', (f, t) => { const u = on(t, 0, .08, 1.4, 1.7), h = max(0, S((t / .425 % 1) * P)); f.both(.34, -.24 + .4 * h, -.5, u); });
 fp('point', (f, t) => { const u = snap(t, .08, .1, .1) * (1 - ramp(t, 1.15, 1.5)); f.r(.17, -.17, -.74, min(1, u)); });

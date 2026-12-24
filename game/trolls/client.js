@@ -9,7 +9,7 @@ import ride from './client/ride.js';
 import { ACT, DUR, HIT, MOOD, TEMPER, TSAY, ROCK } from './shared.js';
 const S = Math.sin, C = Math.cos, mix = (a, b, k) => a + (b - a) * k, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, up = (t, a, b) => sm((t - a) / (b - a)), hump = (t, a, b, c, d) => up(t, a, b) * (1 - up(t, c, d)), wrap = a => Math.atan2(S(a), C(a)), R = (a, b) => a + Math.random() * (b - a);
 /** acts whose clip has another name (the rest: big.<name>) */
-const CLIP = { sit: 'sit.ground', sleep: 'sit.ground', stone: 'big.stone', wake: 'big.stone', scratch: 'scratch', yawn: 'yawn', happy: 'joy', dance: 'dance.stomp', wave: 'emote.hi' }, TAU = 6.2832, LOOP = new Set(['happy', 'dance', 'scratch', 'yawn', 'wave']);
+const CLIP = { dance: 'dance.stomp' }, TAU = 6.2832;
 import { CLIPS } from '../../client/anim/index.js';
 const NAMES = Object.keys(ACT), MOUTH = new Set(['roar', 'eat', 'chew']);
 /** what it feels while it does something (rows of appearance.json expressions, the same as people's) */
@@ -62,10 +62,10 @@ const trollView = {
     function pose(v, D, cr, dt) {
       const b = v.b, J = b.J, T = v.T, a = v.anim || (v.anim = new Animator(b.body)), move = sm(v.sp / .9), run = sm((v.sp - 1.6) / 1.5), act = NAMES[D.act], stone = act === 'stone', dead = cr.state === 8, k3 = Math.min(1, dt * 3);
       const hun = v.hun = mix(v.hun || 0, D.temper === TEMPER.hungry && !stone ? 1 : 0, k3), play = v.play = mix(v.play || 0, D.temper === TEMPER.playful && !stone ? 1 : 0, k3);
-      a.add('lumber', v.ph / TAU, { a: { move, run, T } }).add('mood', T, { a: { hungry: hun, playful: play, angry: v.angry, start: Math.max(-.16, Math.min(.2, (v.want - v.sp) * .16)) } }); if (v.turn > .02 && (!D.act || act === 'puzzled')) a.add('shuffle', v.tph / TAU, { k: v.turn, a: { dir: v.tdir } });
+      a.add('lumber', v.ph / TAU, { a: { move, run, play, T } }).add('mood', T, { a: { hungry: hun, playful: play, angry: v.angry, start: Math.max(-.16, Math.min(.2, (v.want - v.sp) * .16)) } }); if (v.turn > .02 && (!D.act || act === 'puzzled')) a.add('shuffle', v.tph / TAU, { k: v.turn, a: { dir: v.tdir } });
       if (!D.act || act === 'sit' || act === 'scratch' || act === 'puzzled') a.add('gaze', 0, { a: { x: v.gx, y: v.gy, body: .25 } });
-      if (dead) a.add('big.end', Math.min(3.99, v.fall)); else if (act === 'stone' || act === 'wake' && v.t < .9) a.add('big.stone', 0, { a: { pose: v.stonePose } }); else if (act === 'wake') a.add('shakeoff', Math.min(1.29, (v.t - .9) * .9));
-      else if (act === 'sleep') a.add('big.sleep', T); else if (D.act) { const c = CLIP[act] || 'big.' + act, C1 = CLIPS.get(c), t = C1.loop ? (act === 'sit' ? T : v.t) : LOOP.has(act) ? v.t * C1.dur / DUR[D.act] : v.t; a.add(c, C1.loop ? t : Math.min(t, C1.dur - .001), { a: { low: v.swatLow } }); }
+      if (dead) a.add('big.end', Math.min(3.99, v.fall)); else if (stone) a.add('big.stone', 0, { a: { pose: v.stonePose } });
+      else if (D.act) { const c = CLIP[act] || 'big.' + act, C1 = CLIPS.get(c); a.add(c, C1.loop ? v.t : Math.min(v.t, C1.dur - .001), { k: act === 'dance' ? sm(v.t / .3) * sm((3.6 - v.t) / .5) : 1, a: { low: v.swatLow, T, pose: v.stonePose } }); }
       if (v.rise > 0) a.add('big.rise', 1.1 - v.rise); HERE.x = v.x; HERE.y = v.y; HERE.z = v.z; HERE.yaw = v.yaw; HERE.scale = b.size; a.update(dt, HERE, D.act === ACT.none ? move : 0);
       const q = v.q, P_ = a.pose, U_ = b.body.upper.rotation, H_ = b.body.head.rotation; q.tx = U_.x; q.ty = U_.y; q.tz = U_.z; q.nx = H_.x; q.ny = H_.y; q.nz = H_.z; q.tail = P_.tail + S(T * 5) * .35 * play; q.jaw = Math.max(P_.jaw, .04); q.lid = stone ? .55 : act === 'sleep' ? 1 : 0;
       const br = 1 + S(T * 1.25) * (stone || dead ? 0 : .012); J.trunk.scale.set(br, 1, br); J.jaw.rotation.x = q.jaw * .62; J.armR3.rotation.x = J.armL3.rotation.x = .15; J.club.rotation.x = (P_.itemK > 0 ? mix(-.45, P_.item, P_.itemK) : -.45) + 1.35;

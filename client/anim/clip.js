@@ -11,6 +11,7 @@
 //   in, out seconds the body takes to get into it and out again (inertia, animator.js)
 //   soft    parts it uses only if nobody else wants them (the other arm swinging along while one draws a sword)
 //   round   a loop whose end does not meet its beginning (a number that starts over);  hold: a loop that arrives somewhere and stays
+//   cuts    seconds at which one part of a long act ends and the next begins somewhere else: [1.75, [20.8, .08]] (second, or [second, how long the body takes]). The body gets there by its own inertia
 //   demo    a for the zoo and the tests: an object, or t => object
 //   feel    what the face does: 'happy', or [[second, feeling], ...]
 //   fp      the same movement for the eye of whoever does it (client/anim/fp.js)
@@ -26,6 +27,8 @@ export function clip(name, c) {
 /** several at once: clips({ nod: {...}, shrug: {...} }, { group: 'gestures' }) */
 export const clips = (list, base = {}) => { for (const n in list) clip(n, { ...base, ...list[n] }); };
 export const demoOf = (c, t) => typeof c.demo === 'function' ? c.demo(t) : c.demo;
+/** the change of parts between second t0 and t1 of a clip: how long it takes, 0 = none */
+export function cutAt(c, t0, t1) { if (!c.cuts || t1 <= t0 || t1 - t0 > .25) return 0; const s0 = c.start || 0, lap = c.loop ? c.dur - s0 : 0, at = t => lap && t > s0 ? s0 + (t - s0) % lap : t, a = at(t0), b = at(t1); let T = 0; for (const q of c.cuts) { const [s, d] = q.length ? q : [q, .2]; if (a <= b ? a < s && b >= s : a < s || b >= s) T = Math.max(T, d); } return T; }
 const probe = new Pen(newPose());
 /** which parts of the body a clip uses: found by playing it once */
 export function partsOf(c) {

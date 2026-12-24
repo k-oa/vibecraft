@@ -52,10 +52,10 @@ export default {
           // ---- walking: steps follow the ground covered. Sideways or backwards while the body faces elsewhere the hips turn towards the way, and the legs may run in reverse
           const move = smooth(.1, .9, m.sp), run = smooth(2.6, 4.4, m.sp), fast = soft('fast', b.sprinting ? 1 : 0, 7), stride = (lerp(.68, 1.12, run) + .36 * fast) * (m.strideK || 1), rel = Math.hypot(b.vx, b.vz) > .4 ? wrap(Math.atan2(b.vx, b.vz) - t.yaw) : 0, back = Math.abs(rel) > 1.95, side = Math.max(-1.05, Math.min(1.05, back ? wrap(rel - Math.PI) : rel));
           m.phase += (back ? -1 : 1) * m.sp * dt / stride * Math.PI; soft('strafe', side * move, 9); m.busy = move;   // busy: how much the legs are needed for getting about (others may raise it)
-          a.add('move', m.phase / TAU, { a: { move, run, fast, strafe: m.strafe, stride: m.legSwing ?? 1, T: m.time } }); if (Math.abs(m.bank) > .004) a.add('turn.lean', 0, { a: { bank: m.bank } });
+          a.add('move', m.phase / TAU, { a: { move, run, fast, sp: m.sp, air: m.air, gait: m.gait, strafe: m.strafe, stride: m.legSwing ?? 1, T: m.time } }); if (Math.abs(m.bank) > .004) a.add('turn.lean', 0, { a: { bank: m.bank } });
           const lean = Math.max(-.16, Math.min(.22, (sp - m.sp) * .055)) * (b.ground ? 1 : 0); if (Math.abs(lean) > .005) a.add('gaze', 0, { id: 'push', a: { x: -lean * .5 } });
-          if (m.crouch > .01) a.add('crouch', m.time, { k: m.crouch }); if (m.item && !cl) { if (m.item.userData.sword) a.add('carry.sword', m.time, { a: { run } }); else a.add('carry', m.time, { a: { x: m.pose } }); }
-          if (m.tk < .5 && m.tkK) a.add('jump.off', m.tk); if (m.lt < .8 && m.ll > 0) a.add('land', m.lt, { a: { k: m.ll, move } }); if (m.st < .85 && m.stK > .02 && b.ground) a.add('halt', m.st, { a: { k: m.stK } });
+          if (m.crouch > .01) a.add('crouch', m.time, { k: m.crouch }); if (m.item && !cl) { a.add(m.item.userData.sword ? 'carry.sword' : 'carry', m.time, { a: { x: m.pose } }); }
+          if (m.tk < .56 && m.tkK) a.add('jump.off', m.tk); if (m.lt < .8 && m.ll > 0) a.add('land', m.lt, { a: { k: m.ll, move } }); if (m.st < .85 && m.stK > .02 && b.ground) a.add('halt', m.st, { a: { k: m.stK } });
           if (!em && !cl && v) { const r = wrap(v.yaw + Math.PI - t.yaw), k = 1 - smooth(1.2, 1.9, Math.abs(r)); a.add('gaze', 0, { k: 1, a: { y: Math.max(-1, Math.min(1, r)) * .8 * k, x: -v.pitch * .5 * k } }); }   // the head follows the camera, but not all the way round
           m.hand.visible = !cl && !(em && em.id !== SIT); if (cl) { a.add('mantle', cl.t, { a: climb.holds(cl, m) }); m.busy = 1; } else if (em && em.id !== SIT) a.add(EMOTES[em.id].clip, em.t); if (m.shiver) a.add('shiver', m.time);
           for (const f of say) f(e, m, t, b, dt, a);

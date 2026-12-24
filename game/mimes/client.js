@@ -7,6 +7,7 @@ import { GNAMES, GESTURES } from '../../client/anim/clips/gestures.js';
 import { CLIP_OF } from '../../client/anim/clips/mime.js';
 import { CLIPS, feelAt } from '../../client/anim/index.js';
 import { sm, mix } from '../../client/anim/pose.js';
+import { GAITS } from '../../client/anim/clips/move.js';
 import { faceCode } from '../../client/render/models/face.js';
 import { mimeModel } from './client/looks.js';
 import { BAL } from '../critters/models.js';
@@ -27,7 +28,7 @@ const mimeView = {
     const spark = (x, y, z, o = {}) => P.add({ x, y, z, color: PALE[Math.random() * 3 | 0], size: .07, size2: .03, life: .35, kind: 0, a: .9, ...o });
     function make(e, D, r) {
       const m = mimeModel(D.look, opts, renderer.scene), yaw = c.critter.get(e).yaw, g = { m, act: 0, at: 0, n: 0, tape: [], hx: 0, hy: 0, poiT: 0, poi: null, seat: null, who: null, xyz: r, stage: null }; g.fx = effects(g);
-      c.transform.set(e, { pos: new THREE.Vector3(r.x, r.y, r.z), yaw }); c.body.set(e, { vx: 0, vy: 0, vz: 0, ground: true, wet: false, face: yaw }); m.mime = g; c.model.set(e, m); view.set(e, g); return g;
+      c.transform.set(e, { pos: new THREE.Vector3(r.x, r.y, r.z), yaw }); c.body.set(e, { vx: 0, vy: 0, vz: 0, ground: true, wet: false, face: yaw }); m.mime = g; m.gait = GAITS.mime; c.model.set(e, m); view.set(e, g); return g;
     }
     // ---- stages: where an act takes place. One of its own (a flower, a balloon), or the place of a prop in the world that others may use at the same time (rope, ladder, bed ...: component `mimeprop`)
     const old = [], homes = new Map(); let hush = 0;
@@ -105,7 +106,7 @@ const mimeView = {
         const mt = c.transform.get(mate.e), mb = c.body.get(mate.e), mirror = name === 'mirror', up = mb && !mb.ground && !mb.wet && mt ? Math.max(0, Math.min(1.6, mt.pos.y - t.pos.y)) : 0; g.tape.push([m.time, mate.m.anim.list.filter(s => s.c.layer > 0 && s.c.group !== 'climbing' && s.c.group !== 'going down').map(s => ({ n: s.c.name, t: s.t, k: s.k, a: s.a, id: 'copy.' + s.id, mirror: s.mirror !== mirror })), up]);
         while (g.tape.length > 2 && g.tape[1][0] < m.time - .3) g.tape.shift(); const now = mirror ? g.tape[g.tape.length - 1] : g.tape[0]; for (const q of now[1]) an.add(q.n, q.t, q); if (now[2] > 0) an.add('lifted', 0, { a: { h: now[2] } }); if (!mirror) an.add('sneak', tm); g.poi = null; return;
       } g.tape.length = 0;
-      const still = 1 - sm(m.sp / 1.6); if (!g.act) an.add('mime.idle', tm, { a: { still, u: m.phase / 6.2832, go: Math.min(1, m.sp / 2.5) } });   // light on the feet, the head goes ahead
+      const still = 1 - sm(m.sp / 1.6); if (!g.act) an.add('mime.idle', tm, { a: { still } });   // light on the feet, the head goes ahead
       const watch = !g.act || ['bow', 'point', 'nono', 'shrug', 'umbrella', 'chair', 'lean', 'build', 'shield'].includes(name) ? 1 : 0; g.hy = mix(g.hy, watch && g.poi ? g.poi.yaw : 0, Math.min(1, dt * 6)); g.hx = mix(g.hx, watch && g.poi ? g.poi.pitch : 0, Math.min(1, dt * 6)); an.add('gaze', 0, { a: { x: g.hx * .6, y: g.hy * .75 } });
       const C1 = g.act ? clipOf(name) : null; if (C1) {
         const T = C1.loop ? g.at : Math.min(g.at, C1.dur - .001); if (g.stage && C1.moves) g.stage.set(t.pos.x, t.pos.y, t.pos.z, t.yaw); const other = mate ? c.mime.get(mate.e)?.look ?? 0 : 0, first = mate ? D.look < other : true, pet = petOf(D.look, D.n); g.wins = !!((D.look ^ other) >>> 5 & 1) !== first;

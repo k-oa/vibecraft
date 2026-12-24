@@ -14,6 +14,7 @@
 //   torso(x, y, z)  head(x, y, z)        ADDED: bends what is there. trunk(...), look(...): set instead
 //   tilt(y, z)  pitch(a)  roll(a)        ADDED: the whole body, round the hips
 //   side(d)  fwd(d)  up(d)               ADDED: moves the whole body
+//   down(d)                              ADDED: the hips sink by d because both knees bend (less than nothing: up)
 //   shrug(side, x, y, z)                 a shoulder leaves its place (pixels): reach and weight
 //   squash(s)                            + = flatter and wider, - = longer
 //   air(k)  seat(y)                      k: how far the body has left the ground;  seat: hips at a height (pixels)
@@ -64,6 +65,7 @@ export class Pen {
   tilt(y = 0, z = 0) { const p = this.p, s = this.mirror ? -1 : 1, w = this.g('body', 1); p.ry += y * s * w; p.rz += z * s * w; }
   pitch(a) { this.p.rx += a * this.g('body', 1); } roll(a) { this.p.rz += a * (this.mirror ? -1 : 1) * this.g('body', 1); } spin(a) { this.p.spin += a * (this.mirror ? -1 : 1) * this.g('body', 1); }
   side(d) { this.p.x += d * (this.mirror ? -1 : 1) * this.g('body', 1); } fwd(d) { this.p.z += d * this.g('body', 1); } up(d) { this.p.y += d * this.g('body', 1); }
+  down(d) { if (d <= 0) return this.up(-d); const b = Math.acos(clamp(1 - d / .675, -1, 1)); this.step(-b, 2 * b, -b, 2 * b); }
   /** hips stay where they are: takes back what the layers under it did to the whole body */
   level(k = 1) { const p = this.p, w = 1 - this.g('body', k); p.x *= w; p.y *= w; p.z *= w; p.rx *= w; p.ry *= w; p.rz *= w; p.sq *= w; }
   shrug(s, x, y, z) { if (this.mirror) { s = -s; x = -x; } const p = this.p, r = s < 0, w = this.g(r ? 'armR' : 'armL', 1); if (r) { p.Rsx += x * w; p.Rsy += y * w; p.Rsz += z * w; } else { p.Lsx += x * w; p.Lsy += y * w; p.Lsz += z * w; } }

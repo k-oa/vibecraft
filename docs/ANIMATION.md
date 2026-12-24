@@ -7,6 +7,7 @@ How every body in the game moves, how to add to it, and how it should look. The 
 **A clip is one movement and nothing else.** It does not know who plays it, what else is going on, or whether it is seen from outside or from within. Everything else follows from that:
 
 - One dance is written once and danced by players, goblins, mimes and trolls.
+- Players, goblins and mimes share one walk and run. What makes a goblin's walk a goblin's is a line of numbers (`GAITS`), not a clip.
 - Somebody who cries, runs and draws a sword plays three clips. Nobody made a "crying run with a sword".
 - A clip can be stopped, slowed down, played backwards or looked at bone by bone, because the same second always gives the same pose.
 
@@ -42,7 +43,11 @@ Clips lie in layers: `MOVE` (getting about), `STATE` (jumping, tired, crouching)
 
 **There are no cross-fades to set up.** When the owner changes, each joint remembers how far it is from the new pose and how fast it moves, and that difference dies away along one curve (`in`, `out` seconds). The new clip counts from its first frame, so a blow is never softened.
 
+**Inside a clip nothing is smoothed**, so a clip that suddenly is somewhere else jumps. A long act made of parts says where one ends: `cuts: [1.75, [20.8, .07]]` (the second; or the second and how long the body takes), and the body gets there by its own inertia. `clips.test.mjs` plays every clip at 60 frames a second and names each jump.
+
 ## Adding things
+
+**A way of walking.** One line in `GAITS` (`clips/move.js`), given to the body as `m.gait`: `stride`, `swing`, `lean`, `bounce`, `roll`, `bob`, `out`. Leave out what is like the player's. Do not draw another walk: only a troll has its own (`lumber`), because it weighs a ton.
 
 **A gesture or a dance.** One entry in `clips/gestures.js`:
 
@@ -67,6 +72,15 @@ If others can use it, it is an entity: a line in `PROP` (`game/mimes/shared.js`)
 
 **A body.** `describe({...})` (`body.js`): its joints, the lengths of its arms, legs and trunk, how it stands at rest. `game/trolls/client/model.js` is the example of a body that is nothing like a player. Then an entry in `CAST` (`game/zoo/client/cast.js`) and a section in `game/zoo/layout.js`.
 
+## Before you change a movement that exists
+
+People know these movements and like them. A new system, a new body or a cleaner formula is no reason for a clip to look different.
+
+- Change what is wrong (in the floor, through the head, a jump) and leave the rest: pose, speed, and how long it takes.
+- Compare before and after in numbers: how far the hands and feet are apart, the top speed of a hand, how deep anything is in the floor. In 0.50.0 many clips were redrawn on the way to the new system; 0.54.0 compared all 233 with 0.47.0 and brought back the ones that had been better.
+- Calm things stay calm. A hand waving, clapping or scratching moves at 5 to 13 m/s, a player's blow at 25 to 45, a troll's at 60 (it is four metres tall: faster cannot be read).
+- A body never bends further than it needs to be understood: stretching is slow, a sneeze does not fold anybody in half, an angry goblin bounces on its feet.
+
 ## Style guide
 
 The game is **snappy and cartoony**: clear shapes, fast blows, held ends.
@@ -80,7 +94,7 @@ The game is **snappy and cartoony**: clear shapes, fast blows, held ends.
 7. **Stretch and squash, but little:** `squash(.1)` for a landing, `.15` at most. The figures are made of boxes; more looks broken.
 8. **Exaggerate the pose, not the shaking.** No trembling as decoration, no movement that never rests. Standing still is a movement as well: breathe, shift the weight.
 9. **Say it with the whole body, then with the face** (`feel`). A face alone cannot be seen from ten blocks away.
-10. **It must work on the troll.** If a dance only looks good on the player, the poses are too fine.
+10. **It must work on the troll.** If a dance only looks good on the player, the poses are too fine. The troll's own acts are `big.*` (`clips/camp.js`): its right hand always holds the club, so scratching, waving and taking are for the left.
 
 ### First person
 
@@ -100,7 +114,7 @@ node tools/dev/vc.mjs clips dance.hop --who player,goblin,mime,troll      a row 
 node tools/dev/vc.mjs clips move+cry+draw.sword --bones --side 90         mixed, with bones, from the side
 node tools/dev/vc.mjs eye use slash:0-.4 --items sword,stone              first person, the middle marked
 node tools/dev/vc.mjs anims ground use --fps                              in the running game
-node tools/tests/clips.test.mjs      every clip on every body: no NaN, on the floor, no hand in the head, loops close, any clip after any other
+node tools/tests/clips.test.mjs      every clip on every body: no NaN, on the floor, no hand in the head, loops close, no jumps, any clip after any other
 node tools/tests/fp.test.mjs         the rules of first person
 node tools/tests/mimes.test.mjs      props are shared, stay, fade, burst
 ```

@@ -123,7 +123,7 @@ failures. The client shows the first error of each system in the red box, naming
 
 **How bodies move** is one system for everybody: `client/anim/`, explained in `docs/ANIMATION.md` (how to add a clip, a dance, a prop, a body; the style). In short: a *clip* is one movement that knows nobody; a body has an
 `Animator`, and whoever has something to say calls `a.add(name, seconds, {k, a})` every frame, in `character.direct((e, m, t, b, dt, a) => ...)`. Arms and legs have one owner at a time, trunk and head add up, changes die away by inertia.
-Nothing outside `client/anim/body.js` turns a joint. The same clip name has a first-person clip (`client/anim/fp.js`). Everything can be looked at in the zoo (`/zoo`, `game/zoo`).
+Players, goblins and mimes walk and run with the same clip, told apart by a few numbers (`GAITS`, `m.gait`). Nothing outside `client/anim/body.js` turns a joint. The same clip name has a first-person clip (`client/anim/fp.js`). Everything can be looked at in the zoo (`/zoo`, `game/zoo`).
 **What a body does by itself** is `game/player/client/life.js`: swimming, flying, jumping, landing, skidding, edges, walls, idle fidgets.
 It decides *when*; how it looks is a clip each (`client/anim/clips`). `character.js` measures what the clips are told: speed, steps (`m.phase`), seconds since take-off, landing and coming to a halt (`m.tk`, `m.lt`, `m.st`; how strong: `m.tkK`, `m.ll`, `m.stK`),
 and `m.busy` = how much the legs are needed for getting about.
