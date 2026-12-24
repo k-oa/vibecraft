@@ -13,7 +13,7 @@ Everything has a material (`materials.json`): burning, conducting, wetness, floa
 ## Look at the game without clicking
 `node tools/dev/vc.mjs` starts a server and a headless Chrome by itself (about 10 s) and quits. Pictures go to /tmp/vc.
 ```
-node tools/dev/vc.mjs shot plains 180            the player from the front in a biome
+node tools/dev/vc.mjs shot lowland 180           the player from the front in a biome
 node tools/dev/vc.mjs wardrobe headwear --head   sheet of hats (outfit, hair, ears, tail; --female; ids)
 node tools/dev/vc.mjs faces                      every feeling (columns) on every eye shape
 node tools/dev/vc.mjs mimes wall:0-9 rope        what mimes play (a row for each act; seconds)
@@ -24,13 +24,13 @@ node /path/script.mjs importing tools/dev/walkers.mjs   do goblins and trolls ge
 node tools/dev/vc.mjs deaths                     film of every way to go down
 node tools/dev/vc.mjs info report.json           a player's problem report as text: start here for a bug
 node tools/dev/vc.mjs replay report.json 0       and played again
-node tools/dev/vc.mjs run 'await vc.go("plains"); await vc.select("sword"); await vc.freeze(); await film("a", 8, 1.2)'
+node tools/dev/vc.mjs run 'await vc.go("lowland"); await vc.select("sword"); await vc.freeze(); await film("a", 8, 1.2)'
 ```
 `vc` = `client/debug/TestKit.js` (also in any browser with `?dev`): `cmd(line) go(biome|[x,y,z]) set(dx,dy,dz,block) select(item) wear({outfit,...})
 hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
-errors() report() replay() watch('troll',{side,dist,h})`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
+errors() report() replay() get(service) watch('troll',{side,dist,h})`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
-Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /clear /chem fire|wet|dry|shock /goblins /go biome /hitbox`.
+Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /clear /chem fire|wet|dry|shock /goblins /go biome /biome /hitbox`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
 
 ## Before finishing
 - `sh tools/check.sh` (syntax and all Node tests, 2 to 3 minutes); one test: `node tools/tests/<name>.test.mjs`. Network play:

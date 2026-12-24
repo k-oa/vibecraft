@@ -19,7 +19,7 @@ export default {
     const c = ecs.c, hooks = { tryClimb: p => options.values.ledgeClimb && climb.tryClimb(p) }, every = 1 / serverConfig.playerStateRate; let acc = 0;
     const P = rules.player, min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'];
     function fly(p, b, i, yaw, dt) {
-      const s = Math.sin(yaw), co = Math.cos(yaw), sp = P.flySpeed;
+      const s = Math.sin(yaw), co = Math.cos(yaw), sp = options.values.flySpeed || P.flySpeed;   // ⚙ Debug > Player > Flying speed
       // speed builds up and dies away: flying has weight
       const go = Math.hypot(i.mx, i.mz) > .1 || i.jump || i.down, k = 1 - Math.exp(-dt * (go ? 5 : 6.5)), k2 = 1 - Math.exp(-dt * 8);
       b.vx += ((i.mx * co + i.mz * s) * sp - b.vx) * k; b.vz += ((-i.mx * s + i.mz * co) * sp - b.vz) * k; b.vy += (((i.jump ? 1 : 0) - (i.down ? 1 : 0)) * sp - b.vy) * k2; b.ground = false; b.wet = false;

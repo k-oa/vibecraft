@@ -43,7 +43,11 @@ export class SunShadows {
   update(dt, cam, dir, on) {
     if (!on || !dir || dir[1] <= .01) { if (this.on) { this.on = false; this.tr.pass.shadowOn = 0; this.tr.r.bump(); } return; }
     if (!this.on) { this.on = true; this.dirty = true; }
-    for (let l = 1; l >= 0; l--) { const c = this.centre[l]; if (!c || Math.hypot(cam.x - c[0], cam.z - c[1]) > LEVELS[l].move) this._heightmap(l, cam.x, cam.z); }
+    // the fine level first, and its shadows swept at once: the coarse one (four times the area) comes after (the worker
+    // takes messages in order)
+    for (let l = 0; l <= 1; l++) { const c = this.centre[l]; if (!c || Math.hypot(cam.x - c[0], cam.z - c[1]) > LEVELS[l].move) {
+      this._heightmap(l, cam.x, cam.z);
+      if (l === 0 && this.dir && dir) { this.dir = dir.slice(); this.dirty = false; this.busy = true; this.last = 0; this.w.postMessage({ type: 'sweep', id: ++this.id, dir: this.dir }); this.dirty = true; } } }
     if (this.editTimer > 0 && (this.editTimer -= dt) <= 0) this._heightmap(0, this.centre[0][0], this.centre[0][1]);
     const d = this.dir, moved = !d || d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2] < .99999;   // ~0.25 degrees
     this.last += dt;
@@ -51,7 +55,10 @@ export class SunShadows {
       this.dir = dir.slice(); this.dirty = false; this.busy = true; this.last = 0;
       this.w.postMessage({ type: 'sweep', id: ++this.id, dir: this.dir });
     }
-    this.tr.pass.shadowOn = this.cpu[1] ? 1 : 0;
+    // only while the fine level covers the camera: after a long jump the coarse one alone draws 4-block shadows of
+    // the wrong shape up close, which looks worse than none for the second or two the fine one takes
+    const f = this.cpu[0], inside = f && cam.x > f.x0 + 64 && cam.x < f.x0 + f.N * f.cell - 64 && cam.z > f.z0 + 64 && cam.z < f.z0 + f.N * f.cell - 64;
+    const was = this.tr.pass.shadowOn; this.tr.pass.shadowOn = this.cpu[1] && inside ? 1 : 0; if (was !== this.tr.pass.shadowOn) this.tr.r.bump();
   }
   /** 1 = sunlit, 0 = in shadow (for entities) */
   lit(x, y, z) {

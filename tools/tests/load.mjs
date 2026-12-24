@@ -8,14 +8,17 @@ import { createTerrain } from '../../shared/worldgen/Terrain.js';
 import { createServer } from '../../server/ServerApp.js';
 import { loopbackPair, Endpoint } from '../../shared/net/Transport.js';
 const dir = new URL('../../shared/resources/', import.meta.url);
+const TEST_ANIMALS = JSON.parse(fs.readFileSync(new URL('./animals.json', import.meta.url), 'utf8'));
 export const nodeReader = n => JSON.parse(fs.readFileSync(new URL(n + '.json', dir), 'utf8'));
 
-export async function shared(side = null, { layeredSand = false } = {}) {
+/** rivers: false = a world without rivers (fast to look at as a whole; shared/worldgen/rivers.js is tiles of drainage) */
+export async function shared(side = null, { layeredSand = false, rivers = true, seed } = {}) {   // seed: a player's world (a report's seed)
   const game = await loadModules(side);
   const res = await loadResources(game.resources, nodeReader);
   if (layeredSand) res.blocks = { ...res.blocks, layeredSand: true };
+  if (seed !== undefined) res.worldgen = { ...res.worldgen, seed };
   const k = registerContent(new Container(), res);
-  const registry = k.get('registry'), liquids = k.get('liquids'), shapes = k.get('shapes'), terrain = createTerrain(res.worldgen, registry, liquids);
+  const registry = k.get('registry'), liquids = k.get('liquids'), shapes = k.get('shapes'), terrain = createTerrain(rivers || !res.worldgen.relief ? res.worldgen : { ...res.worldgen, relief: { ...res.worldgen.relief, rivers: { ...res.worldgen.relief.rivers, off: true } } }, registry, liquids);
   return { res, game, registry, liquids, shapes, terrain, materials: k.get('materials') };
 }
 
@@ -24,6 +27,7 @@ export async function testServer(opts = {}) {
   const game = await loadModules('server'), res = await loadResources(game.resources, nodeReader);
   if (!opts.biomes) res.worldgen = { ...res.worldgen, biomes: null };   // mechanics tests run on the classic terrain
   if (opts.layeredSand) res.blocks = { ...res.blocks, layeredSand: true };   // sand in 8 levels is switched off in the game (blocks.json), its code is still tested
+  if (opts.animals !== false) { const have = new Set(res.critters.kinds.map(k => k.name)), extra = TEST_ANIMALS.kinds.filter(k => !have.has(k.name)); res.critters = { ...res.critters, kinds: [...res.critters.kinds, ...extra] }; }   // test bodies (animals.json)
   if (opts.patch) opts.patch(res);
   const server = await createServer(res, { game, onError: (where, err) => { err.message = where + ': ' + err.message; throw err; }, ...opts });
   return { server, res, game };

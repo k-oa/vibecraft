@@ -258,8 +258,7 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   twice. `shocked` (e) tells `game/weather` (players are thrown) and `game/critters`.
 - **Bodies** (`game/entities`): apples bounce, arrows stick; parameters per prefab in `entities.json`.
 - **Rivers** (`game/currents`, service `current`, `shared/physics/Current.js`, both sides; `rules.json` "current"): the water of a river does not move (it is finite and has
-  settled), but it pushes. `terrain.river(x, z)` gives direction and strength from the noise that carved the river: its middle is a contour line of that noise, which is
-  taken as a stream function, so the flow follows every bend. It counts only in cells that still hold water and where a walk through the river water gets `reach` blocks
+  settled), but it pushes. The direction and strength come from the river's course (`terrain.course`, rivers.js), so the flow follows every bend. It counts only in cells that still hold water and where a walk through the river water gets `reach` blocks
   both up- and downstream, looked up again every `look` seconds: a dam or a closed gate stops it. Players, animals, bodies, machines and water wheels ask the service.
 - **What hangs on a machine** (`game/physics/server.js`): `hung` = blocks.json "attached" (torches, plants: one block holds them, and they go with it), `loose` = no collision and not attached (vines, cobwebs: they
   cling to anything and hold nothing). `gridFromWorld` takes along what hangs on the blocks it gets (`hanging`), whoever asks for a machine; `intoWorld` sets what holds before what hangs. Neither has weight, a
@@ -279,7 +278,7 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   closed; `mesh` joins any two axles that meet with it. Opposite sides turn against each other. A solid box; two of its cogs are to be seen, on sides next to each other (they mesh over the edge), the other two
   axles just come out. State = axis across the ring + 3 x which two sides (`boxSides`, `boxOf`; turned with a machine by `rotState`). The two blocks only differ in how they are put (`boxState`: whatever lets most
   axles beside it in; else flat, or `"upright"`; the cogs on top and towards the player). Drawn as a box that stands with two `gear` and two `stub` models (`BOXES`). Test: `gearbox.test.mjs`.
-- **Rivers that go downhill** (a trial: only the command `/river` makes one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
+- **Rivers that go downhill** (every river of the world, through `courses.gen` = `terrain.course`; the command `/river` still makes a test one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
   against that height (`river` in fluids.js; a connected stretch shares what is missing), so it costs nothing until it is touched. A waterfall is the liquid `falling_water`: no volume, it stands below an edge while the river
   arrives there (`current.reach` blocks are looked at; all columns of one edge, `fall.key`, start and stop together), pushes down (`current.fall`) and turns water wheels.
   Ordinary water that falls is the same liquid on its way (`streams`, `pour` in fluids.js): the volume goes straight on to where it lands, `falling_water` stands in between as long as more comes and counts as air for everything else.
@@ -536,7 +535,7 @@ hold`, `/lightning`. What it does to the world and to players: §7d.
 ambient and sun light, cloud colours and stars. Everything reads the same record, so sky, haze, clouds, light and glare always
 agree. **Biomes**: profiles (own keys, or `extends` + `tint`) blend by weight over `blendSeconds`. The generator's
 `biomeAt(x, z)` → `[[name, weight], ...]` picks them through `biomes` in `sky.json`, and the sky
-follows the camera (done: `biomes` maps them to 22 profiles). `/sky blossom | mystic | ashen` previews one.
+follows the camera (`biomes` maps the placeholder biomes to `default` and `frost`). `/sky blossom | mystic | ashen` previews one.
 
 **Drawing** (`client/render/sky/`): `SkyDome` (gradient, pixel sun, two moons, turning stars, high streaky clouds, dithered),
 `Clouds` (3D blocks: a tiling 256² map of 12-block cells, rank-equalised so cover is exact; 64 meshes reused for every repeat,
@@ -554,21 +553,67 @@ skirts feel the same wind (`secondary` in `game/avatar/client/models.js`).
 
 ## 7d. Biomes, weather in the world, ambience
 
-**Biomes** (`shared/resources/biomes.json`, `shared/worldgen/Terrain.js`, `features.js`): land is cut into irregular cells; each takes a
-climate biome or, for a share of cells, a wonder. A biome is one JSON entry: surface blocks, how much of the base relief is kept,
-shape, trees (`TREES` in features.js), plants, landmarks (`LANDMARKS`), weather, animals, air particles. Heights and blocks fade over
-`blend` blocks at the borders. `fill()` (chunks) and `gen()` (single blocks) must agree: the ambience test and `tools/tests` check it.
-`worldgen.biomes = null` gives the classic terrain (the mechanics tests use it).
+**The shape of the land decides everything** (worldgen v2: `shared/worldgen/relief.js`, used by `Terrain.js`; numbers in `worldgen.json` `relief`).
+Slow maps on a cached 16-block grid, in bent coordinates: continentalness `c` (scale `continent`, 6000: continents of 5 to 20 km, as in
+Tectonic), erosion `e`, weirdness `w`, temperature `t` and humidity `m`. Height = sea level + coast curve over `c` (`coast`) + hills scaled by
+erosion + mountains + plateaus. Mountains grow where erosion is low and the land is far enough inland (`mountainErosion`, `mountainCoast`): a
+ridged multifractal with soft crests whose octaves are damped by the slope of the ones before (`erode`, from noise derivatives), then a gully
+filter that cuts small valleys down the slope (stripes across it on a jittered grid, two octaves). Plateaus where `w` is high; a soft cap above 200.
+`roof()` puts a second layer of ground over some columns (floating islands, and rock bridges over mountains): `T.roofAt(x, z)`.
+
+**Water**: the sea at `SEA`; lakes, one per `lakeCell` at most, a bowl under their own level with the rim raised to level + 1 so the lake
+is closed; ponds the same, small. **Rivers** (`shared/worldgen/rivers.js`, `worldgen.json` relief.rivers) are a drainage network on a grid of
+jittered nodes (`grid` blocks): every node runs to its lowest neighbour on land smoothed over 5 x 5 nodes, out of a hollow straight to the
+nearest lower node within `escape` (a gorge through the rim), and where there is none the river ends in a pool: a lake of its own,
+as big as the river that fills it (`pool`: smallest, largest, per block of width); inside it the pool's level wins over the rivers running in.
+Every piece meanders (`meander`: whole waves across the curve, zero at both ends and the middle where side rivers join, bigger on
+long pieces), so no river runs straight. A piece is built in every tile its curve reaches.
+Rain gathers downstream (Kahn order); at `min` a node is a river, as wide as the square root of what it carries. The surface stands
+`incision` below the ground and never rises downstream; each node owns a curved piece with its own slope, and where the drop is more than
+`slope` x length + `fall` the piece ends in a waterfall (and a new stretch, `part`). Worked out in tiles of `tile` nodes with a `margin`
+from local land only, so rivers agree across tile edges. relief.js carves the bed, valley walls (`wall`) and sloping banks where the
+land dips below the river (`levee`, no walls). `T.dry()` is what `/go` searches (all but river biomes), then it checks the real world. `T.course(x, z)` = {direction, top, part, fall, pool, ...}; `T.courseFalls(x, z, r)` the
+columns under fall edges. River water is real water at the river's own height (the top cell partly full), `falling_water` under falls;
+Courses.js reads the generator (`courses.gen`, `genFalls`), so currents, wheels and dams work on every river (see "Rivers that go
+downhill"). `T.waterAt(x, z)` = the column's water level, 0 if dry. `fill`, `genPacked`, the far mesher (`wT` in `mesher.worker.js`) and
+the liquids all go by it. `T.dry()` is the same world without rivers (fast for looking far and wide: `/go`). `worldgen.test.mjs` checks
+that lakes are level and closed, rivers never rise downstream, end in the sea, a lake or a pool, hold in their banks, agree across tiles,
+and have falls.
+**Ground by slope** (biomes.json `ground`, `strata`, `treeLine`): over a lattice slope (`fieldsAt().ground`; mountains have a median
+of 0.4) of `rock`, wandering by `patchy`, the top is the biome's cliff block
+(`snowRock` in snow: snow does not stay on steep faces), scree gravel below that, gravel bars on river banks; beds of rock (limestone,
+granite) at heights that tilt from place to place, down to `depth` below the surface; trees thin out over `fade` blocks below the tree
+line and stand thicker along rivers. In relief.js: stepped cliffs in some mountain ranges (`terrace`), a shallow coastal shelf (`coast`),
+and a rain shadow (`shadow`: humidity drops east of ranges, the wind is from the west, worked out on the slow 16-block maps).
+**Grass and leaves are tinted per biome** (biomes.json `grass`, `leaves`, from tools/dev/biomes.py `GRASS` by temperature and humidity, with
+overrides): one grass block and plain leaves; `TintView.js` has `field.worker.js` paint a fine and a coarse colour map around the
+camera (biome colour per texel, blurred, water left out) and the terrain shader multiplies tinted tiles by it (texture units 9 and 10;
+which tiles are grass, grass-side green or leaves is a lookup on unit 11 from `tintKinds`). Other leaves (maple, cherry, birch...) keep
+their own colours. **Biome borders** wobble: `looks(x, z)` takes a neighbour's blocks, trees and plants from a point up to about 11 blocks away, moved by a
+smooth noise (never a random point per block, which speckles). **Biome size**: biomes go by the land's broad height (`heightBroad`, about
+24 blocks) for temperature and classes, and by the broad slope (`slopeBroad`, about 32 blocks) for steep and cliff-coast land, so a bump
+or one steep step does not make a new biome; the open land (biomes.json `landFamily`) shares one choice.
+
+**Biomes are chosen by the relief, never the other way round** (`biomes.json` `list`, written by `tools/dev/biomes.py`; `classOf` and
+`chooseBiome` in Terrain.js). 150 realistic and cinematic biomes, picked from Terralith, Regions Unexplored, Biomes O' Plenty, Nature's Spirit,
+Wythers' Expanded Ecosphere and Minecraft. First the land says what kind of place a column is: deep sea, sea, river, lake, crater lake, beach,
+cliff coast, island, wetland (ponds), lowland, hills, highland, plateau, steep, mountain, peak, volcano, the ash land around one, or a lone rock dome.
+Slope for this comes from heights on a cached 8-block lattice, so classes do not speckle. Of the biomes that list the class, those whose
+`at` ranges fit (`t` lowered by `lapse` per 100 blocks of height, `m`, and optionally `c`, `e`, `w`, `alt`) share it: bent cells of
+`relief.biomeCell` blocks rank all biomes at random by `weight`, and the best ranked that fits wins, so a biome keeps its ground across
+hills and valleys. If none fits, the nearest in temperature and humidity. A biome gives blocks (top, soil, body, cliff, bed under water,
+crater floor), trees, plants, sky, weather and temperature; it does not change the height.
+**Landforms in the relief** (`relief.js`): ponds (small lakes with one level each) in low wet flat land, dunes in hot dry low land, and rare
+spots (`spotCell`, `spotChance`): volcano cones with a crater (magma, or a crater lake for calderas) and lone domes of rock on flat dry land.
+`T.spots(x, z, r)` lists them (`/go` uses it). Floating islands and rock bridges are off (`relief.sky`).
+`T.fieldsAt(x, z)` gives all of these numbers for a column, with its class; `/biome` prints them and the stats overlay shows the biome; debug menu, Show, "Colour the land by" paints them on the terrain
+(`client/render/workers/field.worker.js` paints two maps, `FieldView.js` hands them to the shader on texture units 7 and 8, colours in
+`fieldColours.js`). `worldgen.biomes = null` gives the classic terrain (the mechanics tests use it).
 Limits: block ids < 255 (the mesher packs them in a byte, 255 = far water) and 256 tiles.
 
-**Tree and building shapes**: `features.js` (first set), `flora.js` (every species as a `FAMILY` of shapes, props, cave plants, hanging things) and
-`structures.js` (landmarks). `features(defs, packOf)` builds a shape's variants the first time it is asked for; `name~` is the same
+**Tree and building shapes**: `features.js` (first set), `flora.js` (every species as a `FAMILY` of shapes, props, hanging things) and
+`structures.js` (only the goblin camp is left). `features(defs, packOf)` builds a shape's variants the first time it is asked for; `name~` is the same
 under snow, which snow biomes ask for by themselves. No tree may reach further than 9 blocks, no landmark further than 17.
-
-**The shape of the land** (`Terrain.js` `epicHeight`): slow maps on an 8-block grid (continent, erosion, mesas) decide what kind of land it is, in
-bent coordinates; then come ridged-multifractal mountains, mesa steps, gorges, cliff coasts, strata. `RUG.v` says how much of it a biome
-must keep. `steep()` turns slopes into bare rock (`cliff` in biomes.json). `roof()` puts a second layer of ground over some columns (floating
-islands, rock bridges): `T.roofAt(x, z)`; trees and plants stand on it. `open` biomes stay gentle and nearly treeless.
 The seed is random on every start (`newSeed`), `?seed=N` / `--seed N` fixes it; tests use seed 0.
 
 **Combat** (`game/combat`): `shared.js` holds the moves (timing, arc, reach, damage, hit-stop, trail). The client starts a move in the frame of the press,
@@ -581,10 +626,10 @@ player whose `dodgeT` runs is missed and gets `perfect`. Hearts: `vitals.hp` in 
 **Sand layers are off** (`blocks.json` `layeredSand: false`): sand is a plain cube; the automaton, shapes and tests are kept, the switch brings them back.
 
 **What may stand in a landscape.** Under the open sky a biome lists only what makes the view better: trees, a rare grand old tree (`*_grand`), a
-boulder, and few landmarks (`landmarks.chance`, or `markChance` per biome). `flora.js` `OPEN` drops stumps, fallen logs, dead and half-grown trees
+boulder. The only structure is the goblin camp (`landmarks.camps`). `flora.js` `OPEN` drops stumps, fallen logs, dead and half-grown trees
 there; caves still use the full `FAMILY`. `grove()` gathers trees in groves with glades between; `plantOf` gives every flower its own broad drifts.
 
-**Caves** (`shared/worldgen/caves.js`, `biomes.json` `caves`): a second world of columns: each has a floor and a ceiling (nothing where they meet) from 2D
+**Caves** (`shared/worldgen/caves.js`, `biomes.json` `caves`, one plain kind for now: the cave biomes are gone): a second world of columns: each has a floor and a ceiling (nothing where they meet) from 2D
 noise that opens up around the middle of every cave biome cell, so the halls are large and joined and generating them is cheap.
 `T.caves.at(x, z)` → `{f, k, b}`, `T.under(x, y, z)` → cave biome or null, `T.zone(x, y, z)` → the biome of a point on either layer. Entrances
 (`entrance(ci, cj)`): one per 190-block cell at most, kept inside it, so a column only asks its own cell.
@@ -608,7 +653,7 @@ glass); a sandstorm is an extra gust in the wind source, and `movement.js` lets 
 **TNT** (`game/tnt`): `prime` turns the block into a body with a `primed` fuse, `explode` removes blocks by distance and hardness, chains, burns,
 throws. Tuning: `rules.tnt`.
 
-**Animals** (`game/critters`): `critters.json` says how each kind moves; `server.js` is the brain (4 thoughts a second, staggered) and spawns by biome
+**Animals** (`game/critters`; the world has only goblins and trolls for now, the old animals live on in `tools/tests/animals.json` as test bodies): `critters.json` says how each kind moves; `server.js` is the brain (4 thoughts a second, staggered) and spawns by biome
 around players; `models.js` holds the shapes as boxes; `client.js` draws every box of every animal as instances of one cube: two draw calls.
 Idle acts per kind (`DOES`), blinking, breathing, sleeping and young ones are client only. `hunt`, `guard`, `bite`, `fears` in critters.json make a hunter.
 
@@ -694,6 +739,10 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 | Length of a day | `rules.time` |
 | An icon | a 16x16 grid in `client/ui/icons.js` (or a PNG in `client/ui/icons/`) |
 | Base terrain, rivers, ores | `shared/worldgen/Terrain.js` + `worldgen.json` (keep it deterministic) |
+| How many rivers, how wide, waterfalls, banks | `worldgen.json` relief.rivers (`shared/worldgen/rivers.js`) |
+| Grass and leaf colour of a biome | `tools/dev/biomes.py` (`GRASS`, per-biome `grass=` / `leaves=`), run it |
+| Bare rock, scree, beds of rock, tree line | `biomes.json` `ground`, `strata`, `treeLine` |
+| Stepped cliffs, coastal shelf, rain shadow | `worldgen.json` relief.terrace, relief.coast, relief.shadow |
 | Meshing, culling, LOD, shaders, light rules | `client/render/…`, `shared/lighting/LightEngine.js` (see §7, §7b) |
 | Character animation, climb, emotes, first person | `game/player/client/character.js`, `life.js`, `climb.js`, `emote.js`, `face.js`, `body.js`, `viewmodel.js`; films: `vc.mjs anims` |
 | Slow motion, speed, vibration, voices, ground marks, plants | `game/feel/client/` (nothing there changes the rules) |

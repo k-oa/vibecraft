@@ -14,13 +14,22 @@ import { createTerrain } from '../../../shared/worldgen/Terrain.js';
 
 let T; const L = [null, null];
 function top(x, z) { return Math.max(T.height(x, z), T.canopyTop(x, z)) + 1; }
+const KEEP = [null, null];   // per level: the generated heights (before edited columns), to shift when the camera moves
 function heightmap({ level, x0, z0, N, cell, cols }) {
-  const h = new Float32Array(N * N), o = cell / 2;
+  const h = new Float32Array(N * N), o = cell / 2, P = KEEP[level], have = new Uint8Array(N * N);
+  // most of the old map is still inside after a move: shift it (only the new strip is worked out, which on a phone
+  // is seconds less, and the fine shadows are not left behind where the player was)
+  if (P && P.N === N && P.cell === cell && (x0 - P.x0) % cell === 0 && (z0 - P.z0) % cell === 0) {
+    const di = (x0 - P.x0) / cell, dj = (z0 - P.z0) / cell;
+    for (let j = Math.max(0, -dj); j < Math.min(N, N - dj); j++) for (let i = Math.max(0, -di); i < Math.min(N, N - di); i++) { h[i + j * N] = P.g[i + di + (j + dj) * N]; have[i + j * N] = 1; }
+  }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    if (have[i + j * N]) continue;
     const x = x0 + i * cell, z = z0 + j * cell;
     // coarse cells: the highest of 4 samples, so thin ridges still cast shadows
     h[i + j * N] = cell === 1 ? top(x, z) : Math.max(top(x + o, z + o), top(x, z), top(x + cell - 1, z), top(x, z + cell - 1), top(x + cell - 1, z + cell - 1));
   }
+  KEEP[level] = { x0, z0, N, cell, g: h.slice() };
   for (let k = 0; k < cols.length; k += 3) {   // edited columns (buildings, holes): the main thread knows their top
     const i = Math.floor((cols[k] - x0) / cell), j = Math.floor((cols[k + 1] - z0) / cell); if (i < 0 || j < 0 || i >= N || j >= N) continue;
     h[i + j * N] = cell === 1 ? cols[k + 2] : Math.max(h[i + j * N], cols[k + 2]);

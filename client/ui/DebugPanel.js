@@ -1,6 +1,7 @@
 // The settings (gear of sun and cloud, top right: what players want to change), the Debug menu (button "Debug" top left, shown and hidden by
 // /debug: cheats, overlays and every performance switch) and the Stats panel (frame graph, GPU timer, CPU/RAM, LOD and culling counters).
 // Options are saved in localStorage. Other modules add to the Debug menu: toggles(section, [[label, get, set]]), buttons(section, [[label, fn]]).
+import { FIELDS, FIELD_RAMPS, FIELD_ENDS, FIELD_RAMP_OF, biomeColour } from '../render/terrain/fieldColours.js';
 import { icon } from './icons.js';
 import { PRESETS } from '../config/Options.js';
 
@@ -18,7 +19,7 @@ export class DebugPanel {
       const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span'), range = max !== undefined;
       i.type = range ? 'range' : 'checkbox'; if (range) l.className = 'rng';
       if (range) { i.min = min; i.max = max; i.step = step; i.value = O[key]; } else i.checked = key === 'chunk' ? O.chunk === 16 : O[key];
-      const show = () => { t.innerHTML = range ? `${text}<b>${O[key]}${unit}</b>` : text; }; show(); l.append(t, i); box.append(l); refresh.push(() => { if (range) i.value = O[key]; else i.checked = key === 'chunk' ? O.chunk === 16 : O[key]; show(); });
+      const show = () => { t.innerHTML = range ? `${text}<b>${typeof unit === 'function' ? unit(O[key]) : O[key] + unit}</b>` : text; };   /* unit: a suffix, or a function that names the value */ show(); l.append(t, i); box.append(l); refresh.push(() => { if (range) i.value = O[key]; else i.checked = key === 'chunk' ? O.chunk === 16 : O[key]; show(); });
       i.oninput = () => { O[key] = range ? +i.value : key === 'chunk' ? (i.checked ? 16 : 32) : i.checked; show(); if (/^d\d+$/.test(key)) { O.lodPreset = 'custom'; this.showPresets(); } };
       i.onchange = () => {
         options.save();
@@ -29,6 +30,7 @@ export class DebugPanel {
         this.terrain.lodDirty = true;
         this.apply();
       };
+      return i;
     };
     const q = section('lod', 'Quality', true);
     // LOD quality presets (client/config/Options.js explains the maths); moving a distance slider switches to Custom
@@ -55,12 +57,23 @@ export class DebugPanel {
     act('Report a problem', () => this.openReport?.()); act('Open console', () => this.openConsole?.());
     // ---- the Debug menu
     this.sections = new Map(); this.section = name => { let b = this.sections.get(name); if (!b) this.sections.set(name, b = section({ Player: 'run', Show: 'target', 'Time and weather': 'graphics' }[name] || 'gear', name, true, DM)); return b; };
-    for (const n of ['Player', 'Show', 'Time and weather']) this.section(n); const pf = section('gear', 'Performance', false, DM);
+    for (const n of ['Player', 'Show', 'Time and weather']) this.section(n); row(this.section('Player'), 'flySpeed', 'Flying speed', 4, 80, 2, ' m/s'); const pf = section('gear', 'Performance', false, DM);
     row(this.section('Show'), 'stats', 'Stats'); row(pf, 'workers', 'Worker threads', 1, 8, 1); row(pf, 'idle', 'Skip frames when nothing moves'); row(pf, 'frustum', 'Frustum culling'); row(pf, 'backface', 'Backface culling'); row(pf, 'faceCull', 'Face-direction culling');
     row(pf, 'occlusion', 'Occlusion culling'); row(pf, 'lod', 'Levels of detail'); row(pf, 'greedy', 'Greedy meshing'); row(pf, 'chunk', '16-block chunks');
     note(pf, 'Custom detail distances');
     [400, 800, 1600, 2500, 4000, 5000].forEach((max, i) => row(pf, 'd' + (2 << i), (1 << i) + 'x detail up to', 50, max, 50, ' m'));
     const dv = this.section('Show'); row(dv, 'dirSun', 'Directional sun with the clock stopped'); row(dv, 'showLod', 'Colour detail levels'); row(dv, 'showGreedy', 'Colour merged faces');
+    // colour the land by one of the generator's numbers (FieldView.js); the legend below follows the choice
+    const fin = row(dv, 'showField', 'Colour the land by', 0, FIELDS.length - 1, 1, v => FIELDS[v] || 'Off'), fleg = document.createElement('p'); dv.append(fleg);
+    const showFieldLegend = () => {
+      const f = O.showField | 0, sw = c => `<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:rgb(${c.map(Math.round).join(',')});margin:0 3px 0 6px"></span>`;
+      if (!f) fleg.innerHTML = ''; else if (f === 7) {   // 150 biomes: the legend names the ones around you (a 600-block square), commonest first
+        const T = this.terrain.world?.terrain, p = this.renderer.cam.position, n = new Map(); if (T?.fieldsAt) for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const q = T.fieldsAt(Math.floor(p.x) + i * 50, Math.floor(p.z) + j * 50).biome; n.set(q, (n.get(q) || 0) + 1); }
+        fleg.innerHTML = 'Around you: ' + [...n].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([i]) => sw(biomeColour(i)) + T.biomes[i].label).join(' ');
+      }
+      else { const r = FIELD_RAMPS[FIELD_RAMP_OF[f]], e = FIELD_ENDS[f] || ['low', 'high']; fleg.innerHTML = `${e[0]} <span style="display:inline-block;width:120px;height:10px;border-radius:3px;vertical-align:middle;background:linear-gradient(90deg,${r.map(c => `rgb(${c.join(',')})`).join(',')})"></span> ${e[1]}`; }
+    };
+    showFieldLegend(); refresh.push(showFieldLegend); fin.addEventListener('input', showFieldLegend);
     const legend = document.createElement('p'); dv.append(legend);
     legend.innerHTML = [['1x', '#33d94d'], ['2x', '#33d9e6'], ['4x', '#4066ff'], ['8x', '#994dff'], ['16x', '#ff4dd9'], ['32x', '#ff991f'], ['64x', '#ff3333']]
       .map(([t, c]) => `<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin:0 3px 0 6px"></span>${t}`).join('');
@@ -112,6 +125,7 @@ export class DebugPanel {
     const cpu = this.busy / f, worst = Math.max(cpu, this.gpu || 0), gpu = this.gpu;
     let t = `FPS ${(f * 1000 / acc).toFixed(0)}\nFrame ${(acc / f).toFixed(1)} ms\nStatic frames reused ${(this.skipped / f * 100).toFixed(0)}%\nXYZ ${p.x.toFixed(0)} ${p.y.toFixed(0)} ${p.z.toFixed(0)}\nDraw calls ${R.info.render.calls + s.calls} (terrain ${s.calls})\nTriangles ${((R.info.render.triangles + s.quads * 2) / 1000).toFixed(0)}k\nMeshes drawn ${s.drawn}/${s.total}\nOccluded ${s.hidden} (worker ${s.occMs.toFixed(0)} ms)\nLOD nodes ${Object.entries(s.lv).map(([k, v]) => k + 'x:' + v).join(' ')}\nQueue ${s.queue}, workers ${O.workers}, uploads waiting ${s.inbox}\nRadius ${O.lod ? O.radius : Math.min(O.radius, 480)}`;
     t += `\n\nMain thread ${cpu.toFixed(1)} ms = ${(this.busy / acc * 100).toFixed(0)}% load\nWorkers ${(this.terrain.workMs / acc / O.workers * 100).toFixed(0)}% load\nGPU ${gpu == null ? 'timer not available' : gpu.toFixed(1) + ' ms'}\nBudget ${this.budget.toFixed(1)} ms, free ${gpu == null ? 'at most ' : ''}${Math.max(0, this.budget - worst).toFixed(1)} ms\nMesh buffers ${(s.bytes / 1048576).toFixed(0)} MB, light probes ${(s.probeBytes / 1048576).toFixed(1)} MB\nDynamic light ${O.dynLight ? s.dynJobs + ' jobs, ' + s.dynMs.toFixed(1) + ' ms' : 'off'}`;
+    { const T = this.terrain.world?.terrain; if (T?.fieldsAt) { const x = Math.floor(p.x), z = Math.floor(p.z), q = T.fieldsAt(x, z), b = T.biomes[q.biome]; t += `\nBiome ${b.label} (${b.name}), land: ${q.cls}\n  temperature ${q.t.toFixed(2)} humidity ${q.m.toFixed(2)} erosion ${q.e.toFixed(2)}`; } }
     if (performance.memory) t += `\nJS heap ${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB`;
     if (globalThis.Droid) { const now = performance.now(); if (now - this.memT > 3000) { this.memS = Droid.mem(); this.memT = now; } t += '\n' + this.memS; }
     const top = [...this.scheduler.timing].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, ms]) => `  ${n} ${ms.toFixed(2)} ms`).join('\n');

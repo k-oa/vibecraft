@@ -13,7 +13,7 @@ export const DEFAULTS = {
   // lighting (render/lighting/Lighting.js): smooth light + AO per vertex, AO strength, Minecraft's brightness slider
   // (0 = moody, 1 = bright), torches in hand light the world, sky light shaded by the sun's direction
   // debug: the Debug button is shown (/debug)
-  debug: false, showLod: false, showGreedy: false,
+  debug: false, showLod: false, showGreedy: false, showField: 0, flySpeed: 12,
   // looks: leaves you can see through (off: opaque leaves, fewer faces), tiles turned per block (grass, sand, snow, stone)
   fancyLeaves: true, variedTextures: true,
   // sky (render/sky): 3D clouds, their shadows on the ground, lens ghosts and rays, airflow strings (game/weather)

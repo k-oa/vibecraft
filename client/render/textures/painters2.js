@@ -12,18 +12,14 @@ export function paintMore({ each, put, get, buf, blobs, cells, field, mix, W }) 
     each(n + '_top', blobs(4, seed, [mid, base, base, mix(base, tip, .22)]));
     for (const [x, y] of tufts) { put(n + '_top', x, y, tip); put(n + '_top', x, y + 1, light); put(n + '_top', x + 1, y + 1, light); }
     copy(n + '_side', soil); for (let x = 0; x < 16; x++) { const h = drip[(x + seed) % 16]; for (let y = 0; y < h; y++) put(n + '_side', x, y, y === 0 ? tip : y === 1 ? light : y > h - 3 ? mid : (x * 5 + (y >> 2) * 7) % 6 === 0 ? mix(base, light, .6) : base); put(n + '_side', x, h, dark(get(n + '_side', x, h) || base, .35)); }
-  };
-  grass('savanna_grass', '#d9b04c', '#f6da7a', 'dirt', undefined, 5); grass('jungle_grass', '#2fae52', '#7be05a', 'dirt', undefined, 7); grass('swamp_grass', '#7d9450', '#a8b864', 'dirt', undefined, 9);
-  grass('autumn_grass', '#e0913c', '#ffc65c', 'dirt', undefined, 13); grass('podzol', '#8a6a3c', '#b8904e', 'dirt', [[3, 4], [10, 2], [12, 10], [5, 12]], 17); grass('mycelium', '#a07ab8', '#d6b0e4', 'dirt', [[2, 5], [8, 2], [13, 9], [5, 11]], 19);
-  grass('glow_grass', '#1f8f8a', '#6ff5d0', 'dirt', undefined, 21); grass('arcane_grass', '#9560d8', '#d8a8ff', 'dirt', undefined, 23); grass('star_grass', '#34408f', '#a8c0ff', 'dirt', [[2, 3], [9, 1], [13, 6], [6, 9], [11, 13]], 25);
-  grass('cloud_grass', '#d6f2ee', '#ffffff', 'dirt', [[3, 4], [11, 2], [7, 10], [14, 12]], 29); grass('sketch_grass', '#f4f0e6', '#ffffff', 'dirt', [], 31);
-  each('sketch_stone', (x, y) => (x + y * 2) % 16 === 0 || (x * 2 - y + 32) % 23 === 0 ? '#c4beb2' : '#eae5d9'); copy('sketch_grass_side', 'sketch_stone'); for (let x = 0; x < 16; x++) { const h = drip[x] - 2; for (let y = 0; y < h; y++) put('sketch_grass_side', x, y, '#fbf8f0'); put('sketch_grass_side', x, h, '#4a4656'); } for (const [x, y] of [[3, 3], [4, 2], [5, 3], [10, 9], [11, 8], [12, 9], [7, 13], [8, 12]]) put('sketch_grass_top', x, y, '#8a8494');
+  }; grass('podzol', '#8a6a3c', '#b8904e', 'dirt', [[3, 4], [10, 2], [12, 10], [5, 12]], 17); grass('mycelium', '#a07ab8', '#d6b0e4', 'dirt', [[2, 5], [8, 2], [13, 9], [5, 11]], 19);
+  each('sketch_stone', (x, y) => (x + y * 2) % 16 === 0 || (x * 2 - y + 32) % 23 === 0 ? '#c4beb2' : '#eae5d9');
   each('moss_top', blobs(5, 33, ['#5f9f3e', '#74b446', '#86c44e', '#9ad45c']));
 
   // ---- soils and sands
   const ripple = (n, a, b, c, d) => each(n, (x, y) => { const w = W(y + Math.round(Math.sin(x * Math.PI / 8) * 1.4)) % 8; return w === 0 ? a : w === 1 ? b : w === 4 ? d : w === 5 ? c : mix(b, c, .5); });
-  ripple('red_sand', '#f0a068', '#e8935a', '#d8804a', '#cc7442'); ripple('pink_sand', '#ffe0e4', '#ffd0d8', '#f8bcc8', '#f0aebc'); ripple('star_sand', '#6a78c8', '#5a68b8', '#4c58a4', '#444e96'); for (const [x, y] of [[3, 2], [11, 6], [6, 11], [14, 13]]) put('star_sand', x, y, '#e8f0ff');
-  each('mud', blobs(3, 41, ['#5a4038', '#664a3e', '#705244', '#7a5b4a'])); each('clay', blobs(3, 43, ['#9aa8bc', '#a5b3c6', '#afbdce', '#bac7d6'])); each('ash', blobs(4, 47, ['#4e4656', '#585062', '#625a6e', '#6c6478']));
+  ripple('red_sand', '#f0a068', '#e8935a', '#d8804a', '#cc7442'); ripple('black_sand', '#4a4650', '#3e3a46', '#34303c', '#2a2832'); ripple('pink_sand', '#ffe0e4', '#ffd0d8', '#f8bcc8', '#f0aebc'); ripple('star_sand', '#6a78c8', '#5a68b8', '#4c58a4', '#444e96'); for (const [x, y] of [[3, 2], [11, 6], [6, 11], [14, 13]]) put('star_sand', x, y, '#e8f0ff');
+  each('mud', blobs(3, 41, ['#5a4038', '#664a3e', '#705244', '#7a5b4a'])); each('peat', blobs(3, 71, ['#2e2220', '#3a2a24', '#46322a', '#523c30'])); each('sulfur', blobs(3, 73, ['#c8a820', '#dcbc2c', '#ecd040', '#f8e46a'])); each('clay', blobs(3, 43, ['#9aa8bc', '#a5b3c6', '#afbdce', '#bac7d6'])); each('ash', blobs(4, 47, ['#4e4656', '#585062', '#625a6e', '#6c6478']));
   const G = [['#6e6a78', '#827e8c', '#94909e', '#a6a2b0'], ['#6e6a78', '#8c7c78', '#a08e86', '#b4a298'], ['#6e6a78', '#7a8698', '#8e9aac', '#a2aebe']]; each('gravel', cells([[2, 2], [7, 1.5], [12, 3], [4.5, 6.5], [10, 7], [15, 8], [2, 11], [7, 12], [12.5, 12.5]], G, .7));
 
   // ---- stones
@@ -31,6 +27,9 @@ export function paintMore({ each, put, get, buf, blobs, cells, field, mix, W }) 
   layer('sandstone', ['#dcb878', '#e8c88a', '#f2d69c']); layer('terracotta_red', ['#b8503e', '#c45a46', '#ce6650']); layer('terracotta_orange', ['#d27a42', '#de884c', '#e89658']); layer('terracotta_yellow', ['#dca648', '#e8b454', '#f2c264']); layer('terracotta_white', ['#e4cdb8', '#eedac6', '#f6e6d4']); layer('terracotta_brown', ['#7c4a42', '#88544a', '#945e52']);
   each('basalt', (x, y) => { const k = x % 5; return k === 0 ? '#38324a' : k === 1 ? '#625c78' : k === 4 ? '#463f5a' : y % 8 === 7 ? '#463f5a' : '#524b68'; });
   const veins = (n, base, a, v, seed) => { const f = field(3, seed), g = field(4, seed + 5); each(n, (x, y) => { const k = Math.abs(f(x, y) - .5); return k < .035 ? v : k < .09 ? mix(base, v, .4) : g(x, y) > .55 ? a : base; }); };
+  veins('chalk', '#eeece2', '#f8f7f0', '#d6d2c2', 61); veins('limestone', '#c8c6bc', '#d6d4ca', '#a8a69c', 63);
+  each('granite', cells([[2, 2], [7, 1.5], [12, 3], [4, 7], [10, 7.5], [15, 9], [1.5, 12], [7.5, 13], [13, 14]], [['#8a6a68', '#a07c78', '#b48e88', '#c4a29a'], ['#6e6a72', '#848088', '#98949c', '#aaa6ae']], .5, 1.1));
+  each('salt', cells([[3, 3], [10, 2], [14.5, 7.5], [6.5, 8.5], [1.5, 12], [11, 12.5]], [['#d8dce4', '#e8ecf0', '#f4f6f8', '#ffffff']], .7));
   veins('marble', '#eef0f8', '#f8f9fd', '#c2c8dc', 51); veins('black_marble', '#2e2c42', '#38364e', '#6a688c', 53);
   const S1 = [['#757c97', '#828aa3', '#8d95ac', '#99a1b7']], M1 = [['#4f7a4a', '#5f9450', '#74aa58', '#8cc066'], ['#757c97', '#828aa3', '#8d95ac', '#99a1b7'], ['#5a7a58', '#6e9460', '#80a66c', '#94b87a']];
   each('mossy_stone', cells([[4, 3], [12.5, 2.5], [8.5, 8], [1, 9.5], [14, 11], [6, 14]], M1, .8, 1.25)); each('cobblestone', cells([[3, 3], [9, 2], [14, 5], [6, 8], [12, 10], [2, 11], [8, 14]], [['#5a6078', '#7c849c', '#8f97ae', '#a8b0c4'], ['#5a6078', '#737b94', '#858da6', '#9ea6bc']], 1.25)); void S1;
@@ -57,7 +56,10 @@ export function paintMore({ each, put, get, buf, blobs, cells, field, mix, W }) 
     small: [[2, 1, 1.9], [7, 2, 2], [12, 1, 1.9], [4.5, 5, 2], [10, 5.5, 2.1], [15, 5, 1.9], [1.5, 8.5, 2], [7, 9, 2.1], [12.5, 9.5, 2], [4, 12.5, 2], [9.5, 13, 2.1], [15, 13, 1.9]],
     big: [[4, 3, 3.6], [12, 5, 3.6], [3, 11, 3.4], [11, 13, 3.6]],
   };
-  const LEAF = (n, L, kind = 'round') => {
+  /** sparse leaf styles get a dark backing with only scattered holes (about BACK_HOLES of it), so a tree reads as a canopy and not as a cloud of specks */
+  const BACKED = { needles: 1, small: 1, drops: 1, big: 1 }, BACK_HOLES = .22;
+  const LEAF = (n, L, kind = 'round') => { LEAF1(n, L, kind); if (!BACKED[kind]) return; const b = buf[n]; for (let i = 0; i < 256; i++) if (!b[i] && ((i * 2654435761) >>> 0) % 997 / 997 > BACK_HOLES) b[i] = (i * 40503 >>> 3) % 3 ? L[1] : L[0]; };
+  const LEAF1 = (n, L, kind) => {
     buf[n] = Array(256).fill(null); const tone = l => l > .74 ? L[4] : l > .2 ? L[3] : l > -.45 ? L[2] : L[1];
     if (kind === 'needles') { for (let k = 0; k < 11; k++) { const x = (k * 7) % 16, y = (k * 5 + 1) % 16; for (let i = 0; i < 6; i++) { put(n, x + (i >> 1), y + i, i < 2 ? L[4] : i < 4 ? L[2] : L[1]); if (i % 2 === 0) { put(n, x - 1 + (i >> 1), y + i, L[1]); put(n, x + 1 + (i >> 1), y + i, L[3]); } } } return; }
     if (kind === 'fronds') { for (let k = 0; k < 6; k++) { const y = (k * 5) % 16, d = k & 1 ? 1 : -1; for (let i = 0; i < 9; i++) { const x = k * 6 + i * d, yy = y + (i * i >> 4); put(n, x, yy, L[4]); put(n, x, yy + 1, L[2]); if (i % 2) { put(n, x, yy + 2, L[1]); put(n, x, yy - 1, L[3]); } } } return; }
@@ -76,6 +78,9 @@ export function paintMore({ each, put, get, buf, blobs, cells, field, mix, W }) 
     ['lumen', ['#1c3a5a', '#22506e', '#2a6a84', '#40a0a8'], ['#50c8c0', '#90f0dc'], '#3c9aa4', ramp('#1488a8', '#9affe4')]
   ]) { BARK(n, b, style); RING(n, b, ring[0], ring[1]); PLANK(n, plank); LEAF(n + '_leaves', leaf, LEAF_KIND[n]); }
   PLANK('oak', '#dca468'); LEAF('maple_orange', ramp('#d86a24', '#ffc04c'), 'star'); LEAF('maple_yellow', ramp('#d89a20', '#ffe874'), 'star');
+  // leaves of the trees that came with the realistic biomes (wisteria, larch, olive, eucalyptus, pine, magnolia)
+  LEAF('wisteria_leaves', ramp('#6a3e9e', '#dcbcff'), 'drops'); LEAF('larch_leaves', ramp('#8a8a26', '#f2e27a'), 'needles'); LEAF('olive_leaves', ramp('#4e6450', '#bccaa4'), 'small');
+  LEAF('eucalyptus_leaves', ramp('#356e66', '#a6d8c4'), 'small'); LEAF('pine_leaves', ramp('#173e30', '#4a8a56'), 'needles'); LEAF('magnolia_leaves', ramp('#d890b4', '#fff6fa'), 'big');
 
   // ---- soft and cute blocks
   const puffy = (n, c) => each(n, cells([[3, 3], [10, 2], [14.5, 7.5], [6.5, 8.5], [1.5, 12], [11, 12.5]], [[dark(c, .10), dark(c, .05), c, lite(c, .5)]], .7));
@@ -111,6 +116,8 @@ export function paintMore({ each, put, get, buf, blobs, cells, field, mix, W }) 
   sprite('heart_flower', ['.pp.pp...', 'pPPpPpp..', 'pPpppmp..', '.ppppm...', '..ppm....', '...g.....', '.l.g.pp..', '..gg.pp..', '...g.g...', '...gg....', '...g.....']); sprite('ember_flower', ['...Y.....', '..oYo..Y.', '.oYyo.oo.', '.royr.ro.', '..rr..n..', '...n..n..', '.k.n.n...', '..kknn...', '...nn....']);
   sprite('sprout', ['..W....W..', '.WwW..WwW.', '.wwww.www.', '..Ww...w..', '...c...c..', '...c..c...', '.C..cc..C.', '..c.cc.c..', '...cccc...']); sprite('dry_grass', ['..Y....Y...', '..y..Y.y..Y', 'Y.y..y.y..y', 'y..y.y.y.y.', '.y.y.yy..y.', '.o.y.y.y.o.', '..oo.oyo.o.', '..oo.oo.o..', '...ooooo...'], { y: '#e0b850', o: '#b8903c' });
   sprite('sketch_flower', ['..kkk....', '.kwwwk...', 'kwwkwwk..', '.kwwwk...', '..kkk....', '...k.....', '.k.k..k..', '..kk.k...', '...kk....']);
+  sprite('heather', ['.m.M..m.M.', '.MmM.mMm..', '.mm.MmM.m.', '..m.m.mmM.', '.g.mg.g.m.', '..g.g.gg..', '.g.gg.g...', '..ggg.g...', '...gg.....']);
+  sprite('cattail', ['..n....n..', '..N....N..', '..N..n.N..', '..N..N.N..', '..n..N.n..', '..g..N.g..', '.lg..n.g..', '.g.g.g.gl.', '.g.g.g.g..', '..gg.gg...', '...ggg....']);
   sprite('seagrass', ['..l....l....', '..g..l.g..l.', 'l.g..g.g..g.', 'g..g.g..g.g.', 'g..g.g..g.g.', '.g.g..g.gg..', '.g.dg.g.gd..', '.dg.dgd.gd..', '..gddgdggd..', '..dgddgdg...'], { g: '#2fa878', d: '#1f8068', l: '#7ae8a0' }); sprite('kelp', Array.from({ length: 16 }, (_, i) => ['..gl.d..', '.ggld...', '...dd.g.', '...dlgg.'][i % 4]), { g: '#3fa060', d: '#2a7a50', l: '#90d870' });
   sprite('coral_fan', ['..p...P..p..', '.pP.p.p.pP..', '..p.P.pp.p.p', 'p.pp.pp.pp.P', 'Pp.p.pppp.p.', '.pppppmpppp.', '...ppmmpp...', '....pmmp....', '.....mm.....']);
 
@@ -125,7 +132,7 @@ export function paintMore({ each, put, get, buf, blobs, cells, field, mix, W }) 
   each('dripstone', (x, y) => { const k = W(x + Math.round(Math.sin(y * Math.PI / 8) * .9)) % 5; return ['#7a5a52', '#9a7464', '#b48c74', '#a88068', '#8c6858'][k]; });
   { const f = field(4, 73); each('amber', (x, y) => { const v = f(x, y); return Math.min(x, y) === 0 ? '#ffe08a' : v > .66 ? '#fff0b0' : v > .5 ? '#ffc84a' : v > .33 ? '#f79a2c' : '#d8701c'; }); for (const [x, y] of [[9, 7], [10, 7], [11, 8], [8, 8], [10, 9], [12, 7], [9, 10]]) put('amber', x, y, '#6a3a20'); }
   each('fossil', (x, y) => { const d = Math.hypot(x - 7.5, y - 7.5), a = Math.atan2(y - 7.5, x - 7.5), sp = (d - a * .9 + 20) % 3.2; return d < 6.4 && sp < 1.3 ? '#f4ecd8' : d < 6.4 && sp < 1.9 ? '#cbbf9f' : (x * 5 + y * 3) % 17 === 0 ? '#6e6a78' : '#8a8494'; });
-  gem('storm_crystal', '#b8902c', '#f0c840', '#ffee90', '#ffffff'); grass('thunder_grass', '#5a7a4a', '#c8d84a', 'dirt', undefined, 33);
+  gem('storm_crystal', '#b8902c', '#f0c840', '#ffee90', '#ffffff');
   LEAF('lush_leaves', ramp('#1f8a4a', '#8fe070'), 'round'); for (const [x, y] of [[4, 4], [12, 2], [9, 11], [2, 12]]) for (const [i, j, c] of [[0, 0, '#ffe08a'], [1, 0, '#ff7ac0'], [-1, 0, '#ff7ac0'], [0, 1, '#e8509c'], [0, -1, '#ffb0dc']]) put('lush_leaves', x + i, y + j, c);
   sprite('giant_fern', ['.l....l....l....', 'lgl..lgl..lgl.l.', '.lgl.lgl.lgl.lgl', 'l.lgl.g.lgl.lgl.', 'gl.lglg.gl.lgl.l', '.gl.lgg.g.lgl.lg', '..ggl.gg.lgl.gg.', 'l..ggl.gggl.gg..', 'ggl.gglgdg.ggl.l', '..ggl.gdgggg..lg', '....gggdggl.lgg.', '.lgg..gdg..ggg..', 'lg..gggdgggg....', '.....gddg.......', '......dd........', '......dd........']);
   each('roof_tile', (x, y) => { const r = y >> 2, xx = W(x + (r & 1) * 4) % 8, v = y % 4; return v === 3 ? '#2a3a5c' : xx === 0 ? '#34486e' : xx === 7 ? '#3c5480' : v === 0 ? '#7a9ad0' : xx < 3 ? '#5c7cb4' : '#4a6698'; });

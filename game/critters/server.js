@@ -27,8 +27,9 @@ const critters = {
     // sky whales: rare, high up, seen from far away; more of them where the sky is the place to be
     let whaleT = 6; const WH = byName.get('skywhale');
     function whales(s) {
+      if (WH === undefined) return;   // no sky whales in critters.json
       const p = sessions.pos(s); if (terrain.under && terrain.under(p.x, p.y, p.z)) return; for (const [e, m] of mind) if (m.k.sky) { const q = c.pos.get(e); if (q && Math.hypot(q.x - p.x, q.z - p.z) < 260) return; }
-      const b = terrain.biome && terrain.biome(Math.floor(p.x), Math.floor(p.z)); if (Math.random() > (b && (b.open || ['sky_isles', 'star_plains', 'elven_vale', 'ocean'].includes(b.name)) || terrain.height(Math.floor(p.x), Math.floor(p.z)) < terrain.SEA ? .5 : .16)) return;
+      const b = terrain.biome && terrain.biome(Math.floor(p.x), Math.floor(p.z)); if (Math.random() > (b && (b.open || b.name === 'ocean') || terrain.height(Math.floor(p.x), Math.floor(p.z)) < terrain.SEA ? .5 : .16)) return;
       const a = Math.random() * 6.283, r = rnd(95, 140), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = skyAt(x, z) + rnd(...K[WH].alt), yaw = Math.atan2(p.x - x, p.z - z) + rnd(-.7, .7), v = Math.floor(Math.random() * 3); for (let i = 0, n = Math.random() < .4 ? 2 : 1; i < n; i++) { const e = add('skywhale', x + i * 11, Math.min(225, y - i * 5), z + i * 9, v), m = mind.get(e); m.yaw = yaw; c.critter.get(e).yaw = yaw; c.critter.get(e).state = ST.move; m.sp = K[WH].speed; m.ty = c.pos.get(e).y; m.t = rnd(8, 20); }
     }
     const skyAt = (x, z) => { let h = 0; for (const [i, j] of [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]]) { const X = Math.floor(x + i), Z = Math.floor(z + j), t = terrain.roofAt && terrain.roofAt(X, Z); h = Math.max(h, terrain.height(X, Z), t ? t.top : 0); } return Math.max(h, terrain.SEA + 12); };
