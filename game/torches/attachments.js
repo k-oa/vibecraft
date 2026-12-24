@@ -4,7 +4,7 @@
 //   - breaksInLiquid: when a liquid flows into its cell, it breaks (water washes torches away)
 // Block changes are collected from the world's 'block' events and checked once per tick (never inside another system's
 // world write).
-import { torchSupport, torchSupportFace } from '../../shared/world/shapes.js';
+import { hangFace, hangsOn, torchSupport, torchSupportFace } from '../../shared/world/shapes.js';
 import { supports } from '../../shared/world/placement.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 
@@ -20,11 +20,11 @@ export default {
       const id = world.id(x, y, z); if (!id) return;
       if (registry.breaksInLiquid[id] && world.liquid(x, y, z)) return world.set(x, y, z, 0);
       if (!registry.attached[id]) return;
-      const sh = registry.shape[id]; if (sh !== SHAPE.TORCH && sh !== SHAPE.CROSS) return;
-      const st = sh === SHAPE.CROSS ? 0 : world.state(x, y, z), d = torchSupport(st), sx = x + d[0], sy = y + d[1], sz = z + d[2];
+      const sh = registry.shape[id]; if (sh !== SHAPE.TORCH && sh !== SHAPE.CROSS && sh !== SHAPE.SWITCH) return;
+      const st = world.state(x, y, z), d = hangsOn(sh, st), sx = x + d[0], sy = y + d[1], sz = z + d[2];
       if (!world.isLoaded(sx, sz)) return;
       const sv = world.cell(sx, sy, sz);
-      if (!supports(registry, shapes, sv & 4095, (sv >>> 12) & 255, torchSupportFace(st))) world.set(x, y, z, 0);
+      if (!supports(registry, shapes, sv & 4095, (sv >>> 12) & 255, hangFace(sh, st))) world.set(x, y, z, 0);
     }
     return {
       /** would a torch with this state at (x,y,z) be held? (placement already checks; exposed for tests) */

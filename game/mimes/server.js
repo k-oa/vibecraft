@@ -54,7 +54,7 @@ const mimes = {
     /** begins an act (a name from ACTS, or a gesture), for d seconds */
     function say(g, name, d, who = 0) { const D = M_(g), id = name in A ? A[name] : gest(name); if (D.act === id && g.act === id && ACTS[name]?.loop && D.who === who) { g.d = Math.max(g.d, d ?? 0); return; } g.act = id; g.name = name; g.t = 0; g.d = d ?? ACTS[name]?.dur ?? GESTURES[name]?.dur ?? 3; D.act = id; D.who = who; D.n = D.n + 1 & 255; g.beat = 0; if (name !== 'shield' && name !== 'wall' && name !== 'box') clearGlass(g); }
     function clearGlass(g) { if (g.glass !== null) { if (c.glass.has(g.glass)) entities.remove(g.glass); g.glass = null; } }
-    function stop(g) { if (g.mode === 'cross' && g.name === 'shield') g.glass = null; clearGlass(g);   /* in a fight the pane stays where it is */ const D = M_(g); if (D.act) { D.act = 0; D.who = 0; } g.act = 0; g.name = ''; g.d = 0; g.t = 0; }
+    function stop(g) { if (g.mode === 'cross' && g.name === 'shield') g.glass = null; clearGlass(g);   /* in a fight the pane stays where it is */ const D = M_(g); if (D?.act) { D.act = 0; D.who = 0; } g.act = 0; g.name = ''; g.d = 0; g.t = 0; }
     const face = (g, q) => { const p = c.pos.get(g.e); g.m.yaw = Math.atan2(q.x - p.x, q.z - p.z); }, square = g => { const q = Math.round(g.m.yaw / (Math.PI / 2)); g.m.yaw = q * Math.PI / 2; return q & 3; };
     /** its own real pane, half a block in front of the hands */
     function pane(g, life) { const p = c.pos.get(g.e), q = square(g), x = p.x + Math.sin(g.m.yaw) * .78, z = p.z + Math.cos(g.m.yaw) * .78; clearGlass(g); if (room(x, p.y, z, .1)) g.glass = put(0, x, p.y, z, q, life, g.e); }

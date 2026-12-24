@@ -66,7 +66,11 @@
   "_doc": "Being wet, 0..100, for everything that has a material (game/chemistry/matter.js). Seconds of rain to get soaked, seconds to dry (hot / fire / dryAir = times faster on hot ground, by a fire, in dry biomes), per second in water. conducts = from here on wet things conduct and shocks reach further; noFire = too wet to catch fire; out = puts a fire out; rainOut = rain this hard puts burning things out.",
   "soak": 14, "dry": 45, "hot": 12, "fire": 6, "dryAir": 2.5, "water": 260, "conducts": 40, "noFire": 60, "out": 80, "rainOut": 0.25
  },
- "shock": {
+ "switches": {
+  "_doc": "Levers and buttons (game/switches) and the weak current they give: a button stays pressed for `button` seconds; the current runs through at most maxCells blocks of metal, all levers together.",
+  "button": 1, "maxCells": 2000
+},
+"shock": {
   "_doc": "Electricity (game/electricity). A wave runs through what conducts, stepDelay per block, and each cell stays live for glowSeconds, at most maxCells. A bolt runs into a conductor within jump blocks and leaps chain blocks from body to body (at most hops; x wetReach when wet or carrying metal). A body is shocked at most every again seconds and stays live for body seconds, so it passes it on to what it touches.",
   "stepDelay": 0.045,
   "glowSeconds": 2.2,

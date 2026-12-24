@@ -33,26 +33,34 @@ const shock = {
     /** do two places touch by a face, wherever they are? (small blocks against machines: neither lattice helps) */
     function meet(a, b) { const A = solids(a), B = solids(b), s = A.h + B.h; for (const p of A.at) for (const q of B.at) { const d = [Math.abs(p.x - q.x), Math.abs(p.y - q.y), Math.abs(p.z - q.z)]; if (d.every(v => v < s + .08) && d.filter(v => v < s - .06).length >= 2) return true; } return false; }
 
+    const onGrid = b => masks(b.id, b.state).map(m => ({ e: b.e, k: b.k, m }));
+    /** the conducting places that touch place n, in the world and on machines. dry: only through solid things, water does not count (the weak current, game/switches) */
+    function around(n, fn, dry = false) {
+      const wetAt = dry ? () => false : wetCell, places = dry ? v => masks(cellId(v), cellState(v)) : placesIn;
+      if (n.k === undefined) {
+        const here = wetAt(world.cell(n.x, n.y, n.z));
+        for (let f = 0; f < 6; f++) { const x = n.x + N6[f][0], y = n.y + N6[f][1], z = n.z + N6[f][2], v = world.cell(x, y, z), wet = here || wetAt(v); for (const m of places(v)) if (wet || !n.m && !m || piecesMeet(n.m || 255, m || 255, f)) fn({ x, y, z, m }); }
+        if (G().size) G().near(n.x + .5, n.y + .5, n.z + .5, 1.2, b => { for (const o of onGrid(b)) if (here || !n.m && !o.m || meet(n, o)) fn(o); });
+      } else {
+        const b = G().block(n.e, n.k); if (!b) return;
+        for (const k of G().neighbours(n.e, n.k)) { const o = G().block(n.e, k), f = FACE_OF.get(k - n.k); if (o) for (const m of masks(o.id, o.state)) if (!n.m && !m || piecesMeet(n.m || 255, m || 255, f)) fn({ e: n.e, k, m }); }
+        for (const d of [[0, 0, 0], ...N6]) { const x = F(b.x + d[0] * .7), y = F(b.y + d[1] * .7), z = F(b.z + d[2] * .7), v = world.cell(x, y, z); for (const m of places(v)) if (wetAt(v) || !n.m && !m || meet(n, { x, y, z, m })) fn({ x, y, z, m }); }
+        G().near(b.x, b.y, b.z, 1.2, o => { if (o.e !== n.e) for (const a of onGrid(o)) if (!n.m && !a.m || meet(n, a)) fn(a); });
+      }
+    }
+    /** chemistry of a live place reaches everything beside it; a thin wire only reaches what it touches */
+    const reach = m => m ? d => { const f = N6.findIndex(q => q[0] === d[0] && q[1] === d[1] && q[2] === d[2]); return f < 0 || !!atFace(m, f); } : null;
+
     // ---- waves
     const newWave = by => { gen = gen % 255 + 1; const w = { gen, by, seen: new Set(), bodies: new Set(), n: 0, left: 0 }; waves.set(gen, w); return w; };
     /** a wave (or the one with this number) goes on from these places */
     function flow(nodes, w = null, by = null) {
       w ||= newWave(by); const q = [], push = (n, d) => { const key = (n.k === undefined ? cellKey(n.x, n.y, n.z) : n.e + ':' + n.k) + (n.m ? '/' + n.m : ''); if (w.seen.has(key)) return; w.seen.add(key); q.push({ ...n, d, sh: n.k === undefined ? 0 : G().shift(n.e) }); };
-      const onGrid = b => masks(b.id, b.state).map(m => ({ e: b.e, k: b.k, m }));
       for (const n of nodes) push(n, 0);
       for (let i = 0; i < q.length && w.n < (w.max || R.maxCells); i++) {
         const n = q[i], t = n.d * R.stepDelay; w.n++; w.left += 2;
         scheduler.schedule('charge', n.x | 0, n.y | 0, n.z | 0, t, { on: true, w, n }); scheduler.schedule('charge', n.x | 0, n.y | 0, n.z | 0, t + R.glowSeconds, { on: false, w, n });
-        if (n.k === undefined) {
-          const here = wetCell(world.cell(n.x, n.y, n.z));
-          for (let f = 0; f < 6; f++) { const x = n.x + N6[f][0], y = n.y + N6[f][1], z = n.z + N6[f][2], v = world.cell(x, y, z), wet = here || wetCell(v); for (const m of placesIn(v)) if (wet || !n.m && !m || piecesMeet(n.m || 255, m || 255, f)) push({ x, y, z, m }, n.d + 1); }
-          if (G().size) G().near(n.x + .5, n.y + .5, n.z + .5, 1.2, b => { for (const o of onGrid(b)) if (here || !n.m && !o.m || meet(n, o)) push(o, n.d + 1); });
-        } else {
-          const b = G().block(n.e, n.k); if (!b) continue;
-          for (const k of G().neighbours(n.e, n.k)) { const o = G().block(n.e, k), f = FACE_OF.get(k - n.k); if (o) for (const m of masks(o.id, o.state)) if (!n.m && !m || piecesMeet(n.m || 255, m || 255, f)) push({ e: n.e, k, m }, n.d + 1); }
-          for (const d of [[0, 0, 0], ...N6]) { const x = F(b.x + d[0] * .7), y = F(b.y + d[1] * .7), z = F(b.z + d[2] * .7), v = world.cell(x, y, z); for (const m of placesIn(v)) if (wetCell(v) || !n.m && !m || meet(n, { x, y, z, m })) push({ x, y, z, m }, n.d + 1); }
-          G().near(b.x, b.y, b.z, 1.2, o => { if (o.e !== n.e) for (const a of onGrid(o)) if (!n.m && !a.m || meet(n, a)) push(a, n.d + 1); });
-        }
+        around(n, o => push(o, n.d + 1));
       }
       return w;
     }
@@ -66,7 +74,7 @@ const shock = {
         const now = on ? add(old, w.gen, n.m) : off(old, w.gen, n.m); G().set(n.e, 'charge', n.k, now ? { v: now & 255, m: now >> 8 } : null); if (on) chemistry.emitAt('charge', b.x, b.y, b.z);
       } else if (on) {
         const v = world.cell(x, y, z); if (!placesIn(v).length) return; layer.set(x, y, z, add(layer.get(x, y, z), w.gen, n.m));
-        chemistry.emit('charge', x, y, z, n.m ? d => { const f = N6.findIndex(q => q[0] === d[0] && q[1] === d[1] && q[2] === d[2]); return f < 0 || !!atFace(n.m, f); } : null);   // a thin wire only reaches what it touches
+        chemistry.emit('charge', x, y, z, reach(n.m));
       } else layer.set(x, y, z, off(layer.get(x, y, z), w.gen, n.m));
     });
     /** places of a cell or a machine block; piece: only the one this small piece belongs to */
@@ -148,7 +156,7 @@ const shock = {
       eels.set(e, .25);
     }
     return {
-      shock: shockAt, shockBlock, feed, discharge, chain, zap, nearestConductor, isCharged: (x, y, z) => layer.has(x, y, z), /** seconds until it can be shocked again */ resting: e => Math.max(0, rest.get(e) || 0),
+      shock: shockAt, shockBlock, feed, around, reach, discharge, chain, zap, nearestConductor, isCharged: (x, y, z) => layer.has(x, y, z), /** seconds until it can be shocked again */ resting: e => Math.max(0, rest.get(e) || 0),
       update(dt) {
         tick++; for (const [e, t] of rest) if (t > dt) rest.set(e, t - dt); else rest.delete(e);
         for (const [e, s] of [...c.charged]) if ((s.t -= dt) <= 0) c.charged.delete(e);

@@ -72,3 +72,4 @@ game/windmill/module.js: start or stop; e = its machine (0 = the world), x, y, z
 game/mimes/server.js: cross   struck more than once: glass boxes, a lasso, a mallet nobody can see, a pane held up as a shield. Wave
 game/mimes/client/props.js: door slams) and otherwise there is hardly anything to see. acts.js says every frame what is in play: fx.prop(n
 game/mimes/client/acts.js: Pantomime. Every act is a function of time that puts the hands where a thing would be if it were there: a pane
+game/switches/module.js: somebody taps it; e = its machine (0 = the world), x, y, z = its cell

@@ -33,6 +33,7 @@ node tools/tests/chemistry.test.mjs
 node tools/tests/chunks.test.mjs
 node tools/tests/machinelight.test.mjs
 node tools/tests/piston.test.mjs
+node tools/tests/switches.test.mjs
 node tools/tests/water.test.mjs
 node tools/tests/river.test.mjs
 node tools/tests/windmill.test.mjs

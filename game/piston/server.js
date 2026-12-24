@@ -9,10 +9,10 @@ const FREE = 0, BREAK = 1, MOVE = 2, NEVER = 3, F = Math.floor;
 const piston = {
   name: 'piston', order: 51, deps: ['world', 'registry', 'shapes', 'rules', 'events', 'ecs', 'sessions', 'cellStates', 'physics', 'system:shock', 'system:physicsWorld', 'system:structure'],
   create({ world, registry, shapes, rules, events, ecs, sessions, cellStates, physics, 'system:physicsWorld': bodies }) {
-    const c = ecs.c, R = rules.piston, live = cellStates.layer('charge'), HEAD = registry.id('piston_head'), MOVING = registry.id('moving_block'), moves = new Set(), awake = new Map(), torn = [];
+    const c = ecs.c, R = rules.piston, live = cellStates.layer('charge'), weak = cellStates.layer('weak'), HEAD = registry.id('piston_head'), MOVING = registry.id('moving_block'), moves = new Set(), awake = new Map(), torn = [];
     const isPiston = id => registry.shape[id] === SHAPE.PISTON, sticky = id => !!registry.def(id).sticky_head, step = (q, d, n = 1) => [q[0] + d[0] * n, q[1] + d[1] * n, q[2] + d[2] * n], keyOf = q => cellKey(q[0], q[1], q[2]);
     const wake = (x, y, z) => awake.set(cellKey(x, y, z), [x, y, z]);
-    live.onChange((x, y, z) => { if (isPiston(world.id(x, y, z))) wake(x, y, z); });
+    for (const l of [live, weak]) l.onChange((x, y, z) => { if (isPiston(world.id(x, y, z))) wake(x, y, z); });   // a lever does as well as a generator (game/switches)
     events.on('blockChanged', (x, y, z, id, old) => { if (isPiston(id)) wake(x, y, z); if (isPiston(old) && !isPiston(id) || old === HEAD && id !== HEAD) torn.push([x, y, z]); });
 
     // ---- what goes along (Minecraft's rules)
@@ -73,7 +73,7 @@ const piston = {
 
     /** in or out? */
     function decide(q) {
-      const v = world.cell(...q), id = cellId(v); if (!isPiston(id) || !world.isLoaded(q[0], q[2])) return; const st = cellState(v), f = (st & 7) % 6, face = DIR[f], on = live.has(...q), stick = sticky(id), head = step(q, face);
+      const v = world.cell(...q), id = cellId(v); if (!isPiston(id) || !world.isLoaded(q[0], q[2])) return; const st = cellState(v), f = (st & 7) % 6, face = DIR[f], on = live.has(...q) || weak.has(...q), stick = sticky(id), head = step(q, face);
       for (const m of moves) if (m.keys.has(keyOf(q))) return wake(...q);                                     // busy, or being pushed itself: later
       if (on && !(st & 8)) {
         const w = head[1] < 0 || head[1] >= world.H || !world.isLoaded(head[0], head[2]) ? NEVER : kind(head, world.cell(...head)), p = w === MOVE ? plan(head, face, q) : w === NEVER ? null : { blocks: [], broke: w === BREAK ? [head] : [] };
@@ -167,7 +167,7 @@ const piston = {
       now++;
       for (const [e, b] of [...bodies.bodies]) {
         if (b.kind !== 'grid') continue; const w = crew(e, b); if (!w || !w.pistons.length && !w.acts.length) continue; for (const a of w.acts) push(b, a);
-        const live = b.states.get('charge'), due = w.pistons.filter(k => { const q = b.cells.get(k); return q && !!live?.has(k) !== !!(q.state & 8) && !w.acts.some(a => a.k === k) && !(w.tired.get(k) > now) && !b.slides.some(s => s.keys.has(k)); }); if (!due.length) continue;
+        const live = b.states.get('charge'), low = b.states.get('weak'), due = w.pistons.filter(k => { const q = b.cells.get(k); return q && !!(live?.has(k) || low?.has(k)) !== !!(q.state & 8) && !w.acts.some(a => a.k === k) && !(w.tired.get(k) > now) && !b.slides.some(s => s.keys.has(k)); }); if (!due.length) continue;
         let map, acts, grew = false;
         for (let n = 0; n < 8; n++) {   // again from the start when the machine had to grow
           map = new Map(b.cells); acts = []; const busy = new Set(); for (const s of b.slides) for (const k of s.keys) busy.add(k); for (const a of w.acts) busy.add(a.k).add(a.head); let lack = null;

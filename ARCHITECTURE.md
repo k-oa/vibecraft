@@ -209,7 +209,7 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
 `hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
 `blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
 `correct` · time: `time` · weather: `weather` `lightning` `jolt` `crackle` · tnt: `explosion` · critters: `critter_fx` · avatar: `set_appearance` · physics: `grid_break` `grid_place` `grid_use`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
-`inventory` `abilities` (player), `stuck` (entities), `cooked` `wet` `burning` `charged` (chemistry), `fallingBlock` (structure), `rot` `grid` `gridState` `wheels` (physics), `appearance` (avatar), `primed` (tnt), `critter` (critters). Layers: `fire`, `charge`.
+`inventory` `abilities` (player), `stuck` (entities), `cooked` `wet` `burning` `charged` (chemistry), `fallingBlock` (structure), `rot` `grid` `gridState` `wheels` (physics), `appearance` (avatar), `primed` (tnt), `critter` (critters). Layers: `fire`, `charge`, `weak`.
 
 ## 6. Simulation rules (server)
 
@@ -290,6 +290,10 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   **What it carries** asks the service `carry` (`shared/physics/Carry.js`, the source is `game/belts/shared.js`, the same on both sides, from the layer `spin`): players (movement.js, `b.carried`), animals, entities with `phys`, and
   Rapier bodies: for those a run of belt cells is one smooth collider without friction, and `carried` pushes them towards the speed of the band. Sloping belts have boxes that reach into the cell above (`VoxelPhysics.tall`).
   On a machine a belt carries players only. Test: `belts.test.mjs`.
+- **Levers, buttons, weak current** (`game/switches`): the same metal carries two strengths. Strong = `charge` (waves, shocks). Weak = layer `weak`, same number format: worked out afresh from all switches
+  that are on when a switch, a conductor or a machine near them changes, so it is a state and ends at once. It uses `shock.around(place, fn, dry)`, the contact rules of the strong one, without water and bodies; it never
+  hurts. Pistons, `electric_lamp` (swaps with `electric_lamp_on`, blocks.json "lamp") and TNT (reaction event `weak`) take either. Something new that reacts: ask `cellStates.layer('weak')` as well as `charge`, on machines
+  `grids.get(e, 'weak', k)`. Drawn red where there is no strong current (`chargeView`, arcs `hot`). Shape `switch`: state bits 0-2 = the face it sits on, 8 = on, 16 = lies along x. "tap" in blocks.json = event a tap sends. Test: `switches.test.mjs`.
 - **Windmill** (`game/windmill`, rotor `windmill`): whatever blocks hang on its four turning sides, up to 6 out in its plane (168 at most), are its sails; the shape is not checked. Tapped (with anything but a
   block or the wrench) they become a grid with one block more, `windmill_hub`, which keeps them together and is drawn as the four sides. In the world that grid is kinematic and turned by the server (`hinge`; it
   looks where the edge of the sails goes and stops before it hits something); on a machine it hangs on a joint with a motor. `rotation.drives` asks it for its torque. Every
@@ -697,6 +701,7 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 | How far a slimeball reaches, how fast it pulls | `rules.json` "glue" |
 | Which cogs mesh, where a tapped one goes | `shared/world/rotors.js` |
 | Belts: where they can run, their shape | `shared/world/belts.js` (numbers: `rules.json` "belts") |
+| How long a button stays pressed, how far weak current runs | `rules.json` "switches" |
 | How strong rivers, water wheels, windmills and generators are | `rules.json` "current", "rotation" |
 | Whether a piston can move a block, sticky blocks | `blocks.json`: `"push": "never"`, `"glue": true` |
 | A small (1/8) version of a block | `blocks.json`: `"shape": "chunks"`, the same `material` and textures, `fullBlock` |

@@ -11,8 +11,8 @@ import { cellId, cellState, cellLiquid, liqAmount, LIQ_FULL } from '../../shared
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { partOf, PART, carries, lineDir, beltLinked, RADIUS } from '../../shared/world/belts.js';
 import { linksOn, toothed, rotorPlace, fits, turnRotor } from '../../shared/world/rotors.js';
-import { AXIS_OF_FACE, TORCH_STATE_OF_FACE, addPiece, axleFor, supports } from '../../shared/world/placement.js';
-import { torchSupport, torchSupportFace, turnTorch } from '../../shared/world/shapes.js';
+import { AXIS_OF_FACE, TORCH_STATE_OF_FACE, addPiece, axleFor, supports, switchState } from '../../shared/world/placement.js';
+import { hangFace, hangsOn, turnTorch } from '../../shared/world/shapes.js';
 import { maskOf, pieceAhead, piecesMeet, turnPieces, piecesOf, pieceMid } from '../../shared/world/pieces.js';
 import { key, kx, ky, kz, N6, unpack, pack, components, qrot, qinv, qmul, rotQ } from './cells.js';
 
@@ -51,11 +51,11 @@ const physicsWorld = {
     const small = id => registry.shape[id] === SHAPE.CHUNKS;
     /** the cells whose teeth a cog at k holds on to, without touching its block */
     const teeth = (k, b, map) => { const kind = registry.def(b.id)?.rotor; if (!linksOn(kind)) return []; const to = d => { const x = kx(k) + d[0], y = ky(k) + d[1], z = kz(k) + d[2]; return x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? -1 : key(x, y, z); }; return toothed(kind, b.state, d => { const o = map.get(to(d)), r = o && registry.def(o.id)?.rotor; return r ? { kind: r, axis: o.state } : null; }).map(to); };
-    const torch = id => registry.shape[id] === SHAPE.TORCH;
+    const lever = id => registry.shape[id] === SHAPE.SWITCH, torch = id => registry.shape[id] === SHAPE.TORCH || lever(id);   // what sits on any one side of a block
     /** what hangs on one block and goes with it: torches, and plants, which stand on the block below. loose: what clings to anything (vines, cobwebs) and holds nothing */
-    const hung = id => !!registry.attached[id], stateOf = t => torch(t.id) ? t.state : 0, loose = id => !!id && !registry.collision[id] && !hung(id) && !registry.def(id).holds && !registry.flows[id];
+    const hung = id => !!registry.attached[id], offTo = t => hangsOn(registry.shape[t.id], t.state), sideOf = t => hangFace(registry.shape[t.id], t.state), loose = id => !!id && !registry.collision[id] && !hung(id) && !registry.def(id).holds && !registry.flows[id];
     /** does the block s hold the torch or plant t, which lies on its face f? It hangs on one block and holds none */
-    const holds = (s, t, f) => torchSupportFace(stateOf(t)) === f && supports(registry, shapes, s.id, s.state, f);
+    const holds = (s, t, f) => sideOf(t) === f && supports(registry, shapes, s.id, s.state, f);
     /** do two neighbouring blocks touch? (small blocks may leave a gap) */
     const linked = (a, b, f) => hung(a.id) ? !hung(b.id) && holds(b, a, f ^ 1) : hung(b.id) ? holds(a, b, f) : !small(a.id) && !small(b.id) || piecesMeet(small(a.id) ? maskOf(a.state) : 255, small(b.id) ? maskOf(b.state) : 255, f);
     const isBrittle = id => !!props(id).brittle;
@@ -352,7 +352,7 @@ const physicsWorld = {
 
     function setCells(e, map, anchor = -1) {
       const b = bodies.get(e), g = c.grid.get(e); if (!b || !g) return;
-      for (const [k, t] of [...map]) if (hung(t.id)) { const d = torchSupport(stateOf(t)), x = kx(k) + d[0], y = ky(k) + d[1], z = kz(k) + d[2], s = x >= 0 && y >= 0 && z >= 0 && x < 256 && y < 256 && z < 256 && map.get(key(x, y, z)); if (!s || !holds(s, t, torchSupportFace(stateOf(t)))) map.delete(k); }   // what it hung on is gone
+      for (const [k, t] of [...map]) if (hung(t.id)) { const d = offTo(t), x = kx(k) + d[0], y = ky(k) + d[1], z = kz(k) + d[2], s = x >= 0 && y >= 0 && z >= 0 && x < 256 && y < 256 && z < 256 && map.get(key(x, y, z)); if (!s || !holds(s, t, sideOf(t))) map.delete(k); }   // what it hung on is gone
       if (!map.size) { entities.remove(e); return; } if (anchor < 0 && b.anchor >= 0) anchor = b.anchor;   // sails stay with their hub
       const parts = components(map, linked, teeth).filter(l => l.some(k => registry.collision[map.get(k).id])); if (!parts.length) { entities.remove(e); return; }   // vines alone are no machine
       if (anchor >= 0 && parts.length > 1) { const i = parts.findIndex(l => l.includes(anchor)); if (i > 0) parts.unshift(...parts.splice(i, 1)); }
@@ -418,7 +418,7 @@ const physicsWorld = {
       let k = key(m.x, m.y, m.z); const b = bodies.get(m.e), it = items.get(m.item); if (!b || !it || it.kind !== 'block' || !b.cells.has(k) || !reachable(s, b, k)) return;
       if (hung(b.cells.get(k).id) && !torch(b.cells.get(k).id)) { if (!m.y || !b.cells.has(key(m.x, m.y - 1, m.z))) return; m = { ...m, y: m.y - 1, face: 2, sub: 0, at: [0, .5, 0] }; k = key(m.x, m.y, m.z); }   // tapping a plant means the block it stands on, as in the world
       if (!validator.canUse(s, it) || torch(b.cells.get(k).id)) return;   // nothing hangs on a torch
-      if (hung(it.block)) { if (torch(it.block) ? !(TORCH_STATE_OF_FACE[m.face] >= 0) : m.face !== 2) return; if (!supports(registry, shapes, b.cells.get(k).id, b.cells.get(k).state, m.face)) return; }   // like in the world: a full side or top
+      if (hung(it.block)) { if (lever(it.block) ? false : torch(it.block) ? !(TORCH_STATE_OF_FACE[m.face] >= 0) : m.face !== 2) return; if (!supports(registry, shapes, b.cells.get(k).id, b.cells.get(k).state, m.face)) return; }   // like in the world: a full side or top
       const tiny = small(it.block) ? pieceAhead(m.sub & 7, m.face) : null, rotor = registry.def(it.block).rotor, cellAt = (x, y, z) => { const o = x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? null : b.cells.get(key(x, y, z)); return { kind: o && registry.def(o.id).rotor, axis: o ? o.state : 0, free: !o }; };
       const from = () => { const w = cellWorld(b, k), q = sessions.pos(s), r = b.body.rotation(); return qrot({ x: -r.x, y: -r.y, z: -r.z, w: r.w }, { x: w.x - q.x, y: w.y - q.y, z: w.z - q.z }); };   // the way the player looks, seen from the machine
       const spot = rotor ? rotorPlace(rotor, d => cellAt(m.x + d[0], m.y + d[1], m.z + d[2]), m.face, m.at.length === 3 ? m.at : [0, 0, 0], { upright: registry.def(it.block).upright, look: from() }) : null; if (spot === false) return s.say('No room for it there');
@@ -434,7 +434,7 @@ const physicsWorld = {
       if (map.has(nk) && !(hung(map.get(nk).id) && registry.replaceable[map.get(nk).id] && map.get(nk).id !== it.block)) return;   // a block takes the place of a plant
       const def = registry.def(it.block);
       if (registry.breaksInLiquid[it.block]) { const w = cellWorld(b, nk); if (world.liquid(Math.floor(w.x), Math.floor(w.y), Math.floor(w.z))) return; }
-      const state = torch(it.block) ? TORCH_STATE_OF_FACE[m.face] : spot ? def.axis ? spot.axis : 0 : registry.shape[it.block] === SHAPE.POST || def.axis ? axleFor(def, AXIS_OF_FACE[m.face], { z: 1 }) : registry.shape[it.block] === SHAPE.PISTON ? m.face : 0;
+      const state = lever(it.block) ? switchState(m.face, from()) : torch(it.block) ? TORCH_STATE_OF_FACE[m.face] : spot ? def.axis ? spot.axis : 0 : registry.shape[it.block] === SHAPE.POST || def.axis ? axleFor(def, AXIS_OF_FACE[m.face], { z: 1 }) : registry.shape[it.block] === SHAPE.PISTON ? m.face : 0;
       if (rotor && !fits(rotor, state, d => { const q = [x + d[0], y + d[1], z + d[2]], o = q.some(v => v < 0 || v > 255) ? null : map.get(key(...q)), r = o && registry.def(o.id).rotor; return r ? { kind: r, axis: o.state } : null; })) return s.say('No room for it there');
       map.set(nk, { id: it.block, state }); setCells(m.e, map);
     });
@@ -513,8 +513,9 @@ const physicsWorld = {
     // quarter turns around y change x and z axes (beams, wheels)
     function rotState(blk, turns) {
       const rotor = registry.def(blk.id).rotor; if (rotor && rotor !== 'generator') return turnRotor(rotor, blk.state, d => { const v = qrot(rotQ(turns > 3 ? turns : turns & 3), { x: d[0], y: d[1], z: d[2] }); return [v.x, v.y, v.z].map(n => Math.round(n) || 0); });
+      if (turns > 3 && lever(blk.id)) { const n = N6[(blk.state & 7) % 6], v = qrot(rotQ(turns), { x: n[0], y: n[1], z: n[2] }); return N6.findIndex(d => d[0] * v.x + d[1] * v.y + d[2] * v.z > .7) | blk.state & 24; }
       if (turns > 3) { const d = AXES[blk.state % 3], v = qrot(rotQ(turns), d); return registry.def(blk.id).axis || registry.shape[blk.id] === SHAPE.POST ? (Math.abs(v.y) > .5 ? 0 : Math.abs(v.x) > .5 ? 1 : 2) | blk.state & ~3 : blk.state; }   // tipped over (tips)
-      const def = registry.def(blk.id), sh = registry.shape[blk.id]; if (sh === SHAPE.TORCH) return turnTorch(blk.state, turns); if (sh === SHAPE.PISTON || sh === SHAPE.PISTON_HEAD) { let f = blk.state & 7; for (let t = (turns % 4 + 4) % 4; t > 0; t--) f = [5, 4, 2, 3, 0, 1][f]; return f | blk.state & 8; } if (small(blk.id)) return turnPieces(maskOf(blk.state), turns);
+      const def = registry.def(blk.id), sh = registry.shape[blk.id]; if (sh === SHAPE.SWITCH) { let f = (blk.state & 7) % 6; for (let t = (turns % 4 + 4) % 4; t > 0; t--) f = [5, 4, 2, 3, 0, 1][f]; return f | blk.state & 8 | (blk.state & 16) ^ (f >> 1 === 1 && turns & 1 ? 16 : 0); } if (sh === SHAPE.TORCH) return turnTorch(blk.state, turns); if (sh === SHAPE.PISTON || sh === SHAPE.PISTON_HEAD) { let f = blk.state & 7; for (let t = (turns % 4 + 4) % 4; t > 0; t--) f = [5, 4, 2, 3, 0, 1][f]; return f | blk.state & 8; } if (small(blk.id)) return turnPieces(maskOf(blk.state), turns);
       if ((registry.shape[blk.id] === SHAPE.POST || def.axis) && (turns & 1) && blk.state % 3) return (blk.state % 3 === 1 ? 2 : 1) | (blk.state & ~3);
       return blk.state;
     }
