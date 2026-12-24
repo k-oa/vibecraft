@@ -399,6 +399,9 @@ cross-fade in half a second, pixel by pixel (`TerrainRenderer.swap/fading`, unif
 
 **Water surfaces** of different height are blended in `liquidMesher.js`: neighbours less than `BLEND` apart share the heights of their corners (`quadSlant`), bigger steps keep a side, level water stays
 flat merged pieces. The pattern on a surface comes from the place and the smooth current map only, never from one block's own slope (that is a seam at every block); `ripple` fades from still to running.
+**Foam** of falling water: `game/currents/client.js` finds the feet of all falls near the camera and keeps them in `FoamMap.js` (distance to the nearest foot, water height there, height of the fall);
+`foamAt` in TerrainPass.js draws it from that: lace and rings on the pool, threads and froth on the fall, the white edge at the top. Drops and mist are particles (`spray`). Anything that moves with
+the current must go through `ripple`: velocity times time tears the pattern apart after a few minutes.
 
 **Water** is drawn in the shader (`net`, `ripple` in `TerrainPass.js`): a net of light lines that is a function of the place in the world alone, so it has no seams. A river carries it along
 by a smooth map of the current around the camera (`FlowMap.js`, filled by `game/currents/client.js`); water that runs down a slope has its direction in the 8 corner-shading bits of the quad

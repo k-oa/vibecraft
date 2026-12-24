@@ -24,6 +24,7 @@
 // single-block faces grey, with dark quad edges, so merging is visible. Both: LOD colours, singles darker, edges on.
 // Frame order (systems/render.js): clear -> drawOpaque -> three.js scene (characters, apples, effects) -> drawTransparent.
 import { N as FN, MOST } from './FlowMap.js';
+import { N as ON, REACH } from './FoamMap.js';
 import { THREE } from '../../lib/three.js';
 import { SKY_GLSL, SKY_UNIFORMS, setSkyGL } from '../sky/skyShader.js';
 import { CLOUD } from '../../../shared/atmosphere/atmosphere.js';
@@ -117,6 +118,31 @@ float ripple(vec2 p, vec2 vel, float t) {
   float run = smoothstep(.04, .7, length(vel)), still = run < 1. ? net(p, t) : 0.; if (run <= 0.) return still; float T = 2.4, h = t / T + .3 * sin(p.x * 3. * G + sin(p.y * 2. * G)) + .3 * sin(p.y * 4. * G), u = fract(h), w = fract(h + .5);
   return mix(still, mix(net(p - vel * (u - .5) * T, t * .6), net(p + vec2(23., 37.) - vel * (w - .5) * T, t * .6), abs(u - .5) * 2.), run);   /* from still to running water without a border */
 }
+uniform sampler2D foamTex; uniform vec3 foamO;   // FoamMap.js: where water comes down; camera position in it (blocks), 1 = there is any
+float rnd(float x) { return fract(sin(mod(x, 512.) * 12.9898) * 437.585); }
+/* Foam of falling water: 0 = none, 1 = pale, 2 = white. p: the pixel's place in the pattern, off: from here to its middle (x, z), y: height in the world, vel: the current */
+float foamAt(vec2 p, vec2 off, float y, vec2 vel, float t) {
+  vec2 q = wp.xz + foamO.xy; if (axo == 1) q += off; else q -= nrm.xz * .5;
+  vec4 F = texelFetch(foamTex, ivec2(floor(q)) & ${ON - 1}, 0) * 255.; if (F.r > 254.5) return 0.;
+  float dy = mod(y - F.g - F.b / 255. + 64., 256.) - 64., D;
+  if (axo == 1) {   /* on the pool: lace that is thick where the water comes down, opens up further out and runs away in rings; a current draws it along */
+    float up = dy - F.a * .25; if (abs(up) < .9 && dy > 1.2) { D = texture(foamTex, (q + vel * .25) / ${ON}.).r * ${REACH}.; float e = ripple(p * 2., vel.yx * 2., t * 1.6), n = .5 + D * .55; return D > 1.6 ? 0. : e > n + .1 ? 2. : e > n - .08 ? 1. : 0.; }   /* where it tips over the edge */
+    if (abs(dy) > 1.1) return 0.;
+    D = min(texture(foamTex, q / ${ON}.).r, texture(foamTex, (q - vel * .9) / ${ON}.).r + .05) * ${REACH}.; if (D > 5.) return 0.;
+    float lace = net(p * 2., t * 1.6), wob = sin(p.x * 21. * G + t * .9) * sin(p.y * 18. * G - t * .7), r = fract((D + wob * .35) * .62 - t * .55);
+    float need = .12 + D * .3 - (r < .34 ? .3 : 0.) + smoothstep(3., 5., D);
+    return lace > need + .12 ? 2. : lace > need - .06 ? 1. : 0.;
+  }
+  float X = floor(p.x * 16.), top = F.a * .25 - dy, a = rnd(X), b = rnd(floor(X * .5) + 91.);   /* on the fall: threads that shoot down, froth climbing at the foot, a white edge at the top */
+  float high = min(1., F.a * .08), lump = .2 * sin(X * .47 + t * 3.1) + .17 * sin(X * .83 - t * 4.3) + .1 * sin(X * 1.9 + t * 7.) + .12 * a, foot = (.5 + lump) * high;
+  if (dy > -.6 && dy < foot) return 2.;
+  if (dy > -.6 && dy < foot + (.3 + .2 * sin(X * .61 - t * 5.) + .2 * b) * high) return 1.;
+  if (top < -.2) return 0.;   /* the side of the lake above it */
+  if (top < .16 + .1 * sin(X * .5 + t * 2.) + .1 * a) return 2.;
+  if (top < .42 + .16 * sin(X * .37 - t * 1.7) + .2 * b) return 1.;
+  float run = fract(y * .19 + t * (1.15 + .5 * b) + b * 7.), len = b > .5 ? .12 + .42 * a : 0., more = .22 * smoothstep(2.2, 0., dy);
+  return run < len * .62 + more * a ? 2. : run < len + more ? 1. : 0.;
+}
 uint hsh(ivec3 c) { uvec3 u = uvec3(c); uint h = u.x * 73856093u ^ u.y * 19349663u ^ u.z * 83492791u; h ^= h >> 13u; h *= 1274126177u; return h ^ (h >> 16u); }
 in vec2 dbK; flat in vec3 dbQ; flat in int dbId; uniform int dbg; uniform float meshId;
 vec3 lodCol(float sc) { return sc < 1.5 ? vec3(.2, .85, .3) : sc < 3. ? vec3(.2, .85, .9) : sc < 6. ? vec3(.25, .4, 1.) : sc < 12. ? vec3(.6, .3, 1.) : sc < 24. ? vec3(1., .3, .85) : sc < 48. ? vec3(1., .6, .15) : vec3(1., .2, .2); }
@@ -155,11 +181,13 @@ void main(){
   if (m <= 0.) c = c4.rgb; else if (m >= 1.) c = textureLod(t, tc, 4.).rgb; else c = mix(c4.rgb, textureLod(t, tc, 4.).rgb, m);
   bool isW = abs(l - waterTile) < .5, water = isW && (alpha < 1. || nrm.y > .5);   // far water is opaque but looks the same
   if (isW && axo != 1 && under <= 0. && dot(nrm, wp) > 0.) discard;   // the far side of a waterfall, from inside: it would show as a dark strip through the water
+  float foam = 0.;
   if (isW) {   // four blues from light to dark; far away only their average
-    vec2 p = v + vec2(hc.xy & 255); p = (floor(p * 16.) + .5) / 16.; float far = smoothstep(26., 80., d), n;   // up on the surface p is (z, x)
-    if (axo == 1) { vec2 vel = (texture(flowTex, wp.xz / 256. + flowO.xy).rg * 255. - 128.) / 127. * flowO.z; n = ripple(p, vel.yx, waveT) + min(length(vel), 2.5) * .012; }   // (never by the direction of one block's own slope: that is a seam at every block)
-    else n = flw.z > .5 ? net(vec2(p.x * 3., p.y * .5 + waveT * 1.9), waveT * .4) + .07 : net(p, waveT);
+    vec2 p = v + vec2(hc.xy & 255), p0 = p; p = (floor(p * 16.) + .5) / 16.; float far = smoothstep(26., 80., d), n, wy = (floor((wp.y + camY) * 16. + .01) + .5) / 16.; vec2 run = vec2(0.);   // up on the surface p is (z, x)
+    if (axo == 1) { vec2 vel = (texture(flowTex, wp.xz / 256. + flowO.xy).rg * 255. - 128.) / 127. * flowO.z; run = vel; n = ripple(p, vel.yx, waveT) + min(length(vel), 2.5) * .012; }   // (never by the direction of one block's own slope: that is a seam at every block)
+    else n = flw.z > .5 ? net(vec2(p.x * 3., wy * .5 + waveT * 1.9), waveT * .4) + .07 : net(p, waveT);
     vec3 w = n > .965 ? vec3(.70, .92, 1.) : n > .84 ? vec3(.36, .74, .97) : n > .45 ? vec3(.27, .62, .92) : vec3(.235, .56, .875); c = mix(w, vec3(.28, .635, .925), far);
+    if (foamO.z > .5 && d < 60. && under <= 0. && (axo == 1 ? nrm.y > .5 : flw.z > .5)) { foam = foamAt(p, (p - p0).yx, axo == 1 ? wp.y + camY : wy, run, waveT); c = foam > 1.5 ? vec3(.95, .985, 1.) : foam > .5 ? vec3(.66, .88, .99) : c; foam *= .5 * (1. - smoothstep(40., 60., d)); }
   }
   if (alpha >= 1. && axo != 3) c *= mix(.5, 1., c4.a);   // leaf holes with fancy leaves off (or far LOD): a darker leaf colour
   mediump vec3 bl = lv.rgb; float near1 = ${lit ? 'smoothstep(.5, .92, d / lodF)' : '1.'}, sky = lv.a > 6. ? mix(lv.a, 15., near1) : lv.a, aoN = mix(ao, 2.75, near1);   // corner shading and shade fade out before the far level, which has none, takes over
@@ -194,17 +222,18 @@ void main(){
     float near = exp(-d * .012), snap = 1. - smoothstep(40., 90., d); vec2 wv = v + vec2(hc.xy & 255), wq = floor(wv * 8.) / 8., off = (wv - wq - .0625) * snap; vdir = normalize(wp - vec3(off.y, 0., off.x));   // the mirror is made of the water's own pixels
     float w1 = sin(wq.x * 17. * G + waveT * 1.3) * cos(wq.y * 13. * G - waveT), w2 = sin((wq.x + wq.y) * 30. * G - waveT * 1.9);
     vec3 rd = normalize(vec3(vdir.x + (w1 + w2 * .5) * .07 * near, abs(vdir.y) + .015, vdir.z + (w2 - w1 * .5) * .07 * near));
-    float fr = pow(1. - abs(vdir.y), 3.), open = br(lv.a); vec3 R = skyAt(rd);
+    float fr = pow(1. - abs(vdir.y), 3.), open = br(lv.a); vec3 R = skyAt(rd); fr *= 1. - .85 * foam;
     float gl = pow(max(dot(rd, skSun), 0.), 260.); gl = mix(gl, gl > .55 ? 1. : gl > .18 ? .45 : 0., snap); gl *= 1. * step(0., skSun.y) * (shOn > .5 ? sunLit(wp + nrm * .5) : 1.);
     float op = alpha >= 1. ? 1. : smoothstep(12., 66., d); c = mix(c, vec3(.13, .30, .46) * L, .3 * op);   // clear near you, opaque where the far mesh (always opaque) takes over
     c = mix(c, R, open * (.08 + .74 * fr)) + skGlow * gl * open * .9; if (alpha < 1.) al = max(op, mix(.7, .96, max(fr * open, gl)));
   }
+  if (foam > 0.) al = max(al, .6 + .36 * foam);   // foam is thick
   float hz = max((1. - exp(-max(d - 140., 0.) / 2300.)) * .82, smoothstep(2900., 5100., d));
   if (hz > 0.) { c = mix(c, skyAt(vdir), hz); al = mix(al, 1., hz); }
   if (fog.a > 0.) { float f = 1. - exp(-pow(d * fog.a, 1.35)); c = mix(c, fog.rgb, f); al = mix(al, 1., f); }
   o = vec4(c + dith(gl_FragCoord.xy), al);
 }`;
-const UNIFORMS = ['fade', 'lodF', 'wo', 'rotOn', 'qbase', 'lodSc', 'dbg', 'meshId', 'viewProj', 'view', 'origin', 't', 'k', 'alpha', 'sun', 'gamma', 'aoStr', 'dirMode', 'skyAmb', 'sunCol', 'cloudTex', 'cloudP', 'waveT', 'waterTile', 'under', 'wetK', 'fog', 'cave', 'breeze', 'bdir', 'feet', 'bodies', 'flowTex', 'flowO', ...SKY_UNIFORMS, 'sunDir', 'dynTex', 'dynOrigin', 'dynSize', 'dynOn', 'sh0', 'sh1', 'sh0o', 'sh1o', 'sh0n', 'sh1n', 'sh1c', 'shOn', 'camY'];
+const UNIFORMS = ['fade', 'lodF', 'wo', 'rotOn', 'qbase', 'lodSc', 'dbg', 'meshId', 'viewProj', 'view', 'origin', 't', 'k', 'alpha', 'sun', 'gamma', 'aoStr', 'dirMode', 'skyAmb', 'sunCol', 'cloudTex', 'cloudP', 'waveT', 'waterTile', 'under', 'wetK', 'fog', 'cave', 'breeze', 'bdir', 'feet', 'bodies', 'flowTex', 'flowO', 'foamTex', 'foamO', ...SKY_UNIFORMS, 'sunDir', 'dynTex', 'dynOrigin', 'dynSize', 'dynOn', 'sh0', 'sh1', 'sh0o', 'sh1o', 'sh0n', 'sh1n', 'sh1c', 'shOn', 'camY'];
 
 export class TerrainPass {
   constructor(R, atlasTex) {
@@ -231,6 +260,7 @@ export class TerrainPass {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindTexture(gl.TEXTURE_2D, null);
     // the current in the water around (FlowMap.js, set by game/currents)
     this.flow = null; this.flowVer = -1; this.flowTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.flowTex); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+    this.foam = null; this.foamVer = -1; this.foamTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.foamTex); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 1, 1, 0, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array([128, 128])); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.bindTexture(gl.TEXTURE_2D, null);
     // sun shadow horizon maps (R32F, read with texelFetch: no filtering needed)
     this.shTex = [0, 1].map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, p, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([-1e9])); return t; });
@@ -249,6 +279,7 @@ export class TerrainPass {
     if (!rgb) { this.dynOn = 0; this.dynPending = null; return; }
     this.dynPending = { rgb, S, o: [x0, y0, z0] };
   }
+  _uploadFoam() { const gl = this.gl, F = this.foam; this.foamVer = F.version; gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.foamTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, ON, ON, 0, gl.RGBA, gl.UNSIGNED_BYTE, F.data); gl.activeTexture(gl.TEXTURE0); }
   _uploadFlow() { const gl = this.gl, F = this.flow; this.flowVer = F.version; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.flowTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, FN, FN, 0, gl.RG, gl.UNSIGNED_BYTE, F.data); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0); }
   _uploadDynamic() {
     const gl = this.gl, { rgb, S, o } = this.dynPending; this.dynPending = null;
@@ -290,7 +321,7 @@ export class TerrainPass {
     gl.uniform1f(u.sun, L.sun); gl.uniform1f(u.gamma, L.gamma); gl.uniform1f(u.aoStr, L.ao); gl.uniform1f(u.dirMode, L.dir);
     gl.uniform3fv(u.skyAmb, L.skyAmb); gl.uniform3fv(u.sunCol, L.sunCol); setSkyGL(gl, u, this.sky); gl.uniform1f(u.waveT, this.sky.time % 1000); gl.uniform1f(u.waterTile, this.waterTile); gl.uniform1f(u.lodF, this.lodFar); const A = this.sky.air; gl.uniform1f(u.under, A.under); gl.uniform1f(u.wetK, A.wet); gl.uniform1f(u.breeze, A.breeze || 0); gl.uniform2f(u.bdir, A.bx || 0, A.bz || 0); const F = A.feet; if (F) gl.uniform3f(u.feet, F.x - cp.x, F.y - cp.y, F.z - cp.z); else gl.uniform3f(u.feet, 0, 1e6, 0); { const Q = this._bod || (this._bod = new Float32Array(32)), L = A.bodies; for (let i = 0; i < 8; i++) { const b = L && L[i]; Q[i * 4] = b ? b.x - cp.x : 0; Q[i * 4 + 1] = b ? b.y - cp.y : 0; Q[i * 4 + 2] = b ? b.z - cp.z : 0; Q[i * 4 + 3] = b ? b.r : 0; } gl.uniform4fv(u.bodies, Q); } gl.uniform4f(u.fog, A.fog[0], A.fog[1], A.fog[2], A.fog[3]); gl.uniform4f(u.cave, A.cave[0], A.cave[1], A.cave[2], A.cave[3]);
     const W = this.sky.weather, CP = CLOUD.N * CLOUD.cell, md = v => ((v % CP) + CP) % CP / CP; gl.uniform1i(u.cloudTex, 4); gl.uniform4f(u.cloudP, md(cp.x - W.ox), md(cp.z - W.oz), 1 / CP, this.cloudShadow); gl.uniform3fv(u.sunDir, L.sunDir);
-    { const f = v => ((v % 256) + 256) % 256 / 256; gl.uniform1i(u.flowTex, 5); gl.uniform3f(u.flowO, f(cp.x), f(cp.z), this.flow ? MOST : 0); }
+    { const f = v => ((v % 256) + 256) % 256 / 256; gl.uniform1i(u.flowTex, 5); gl.uniform3f(u.flowO, f(cp.x), f(cp.z), this.flow ? MOST : 0); const g = v => ((v % ON) + ON) % ON; gl.uniform1i(u.foamTex, 6); gl.uniform3f(u.foamO, g(cp.x), g(cp.z), this.foam?.any ? 1 : 0); }
     gl.uniform1i(u.dynTex, 1); gl.uniform1f(u.dynOn, this.dynOn); gl.uniform1f(u.dynSize, this.dynSize || 1);
     gl.uniform3f(u.dynOrigin, this.dynOrigin[0] - cp.x, this.dynOrigin[1] - cp.y, this.dynOrigin[2] - cp.z);
     const s0 = this.shLv[0], s1 = this.shLv[1];
@@ -311,10 +342,11 @@ export class TerrainPass {
     if (this.shPending[0] || this.shPending[1]) this._uploadShadows();
     if (this.cloudVer !== this.sky.clouds.shadowVersion) this._uploadClouds();
     if (this.flow && this.flowVer !== this.flow.version) this._uploadFlow();
+    if (this.foam && this.foamVer !== this.foam.version) this._uploadFoam();
     for (const P of this.progs) this._use(P, cam, transparent);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, glTex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.dynTex);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.shTex[0]); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.shTex[1]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.cloudTex); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.flowTex); gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.shTex[0]); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.shTex[1]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.cloudTex); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.flowTex); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.foamTex); gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     if (transparent) {
       gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
