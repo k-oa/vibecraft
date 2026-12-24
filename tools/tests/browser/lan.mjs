@@ -38,13 +38,12 @@ const said = (await host.evaluate(() => heard)).join(' | ');
 ok(/Tester_\w+ joined the game/.test(said), 'the host is told that the guest joined');
 // the host (the operator) places a block: the guest's world gets it from the shared server
 const spot = await host.evaluate(() => {
-  const k = vibecraft.container, p = k.get('ecs').c.transform.get(k.get('player')).pos, W = k.get('world'), solid = k.get('registry').collision;
-  const x = Math.floor(p.x) + 2, z = Math.floor(p.z); let y = 200; while (y > 0 && !solid[W.id(x, y - 1, z)]) y--;   // on the ground, not on a flower (it would fall)
+  const k = vibecraft.container, p = k.get('ecs').c.transform.get(k.get('player')).pos, W = k.get('world'), reg = k.get('registry'), solid = reg.defs.map((d, i) => d && reg.collision[i] && reg.render[i] === 1 ? 1 : 0);
+  const x = Math.floor(p.x) + 2, z = Math.floor(p.z); let y = 200; while (y > 0 && !solid[W.id(x, y - 1, z)]) y--;   // on the ground, not on a flower or leaves (it would fall)
   vibecraft.net.send('command', { line: `fill ${x} ${y} ${z} ${x} ${y} ${z} stone` });
   return { x, y, z };
 });
-await guest.waitForTimeout(2500);
-const seen = await guest.evaluate(s => vibecraft.container.get('world').id(s.x, s.y, s.z), spot);
+const seen = await guest.evaluate(async s => { const id = () => vibecraft.container.get('world').id(s.x, s.y, s.z); for (let i = 0; i < 100 && !id(); i++) await new Promise(f => setTimeout(f, 100)); return id(); }, spot);
 ok(seen > 0, 'a block the host places appears in the guest\'s world (id ' + seen + ')');
 await guest.close({ runBeforeUnload: true });
 for (let i = 0; i < 100 && (await players(host)).length > 1; i++) await host.waitForTimeout(200);

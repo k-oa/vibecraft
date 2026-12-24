@@ -178,7 +178,7 @@ const grids = {
 
 // ---- meshes -----------------------------------------------------------------------------------------------------------
 // light: {corner()} of the machine's own glowing blocks (gridLight.js), or null. Attribute `glow`: that light at the corner (r, g, b) and how open the corner is (the
-// shading in nooks, the same rule as the terrain's: client/render/workers/lib/lighting.js)
+// shading in nooks, the same rule as the terrain's: rust/src/mesh.rs face_light)
 function buildMesh(cells, registry, shapes, atlas, light = null) {
   const pos = [], uv = [], col = [], idx = [], glow = [], q = [0, 0, 0], C = [0, 0, 0], br = [0, 0, 0, 0], NT = atlas.NT;
   const solid = k => { const b = cells.get(k); return b && registry.isOpaqueCube(b.id) && !registry.def(b.id).machine?.wheel; };

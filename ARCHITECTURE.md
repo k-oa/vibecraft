@@ -52,9 +52,10 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `shared/net/` | `codec.js` (schema-driven binary encoding), `Schema.js` (GameSchema from the modules), `Transport.js` (transports, `Endpoint`) |
 | `shared/modules.js` | `loadModules(side)`: imports the manifests and one side's files, builds the GameSchema |
 | `shared/world/` | `coords` (cell/column keys, packed cells, world bounds), `shapes`, `placement` |
-| `shared/worldgen/`, `shared/lighting/`, `shared/physics/` | Terrain generator, light engine, `VoxelPhysics` + player `movement` (walking, swimming, gliding) + `Wind` |
+| `rust/`, `shared/native/` | **The heavy arithmetic, in Rust** (§7a): world generator, light, meshes, shadows, culling; `wasm.js` is built from it and committed, `native.js` makes instances |
+| `shared/worldgen/`, `shared/lighting/`, `shared/physics/` | `Terrain.js` (the generator as everybody else sees it), trees and camps, `TileShare.js` (rivers handed between threads); the light engine for machines; `VoxelPhysics` + player `movement` (walking, swimming, gliding) + `Wind` |
 | `server/ServerApp.js` | Server composition root: engine services + engine systems + every module's server systems |
-| `server/world/` | `Column`, `ServerWorld` (load/unload, edits, events), `CellStates` (sparse element layers), `Entities` (prefab spawning, persistence), spawn |
+| `server/world/` | `Generator` (land from a helper thread, `gen.worker.js`), `Column`, `ServerWorld` (load/unload, edits, events), `CellStates` (sparse element layers), `Entities` (prefab spawning, persistence), spawn |
 | `server/net/` | `Sessions` (connections, `sessions.on(msg, (session, m) => …)`, join/leave), `Replication` |
 | `server/services/` | `Commands` (console commands with permissions), `Actions` (item action handlers by name) |
 | `server/systems/` | Engine systems: `chunkLoader`, `randomTick`, `scheduler` |
@@ -132,7 +133,7 @@ and `m.busy` = how much the legs are needed for getting about.
 moves closer. Whatever asks "is there ground?" for a player uses `physics.solidAt` (terrain and moving things); `pointSolid` knows only the terrain.
 
 **A block on its way to its place** (`client/render/models/blockTwin.js`, `game/ambience/client/building.js`) looks exactly like the one the terrain will draw: texture layout and random turn, corner
-light, corner shading and glow follow `TerrainPass.js` and `workers/lib/lighting.js`. Change one of them and change the other.
+light, corner shading and glow follow `TerrainPass.js` and `rust/src/mesh.rs` (`face_light`). Change one of them and change the other.
 
 **Things in the hand** (`client/render/models/ItemViews.js`, `viewmodel.js`): blocks are held in front of the fist, plants and torches by the stalk; a tool without a model of its own
 is its icon with thickness (`buildPixels`, grip and size in `PIXELS`).
@@ -260,7 +261,7 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   twice. `shocked` (e) tells `game/weather` (players are thrown) and `game/critters`.
 - **Bodies** (`game/entities`): apples bounce, arrows stick; parameters per prefab in `entities.json`.
 - **Rivers** (`game/currents`, service `current`, `shared/physics/Current.js`, both sides; `rules.json` "current"): the water of a river does not move (it is finite and has
-  settled), but it pushes. The direction and strength come from the river's course (`terrain.course`, rivers.js), so the flow follows every bend. It counts only in cells that still hold water and where a walk through the river water gets `reach` blocks
+  settled), but it pushes. The direction and strength come from the river's course (`terrain.course`, rivers.rs), so the flow follows every bend. It counts only in cells that still hold water and where a walk through the river water gets `reach` blocks
   both up- and downstream, looked up again every `look` seconds: a dam or a closed gate stops it. Players, animals, bodies, machines and water wheels ask the service.
 - **What hangs on a machine** (`game/physics/server.js`): `hung` = blocks.json "attached" (torches, plants: one block holds them, and they go with it), `loose` = no collision and not attached (vines, cobwebs: they
   cling to anything and hold nothing). `gridFromWorld` takes along what hangs on the blocks it gets (`hanging`), whoever asks for a machine; `intoWorld` sets what holds before what hangs. Neither has weight, a
@@ -371,7 +372,9 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
 
 `TerrainRenderer` keeps Project 1's pipeline: LOD quadtree around the camera (scale 1–64), jobs to the mesher pool,
 results uploaded under 768 KB per frame, frustum → occlusion (worker tracing the heightmap) → per-direction face
-culling. Chunks at scale 1 are rebuilt from the generator + `ClientWorld` edits; far LOD nodes are heightmap + tree
+culling. Close by, the section graph comes first (`Reach.js`, after Minecraft's and Sodium's "cave culling"): the mesher tells which faces of each section are connected through open
+cells, and what no straight way from the eye leads to is not drawn: caves under the feet, the land above a cave, a closed cellar, creatures there too (`onlySeen`). It knows what players build
+and dig, which the sight lines over the generated heights do not. `leafDepth` 2 (Options): inside a crown a leaf's face is left out when the next two blocks that way are leaves too (12 % fewer quads). Chunks at scale 1 are rebuilt from the generator + `ClientWorld` edits; far LOD nodes are heightmap + tree
 canopies (floating leaf slabs, sampled like the terrain, so forests stay visible to the horizon, as in Voxy).
 
 **Terrain is not three.js objects.** `TerrainPass` draws it with raw WebGL2 (three.js costs main-thread time per
@@ -403,11 +406,11 @@ triangles (a hash and `textureGrad` per pixel on flagged tiles).
 Not done (yet): multi-draw (`WEBGL_multi_draw` cannot vary the per-quad buffer offset without base-instance support,
 which phones lack; raw draws are already cheap), GPU-driven culling like Voxy (needs compute shaders: WebGPU)).
 
-**Hiding the change of LOD.** A far node (`meshFar` in `mesher.worker.js`) asks the generator for what one would really see (`Terrain.farColumn`, `farRock`): grass, soil and rock bands on its
+**Hiding the change of LOD.** A far node (`rust/src/far.rs`) asks the generator for what one would really see (`stand`, `under`): grass, soil and rock bands on its
 sides with their own textures, roofs as a layer of their own, trunks. Corner shading of the near level fades out towards its border (`lodF`), so both look alike where they meet, and nodes
 cross-fade in half a second, pixel by pixel (`TerrainRenderer.swap/fading`, uniform `fade`, a Bayer pattern). `settle()` ends all fades: `vc.step` calls it, since a frozen game has no time for them.
 
-**Water surfaces** of different height are blended in `liquidMesher.js`: neighbours less than `BLEND` apart share the heights of their corners (`quadSlant`), bigger steps keep a side, level water stays
+**Water surfaces** of different height are blended in `rust/src/mesh.rs` (`liquids`): neighbours less than .65 apart share the heights of their corners (`corners`, `slant`), bigger steps keep a side, level water stays
 flat merged pieces. The pattern on a surface comes from the place and the smooth current map only, never from one block's own slope (that is a seam at every block); `ripple` fades from still to running.
 **Foam** of falling water: `game/currents/client.js` finds the feet of all falls near the camera and keeps them in `FoamMap.js` (distance to the nearest foot, water height there, height of the fall);
 `foamAt` in TerrainPass.js draws it from that: lace and rings on the pool, threads and froth on the fall, the white edge at the top. Drops and mist are particles (`spray`). Anything that moves with
@@ -415,15 +418,54 @@ the current must go through `ripple`: velocity times time tears the pattern apar
 
 **Water** is drawn in the shader (`net`, `ripple` in `TerrainPass.js`): a net of light lines that is a function of the place in the world alone, so it has no seams. A river carries it along
 by a smooth map of the current around the camera (`FlowMap.js`, filled by `game/currents/client.js`); water that runs down a slope has its direction in the 8 corner-shading bits of the quad
-(`liquidMesher.js`). Never rotate the pattern by a direction: far from the origin the smallest difference is another picture.
+(`mesh.rs`, `flow`). Never rotate the pattern by a direction: far from the origin the smallest difference is another picture.
 
 **Plants** lean away from the eight nearest bodies (`air.bodies`, uniform `bodies`, filled by `game/feel/client/plants.js`).
 
 Shaders use `precision highp int`: with 16 bit integers (many phones) the hash that turns textures per block gives the same number everywhere.
 
+## 7a. The Rust part, and threads
+
+World generator, light, meshes, held light, shadow maps and sight lines are Rust (`rust/src`, no dependencies), compiled to WebAssembly by `node tools/rust.mjs` into
+`shared/native/wasm.js`, **which is committed**: whoever does not touch Rust needs none, the APK and Node read the same file. `tools/check.sh` fails when it is not made from the
+sources that are there. Everything else stays JavaScript: rules, numbers, names, how trees are drawn. So tuning a JSON or adding a block, tree or biome needs no Rust.
+
+| File | What |
+|---|---|
+| `relief.rs`, `rivers.rs`, `terrain.rs`, `caves.rs`, `noise.rs` | the world (§7d) |
+| `mesh.rs`, `far.rs`, `quads.rs`, `light.rs`, `blocks.rs` | chunks, far land + shadow maps + sight lines, the record of a quad, light, what is known about blocks |
+| `feature.rs`, `json.rs`, `js.rs` | trees and camps (drawn by JavaScript when Rust asks for one: `env.feature`), the settings, JavaScript's rounding and hypot to the last bit |
+| `lib.rs` | all that JavaScript can call |
+
+**One instance = one world.** The module is compiled once (`shared/native/load.js`), its workers get it with their `init` message. `createTerrain` makes an instance and passes questions on;
+`client/render/workers/native.js` adds meshes and light to it. Numbers come out in one array (`io`); views of the memory live until the next call, since it may grow.
+
+**The same world as ever.** The generator took over from a JavaScript one, compared cell by cell (100 million cells, 8 seeds). `tools/tests/world.json` holds a fingerprint of it: a test fails when the
+world changes; when that is meant, `node tools/tests/rust.test.mjs --write`. A column may only follow from the seed and its own place. (The old one broke this rule: it took the biome from numbers that a
+question about a neighbour had overwritten, so now and then the server and the page saw another block.)
+
+**Threads.** `SharedArrayBuffer` does not exist in Android's WebView, so threads share by handing over. The rivers of a tile (2 km) take 20,000 heights, and everybody needs them: `shared/worldgen/TileShare.js`
+lets one thread work a tile out and gives it to the rest (50 KB). The page's share (`TerrainRenderer.tiles`) knows the mesher pool, the workers for shadows, culling, held light and colours, the page itself
+and the server; `pump` gives a mesh to a worker only when its rivers are there, and has missing tiles made by different workers at the same time. Whoever lacks one works it out alone: nothing depends on it.
+The server has a helper thread (`server/world/Generator.js`, `gen.worker.js`; Node: `server/node/gen.mjs`) which makes columns ahead, so a tick only puts them in place. Tests run without it.
+
+**What it brought** (0.51.1 against 0.52.0, one core of the build machine unless told otherwise; the game in headless Chrome with a view of 5 km and two workers on two cores):
+
+| | 0.51.1 | 0.52.0 | |
+|---|---|---|---|
+| Whole view built / playable after | 62–71 s / 15–16 s | 18–20 s / 9–10 s | 3.5× / 1.6× |
+| Work of the mesh workers for it (two of them; with six) | 106–122 s (333–365 s) | 22–23 s (71–74 s) | 5× |
+| First column of a new world (its rivers included) | 440–510 ms | 130–140 ms | 3.7× |
+| Full-detail chunk, median | 73–85 ms | 17–22 ms | 4–5× |
+| Far land, 25 nodes at scale 2 / 8 / 64 | 0.7 / 2.4 / 15 s | 0.09 / 0.4 / 3.4 s | 8× / 6× / 4.5× |
+| Shadow map, 512² cells of 1 / 4 blocks | 4.8 / 17 s | 0.5 / 1.5 s | 10× / 12× |
+| Sight lines of 1600 meshes, first / moving on | 5.3 / 1.5 s | 0.7 / 0.09 s | 7× / 17× |
+| Light of a held torch, one step | 0.9 ms | 0.6 ms | hardly |
+| Server, one player flying 60 blocks/s over new land: mean tick / worst / ticks over 50 ms in a minute | 15.5 ms / 213 ms / 123 | 2.1 ms / 58 ms / 2 | |
+
 ## 7b. Lighting
 
-**The rules are Minecraft's** (`shared/lighting/LightEngine.js`). Every cell has sky light (0–15) and block light
+**The rules are Minecraft's** (`rust/src/light.rs` for the land; `shared/lighting/LightEngine.js` for the blocks of machines: `rust.test.mjs` checks that both say the same). Every cell has sky light (0–15) and block light
 (0–15 per colour channel r, g, b). Sky light is 15 above the ground and stays 15 going straight down through clear
 cells; everything else spreads by flood fill, losing `max(1, opacity)` per step. Opacity: full opaque cubes block,
 leaves and water 1 (`blocks.json` / `liquids.json` `light`), everything else 0. Shaped blocks block light only through
@@ -434,8 +476,7 @@ distance (a channel with 9 dies out after 9 blocks). This is how Hytale stores l
 
 **Where it is computed.** The client already rebuilds a chunk's mesh from the generator + edits, so the light is
 computed there too, from scratch, for each full-detail chunk: the mesher's voxel buffer covers the chunk plus a
-15-block border (light reaches 14 blocks), the engine floods sky and block light over it (~3 ms per 62×62×256 region
-on a desktop core), the mesher reads the result. Nothing stores light between jobs, so there is no removal pass and no
+15-block border (light reaches 14 blocks), the engine floods sky and block light over it, the mesher reads the result. Nothing stores light between jobs, so there is no removal pass and no
 light bug can survive a re-mesh. Ideas taken from the Minecraft optimisation mods:
 - Starlight: relight whole chunks instead of Minecraft's incremental queues, sky light initialised per column from the
   top and BFS seeded only where a lit column meets a darker one, flat arrays + an int ring queue, per-cell
@@ -443,7 +484,7 @@ light bug can survive a re-mesh. Ideas taken from the Minecraft optimisation mod
 - Phosphor/Lithium-style: skip work that cannot matter - stone below the lowest
   cave floor, surface or edit of the region is marked solid without looking at it; nothing above the highest block is visited.
 - C2ME: light runs in the mesher workers, in parallel, never on the main thread.
-- Sodium's smooth-lighting pipeline (`client/render/workers/lib/lighting.js`): per-vertex light = average of the 4 cells
+- Sodium's smooth-lighting pipeline (`rust/src/mesh.rs` `face_light`): per-vertex light = average of the 4 cells
   in front of the face around the corner (opaque cells skipped, the diagonal skipped when both sides are solid),
   AO = the classic 0fps rule from the same cells, the triangle diagonal flipped when that makes the shading symmetric.
 
@@ -456,7 +497,7 @@ light r, g, b and sky light in half levels (5 bits each) + 2-bit AO per corner +
 still merges faces whose 4 corners are equal (open ground in daylight, walls in the dark); faces with a gradient stay
 single. Far LOD keeps 12-byte flat records and open sky light. Cost measured on the 3 benchmark views: terrain memory
 9.6 / 15.1 / 17.4 MB (was 8.2 / 12.7 / 13.6), triangles +5–10 %, main-thread render 0.9 / 0.9 / 1.0 ms (was 0.7 / 0.9 /
-0.8), meshing a full-detail chunk 8.4 ms instead of 3.4 ms on a desktop core (in workers). "Smooth lighting" off in ⚙
+0.8). "Smooth lighting" off in ⚙
 uses flat per-face light without AO: almost the old quad count and faster meshing.
 
 **Shading** (`TerrainPass` fragment shader, same formula in `Lighting.lightColor` for entities): Minecraft's lightmap
@@ -555,7 +596,7 @@ skirts feel the same wind (`secondary` in `game/avatar/client/models.js`).
 
 ## 7d. Biomes, weather in the world, ambience
 
-**The shape of the land decides everything** (worldgen v2: `shared/worldgen/relief.js`, used by `Terrain.js`; numbers in `worldgen.json` `relief`).
+**The shape of the land decides everything** (worldgen v2: `rust/src/relief.rs`, used by `terrain.rs`; numbers in `worldgen.json` `relief`).
 Slow maps on a cached 16-block grid, in bent coordinates: continentalness `c` (scale `continent`, 6000: continents of 5 to 20 km, as in
 Tectonic), erosion `e`, weirdness `w`, temperature `t` and humidity `m`. Height = sea level + coast curve over `c` (`coast`) + hills scaled by
 erosion + mountains + plateaus. Mountains grow where erosion is low and the land is far enough inland (`mountainErosion`, `mountainCoast`): a
@@ -564,7 +605,7 @@ filter that cuts small valleys down the slope (stripes across it on a jittered g
 `roof()` puts a second layer of ground over some columns (floating islands, and rock bridges over mountains): `T.roofAt(x, z)`.
 
 **Water**: the sea at `SEA`; lakes, one per `lakeCell` at most, a bowl under their own level with the rim raised to level + 1 so the lake
-is closed; ponds the same, small. **Rivers** (`shared/worldgen/rivers.js`, `worldgen.json` relief.rivers) are a drainage network on a grid of
+is closed; ponds the same, small. **Rivers** (`rust/src/rivers.rs`, `worldgen.json` relief.rivers) are a drainage network on a grid of
 jittered nodes (`grid` blocks): every node runs to its lowest neighbour on land smoothed over 5 x 5 nodes, out of a hollow straight to the
 nearest lower node within `escape` (a gorge through the rim), and where there is none the river ends in a pool: a lake of its own,
 as big as the river that fills it (`pool`: smallest, largest, per block of width); inside it the pool's level wins over the rivers running in.
@@ -573,11 +614,11 @@ long pieces), so no river runs straight. A piece is built in every tile its curv
 Rain gathers downstream (Kahn order); at `min` a node is a river, as wide as the square root of what it carries. The surface stands
 `incision` below the ground and never rises downstream; each node owns a curved piece with its own slope, and where the drop is more than
 `slope` x length + `fall` the piece ends in a waterfall (and a new stretch, `part`). Worked out in tiles of `tile` nodes with a `margin`
-from local land only, so rivers agree across tile edges. relief.js carves the bed, valley walls (`wall`) and sloping banks where the
+from local land only, so rivers agree across tile edges. relief.rs carves the bed, valley walls (`wall`) and sloping banks where the
 land dips below the river (`levee`, no walls). `T.dry()` is what `/go` searches (all but river biomes), then it checks the real world. `T.course(x, z)` = {direction, top, part, fall, pool, ...}; `T.courseFalls(x, z, r)` the
 columns under fall edges. River water is real water at the river's own height (the top cell partly full), `falling_water` under falls;
 Courses.js reads the generator (`courses.gen`, `genFalls`), so currents, wheels and dams work on every river (see "Rivers that go
-downhill"). `T.waterAt(x, z)` = the column's water level, 0 if dry. `fill`, `genPacked`, the far mesher (`wT` in `mesher.worker.js`) and
+downhill"). `T.waterAt(x, z)` = the column's water level, 0 if dry. `fill`, `genPacked`, the far mesher (`far.rs`) and
 the liquids all go by it. `T.dry()` is the same world without rivers (fast for looking far and wide: `/go`). `worldgen.test.mjs` checks
 that lakes are level and closed, rivers never rise downstream, end in the sea, a lake or a pool, hold in their banks, agree across tiles,
 and have falls.
@@ -585,19 +626,19 @@ and have falls.
 of 0.4) of `rock`, wandering by `patchy`, the top is the biome's cliff block
 (`snowRock` in snow: snow does not stay on steep faces), scree gravel below that, gravel bars on river banks; beds of rock (limestone,
 granite) at heights that tilt from place to place, down to `depth` below the surface; trees thin out over `fade` blocks below the tree
-line and stand thicker along rivers. In relief.js: stepped cliffs in some mountain ranges (`terrace`), a shallow coastal shelf (`coast`),
+line and stand thicker along rivers. In relief.rs: stepped cliffs in some mountain ranges (`terrace`), a shallow coastal shelf (`coast`),
 and a rain shadow (`shadow`: humidity drops east of ranges, the wind is from the west, worked out on the slow 16-block maps).
 **Grass and leaves are tinted per biome** (biomes.json `grass`, `leaves`, from tools/dev/biomes.py `GRASS` by temperature and humidity, with
 overrides): one grass block and plain leaves; `TintView.js` has `field.worker.js` paint a fine and a coarse colour map around the
 camera (biome colour per texel, blurred, water left out) and the terrain shader multiplies tinted tiles by it (texture units 9 and 10;
 which tiles are grass, grass-side green or leaves is a lookup on unit 11 from `tintKinds`). Other leaves (maple, cherry, birch...) keep
 their own colours. **Biome borders** wobble: `looks(x, z)` takes a neighbour's blocks, trees and plants from a point up to about 11 blocks away, moved by a
-smooth noise (never a random point per block, which speckles). **Biome size**: biomes go by the land's broad height (`heightBroad`, about
-24 blocks) for temperature and classes, and by the broad slope (`slopeBroad`, about 32 blocks) for steep and cliff-coast land, so a bump
+smooth noise (never a random point per block, which speckles). **Biome size**: biomes go by the land's broad height (about
+24 blocks) for temperature and classes, and by the broad slope (about 32 blocks; both `steepness` in terrain.rs) for steep and cliff-coast land, so a bump
 or one steep step does not make a new biome; the open land (biomes.json `landFamily`) shares one choice.
 
-**Biomes are chosen by the relief, never the other way round** (`biomes.json` `list`, written by `tools/dev/biomes.py`; `classOf` and
-`chooseBiome` in Terrain.js). 150 realistic and cinematic biomes, picked from Terralith, Regions Unexplored, Biomes O' Plenty, Nature's Spirit,
+**Biomes are chosen by the relief, never the other way round** (`biomes.json` `list`, written by `tools/dev/biomes.py`; `make` and
+`choose` in terrain.rs). 150 realistic and cinematic biomes, picked from Terralith, Regions Unexplored, Biomes O' Plenty, Nature's Spirit,
 Wythers' Expanded Ecosphere and Minecraft. First the land says what kind of place a column is: deep sea, sea, river, lake, crater lake, beach,
 cliff coast, island, wetland (ponds), lowland, hills, highland, plateau, steep, mountain, peak, volcano, the ash land around one, or a lone rock dome.
 Slope for this comes from heights on a cached 8-block lattice, so classes do not speckle. Of the biomes that list the class, those whose
@@ -605,7 +646,7 @@ Slope for this comes from heights on a cached 8-block lattice, so classes do not
 `relief.biomeCell` blocks rank all biomes at random by `weight`, and the best ranked that fits wins, so a biome keeps its ground across
 hills and valleys. If none fits, the nearest in temperature and humidity. A biome gives blocks (top, soil, body, cliff, bed under water,
 crater floor), trees, plants, sky, weather and temperature; it does not change the height.
-**Landforms in the relief** (`relief.js`): ponds (small lakes with one level each) in low wet flat land, dunes in hot dry low land, and rare
+**Landforms in the relief** (`relief.rs`): ponds (small lakes with one level each) in low wet flat land, dunes in hot dry low land, and rare
 spots (`spotCell`, `spotChance`): volcano cones with a crater (magma, or a crater lake for calderas) and lone domes of rock on flat dry land.
 `T.spots(x, z, r)` lists them (`/go` uses it). Floating islands and rock bridges are off (`relief.sky`).
 `T.fieldsAt(x, z)` gives all of these numbers for a column, with its class; `/biome` prints them and the stats overlay shows the biome; debug menu, Show, "Colour the land by" paints them on the terrain
@@ -631,7 +672,7 @@ player whose `dodgeT` runs is missed and gets `perfect`. Hearts: `vitals.hp` in 
 boulder. The only structure is the goblin camp (`landmarks.camps`). `flora.js` `OPEN` drops stumps, fallen logs, dead and half-grown trees
 there; caves still use the full `FAMILY`. `grove()` gathers trees in groves with glades between; `plantOf` gives every flower its own broad drifts.
 
-**Caves** (`shared/worldgen/caves.js`, `biomes.json` `caves`, one plain kind for now: the cave biomes are gone): a second world of columns: each has a floor and a ceiling (nothing where they meet) from 2D
+**Caves** (`rust/src/caves.rs`, `biomes.json` `caves`, one plain kind for now: the cave biomes are gone): a second world of columns: each has a floor and a ceiling (nothing where they meet) from 2D
 noise that opens up around the middle of every cave biome cell, so the halls are large and joined and generating them is cheap.
 `T.caves.at(x, z)` → `{f, k, b}`, `T.under(x, y, z)` → cave biome or null, `T.zone(x, y, z)` → the biome of a point on either layer. Entrances
 (`entrance(ci, cj)`): one per 190-block cell at most, kept inside it, so a column only asks its own cell.
@@ -741,12 +782,13 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 | A sound | a case in `client/audio/Sound.js` `play()` |
 | Length of a day | `rules.time` |
 | An icon | a 16x16 grid in `client/ui/icons.js` (or a PNG in `client/ui/icons/`) |
-| Base terrain, rivers, ores | `shared/worldgen/Terrain.js` + `worldgen.json` (keep it deterministic) |
-| How many rivers, how wide, waterfalls, banks | `worldgen.json` relief.rivers (`shared/worldgen/rivers.js`) |
+| Base terrain, rivers, ores | `worldgen.json` first; else `rust/src/` (relief, rivers, terrain, caves), then `node tools/rust.mjs` (keep it deterministic, §7a) |
+| How many rivers, how wide, waterfalls, banks | `worldgen.json` relief.rivers (`rust/src/rivers.rs`) |
 | Grass and leaf colour of a biome | `tools/dev/biomes.py` (`GRASS`, per-biome `grass=` / `leaves=`), run it |
 | Bare rock, scree, beds of rock, tree line | `biomes.json` `ground`, `strata`, `treeLine` |
 | Stepped cliffs, coastal shelf, rain shadow | `worldgen.json` relief.terrace, relief.coast, relief.shadow |
-| Meshing, culling, LOD, shaders, light rules | `client/render/…`, `shared/lighting/LightEngine.js` (see §7, §7b) |
+| Meshing, light rules, shadows, sight lines | `rust/src/` (mesh, far, light, quads), then `node tools/rust.mjs` (§7a, §7b) |
+| What is drawn, LOD, shaders | `client/render/terrain/` (§7) |
 | How something moves | its clip in `client/anim/clips/` (first person: `client/anim/fp.js`); guide and style: `docs/ANIMATION.md`; look: `/zoo`, `vc.mjs clips`, `vc.mjs eye` |
 | When a player moves how, climbing, emotes, first person | `game/player/client/character.js`, `life.js`, `climb.js`, `emote.js`, `face.js`, `body.js`, `viewmodel.js`; films: `vc.mjs anims` |
 | Slow motion, speed, vibration, voices, ground marks, plants | `game/feel/client/` (nothing there changes the rules) |

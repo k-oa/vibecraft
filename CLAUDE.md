@@ -1,6 +1,6 @@
 # Working on VibeCraft
 
-Voxel sandbox for Android (WebView) and the browser: plain ES modules, three.js r160, no build step, no dependencies. ARCHITECTURE.md explains
+Voxel sandbox for Android (WebView) and the browser: plain ES modules, three.js r160, no build step, no dependencies; the heavy arithmetic is Rust, built and committed. ARCHITECTURE.md explains
 everything and has a table "to change X, look in Y": read the part you need, not the whole file.
 
 ## Where things are
@@ -11,6 +11,9 @@ Look in the JSON first: most tuning needs no code. Lines are long: search with t
 node tools/index.mjs glassBroke         who sends it, who hears it, with what (events messages components layers commands systems clips; also a whole kind: index.mjs events)
 node tools/index.mjs find 'cover\(' --in game/mimes     where it stands, with a little of the line around it
 ```
+**Rust** (`rust/src`: world generator, caves, rivers, light, meshes, shadow maps, sight lines; ARCHITECTURE.md §7a): after a change `node tools/rust.mjs` (10 s) writes `shared/native/wasm.js`, commit it too.
+No Rust here? `apt install rustc-1.97 cargo-1.97 libstd-rust-1.97-dev-wasm32`. Numbers, blocks, biomes and trees need none of it.
+**The world must not change by accident**: `rust.test.mjs` compares it with `tools/tests/world.json`; meant: `node tools/tests/rust.test.mjs --write`.
 A block shape is one file in `shared/world/shapes/` (boxes, placing, turning, light, icon).
 **Animation**: read `docs/ANIMATION.md` before you touch one. A movement is a clip in `client/anim/clips/`; nothing else turns joints. In the game: `/zoo`.
 Everything has a material (`materials.json`): burning, conducting, wetness, floating follow from it for blocks, machine blocks, things and creatures alike
@@ -73,5 +76,6 @@ A new test: `import { check, arena } from './kit.mjs'` (server, player and an em
 - Java: anonymous classes only, no lambdas (dx cannot translate them).
 - Poses are not filtered (animator.js only melts changes from clip to clip): write curves as they should look, a shaky one shows.
 - Goblins melt their parts into one mesh (`bake`, looks.js): anything that moves by itself must be in `nodes` or be skipped there, as the face is.
-- Terrain must stay the same on every side: `genPacked` and `fill` agree (caves.test.mjs).
+- Terrain must stay the same on every side: `genPacked` and `fill` agree (caves.test.mjs), and a column may follow only from the seed and its place, never from what was asked before.
+- Views of WebAssembly memory (`io()`, `u8(...)`) die with the next call: read or copy first.
 - No emoji in the interface (pixel icons in `client/ui/icons.js`), pixelated effects, no screen shake when building.

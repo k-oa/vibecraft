@@ -114,7 +114,7 @@ export function buildTroll(look, scene) {
   // a boulder in the left hand while it throws one
   const rk = new Part(seed), rock = new THREE.Group(); rk.box(0, 0, 0, 7, 6, 6.4, (x, y, z) => rough(x, y, z, LOOK.rock.skin)); rk.box(.6, .4, -.3, 5.4, 7.2, 5, (x, y, z) => rough(x, y, z, LOOK.rock.belly), { ry: .5 }); rock.add(rk.mesh(mat)); rock.position.set(0, -6.4 * U, 1 * U); rock.visible = false; J.armL3.add(rock);
   for (const [g, p] of parts) if (p.p.length) g.add(p.mesh(mat));
-  scene.add(root); const size = .95 + R(9) * .12; root.scale.setScalar(size); root.traverse(o => { o.userData.noTint = true; });
+  scene.add(root); root.userData.being = 5; const size = .95 + R(9) * .12; root.scale.setScalar(size); root.traverse(o => { o.userData.noTint = true; });
   // how a troll wears the clips everybody else plays: longer arms, short legs, and it stoops
   for (const n of ['armR', 'armL', 'legR', 'legL']) J[n].lower = J[n + '2'];
   const body = describe({ root, hips: J.hips, upper: J.trunk, head: J.head, armR: J.armR, armL: J.armL, legR: J.legR, legL: J.legL, H: 9.4 * U, lift: .6 * U, arm: [7 * U, 9 * U], leg: [4.8 * U, 4.7 * U], trunk: 11.6 * U, half: 2.4 * U, skull: 3.6 * U, px: .95 * U, rest: { ux: .3, nx: -.24, arm: -.32, out: .1, elbow: -.24 } });

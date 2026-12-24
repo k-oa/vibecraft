@@ -22,18 +22,14 @@ export class ServerWorld {
     this.saved = new Map();          // colKey -> { edits: Map<localIndex, packed>, extra: {} }
     this.editedCols = new Set();     // colKeys that have edits (loaded or saved)
     this.changes = [];               // flat x,y,z,packed since the last drainChanges()
-    const n = COL * COL * 256;
-    this._ids = new Uint16Array(n); this._sts = new Uint8Array(n); this._liq = new Uint16Array(n);
   }
   column(cx, cz) { return this.columns.get(colKey(cx, cz)); }
   isLoaded(x, z) { return this.columns.has(colKey(Math.floor(x / COL), Math.floor(z / COL))); }
 
-  loadColumn(cx, cz) {
+  /** part: the generated cells, when somebody has made them already (Generator.js) */
+  loadColumn(cx, cz, part = null) {
     const key = colKey(cx, cz); if (this.columns.has(key)) return this.columns.get(key);
-    const x0 = cx * COL, z0 = cz * COL, ids = this._ids, sts = this._sts, liq = this._liq;
-    ids.fill(0); sts.fill(0); liq.fill(0);
-    this.terrain.fill(x0, z0, x0 + COL - 1, z0 + COL - 1, ids, sts, liq, x0, z0, 1, COL, COL * COL);
-    const col = Column.fromArrays(cx, cz, ids, sts, liq), sv = this.saved.get(key);
+    const col = Column.from(cx, cz, part || this.terrain.column(cx, cz)), sv = this.saved.get(key);
     if (sv) { for (const [i, v] of sv.edits) col.set(i, cellId(v), cellState(v), cellLiquid(v)); col.changed = new Set(sv.edits.keys()); this.saved.delete(key); }
     this.columns.set(key, col);
     this.events.emit('columnLoaded', col, sv ? sv.extra : {});

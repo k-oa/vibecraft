@@ -3,6 +3,8 @@
 # While working, `node tools/test.mjs` runs only what a change can concern.
 cd "$(dirname "$0")/.." || exit 1
 node tools/test.mjs --all "$@"; R=$?
+# is the WebAssembly that is committed made from the Rust that is here?
+node tools/rust.mjs --check || R=1
 # the Android LAN layer on a desktop JVM (discovery, join, messages, disconnect); needs a JDK
 if command -v javac >/dev/null; then
   rm -rf build/lantest && mkdir -p build/lantest && javac -nowarn -d build/lantest platform/android/java/app/vibecraft/Lan.java tools/tests/java/LanTest.java && java -cp build/lantest LanTest || R=1

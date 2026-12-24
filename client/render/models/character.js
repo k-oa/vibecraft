@@ -137,7 +137,7 @@ export function buildCharacter(scene, { size = 12, armW = 4, skin = null } = {})
   P.body.position.y = 1.5 * S * PX;
   const upper = new THREE.Group(); upper.position.y = S * PX;              // torso pivot (hips): lean/twist/tilt
   for (const k of ['head', 'body', 'armL', 'armR']) { P[k].position.y -= S * PX; upper.add(P[k]); }
-  const hips = new THREE.Group(), root = new THREE.Group(); hips.add(upper, P.legL, P.legR); root.add(hips); if (scene) scene.add(root);   // hips: vertical bob, bank
+  const hips = new THREE.Group(), root = new THREE.Group(); hips.add(upper, P.legL, P.legR); root.add(hips); root.userData.being = 1.6; /* size: hidden when no way leads there (TerrainRenderer.onlySeen) */ if (scene) scene.add(root);   // hips: vertical bob, bank
   for (const k in P) { P[k].name = k; if (P[k].lower) P[k].lower.name = k + '.lower'; }
   const hand = new THREE.Group(); hand.position.y = -(dims.segPx - 1) * PX; P.armR.lower.add(hand);
   // attachment points for extra parts: on the head (crown at y = 8 px), the chest front, the hips

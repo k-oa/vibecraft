@@ -3,16 +3,13 @@
 // 4 erosion, 5 weirdness, 6 height, 7 biome, 8 mountains. Colours are the legend in client/render/terrain/FieldView.js.
 // type 'tint': the grass and leaf colours of the biomes (biomes.json grass, leaves), blurred so biomes fade into each other,
 // as one RGBA8 map 2N wide: grass on the left half, leaves on the right (client/render/terrain/TintView.js).
-import { BlockRegistry } from '../../../shared/registry/BlockRegistry.js';
-import { LiquidRegistry } from '../../../shared/registry/LiquidRegistry.js';
-import { createTerrain } from '../../../shared/worldgen/Terrain.js';
+import { serve } from './native.js';
 import { FIELD_RAMPS, biomeColour } from '../terrain/fieldColours.js';
 
 let T = null;
 const lerp = (r, v) => { v = Math.max(0, Math.min(.9999, v)) * (r.length - 1); const i = Math.floor(v), f = v - i, a = r[i], b = r[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
-self.onmessage = ({ data }) => {
-  if (data.type === 'init') { const reg = new BlockRegistry(data.blocks); T = createTerrain({ ...data.worldgen, seed: data.seed }, reg, new LiquidRegistry(data.liquids, reg)); return; }
-  if (data.type === 'tint') return tint(data);
+serve((W, data) => {
+  if (data.type === 'tint') { T = data.dry ? W.T.dry() || W.T : W.T; return tint(data); } T = W.T;   // dry: rivers are thinner than a texel, and take time
   const { id, level, field, x0, z0, N, cell } = data, out = new Uint8Array(N * N * 4);
   if (T && T.fieldsAt) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = Math.floor(x0 + (i + .5) * cell), z = Math.floor(z0 + (j + .5) * cell), f = T.fieldsAt(x, z), o = (i + j * N) * 4; let c;
@@ -30,7 +27,7 @@ self.onmessage = ({ data }) => {
     out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255;
   }
   self.postMessage({ id, level, x0, z0, N, cell, data: out }, [out.buffer]);
-};
+});
 
 // ---- grass and leaf colours: each texel the colour of its biome, then a blur that leaves the water out (it has no grass)
 function tint({ id, level, x0, z0, N, cell, blur }) {

@@ -24,7 +24,7 @@ export const renderSystem = {
         const timing = debugPanel.gpuBegin();
         R.setRenderTarget(null); renderer.frame.begin(); R.clear();
         terrainRenderer.drawOpaque(cam);               // raw WebGL terrain (render/terrain/TerrainPass.js)
-        R.autoClear = false; R.render(scene, cam);     // characters, apples, effects, outlines
+        R.autoClear = false; terrainRenderer.onlySeen(scene, () => R.render(scene, cam));     // characters, apples, effects, outlines
         sky.glare.measure(cam);                        // how much of the sun the world leaves visible
         terrainRenderer.drawTransparent(cam);          // water, glass, slime last, blended
         decals.drawWater(R, cam);                      // ripples, wakes and foam on the water

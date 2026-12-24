@@ -1,7 +1,7 @@
 // Runs the mesher worker code in Node: near + far chunks, with shaped-block edits. node tools/tests/mesher.test.mjs
 import { shared, check } from './kit.mjs';
 const { res, registry } = await shared();
-const { ok, end } = check('mesher'); let result; globalThis.self = globalThis; globalThis.postMessage = m => { result = m; };
+const { ok, end } = check('mesher'); let result; globalThis.self = globalThis; globalThis.postMessage = m => { if (m.out) result = m; };   /* it also tells of rivers it worked out (TileShare.js) */
 await import('../../client/render/workers/mesher.worker.js');
 self.onmessage({ data: { type: 'init', blocks: res.blocks, liquids: res.liquids, worldgen: res.worldgen, seed: 0 } });
 const { liquids } = await shared(); const id = n => registry.id(n), pk = (i, s = 0, l = 0) => i + s * 4096 + l * 1048576, WL = l => liquids.WATER << 8 | l * 30;

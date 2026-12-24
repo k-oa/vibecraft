@@ -44,7 +44,7 @@ export class BlockRegistry {
     this.replaceable = new Uint8Array(MAX_BLOCKS);
     this.hardness = new Float32Array(MAX_BLOCKS);
     this.collision = new Uint8Array(MAX_BLOCKS);
-    // light (shared/lighting/LightEngine.js): opacity 15 = blocks light, 0..14 = extra loss when light enters (Minecraft rule:
+    // light (rust/src/light.rs): opacity 15 = blocks light, 0..14 = extra loss when light enters (Minecraft rule:
     // light drops by max(1, opacity) per block); emit = packed rgb (packRGB)
     this.lightOpacity = new Uint8Array(MAX_BLOCKS); this.lightEmit = new Uint16Array(MAX_BLOCKS);
     this.breaksInLiquid = new Uint8Array(MAX_BLOCKS); this.attached = new Uint8Array(MAX_BLOCKS);

@@ -1,5 +1,5 @@
-// The land (worldgen v2, shared/worldgen/relief.js): water lies level in each body, continents are big, relief picks the biome,
-// rivers run downhill to the sea (rivers.js) (node tools/tests/worldgen.test.mjs). That fill() and genPacked() agree is in caves.test.mjs.
+// The land (worldgen v2, rust/src/relief.rs): water lies level in each body, continents are big, relief picks the biome,
+// rivers run downhill to the sea (rivers.rs) (node tools/tests/worldgen.test.mjs). That fill() and genPacked() agree is in caves.test.mjs.
 // Rivers are worked out in tiles of 2 km, so what looks at the whole map does it on a world without them (T); the rivers are looked at near the start (TR).
 import { check, quick, shared } from './kit.mjs';
 const { ok, end } = check('worldgen');
