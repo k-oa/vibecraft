@@ -46,7 +46,7 @@ await guest.waitForTimeout(2500);
 const seen = await guest.evaluate(s => vibecraft.container.get('world').id(s.x, s.y, s.z), spot);
 ok(seen > 0, 'a block the host places appears in the guest\'s world (id ' + seen + ')');
 await guest.close({ runBeforeUnload: true });
-await host.waitForTimeout(1500);
+for (const t = Date.now(); (await players(host)).length !== 1 && Date.now() - t < 10000;) await host.waitForTimeout(200);   // under a second, a slow machine takes longer
 ok((await players(host)).length === 1, 'when the guest closes the game, the host sees them leave');
 const guest2 = await open('guest2');
 ok(await mode(guest2) === 'lan-guest', 'another player joins the same host');
