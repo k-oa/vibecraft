@@ -54,7 +54,7 @@ export class DebugPanel {
     const lk = section('leaf', 'World looks');
     row(lk, 'fancyLeaves', 'See-through leaves'); row(lk, 'variedTextures', 'Turn textures per block'); row(lk, 'farTrees', 'Trees in the distance'); row(lk, 'smooth', 'Smooth distant textures');
     const hp = section('console', 'Help', true), act = (text, fn) => { const b = document.createElement('button'); b.className = 'btn2'; b.style.cssText = 'width:100%;margin-bottom:6px'; b.textContent = text; b.onclick = () => { M.classList.remove('open'); fn(); }; hp.append(b); };
-    act('Report a problem', () => this.openReport?.()); act('Open console', () => this.openConsole?.());
+    act('Report a problem', () => this.openReport?.()); act('Measure speed (half a minute)', () => this.measure?.()); act('Open console', () => this.openConsole?.());
     // ---- the Debug menu
     this.sections = new Map(); this.section = name => { let b = this.sections.get(name); if (!b) this.sections.set(name, b = section({ Player: 'run', Show: 'target', 'Time and weather': 'graphics' }[name] || 'gear', name, true, DM)); return b; };
     for (const n of ['Player', 'Show', 'Time and weather']) this.section(n); row(this.section('Player'), 'flySpeed', 'Flying speed', 4, 80, 2, ' m/s'); const pf = section('gear', 'Performance', false, DM);
@@ -94,10 +94,10 @@ export class DebugPanel {
     this.debugBtn.style.display = this.options.values.debug ? 'flex' : 'none';
     document.getElementById('stats').style.display = this.options.values.stats ? 'block' : 'none';
     document.body.classList.toggle('lockbtn', !!this.options.values.targetButton);
-    this.terrain.applyOptions(); this.renderer.resize(); this.scheduler.profile = this.options.values.stats;
+    this.terrain.applyOptions(); this.renderer.resize(); this.scheduler.profile = this.options.values.stats || !!this.measuring;
   }
   gpuBegin() {
-    const gl = this.gl, ext = this.ext; if (!ext || !this.options.values.stats) return false;
+    const gl = this.gl, ext = this.ext; if (!ext || !this.options.values.stats && !this.measuring) return false;
     if (this.pending && gl.getQueryParameter(this.q, gl.QUERY_RESULT_AVAILABLE)) { if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) this.gpu = gl.getQueryParameter(this.q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(this.q); this.pending = false; }
     if (this.pending) return false;
     this.q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, this.q); return true;

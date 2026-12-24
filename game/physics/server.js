@@ -12,7 +12,8 @@ import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { partOf, PART, carries, lineDir, beltLinked, RADIUS } from '../../shared/world/belts.js';
 import { linksOn, toothed, rotorPlace, fits, turnRotor } from '../../shared/world/rotors.js';
 import { AXIS_OF_FACE, TORCH_STATE_OF_FACE, addPiece, axleFor, supports, switchState } from '../../shared/world/placement.js';
-import { hangFace, hangsOn, turnTorch } from '../../shared/world/shapes.js';
+import { hangFace, hangsOn } from '../../shared/world/shapes.js';
+import { turnAxis } from '../../shared/world/shapes/common.js';
 import { maskOf, pieceAhead, piecesMeet, turnPieces, piecesOf, pieceMid } from '../../shared/world/pieces.js';
 import { key, kx, ky, kz, N6, unpack, pack, components, qrot, qinv, qmul, rotQ } from './cells.js';
 
@@ -515,8 +516,7 @@ const physicsWorld = {
       const rotor = registry.def(blk.id).rotor; if (rotor && rotor !== 'generator') return turnRotor(rotor, blk.state, d => { const v = qrot(rotQ(turns > 3 ? turns : turns & 3), { x: d[0], y: d[1], z: d[2] }); return [v.x, v.y, v.z].map(n => Math.round(n) || 0); });
       if (turns > 3 && lever(blk.id)) { const n = N6[(blk.state & 7) % 6], v = qrot(rotQ(turns), { x: n[0], y: n[1], z: n[2] }); return N6.findIndex(d => d[0] * v.x + d[1] * v.y + d[2] * v.z > .7) | blk.state & 24; }
       if (turns > 3) { const d = AXES[blk.state % 3], v = qrot(rotQ(turns), d); return registry.def(blk.id).axis || registry.shape[blk.id] === SHAPE.POST ? (Math.abs(v.y) > .5 ? 0 : Math.abs(v.x) > .5 ? 1 : 2) | blk.state & ~3 : blk.state; }   // tipped over (tips)
-      const def = registry.def(blk.id), sh = registry.shape[blk.id]; if (sh === SHAPE.SWITCH) { let f = (blk.state & 7) % 6; for (let t = (turns % 4 + 4) % 4; t > 0; t--) f = [5, 4, 2, 3, 0, 1][f]; return f | blk.state & 8 | (blk.state & 16) ^ (f >> 1 === 1 && turns & 1 ? 16 : 0); } if (sh === SHAPE.TORCH) return turnTorch(blk.state, turns); if (sh === SHAPE.PISTON || sh === SHAPE.PISTON_HEAD) { let f = blk.state & 7; for (let t = (turns % 4 + 4) % 4; t > 0; t--) f = [5, 4, 2, 3, 0, 1][f]; return f | blk.state & 8; } if (small(blk.id)) return turnPieces(maskOf(blk.state), turns);
-      if ((registry.shape[blk.id] === SHAPE.POST || def.axis) && (turns & 1) && blk.state % 3) return (blk.state % 3 === 1 ? 2 : 1) | (blk.state & ~3);
+      const rules = registry.shapeOf(blk.id); if (rules.turn) return rules.turn(blk.state, turns); if (registry.def(blk.id).axis) return turnAxis(blk.state, turns);
       return blk.state;
     }
 

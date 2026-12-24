@@ -1,10 +1,10 @@
 // Belts and hand cranks: what they turn and carry, how they are put up and taken down, in the world and on machines (node tools/tests/belts.test.mjs)
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check } from './kit.mjs';
 import { beltState, beltBetween, beltBoxes, beltTop, beltWay, lineDir, turnBelt, partOf, PART, RADIUS } from '../../shared/world/belts.js';
 import { mesh, crankOn, turnRotor, AXLE } from '../../shared/world/rotors.js';
 import { resolvePlacement } from '../../shared/world/placement.js';
 import { key, kx, ky, kz } from '../../game/physics/cells.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const { ok, end } = check('belt');
 const all = []; for (let a = 0; a < 3; a++) for (let l = 0; l < (a ? 4 : 2); l++) for (let p = 0; p < 4; p++) all.push(beltState(a, l, p));
 // ---- the rules
 { const no = () => false, B = (a, b, x) => beltBetween(a, b, x, no, 20), f = l => Array.isArray(l) ? l.map(q => q.at.join()).join(' ') : l;
@@ -17,11 +17,10 @@ const all = []; for (let a = 0; a < 3; a++) for (let l = 0; l < (a ? 4 : 2); l++
   ok(all.every(s => beltBoxes(s).length && beltBoxes(s).every(b => b[0] >= 0 && b[1] >= 0 && b[2] >= 0 && b[3] <= 1 && b[5] <= 1 && b[4] < 1.5 && b[3] > b[0] && b[4] > b[1])), 'all have boxes'); }
 
 // ---- on the server
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), items = get('items').byName, id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, st = get('system:structure'), ph = get('system:physicsWorld'), ents = get('entities'), rot = get('system:rotation'), R = get('rules').rotation, L = get('cellStates').layer('charge'), W = get('liquids').WATER;
-get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); st.enabled = false; { const nat = world.isNatural.bind(world); world.isNatural = (x, y, z) => y === Y - 1 || nat(x, y, z); }
+const { server, k, get, cl, c, world, reg, items, id, ticks, s, p, a, X, Y, Z, st, ph, ents, floor } = await arena();
+const rot = get('system:rotation'), R = get('rules').rotation, L = get('cellStates').layer('charge'), W = get('liquids').WATER;
 const b = (x, y, z, n, q = 0) => world.set(X + x, Y + y, Z + z, n ? id(n) : 0, q), sp = (x, y, z) => rot.speed(X + x, Y + y, Z + z), at = (x, y, z) => world.id(X + x, Y + y, Z + z), near = (a, q, e = .02) => Math.abs(a - q) <= e * Math.max(1, Math.abs(q));
-const clear = () => { for (const [e] of [...c.prefab]) if (c.pos.get(e) && !c.anchor.has(e)) ents.remove(e); for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { world.setCell(X + i, Y - 1, Z + j, id('stone'), 0, 0); for (let y = 0; y < 12; y++) world.setCell(X + i, Y + y, Z + j, 0, 0, 0); } Object.assign(p, { x: X - 12, y: Y, z: Z - 12 }); ticks(60); };
+const clear = () => floor({ h: 12 });
 const hit = (x, y, z) => ({ x: X + x, y: Y + y, z: Z + z, face: 2, px: X + x + .5, py: Y + y + 1, pz: Z + z + .5, prev: [X + x, Y + y + 1, Z + z], sub: 0 }), use = (item, x, y, z) => { cl.send('action', { item: items.get(item).id, hit: hit(x, y, z), power: 1 }); ticks(1); }, said = []; { const say = s.say.bind(s); s.say = t => { said.push(t); say(t); }; }
 const strap = (a, b2) => { use('belt', ...a); use('belt', ...b2); ticks(2); }, n = (l, name) => l.filter(q => at(...q) === id(name)).length, line = (x0, x1, y, z) => Array.from({ length: x1 - x0 + 1 }, (_, i) => [x0 + i, y, z]);
 /** hold a hand crank at (x, y, z) */
@@ -64,4 +63,4 @@ for (const [name, y0, y1] of [['up', 1, 9], ['down', 9, 1]]) { clear(); b(-4, y0
   cl.send('grid_break', { e, x: kx(l[2]), y: ky(l[2]), z: kz(l[2]), sub: 0 }); ticks(4); ok(find('belt').length === 0 && find('shaft').length === 2, 'broken there it leaves its shafts too'); }
 { clear(); b(0, 1, 0, 'shaft', 2); b(4, 1, 0, 'shaft', 2); strap([0, 1, 0], [4, 1, 0]); const e = ph.gridFromWorld(line(0, 4, 1, 0).map(([x, y, z]) => [X + x, Y + y, Z + z])); ticks(3); const B = ph.bodies.get(e); ok(B?.cells.size === 5 && [...B.cells.values()].every(q => q.id === id('belt')), 'a belt stays whole when it becomes part of a machine');
   const cells = ph.moved(B, 1, { x: X, y: Y + 4, z: Z + 6 }); ph.intoWorld(B, cells); ticks(5); ok(cells.every(([x, y, z]) => world.id(x, y, z) === id('belt')) && cells.every(q => lineDir(q[4])[2]), 'and when that goes back, turned a quarter'); }
-console.log(bad ? bad + ' FAILED' : 'all belt tests passed'); process.exit(bad ? 1 : 0);
+end();

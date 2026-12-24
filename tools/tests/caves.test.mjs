@@ -1,11 +1,11 @@
 // The world under the world and what places do to you (node tools/tests/caves.test.mjs).
-import { testServer, fakeClient, shared } from './load.mjs';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+import { check, testServer, fakeClient, shared, quick } from './kit.mjs';
+const { ok, end } = check('cave');
 const S = await shared(), T = S.terrain, C = T.caves, reg = S.registry;
 
 // ---- the two ways of asking for a block agree, above and below, also across borders of features and entrances
 { const N = 40, H = T.H, ids = new Uint16Array(N * N * H), st = new Uint8Array(N * N * H), lq = new Uint16Array(N * N * H); let diff = 0, n = 0; const e = []; for (let i = -4; i < 4 && e.length < 4; i++) for (let j = -4; j < 4 && e.length < 4; j++) { const q = C.entrance(i, j); if (q && (e.length & 1) === (q.shaft ? 1 : 0)) e.push(q); }
-  for (const [ox, oz] of [[-20, -20], [3100, -1400], [-5000, 2600], ...e.map(q => q.shaft ? [q.x - 20, q.z - 20] : [Math.round(q.ex) - 20, Math.round(q.ez) - 20])]) { ids.fill(0); st.fill(0); lq.fill(0); T.fill(ox, oz, ox + N - 1, oz + N - 1, ids, st, lq, ox, oz, H, H * N, 1); for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) for (let y = 0; y < H; y++) { const i = y + H * (x + N * z); n++; if (((ids[i] | st[i] << 12 | lq[i] << 20) >>> 0) !== (T.genPacked(ox + x, y, oz + z) >>> 0)) diff++; } }
+  for (const [ox, oz] of [[-20, -20], [3100, -1400], [-5000, 2600], ...(quick ? [] : e).map(q => q.shaft ? [q.x - 20, q.z - 20] : [Math.round(q.ex) - 20, Math.round(q.ez) - 20])]) { ids.fill(0); st.fill(0); lq.fill(0); T.fill(ox, oz, ox + N - 1, oz + N - 1, ids, st, lq, ox, oz, H, H * N, 1); for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) for (let y = 0; y < H; y++) { const i = y + H * (x + N * z); n++; if (((ids[i] | st[i] << 12 | lq[i] << 20) >>> 0) !== (T.genPacked(ox + x, y, oz + z) >>> 0)) diff++; } }
   ok(diff === 0, `generated columns and single lookups agree (${n} cells, ${e.length} entrances, ${diff} differ)`); }
 // ---- big and connected, not spaghetti
 { const W = 500, G = new Uint8Array(W * W), seen = new Uint8Array(W * W), names = new Set(); let open = 0, gap = 0, best = 0; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const q = C.at((i - 250) * 5, (j - 250) * 5); if (q) { open++; gap += q.k - q.f - 1; G[j * W + i] = 1; names.add(q.b.name); } }
@@ -27,4 +27,4 @@ s.v.grace = 0; s.v.exp = 0; s.v.felt = null; go(cold, 4); const f0 = vit.felt; w
 s.v.buff = 0; s.v.grace = 0; s.v.exp = 0; s.v.felt = null; const sea = find((x, z) => terrain.height(x, z) < terrain.SEA - 9 && !terrain.cold(x, z)); go(sea, 5); ok(vit.air < 90, `the breath runs out under water (${vit.air} %)`); p.y = terrain.SEA + 3; ticks(60); ok(vit.air === 100, 'and comes back above it');
 const crit = get('system:critters');
 go([Math.floor(home.x), Math.ceil(home.y), Math.floor(home.z)], 2); s.v.exp = 0; s.v.felt = null; const sp = crit.add('raptor', p.x + 4, p.y + .5, p.z); s.v.grace = 0; const hits = () => cl.of('critter_fx').filter(m => m.fx === 3).length; ticks(20 * 8); ok(sp !== null && hits() > 0, `a raptor attacks (${hits()} times)`); sv.on = false; ticks(40); const h1 = hits(); ticks(20 * 6); ok(hits() === h1, 'with survival off everyone is friendly');
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all cave tests passed'); process.exit(0);
+end();

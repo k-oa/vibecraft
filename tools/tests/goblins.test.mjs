@@ -1,10 +1,10 @@
 // Goblins: camps, idle life, noticing, the stash, weapons that change hands, pebbles, bows (node tools/tests/goblins.test.mjs).
 import { makeLiq } from '../../shared/world/coords.js';
-import { testServer, fakeClient, shared } from './load.mjs';
+import { arena, check, shared, quick } from './kit.mjs';
 import { ACT, SPEAR, BOW, CLUB, TORCH, ROD, STICK, LEG, PAN, LIT, DONE, STOWED, BARE, GEST, gest, actOf, kind, isFemale } from '../../game/goblins/shared.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); }; { let n = 0; const tick = server.tick.bind(server); server.tick = (...a) => { if (n++ % 400 === 60) get('system:weather').set('clear', true); return tick(...a); }; }   // no rain: it would put out what the tests light
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), crit = get('system:critters'), sv = get('system:survival'), gob = get('system:goblins'), X = Math.round(p.x), Z = Math.round(p.z), Y = 150; get('system:structure').enabled = false; get('system:weather').set('clear', true);
+const { ok, end } = check('goblin');
+const { server, k, get, cl, c, world, items, id, ticks, s, p, a, X, Y, Z } = await arena({ bare: true }); { let n = 0; const tick = server.tick.bind(server); server.tick = (...a) => { if (n++ % 400 === 60) get('system:weather').set('clear', true); return tick(...a); }; }   // no rain: it would put out what the tests light
+const crit = get('system:critters'), sv = get('system:survival'), gob = get('system:goblins'); get('system:structure').enabled = false; get('system:weather').set('clear', true);
 for (let i = -34; i <= 34; i++) for (let j = -34; j <= 34; j++) { world.set(X + i, Y - 1, Z + j, id('stone')); for (let y = 0; y < 5; y++) world.set(X + i, Y + y, Z + j, 0); }
 const stand = (dx = 0, dz = 0) => Object.assign(p, { x: X + .5 + dx, y: Y, z: Z + .5 + dz }); stand(); sv.on = false; ticks(5); for (const [e] of [...c.critter]) get('entities').remove(e);
 const camp = (spears, bows, party = 1e9) => { const items = new Uint8Array(9); items[SPEAR] = spears; items[BOW] = bows; return { key: 't', x: X, y: Y, z: Z + 14, size: 9, pop: 0, grow: 1e9, items, party, ball: get('entities').spawn('goblin_ball', { x: X, y: Y + 1, z: Z + 21 }, { components: { transient: {} } }), shore: null, stash: get('entities').spawn('goblin_stash', { x: X + .5, y: Y, z: Z + 14.5 }, { components: { stash: { items: Uint8Array.from(items) }, transient: {} } }), people: new Set() }; };
@@ -12,7 +12,7 @@ const put = (K, w, dx, dz) => { const e = crit.add('goblin', X + .5 + dx, Y + .0
 const G = e => c.goblin.get(e), heal = () => { s.v.hp = 10; s.v.grace = 0; s.v.out = 0; };
 { // every kind of camp, turned every way: nobody gets stuck on a walk, every place can be stood on
   const { way, sees } = await import('./campsight.mjs'), { PLANS } = await import('../../shared/worldgen/goblincamp.js'), { features, LANDMARKS } = await import('../../shared/worldgen/features.js'); let stuck = 0; const R = () => (Math.random() * 2 - 1) * 19, odd = [];
-  for (const P of PLANS) for (let i = 0; i < 130; i++) { const q = { x: R(), z: R() }, t = [R(), R()]; let there = false; for (let j = 0; j < 520 && !there; j++) { const d = Math.hypot(t[0] - q.x, t[1] - q.z); if (d < .6) { there = true; break; } const [x, z] = d > 2.6 ? way(q.x, q.z, ...t, P) : t, l = Math.hypot(x - q.x, z - q.z) || 1; q.x += (x - q.x) / l * .2; q.z += (z - q.z) / l * .2; } if (!there) stuck++; }
+  for (const P of PLANS) for (let i = 0; i < (quick ? 25 : 130); i++) { const q = { x: R(), z: R() }, t = [R(), R()]; let there = false; for (let j = 0; j < 520 && !there; j++) { const d = Math.hypot(t[0] - q.x, t[1] - q.z); if (d < .6) { there = true; break; } const [x, z] = d > 2.6 ? way(q.x, q.z, ...t, P) : t, l = Math.hypot(x - q.x, z - q.z) || 1; q.x += (x - q.x) / l * .2; q.z += (z - q.z) / l * .2; } if (!there) stuck++; }
   ok(stuck === 0, `every walk through ${PLANS.length} camp plans arrives (${stuck} did not)`);
   const names = [null], pk = n => { let i = names.indexOf(n); if (i < 0) i = names.push(n) - 1; return i; }; pk.holds = () => false; const V = features(LANDMARKS, pk)('goblin_camp');
   PLANS.forEach((P, v) => { const full = (x, z) => [1, 2].some(y => V[v].at.has(Math.floor(x) + 64 + (Math.floor(z) + 64) * 128 + (y + 40) * 16384)); for (const [n, l] of [['seat', P.seats], ['range', [P.range]], ['field', [P.field]], ['show', [P.show, [P.show[0] - .85, P.show[1]], [P.show[0] + .85, P.show[1]]]], ['stash', [[.5, .5]]], ['fire', [[P.fire[0] + .5, P.fire[1] + .5]]]]) for (const q of l) if (full(...q)) odd.push(P.name + P.q + ' ' + n); if (!sees(P.range[0], P.range[1], P.dummy[0] + .5, P.dummy[1] + .5, P)) odd.push(P.name + P.q + ' range blocked'); }); ok(!odd.length, 'every seat, field and range is free ' + odd.join(', ')); }
@@ -53,4 +53,4 @@ sv.on = true; heal();
 { // badly hurt, some run and some fight to the end
   sv.on = true; heal(); stand(); const e = put(null, CLUB, 0, 4), f = put(null, CLUB, 3, 4), g = gob.all.get(e), h = gob.all.get(f); g.brave = .1; h.brave = .9; g.clumsy = h.clumsy = false; for (const [x, w] of [[e, g], [f, h]]) { gob.rouse(w, s); crit.all.get(x).hp = 9; crit.hurt(x, 2, { x: p.x, z: p.z }, { by: s }); }
   ok(g.mode === 'flee' && h.mode !== 'flee', 'a coward loses heart, a brave one does not'); const q = c.pos.get(e), d0 = Math.hypot(q.x - p.x, q.z - p.z); for (let i = 0; i < 80; i++) { heal(); stand(); server.tick(); } const r = c.pos.get(e); ok(r && Math.hypot(r.x - p.x, r.z - p.z) > d0 + 4, 'and runs away'); clear(); sv.on = false; }
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all goblin tests passed'); process.exit(0);
+end();

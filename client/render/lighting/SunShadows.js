@@ -22,7 +22,7 @@ export class SunShadows {
   /** an edit: the fine heightmap is rebuilt (debounced) if it is inside */
   edit() { if (this.editTimer <= 0) this.editTimer = .4; }
   _top(x, z, ymax) {
-    const reg = this.reg; for (let y = Math.min(this.H - 1, ymax); y >= 0; y--) { const id = this.world.cell(x, y, z) & 4095; if (id && reg.render[id] !== 3 && reg.shape[id] !== 8) return y + 1; /* not torches or plants (SHAPE.CROSS) */ } return 0;
+    const reg = this.reg; for (let y = Math.min(this.H - 1, ymax); y >= 0; y--) { const id = this.world.cell(x, y, z) & 4095; if (id && reg.render[id] !== 3 && reg.shapeOf(id).shadow !== false) return y + 1; /* not torches or plants */ } return 0;
   }
   _heightmap(level, cx, cz) {
     const { N, cell } = LEVELS[level], x0 = Math.floor(cx / cell) * cell - N * cell / 2, z0 = Math.floor(cz / cell) * cell - N * cell / 2;

@@ -2,7 +2,7 @@
 // client classes (Replica, CellStateMirror, ClientWorld) over the real codec. Every module's replicated state must
 // reach the right clients, owner-only data must stay private, late joiners must see the current state, and hostile
 // or broken input must never break the server.
-import { testServer } from './load.mjs';
+import { check, testServer } from './kit.mjs';
 import { loopbackPair, Endpoint } from '../../shared/net/Transport.js';
 import { Writer } from '../../shared/net/codec.js';
 import { Ecs, EventBus } from '../../shared/ecs/index.js';
@@ -11,7 +11,7 @@ import { CellStateMirror } from '../../client/world/CellStateMirror.js';
 import { ClientWorld } from '../../client/world/ClientWorld.js';
 import { count } from '../../game/player/inventory.js';
 
-let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
+const { ok, end } = check('multiplayer');
 const serverErrors = [];
 const { server } = await testServer({ onError: (where, err) => serverErrors.push(where + ': ' + err.message) });
 const k = server.container, world = k.get('world'), registry = k.get('registry'), items = k.get('items'), sessions = k.get('sessions'), sEcs = k.get('ecs');
@@ -222,4 +222,4 @@ ok(sessions.size === 2, 'the server has 2 sessions left');
 }
 ok(!serverErrors.some(e => !/^message/.test(e)), 'no system threw during the whole test' + (serverErrors.length ? ` (${serverErrors.length} bad messages dropped)` : ''));
 if (serverErrors.some(e => !/^message/.test(e))) console.log(serverErrors.filter(e => !/^message/.test(e)).slice(0, 5));
-console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
+end();

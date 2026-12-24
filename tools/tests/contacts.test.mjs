@@ -1,10 +1,9 @@
 // What bodies feel of the ground (node tools/tests/contacts.test.mjs): no hidden edges between sections, slabs and kinds of blocks, slippery, grippy and springy
 // materials, heavy loads.
-import { testServer, fakeClient } from './load.mjs';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), items = get('items').byName, id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, shock = get('system:shock'), st = get('system:structure'), ph = get('system:physicsWorld'), ents = get('entities'), L = get('cellStates').layer('charge'), IC = id('iron_chunk');
-get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); st.enabled = false; { const nat = world.isNatural.bind(world); world.isNatural = (x, y, z) => y === Y - 1 || nat(x, y, z); }
+import { arena, check } from './kit.mjs';
+const { ok, end } = check('contact');
+const { server, get, cl, c, world, id, ticks, p, a, X, Y, Z, st, ph, ents } = await arena();
+const shock = get('system:shock'), L = get('cellStates').layer('charge'), IC = id('iron_chunk');
 const b = (x, y, z, n, st = 0) => world.set(x, y, z, typeof n === 'string' ? id(n) : n, st), X0 = Math.floor(X / 16) * 16, Z0 = Math.floor(Z / 16) * 16;   // the seam between two sections is at X0, Z0
 /** a flat floor, 28 blocks to every side of the seam; tile(x, z) -> [block, state] */
 const ground = tile => { for (const e of [...c.grid.keys()]) ents.remove(e); for (let i = -30; i <= 30; i++) for (let j = -8; j <= 8; j++) { for (let y = -1; y < 7; y++) world.setCell(X0 + i, Y + y, Z0 + j, 0, 0, 0); world.setCell(X0 + i, Y - 2, Z0 + j, id('stone'), 0, 0); const q = tile(X0 + i, Z0 + j); b(X0 + i, Y - 1, Z0 + j, q[0], q[1] || 0); } Object.assign(p, { x: X0 - 25, y: Y + 4, z: Z0 + 7 }); ticks(12); };
@@ -29,4 +28,4 @@ for (const [stay, gone, from, v, want] of [[-1, 0, 2, -9, 0], [0, -1, -4, 9, -1]
 // ---- weight
 { ground(() => ['stone']); const l = []; for (let i = 0; i < 8; i++) l.push(make([X0 + 2, Y + i, Z0 - 1, 'cotton_white'])); const h = make([X0 + 2, Y + 8, Z0 - 1, 'gold_block']); ticks(200); const t = body(h).translation(); ok(t.y - Y > 6.5 && Math.hypot(t.x - X0 - 2, t.z - Z0 + 1) < .5, `a tower of cotton carries a block of gold, 100 times as heavy (${(t.y - Y).toFixed(2)})`); }
 { ground(() => ['stone']); const e = make(...[0, 1, 2].flatMap(x => [0, 1].flatMap(y => [0, 1, 2].map(z => [X0 + x, Y + 3 + y, Z0 - 2 + z, 'leaves'])))); let low = 9; for (let i = 0; i < 160; i++) { server.tick(); if (c.grid.has(e)) low = Math.min(low, body(e).worldCom().y - Y); } ok(low > .3, `a clump of nothing but leaves lands on the ground (${low.toFixed(2)}${c.grid.has(e) ? '' : ', and falls apart'})`); }
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all contact tests passed'); process.exit(0);
+end();

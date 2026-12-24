@@ -15,7 +15,7 @@ self.onmessage = e => early.push(e);   // messages that arrive while resources l
     const game = await loadModules('server');
     const res = await loadResources(game.resources);
     const given = new URL(self.location.href).searchParams.get('seed'), seed = given !== null ? +given | 0 : newSeed();   // a new world every start (client ?seed=N keeps one)
-    const server = await createServer(res, { game, seed, onError: (where, err) => console.error('[server] ' + where + ':', err) });
+    const server = await createServer(res, { game, seed, onError: (where, err) => console.error('[server] ' + where + ':', err), onPerf: perf => self.postMessage({ perf }) });
     const transport = new PortTransport(self);
     server.addClient(transport);
     const lanPlayers = new Map(), local = self.onmessage;

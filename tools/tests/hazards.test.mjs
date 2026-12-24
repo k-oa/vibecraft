@@ -1,6 +1,6 @@
 // Lightning, fire, breath and the ways to go down (node tools/tests/hazards.test.mjs).
-import { testServer, fakeClient, shared } from './load.mjs';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+import { check, testServer, fakeClient, shared, quick } from './kit.mjs';
+const { ok, end } = check('hazard');
 const { registry: reg } = await shared();
 const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), W = get('system:weather'), sv = get('system:survival'), id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
 ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), a = c.avatar.get(s.e), vit = c.vitals.get(s.e), pl = c.plight.get(s.e), X = Math.floor(p.x), Z = Math.floor(p.z), H = get('terrain'), Y = H.height(X, Z) + 1;
@@ -11,7 +11,7 @@ const stand = (x = 0, z = 0) => { Object.assign(p, { x: X + x + .5, y: Y, z: Z +
 W.set('storm', true); stand(-9, -9); for (let y = 0; y < 6; y++) world.set(X + 8, Y + y, Z + 8, id('iron')); s.rod = 0;
 let hits = 0, warned = 0, first = 0; for (let i = 0; i < 20 * 60; i++) { stand(-9, -9); server.tick(); if (!first && cl.of('crackle').length) first = i; } for (const m of cl.of('lightning')) if (Math.abs(m.x - X - 8.5) < 1.1 && Math.abs(m.z - Z - 8.5) < 1.1) hits++; warned = cl.of('crackle').length;
 ok(hits >= 3, `an iron tower is struck in a storm (${hits} times in a minute)`); ok(warned >= hits, `and crackles before that (${warned} warnings)`);
-for (let y = 0; y < 6; y++) world.set(X + 8, Y + y, Z + 8, 0); ticks(60); const n0 = cl.of('crackle').length; ticks(20 * 30); ok(cl.of('crackle').length === n0, 'without metal nothing calls it');
+for (let y = 0; y < 6; y++) world.set(X + 8, Y + y, Z + 8, 0); ticks(60); const n0 = cl.of('crackle').length; ticks(20 * (quick ? 8 : 30)); ok(cl.of('crackle').length === n0, 'without metal nothing calls it');
 W.set('clear', true); ticks(60);
 
 // ---- damage: lightning by distance, fire by the second, and the cause decides how one goes down
@@ -23,4 +23,4 @@ for (const [kind, name] of [[5, 'a blow'], [6, 'lightning'], [7, 'fire']]) { sta
 
 // ---- breath
 ok((await shared()).res.survival.breath === 32, 'the breath lasts 32 s');
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all hazard tests passed'); process.exit(0);
+end();

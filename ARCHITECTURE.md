@@ -9,7 +9,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 ## 1. The big picture
 
 ```
- game/modules.js ── [core, player, entities, chemistry, structure, physics, fluids, fire, electricity, torches, apples, arrows, time, weather, tnt, critters, ambience, goblins, trolls, mimes, combat, survival, avatar, feel, debug]
+ game/modules.js ── the list of all features (what each is: node tools/index.mjs modules)
         │  each game/<m>/module.js declares messages, replicated components, cell-state layers
         ▼
    GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
@@ -71,7 +71,12 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `platform/android/` | WebView host (`Main.java`) and the local network layer (`Lan.java`: UDP discovery, TCP connections) |
 | `tools/dev/vc.mjs` | plays the game from the terminal: scripts, pictures, films, outfits, flicker finder, replay of problem reports (CLAUDE.md) |
 | `client/debug/` | `Console`, `Recorder` (flight recorder and problem reports), `TestKit` (`globalThis.vc`, loaded with `?dev`) |
-| `tools/tests/` | `codec`, `server`, `multiplayer` (incl. glider replication and stamina), `structure`, `movement` (stairs, glider, updrafts), `mesher`, `light`, `shadow`, `hazards` (lightning on metal, damage, deaths), `stress` tests (`tools/check.sh` runs all) |
+| `tools/test.mjs` | the test runner: which tests a change can concern (V8 tells which functions each test ran: `tools/lib/touched.mjs`, remembered in `.cache/`), two at a time, all failures at the end, a second look with other dice at whatever fails |
+| `tools/tests/` | the tests, one file for each part of the game. `kit.mjs` = `check`, `arena` (server, player, stone floor), `pace`; `seed.mjs` = the same dice every time; `load.mjs` = server and fake client |
+| `tools/lib/lists.mjs` | lists that have to agree (versions, modules, messages, blocks, shapes, files named in the docs), checked before the tests |
+| `tools/index.mjs` | who sends and who hears an event or message, what a component holds, commands, systems; `find` for these long lines |
+| `tools/dev/scenes.mjs`, `tools/dev/compare.mjs` | places to look at again and again, as text; the same before and after |
+| `tools/release.mjs` | version, checks, build, pack; `merge` |
 
 ## 3. Patterns used everywhere
 
@@ -166,9 +171,9 @@ prismatic joint with a speed motor (`physicsWorld.slideCells / drive / endSlide`
 off. Anchor such joints at the blocks, not at the machine's origin (a slight twist far away reads as movement). No room: the blocks go back and it tries again. Clients get the
 component `gridMoves` and draw the way there. A machine that must grow below its local origin renumbers its cells (`grow`, `grid.shift`): whoever keeps a cell key over time
 adds the difference of `shift`. World blocks are never taken along by a machine's piston.
-- **Shapes** (`shared/world/shapes.js`) turn (id, state) into boxes and pre-compute, per face, which part of the cell
-  boundary the shape covers. The mesher, physics, raycasts, outline, fire and shock overlays all use them, so a new
-  shape only needs a case in `shapeBoxes()`.
+- **Shapes**: one file each in `shared/world/shapes/` with all rules of the shape: boxes by state, how it is placed and grows, what it hangs on, how it turns, whether light passes,
+  its icon (`index.js` explains the fields). `shared/world/shapes.js` computes from the boxes, per face, which part of the cell boundary is covered. The mesher, physics, raycasts,
+  outline, fire and shock overlays all use that. A new shape = a file, a line in `shapes/index.js`, a block in `blocks.json`; only what is drawn by itself (`"render": "model"`) needs a view.
 - **Liquids are a separate layer**, not blocks (no waterlogged variants). A cell's block leaves some room for liquid
   (`Shapes.liquidFit`: air 240, bottom slab 120, stairs 60, a 2/8 snow layer 180...); the liquid surface height is
   computed from that room. So water sits on top of a snow layer, around stairs, over partial sand, with no air pockets.
@@ -695,6 +700,7 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 |---|---|
 | Add a feature / system | a module: `game/<name>/module.js` + `server.js` and/or `client.js`, one line in `game/modules.js` (`docs/MODULES.md`) |
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
+| Add a block shape | a file in `shared/world/shapes/` and a line in its `index.js` |
 | How far a slimeball reaches, how fast it pulls | `rules.json` "glue" |
 | Which cogs mesh, where a tapped one goes | `shared/world/rotors.js` |
 | Belts: where they can run, their shape | `shared/world/belts.js` (numbers: `rules.json` "belts") |
@@ -880,7 +886,9 @@ Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arm
   `buttons(section, [[label, fn]])`; the entries come from `game/debug/client/commands.js` and are all console commands. A new cheat or overlay =
   a command there plus one line for the menu. `/god` is an ability (`abilities.god`): the survival module and stamina ask for it.
 - **Problem reports** (`client/debug/Recorder.js`): 20 s segments, each a snapshot (player, items, weather, edited blocks around) and then frame
-  lengths, touches and console commands; plus a log. Kept for two minutes in memory, written only when the player asks (settings, `/report`, or the
+  lengths, touches and console commands; plus a log. Beside them `acts` (every request to the server, every block that changed near the player, every machine that came or went) and
+  `pulse` (every 5 s frames, main thread, workers, server, memory: `Measure.js`), both for some ten minutes. `/measure` = half a minute of always the same (plains at noon: looking
+  round, running, flying over new land, a crowd, a storm) with numbers for each part, in a report file. `vc.mjs info` prints all of it. Kept in memory, written only when the player asks (settings, `/report`, or the
   button on an error box). Android: `Droid.share` -> `Reports.java`. Not recorded: what the server decides by chance, so a replay repeats what
   the player did, not every goblin.
 - **Marks** (`Decals.js` kinds 3 scorch, 5 cracks): `events.emit('crack', x, y, z, size)`.

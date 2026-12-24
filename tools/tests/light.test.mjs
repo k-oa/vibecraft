@@ -1,10 +1,10 @@
 // Light engine tests (shared/lighting/LightEngine.js): Minecraft's light levels. node tools/tests/light.test.mjs
-import { shared } from './load.mjs';
+import { check, shared } from './kit.mjs';
 import { createLightEngine, lightRegion } from '../../shared/lighting/LightEngine.js';
 import { Shapes } from '../../shared/world/shapes.js';
 const { registry: reg, liquids } = await shared(null, { layeredSand: true });
 const shapes = new Shapes(reg), E = createLightEngine(reg, liquids, shapes);
-let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
+const { ok, end } = check('light');
 const W = 40, H = 64, n = W * W * H;
 function region() {
   const R = lightRegion(W, W, H); R.a = new Uint8Array(n); R.st = new Uint8Array(n); R.lq = new Uint16Array(n); R.top = H; return R;
@@ -77,4 +77,4 @@ ok(ch(v, 0) === 12 && ch(v, 1) === 12 && ch(v, 2) === 9, 'pink + green mix per c
   for (let k = 0; k < 20; k++) Rb.a[30 + 15 * k + HH * (5 + k) + HH * WW * 30] = 0;
   for (let rep = 0; rep < 3; rep++) { const t = performance.now(); E.prepare(Rb); E.sky(Rb); E.block(Rb); console.log('region 62x62x256 light:', (performance.now() - t).toFixed(1), 'ms'); }
 }
-console.log(fails ? fails + ' FAILED' : 'all light tests passed'); if (fails) process.exit(1);
+end();

@@ -36,7 +36,7 @@ import { Hud } from './ui/Hud.js';
 import { installWidgets } from './ui/widgets.js';
 import { DebugPanel } from './ui/DebugPanel.js';
 import { Console } from './debug/Console.js';
-import { Recorder, reportDialog } from './debug/Recorder.js';
+import { Recorder, reportDialog, measureSpeed } from './debug/Recorder.js';
 import { terrainSystem, renderSystem } from './systems/render.js';
 import lighting from './systems/lighting.js';
 
@@ -100,6 +100,8 @@ async function start() {
   const hud = new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui']));
   k.value('recorder', new Recorder(k)); k.get('debugPanel').openReport = () => reportDialog(k.get('recorder'), t => k.get('ui').say(t));
   k.get('console').register('report', { usage: '/report', help: 'report a problem: the last two minutes as a file', run() { k.get('console').toggle(false); k.get('debugPanel').openReport(); } });
+  k.get('debugPanel').measure = opts => measureSpeed(k, opts).catch(e => k.get('ui').say('Could not measure: ' + e.message));
+  k.get('console').register('measure', { usage: '/measure [here]', help: 'half a minute of always the same (or where you stand), then a file with how fast it ran', run(a) { k.get('console').toggle(false); k.get('debugPanel').measure({ here: a[0] === 'here' }); } });
   k.get('events').emit('tool');   // equip the first item
   net.release();
 
@@ -112,7 +114,7 @@ async function start() {
     // the first rAF timestamp can be earlier than `last` on Android, so dt is clamped to [0, 0.05]
     const real = now - last, dt = Math.max(0, Math.min(.05, real / 1000)) * (V.pace ?? 1); last = now;   // pace: slow motion (game/feel/client/cinema.js)
     if (loading && !loading.done && tr.readyAt(pos.x, pos.z)) { loading.done = true; loading.style.opacity = 0; setTimeout(() => { loading.style.display = 'none'; }, 500); }
-    if (!V.paused) { scheduler.update(dt); recorder.frame(dt, real); }
+    if (!V.paused) { const t0 = performance.now(); scheduler.update(dt); recorder.frame(dt, real, performance.now() - t0); }
     requestAnimationFrame(frame);
   })(last);
 }
