@@ -11,7 +11,7 @@
 // live is decided by game/chemistry, fire and electricity; here is only what a goblin does about it.
 // Camps (landmark goblin_camp, shared/worldgen/goblincamp.js) keep their people and the stash while nobody is there.
 import { ACT, BARE, SPEAR, BOW, CLUB, TORCH, ROD, STICK, LEG, PAN, STOWED, LIT, DONE, WEAPONS, kind, gest, S, TALK, isFemale } from './shared.js';
-import { GESTURES } from '../../client/render/models/gestures.js';
+import { GESTURES } from '../../client/anim/clips/gestures.js';
 import { makeWalker, GOBLIN } from '../trolls/path.js';
 import { bonds } from './bonds.js';
 import { PLANS, bed } from '../../shared/worldgen/goblincamp.js';

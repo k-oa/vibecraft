@@ -1,7 +1,7 @@
 // Shared by server and client: what a goblin is doing (one byte, replicated), the things it fights with and the things it says.
-import { GI } from '../../client/render/models/gestures.js';
+import { GI } from '../../client/anim/clips/gestures.js';
 export const ACT = { none: 0, sit: 1, eat: 2, sleep: 3, chat: 4, pick: 5, throw: 6, draw: 7, loose: 8, wind: 9, stab: 10, punch: 11, take: 12, alert: 13, dance: 14, light: 15, cast: 16, whip: 17, crank: 18 };
-/** gestures (client/render/models/gestures.js) follow the acts: GEST + index; SIT = sitting on the ground while doing it */
+/** gestures (client/anim/clips/gestures.js) follow the acts: GEST + index; SIT = sitting on the ground while doing it */
 export const GEST = 32, SITTING = 128, gest = (name, sitting) => GEST + GI[name] + (sitting ? SITTING : 0);
 export const actOf = a => { const sit = a & SITTING ? 1 : 0, b = a & 127; return b >= GEST ? { sit, g: b - GEST } : { sit, a: b }; };
 

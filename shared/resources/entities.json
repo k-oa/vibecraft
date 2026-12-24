@@ -124,6 +124,10 @@
       "material": "none",
       "components": {}
     },
+    "mime_prop": {
+      "material": "none",
+      "components": {}
+    },
     "goblin_ball": {
       "material": "wood",
       "components": {

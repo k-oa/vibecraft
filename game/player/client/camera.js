@@ -13,7 +13,7 @@ export default {
         const p = c.transform.get(player).pos, v = c.view.get(player), cp = Math.cos(v.pitch);
         fwd.set(-Math.sin(v.yaw) * cp, Math.sin(v.pitch), -Math.cos(v.yaw) * cp);
         const d = c.model.get(player)?.dims, eh = d ? d.eye : 1.62;   // eye height follows the character's size
-        eye.set(p.x, p.y + (c.transform.get(player).stepOffset || 0) + (v.first || v.aim ? eh : eh - .07) - .24 * (c.model.get(player)?.crouch || 0) - .2 * (v.calm || 0), p.z);   // eased over stair steps (movement.js)
+        eye.set(p.x, p.y + (c.transform.get(player).stepOffset || 0) + (v.first || v.aim ? eh : eh - .07) - .24 * (c.model.get(player)?.crouch || 0) - .2 * (v.first ? 0 : v.calm || 0) - (v.first || v.aim ? v.low || 0 : 0), p.z);   // eased over stair steps (movement.js). low: one sits (life.js)
         // v.soft: on the back of something that moves (game/trolls) the camera follows softly, so one sees how one is flung about
         if (v.soft) lag.add(was).sub(eye).clampLength(0, 1.4); lag.multiplyScalar(Math.exp(-dt * (v.soft ? 9 : 13))); was.copy(eye); eye.add(lag);
         const far = Math.max(1.6, v.dist - (v.near || 0)) + (v.pull || 0) + 1.1 * (v.calm || 0) ** 2; let dist = far;   // pull: a move may ask for more room (game/combat)
@@ -27,8 +27,8 @@ export default {
         for (let d = 0; d < dist; d += .1) { q.copy(eye).addScaledVector(fwd, -d - .1); if (full(q.x, q.y, q.z, wide) || !out && d > 1.4 && v.solid && v.solid(q)) {   // v.solid: something large that is no block (a troll) stands in the way
             dist = Math.max(0, d - (wide < R ? .15 : .02)); break; } }
         const want = v.first || v.aim ? 0 : far; v.cur += (want - v.cur) * Math.min(1, dt * (want < v.cur ? 8 : 3)); v.cur = Math.min(v.cur, dist);
-        cam.position.copy(eye).addScaledVector(fwd, -v.cur); kv += (-kick * 260 - kv * 22) * Math.min(dt, .03); kick += kv * dt; shake = Math.max(0, shake - dt * 1.5); T += dt; const s = options.values.shake ? shake * shake * .05 : 0;
-        cam.rotation.set(v.pitch + (options.values.shake ? kick : 0) + s * Math.sin(T * 47), v.yaw + s * Math.sin(T * 41 + 2), s * .8 * Math.sin(T * 36 + 1));
+        cam.position.copy(eye).addScaledVector(fwd, -v.cur); kv += (-kick * 260 - kv * 22) * Math.min(dt, .03); kick += kv * dt; shake = Math.max(0, shake - dt * 1.5); T += dt; const mine = v.cur < .8, s = options.values.shake ? shake * shake * (mine ? .015 : .05) : 0;   // through one's own eyes: hardly any of it (headaches)
+        cam.rotation.set(v.pitch + (options.values.shake && !mine ? kick : 0) + s * Math.sin(T * 47), v.yaw + s * Math.sin(T * 41 + 2), s * .8 * Math.sin(T * 36 + 1));
         // close to a wall the corners of the picture would reach behind it: there the near plane comes closer (elsewhere it stays far for the depth buffer's sake)
         const P = cam.position, near = full(P.x, P.y, P.z, .42) ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
         cam.updateMatrixWorld();

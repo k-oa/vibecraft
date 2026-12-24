@@ -4,13 +4,14 @@
 // A smile has no eyes (only the bent brow line), so it is for moments, never for something that lasts.
 // Other systems can ask for one: events.emit('face', 'happy', 1.2).
 import { faceCode } from '../../../client/render/models/face.js';
-import { SIT } from './emote.js';
+import { CLIPS, feelAt } from '../../../client/anim/index.js';
+import { EMOTES, SIT } from './emote.js';
 import { wrapAngle as wrap } from '../../../shared/util/math.js';
-/** the face of a gesture: one name, or [from second, name] pairs when it changes on the way */
+/** the face of a clip is the clip's own (`feel`); where the player's differs from it: one name, or [from second, name] pairs when it changes on the way */
 const GEST = { laugh: 'happy', cry: 'sad', sneeze: [[0, 'surprised+shut'], [.92, 'neutral+shut'], [1.25, 'neutral']], yawn: [[0, 'tired'], [.45, 'tired+shut'], [1.9, 'tired']], stretch: [[0, 'neutral'], [.4, 'happy+shut'], [2.1, 'happy']], flex: 'neutral', hum: 'happy+shut', joy: 'happy', bored: 'tired', juggle: 'neutral', pushup: 'neutral',
   headstand: 'neutral', cartwheel: 'happy', spinaround: 'happy', wave: 'happy', clap: 'happy', rub: 'sad', wipe: 'tired', fan: 'tired', trip: [[0, 'surprised'], [.45, 'neutral+shut'], [1.3, 'sad']], nod: 'happy', twirl: 'neutral', toss: 'happy', edge: 'neutral', pluck: 'happy', shakeoff: 'neutral+shut', shade: 'neutral', shrug: 'surprised' };
 const DEATH = ['', 'surprised', 'tired', 'surprised', 'surprised', 'tired', 'surprised', 'sad', 'surprised'], OUCH = 'neutral+shut';
-const at = (g, t) => { if (typeof g === 'string') return g; let f = g[0][1]; for (const [t0, n] of g) if (t >= t0) f = n; return f; };
+const at = (g, t) => feelAt(g, t) || 'neutral';
 
 export default {
   name: 'playerFace', order: 70.6, deps: ['ecs', 'player', 'events', 'resources', 'system:life', 'system:combat', 'flight'],
@@ -22,10 +23,10 @@ export default {
       const q = c.vitals.get(player) || {}, pl = c.plight.get(player), C = combat.S, act = combat.acts.get(player), em = c.emote.get(player), r = b.ride;
       if (pl?.d) return DEATH[pl.d & 15] || 'sad'; if (r?.held) return 'surprised'; if (s.flinch < .5) return OUCH; if (askT > 0) return asked;
       if (s.hard > .25) return OUCH; if (act?.mv) return act.t < act.mv.hits[act.mv.hits.length - 1] + .12 ? 'angry' : 'neutral'; if (act?.dodge) return 'neutral'; if (C.slam) return 'angry'; if (C.charge > .15) return 'angry'; if (r?.stab) return 'angry'; if (r) return (b.stamina ?? 1) < .25 ? 'tired' : 'neutral';
-      if (pl?.k === 6) return 'tired'; if (s.fall > .4 && !b.glide) return 'surprised'; if (b.wet && q.air < 30) return 'surprised'; if (b.tired || s.tire > .4) return 'tired'; if (em) return em.id === SIT ? 'neutral' : 'happy'; if (won > 0) return 'happy';
+      if (pl?.k === 6) return 'tired'; if (s.fall > .4 && !b.glide) return 'surprised'; if (b.wet && q.air < 30) return 'surprised'; if (b.tired || s.tire > .4) return 'tired'; if (em) return em.id === SIT ? 'neutral' : at(CLIPS.get(EMOTES[em.id].clip).feel, em.t); if (won > 0) return 'happy';
       if (c.climb.has(player)) return 'neutral'; if (C.lock !== null && C.held) return 'neutral'; if (c.drawing.has(player)) return m.pose < -1.2 ? 'neutral+wink' : 'neutral'; if (c.mining.has(player)) return 'neutral'; if (b.glide) return Math.abs(b.vy) > 5 ? 'surprised' : 'neutral'; if (flight.isFlying) return 'neutral'; if (s.edge > .4) return 'surprised'; if (s.wall > .5) return 'neutral';
       if ((q.hp ?? 10) <= 3) return 'tired'; if (pl?.k === 4) return 'surprised'; if (q.exp < -45) return 'sad'; if (q.exp > 45) return 'tired'; if (s.run > .6) return s.airK > .5 ? 'happy' : 'neutral';
-      if (s.sit > .9) return s.sitT > 45 ? 'tired' : 'neutral'; if (s.g) return GEST[s.g] ? at(GEST[s.g], s.gT) : 'neutral'; return 'neutral';
+      if (s.sit > .9) return s.sitT > 45 ? 'tired' : 'neutral'; if (s.g) return at(GEST[s.g] || CLIPS.get(s.g)?.feel, s.gT); return 'neutral';
     }
     return {
       update(dt) {

@@ -3,6 +3,7 @@
 // 31 high = 4.3 blocks). `solids` are the boxes one can stand on and climb (ride.js), in the same joints.
 import { THREE } from '../../../client/lib/three.js';
 import { KINDS } from '../shared.js';
+import { describe } from '../../../client/anim/body.js';
 export const U = 1.8 / 13;
 const hash = (x, y, z, s) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 2147483647) ^ Math.imul(s | 0, 1274126177); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const LOOK = {
@@ -114,12 +115,15 @@ export function buildTroll(look, scene) {
   const rk = new Part(seed), rock = new THREE.Group(); rk.box(0, 0, 0, 7, 6, 6.4, (x, y, z) => rough(x, y, z, LOOK.rock.skin)); rk.box(.6, .4, -.3, 5.4, 7.2, 5, (x, y, z) => rough(x, y, z, LOOK.rock.belly), { ry: .5 }); rock.add(rk.mesh(mat)); rock.position.set(0, -6.4 * U, 1 * U); rock.visible = false; J.armL3.add(rock);
   for (const [g, p] of parts) if (p.p.length) g.add(p.mesh(mat));
   scene.add(root); const size = .95 + R(9) * .12; root.scale.setScalar(size); root.traverse(o => { o.userData.noTint = true; });
+  // how a troll wears the clips everybody else plays: longer arms, short legs, and it stoops
+  for (const n of ['armR', 'armL', 'legR', 'legL']) J[n].lower = J[n + '2'];
+  const body = describe({ root, hips: J.hips, upper: J.trunk, head: J.head, armR: J.armR, armL: J.armL, legR: J.legR, legL: J.legL, H: 9.4 * U, lift: .6 * U, arm: [7 * U, 9 * U], leg: [4.8 * U, 4.7 * U], trunk: 11.6 * U, half: 2.4 * U, skull: 3.6 * U, px: .95 * U, rest: { ux: .3, nx: -.24, arm: -.32, out: .1, elbow: -.24 } });
   const grey = new THREE.Color();
   /** shows a face: n = the numbers of a Feel (client/render/models/face.js), lid = how far the eyes are closed */
   function face(n, lid) {
     const big = 1 + .28 * Math.max(0, -n.lid); lids.forEach((l, i) => { l.scale.y = Math.max(.1, lid); l.rotation.z = (i ? 1 : -1) * n.slant * .3 * (1 - lid * .6); }); for (const l of lows) l.scale.y = Math.max(.05, n.low * .9); for (const x of brows) { x.position.y = x.userData.y + (n.brow * .75 - .1 * n.tilt) * U; x.rotation.z = x.userData.s * n.tilt * .34; } for (const x of eyes) { x.w.scale.y = 1.7 * big; x.p.scale.set(.8 * n.pupil, 1.1 * n.pupil, .5); x.p.position.x = n.gx * .52 * U; x.p.position.y = n.gy * .32 * U; x.h.visible = n.shine > .5; x.h.position.set(x.p.position.x + .16 * U, x.p.position.y + .1 * U, .09 * U); }
   }
-  return { root, J, face, solids, spots, glow, rock, line, eyes, lids, lows, brows, kind, size, stone, top: K.top, chips: K.skin, tint(c) { mat.color.copy(c); const d = 1 - stone.value; eye.color.set(K.eye).lerp(grey.setRGB(.25 * c.r, .26 * c.g, .29 * c.b), 1 - d); }, dispose() { scene.remove(root); root.traverse(o => o.isMesh && o.geometry.dispose()); mats.forEach(m => m.dispose()); } };
+  return { root, J, body, face, solids, spots, glow, rock, line, eyes, lids, lows, brows, kind, size, stone, top: K.top, chips: K.skin, tint(c) { mat.color.copy(c); const d = 1 - stone.value; eye.color.set(K.eye).lerp(grey.setRGB(.25 * c.r, .26 * c.g, .29 * c.b), 1 - d); }, dispose() { scene.remove(root); root.traverse(o => o.isMesh && o.geometry.dispose()); mats.forEach(m => m.dispose()); } };
 }
 /** a boulder on its own (in flight) */
 export function boulder(look) { const p = new Part(look + 3), L = LOOK.rock, f = l => (x, y, z) => pick(l, hash(Math.floor(x + 40), Math.floor(y + 40), Math.floor(z + 40), look)); p.box(0, 0, 0, 7, 6, 6.4, f(L.skin)); p.box(.6, .4, -.3, 5.4, 7.2, 5, f(L.belly), { ry: .5 }); const m = p.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), g = new THREE.Group(); g.add(m); g.userData.free = () => { m.geometry.dispose(); m.material.dispose(); }; return g; }

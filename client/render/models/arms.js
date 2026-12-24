@@ -1,10 +1,7 @@
-// Arms in space. A pose may set the angles of an arm, or say where its hand is to be (hold): on the head (scratching, shading the eyes), or somewhere before the body (a pane of glass,
-// a rope). settle() then bends the arm there, the elbow towards a side one chooses, and clear() keeps forearms and elbows out of the head and the chest, whatever a pose asked for.
-//   hold(m, side, space, x, y, z, k, pole)   side 1 = left (+x), -1 = right; (gestures.js) space 'head': pixels of the head (x out to that side, y 0 chin .. 8 crown, z 4 = the face); 'top': the same, y over the hat;
-//                                            'body': metres in front of a body of full height (x left, y up, z ahead, feet at 0); k: how much; pole: where the elbow points [out, up, ahead]
-// The character system calls settle (after all poses, before joints flow) and clear (after it). Everything is worked out in the space of the trunk (m.upper).
+// Arms in space, for client/anim/body.js: to() bends an arm so that its hand is at a point, the elbow towards a side one chooses; clear() keeps forearms and elbows out of the head and the chest,
+// whatever a pose asked for; crown() is how high a head is with its hat on. Everything is worked out in the space of the trunk (m.upper).
 import { THREE } from '../../lib/three.js';
-export { hold } from './gestures.js';
+
 const PX = 1.8 / 32, V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), ONE = V().set(1, 1, 1);
 const mix = (a, b, k) => a + (b - a) * k, A0 = V(), B0 = V(), E = V(), H = V(), U = V(), F = V(), N = V(), Xa = V(), Ya = V(), Za = V(), T = V(), W = V(), qa = Q(), qb = Q(), qh = Q(), qi = Q(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), HANDS = [['armL', 1], ['armR', -1]];
 
@@ -18,15 +15,6 @@ function bend(arm, E, H, k) {
 export function to(arm, s, P, pole, k, L = arm.userData.seg, L2 = L) {
   const S = arm.position; U.subVectors(P, S); let d = U.length() || 1e-3; U.divideScalar(d); d = Math.max(Math.abs(L - L2) + L * .32, Math.min((L + L2) * .998, d)); H.copy(S).addScaledVector(U, d); const a = (d * d + L * L - L2 * L2) / (2 * d);
   N.set(pole[0] * s, pole[1], pole[2]); N.addScaledVector(U, -N.dot(U)); if (N.lengthSq() < 1e-5) N.set(0, -1, .01).addScaledVector(U, U.y); N.normalize(); E.copy(S).addScaledVector(U, a).addScaledVector(N, Math.sqrt(Math.max(0, L * L - a * a))); bend(arm, E, H, k);
-}
-/** hands to where poses want them. The last word on an arm wins (as far as its k goes) */
-export function settle(m) {
-  const l = m.holds; if (!l || !l.length) return; const P = m.P, hd = P.head;
-  M1.compose(m.hips.position, qa.setFromEuler(m.hips.rotation), ONE); M2.compose(m.upper.position, qb.setFromEuler(m.upper.rotation), ONE); const inv = M1.multiply(M2).invert().clone();
-  for (const h of l) { if (h.head) W.set(h.x * h.s * PX, (h.top ? crown(m) + h.y : h.y) * PX, h.z * PX).applyQuaternion(hd.quaternion).add(hd.position); else W.set(h.x, h.y * m.dims.size / 12, h.z).applyMatrix4(inv); const arm = h.s > 0 ? P.armL : P.armR; let pole = h.pole;
-    if (h.k < .999) {   // on the way there: hand and elbow go from where the pose has them, in space, not by angles (which would swing the arm through the body)
-      const L = arm.userData.seg, a = arm.lower.rotation.x; A0.set(0, -L, 0).applyQuaternion(arm.quaternion); B0.set(0, -L * Math.cos(a), -L * Math.sin(a)).applyQuaternion(arm.quaternion).add(A0); W.sub(arm.position); W.lerpVectors(B0, W, h.k); const n = B0.lengthSq() || 1; A0.addScaledVector(B0, -A0.dot(B0) / n); if (A0.length() < L * .08) A0.set(.15 * h.s, 0, -1); A0.normalize(); const p = Math.hypot(...pole); W.add(arm.position); pole = [mix(A0.x * h.s, pole[0] / p, h.k), mix(A0.y, pole[1] / p, h.k), mix(A0.z, pole[2] / p, h.k)]; }
-    to(arm, h.s, W, pole, 1); } l.length = 0;
 }
 /** how high the head is with what is on it, over the place where a hand would lie (pixels) */
 export function crown(m) {

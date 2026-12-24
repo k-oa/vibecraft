@@ -7,19 +7,22 @@
 //   away    who runs after one with a sword sees it open a door that is not there, slip through and slam it: a wall now. In a strong wind a mime blows up a balloon and is gone
 //           with time on its hands it makes balloon animals, real ones (balloons.js)
 //   friend  applauded (petted) often enough: comes along, copies you, and puts who attacks you into a box
+// Things they play with (rope, ladder, bed, chair, counter, a floor in the air) are entities too, with a place in the world, and belong to nobody: a mime looks for one that is there already
+// before it makes one up, others join in (the other end of the rope, holding the ladder, the other side of the pane), and it fades some seconds after the last one has let go. Only mimes can
+// use them; but anybody can shoot the balloon a mime hangs on.
 // Glass is an entity with the component `glass`; it is solid for all (shared.js). Three blows break it, so do explosions, and it is gone after a while by itself.
 import { balloonAnimals } from './balloons.js';
-import { ACTS, A, NAMES, BEAT, LAST, LIFE, MOST, petOf, gest, kindOf, solidGlass, panes, through, BOX, isFemale } from './shared.js';
-import { GESTURES } from '../../client/render/models/gestures.js';
+import { ACTS, A, NAMES, BEAT, LAST, LIFE, MOST, petOf, gest, kindOf, solidGlass, panes, through, BOX, isFemale, PROP, KP, NEEDS, LINGER, FLOOR, floorY, slotAt, balloonAt } from './shared.js';
+import { GESTURES } from '../../client/anim/clips/gestures.js';
 import { makeWalker, GOBLIN } from '../trolls/path.js';
 import { ST } from '../critters/server.js';
 import { touches } from '../combat/shared.js';
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SEE = 13, NUMBERS = [['wall', 3], ['box', 2.5], ['rope', 2], ['ladder', 2], ['flower', 2], ['balloon', 2], ['dog', 2], ['chair', 1.6], ['lean', 1.4], ['lift', 1.6], ['stairs', 1.6], ['heart', 1.2], ['hush', .7]], QUIET = ['look', 'scratch', 'stretch', 'sneeze', 'yawn', 'nod', 'shrug'];
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SEE = 13, NUMBERS = [['wall', 3], ['box', 2.5], ['rope', 2], ['ladder', 2], ['flower', 2], ['balloon', 2], ['dog', 2], ['chair', 1.6], ['lean', 1.4], ['lift', 1.6], ['stairs', 1.6], ['heart', 1.2], ['hush', .7], ['floor', 2.2]], QUIET = ['look', 'scratch', 'stretch', 'sneeze', 'yawn', 'nod', 'shrug'];
 
 const mimes = {
   name: 'mimes', order: 57.5, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:time', 'system:weather', 'system:fire', 'system:physicsWorld', 'system:goblins', 'wind'],
   create({ ecs, entities, events, sessions, world, registry, physics, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:time': time, 'system:weather': weather, 'system:fire': fire, 'system:goblins': goblins, wind }) {
-    const c = ecs.c, mind = new Map(), glass = new Map(), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)], dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), air = { x: 0, y: 0, z: 0 };
+    const c = ecs.c, mind = new Map(), glass = new Map(), props = new Map(), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)], dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), air = { x: 0, y: 0, z: 0 };
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; }, fall = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z)), gale = p => { wind.at(p.x, p.y + 1, p.z, air); return Math.hypot(air.x, air.z); };
     const walker = makeWalker({ world, physics, registry }, GOBLIN); let now = 0, searches = 0;
     // ---- glass
@@ -37,6 +40,11 @@ const mimes = {
       if (!c.glass.size) { was.clear(); return; } for (const [e, pf] of c.prefab) { if (!FLY.has(pf.name)) continue; const p = c.pos.get(e), v = c.vel.get(e), o = was.get(e); if (!p || !v) continue; if (o && !c.stuck.has(e) && Math.hypot(v.x, v.y, v.z) > 1.5) { const h = through(c, e2 => c.pos.get(e2), o, p, .03); if (h && h.t > 0) { Object.assign(p, { x: o.x, y: o.y, z: o.z }); const a = h.b[3] - h.b[0] < h.b[5] - h.b[2] ? 'x' : 'z', sp = Math.hypot(v.x, v.y, v.z); v[a] *= -.3; v.x *= .5; v.z *= .5; v.y = Math.max(v.y * .3, 1); strike(h.e, sp > 14 ? 1 : 0, h.x, h.y, h.z); } } was.set(e, { x: p.x, y: p.y, z: p.z }); }
       if (was.size > 60) for (const e of was.keys()) if (!c.prefab.has(e)) was.delete(e);
     }
+    /** arrows and pebbles find the balloon somebody hangs on */
+    function balloons() {
+      for (const g of mind.values()) { const b = balloonAt(g.name, g.t), p = c.pos.get(g.e); if (!b || !p) continue; const x = p.x, y = p.y + b[0], z = p.z; for (const [e, pf] of c.prefab) { if (!FLY.has(pf.name) || c.stuck.has(e)) continue; const q = c.pos.get(e), o = c.vel.get(e); if (!q || !o) continue; let near = 9; for (let i = 0; i <= 4; i++) near = Math.min(near, Math.hypot(q.x - o.x * .05 * i / 4 - x, q.y - o.y * .05 * i / 4 - y, q.z - o.z * .05 * i / 4 - z)); if (near < b[1] + .12) { burst(g, x, y, z); break; } } }
+    }
+    function burst(g, x, y, z) { fx(10 + (M_(g).look >>> 17) % 5, x, y, z); if (g.mode === 'fly') { g.m.lift = -1.7; g.windy = -20; stop(g); say(g, 'float', 1e3); } else { const show = g.show; stop(g); say(g, 'plop'); g.show = false; void show; } }
     /** what weighs a lot does not even notice it */
     function heavy() { if (c.glass.size) for (const [e, m] of crit.all) { if (!(m.k.mass >= 4) || m.dead) continue; const p = c.pos.get(e); for (const [o] of [...c.glass]) { const q = c.pos.get(o); if (q && Math.hypot(q.x - p.x, q.z - p.z) < m.k.w + 1.5 && q.y < p.y + m.k.h && q.y + 2.6 > p.y) strike(o, 9, q.x, q.y, q.z); } } }
     /** nothing gets at anybody through glass: blows and bites of all kinds ask this (critters.cover) */
@@ -46,19 +54,48 @@ const mimes = {
     const room = (x, y, z, r = .3) => !physics.overlaps(x - r, y + .1, z - r, x + r, y + 1.9, z + r);
     // ---- mimes
     function adopt(e, look = Math.floor(Math.random() * 0xffffffff)) {
-      const m = crit.all.get(e), p = c.pos.get(e); m.own = m.sure = true; c.mime.set(e, { look: look >>> 0, act: 0, n: 0, who: 0 });
+      const m = crit.all.get(e), p = c.pos.get(e); m.own = m.sure = true; c.mime.set(e, { look: look >>> 0, act: 0, n: 0, who: 0, prop: 0, slot: 0 });
       const g = { e, m, kind: kindOf(look), female: isFemale(look), mode: 'idle', t: 0, d: 0, act: 0, home: { x: p.x, z: p.z }, idle: rnd(.5, 2), cool: 0, claps: 0, hits: 0, trick: rnd(3, 8), gift: rnd(20, 70), fan: null, pal: null, glass: null, side: chance(.5) ? 1 : -1, flee: 0, fled: 0, doorT: 0, windy: 0, door: null }; mind.set(e, g); return g;
     }
-    ecs.onRemove('mime', e => { const g = mind.get(e); if (g) g.gone = true; if (g && g.glass !== null && c.glass.has(g.glass)) entities.remove(g.glass); if (g && g.pal) part(g.pal); mind.delete(e); });
+    ecs.onRemove('mime', e => { const g = mind.get(e); if (g) g.gone = true; if (g && g.glass !== null && c.glass.has(g.glass)) entities.remove(g.glass); if (g && g.pal) part(g.pal); if (g) letGo(g); mind.delete(e); });
     const M_ = g => c.mime.get(g.e);
     /** begins an act (a name from ACTS, or a gesture), for d seconds */
-    function say(g, name, d, who = 0) { const D = M_(g), id = name in A ? A[name] : gest(name); if (D.act === id && g.act === id && ACTS[name]?.loop && D.who === who) { g.d = Math.max(g.d, d ?? 0); return; } g.act = id; g.name = name; g.t = 0; g.d = d ?? ACTS[name]?.dur ?? GESTURES[name]?.dur ?? 3; D.act = id; D.who = who; D.n = D.n + 1 & 255; g.beat = 0; if (name !== 'shield' && name !== 'wall' && name !== 'box') clearGlass(g); }
+    function say(g, name, d, who = 0) { const D = M_(g), id = name in A ? A[name] : gest(name); if (D.act === id && g.act === id && ACTS[name]?.loop && D.who === who) { g.d = Math.max(g.d, d ?? 0); return; } g.act = id; g.name = name; g.t = 0; g.d = d ?? ACTS[name]?.dur ?? GESTURES[name]?.dur ?? 3; if (g.use && PROP[g.use.k].slots[g.use.i][3] !== name) letGo(g); D.prop = g.use ? g.use.e + 1 : 0; D.slot = g.use ? g.use.i : 0; D.act = id; D.who = who; D.n = D.n + 1 & 255; g.beat = 0; if (name !== 'shield' && name !== 'wall' && name !== 'box') clearGlass(g); }
     function clearGlass(g) { if (g.glass !== null) { if (c.glass.has(g.glass)) entities.remove(g.glass); g.glass = null; } }
-    function stop(g) { if (g.mode === 'cross' && g.name === 'shield') g.glass = null; clearGlass(g);   /* in a fight the pane stays where it is */ const D = M_(g); if (D?.act) { D.act = 0; D.who = 0; } g.act = 0; g.name = ''; g.d = 0; g.t = 0; }
+    function stop(g) { if (g.mode === 'cross' && g.name === 'shield') g.glass = null; clearGlass(g);   /* in a fight the pane stays where it is */ letGo(g); g.goal = null; if (g.air) { g.air = null; g.m.lift = undefined; } const D = M_(g); if (D?.act) { D.act = 0; D.who = 0; } g.act = 0; g.name = ''; g.d = 0; g.t = 0; }
     const face = (g, q) => { const p = c.pos.get(g.e); g.m.yaw = Math.atan2(q.x - p.x, q.z - p.z); }, square = g => { const q = Math.round(g.m.yaw / (Math.PI / 2)); g.m.yaw = q * Math.PI / 2; return q & 3; };
     /** its own real pane, half a block in front of the hands */
     function pane(g, life) { const p = c.pos.get(g.e), q = square(g), x = p.x + Math.sin(g.m.yaw) * .78, z = p.z + Math.cos(g.m.yaw) * .78; clearGlass(g); if (room(x, p.y, z, .1)) g.glass = put(0, x, p.y, z, q, life, g.e); }
     function part(g) { const o = g.pal; g.pal = null; g.pair = null; if (o && o.pal === g) { o.pal = null; o.pair = null; if (o.mode === 'idle') stop(o); } if (g.mode === 'idle') stop(g); }
+    // ---- the things. w = {t: seconds left when nobody uses it, by: which mime at which slot}
+    function letGo(g) { const u = g.use; if (!u) return; g.use = null; const w = props.get(u.e); if (w && w.by[u.i] === g) w.by[u.i] = null; const D = M_(g); if (D) { D.prop = 0; D.slot = 0; } }
+    ecs.onRemove('mimeprop', e => props.delete(e));
+    /** makes one up so that whoever stands at p, looking along yaw, is at its slot i */
+    function conjure(k, i, p, yaw) { const [x, z, a] = PROP[k].slots[i], q = wrap(yaw - a), s = Math.sin(q), o = Math.cos(q), at = { x: p.x - x * o - z * s, y: p.y, z: p.z + x * s - z * o }; const e = entities.spawn('mime_prop', at, { components: { mimeprop: { k, q, left: LINGER }, transient: {} } }); props.set(e, { t: LINGER, by: PROP[k].slots.map(() => null) }); return e; }
+    const spot = (e, i) => slotAt(c.mimeprop.get(e), c.pos.get(e), i);
+    /** a prop near by with a free place where one could do `act`: {e, i, k}; busy: only where somebody is playing already */
+    function vacancy(p, act, r = 10, busy = false) { const N = NEEDS[act]; if (!N) return null; let best = null; for (const [e, w] of props) { const q = c.mimeprop.get(e), at = c.pos.get(e); if (!q || q.k !== N[0] || dist(at, p) > r || Math.abs(at.y - p.y) > 1.2 || busy && !w.by.some(Boolean)) continue; for (const i of N[1]) if (!w.by[i] && !(act === 'rope' && w.by.some(Boolean)) && !(act !== 'floor' && w.by.some((o, j) => o && j !== i && Math.hypot(PROP[q.k].slots[j][0] - PROP[q.k].slots[i][0], PROP[q.k].slots[j][1] - PROP[q.k].slots[i][1]) < .5))) { const d = dist(spot(e, i), p); if (!best || d < best.d) best = { e, i, k: q.k, d }; } } return best; }
+    /** goes to its place at a prop and begins there */
+    function use(g, v, act, d) { const w = props.get(v.e); if (!w) return false; letGo(g); w.by[v.i] = g; g.use = { e: v.e, i: v.i, k: v.k }; g.goal = { act, d, t: 0 }; return true; }
+    function toPlace(g, p, dt) {
+      const G = g.goal, u = g.use; if (!u || !props.has(u.e) || (G.t += dt) > 9) { letGo(g); g.goal = null; return; } const s = spot(u.e, u.i); if (!go(g, p, s, g.m.k.speed * 1.2, dt, .22)) return; if (dist(p, s) > .8) { letGo(g); g.goal = null; return; }
+      p.x = s.x; p.z = s.z; g.m.yaw = s.yaw; still(g); g.goal = null; say(g, G.act, G.d); g.walk = null; if (G.act === 'floor') g.air = { s: u.i ? FLOOR.long + .4 : -.4, dir: u.i ? -1 : 1, wait: 0, turns: Math.floor(rnd(0, 3)) };
+    }
+    /** over the floor in the air: up the steps, across, now and then a stop to look down; at the end down again, or round and back */
+    function airwalk(g, p, dt) {
+      const A_ = g.air, u = g.use, q = u && c.mimeprop.get(u.e), o = u && c.pos.get(u.e); if (!q || !o) return stop(g); let ahead = false; for (const x of mind.values()) if (x !== g && x.air && x.use?.e === u.e) { const d = (x.air.s - A_.s) * A_.dir; if (d > 0 && d < .8) ahead = true; }
+      if (ahead) { A_.dir = -A_.dir; A_.wait = .5; } if ((A_.wait -= dt) <= 0) { A_.s += A_.dir * 1.15 * dt; if (chance(dt * .22)) A_.wait = rnd(.8, 2); } const edge = A_.dir > 0 ? A_.s > FLOOR.long + .35 : A_.s < -.35; if (edge) { if (A_.turns-- > 0) { A_.dir = -A_.dir; A_.wait = .8; } else return stop(g); }
+      const s = Math.sin(q.q), k = Math.cos(q.q); p.x = o.x + A_.s * s; p.z = o.z + A_.s * k; const y = o.y + floorY(A_.s); p.y += Math.max(-3.4 * dt, Math.min(3.4 * dt, y - p.y)); g.m.lift = 0; const v = c.vel.get(g.e); if (v) { const w = A_.wait > 0 ? 0 : 1.15 * A_.dir; v.x = s * w; v.y = 0; v.z = k * w; } g.m.yaw = q.q + (A_.dir > 0 ? 0 : Math.PI); g.m.sp = 0; g.d = 1e3;
+    }
+    /** somebody plays with something: is there a part in it for g? */
+    function joinIn(g, p) {
+      for (const [e, w] of props) { const o = w.by.find(x => x && x !== g && x.act && !x.pal), at = c.pos.get(e); if (!o || dist(at, p) > 11 || Math.abs(at.y - p.y) > 1.2) continue; const k = c.mimeprop.get(e).k, n = PROP[k].name;
+        if (n === 'rope' && o.name === 'rope') { const [a, b] = [spot(e, 2), spot(e, 3)], near = dist(c.pos.get(o.e), a) < dist(c.pos.get(o.e), b); stop(o); w.t = 30; for (const [u, i] of [[o, near ? 2 : 3], [g, near ? 3 : 2]]) { const s = spot(e, i); u.pal = u === o ? g : o; u.pair = { k: 'tug', x: s.x, z: s.z, t: 0, lead: u === o, d: LAST.tug, prop: e, slot: i }; } return true; }
+        const act = n === 'ladder' ? 'brace' : n === 'counter' ? 'lean' : n === 'bed' ? 'hush' : n === 'floor' ? 'floor' : null, v = act && vacancy(p, act, 11, true); if (v && v.e === e) return use(g, v, act, act === 'hush' ? undefined : rnd(6, 11)); }
+      for (const [e, w] of glass) { const o = w.owner !== null && mind.get(w.owner), q = c.pos.get(e), G = c.glass.get(e); if (!o || o === g || !['wall', 'box'].includes(o.name) || !q || dist(q, p) > 10 || w.guest && mind.has(w.guest.e) && w.guest.glassOf === e) continue; const a = G.q * Math.PI / 2, side = G.k ? wrap(o.m.yaw + Math.PI) : wrap(o.m.yaw + Math.PI), D = G.k ? BOX.r + .14 + .68 : .75; void a; const s = { x: q.x - Math.sin(side) * D, y: q.y, z: q.z - Math.cos(side) * D }; if (!room(s.x, s.y, s.z, .25)) continue; w.guest = g; g.glassOf = e; g.visit = { ...s, yaw: side, e, t: 0 }; return true; }   // the other side of the pane, or a box from outside
+      return false;
+    }
+    function visiting(g, p, dt) { const V = g.visit; if (!c.glass.has(V.e) || (V.t += dt) > 9) { g.visit = null; g.glassOf = null; return; } if (!go(g, p, V, g.m.k.speed * 1.2, dt, .22)) return; p.x = V.x; p.z = V.z; g.m.yaw = V.yaw; still(g); g.visit = null; g.walk = null; say(g, 'wall', Math.min(LAST.wall, Math.max(3, glass.get(V.e).t - .3))); }
     // ---- getting about: straight on, else along a searched way (../trolls/path.js)
     function go(g, p, t, sp, dt, near = .5) {
       const m = g.m, cr = c.critter.get(g.e), d = dist(p, t); if (d < near) { m.sp = 0; cr.state = ST.idle; return true; } let N = g.nav; if (N) N.t -= dt;
@@ -87,28 +124,30 @@ const mimes = {
     /** two of them, close to each other and with nothing to do */
     function join(g, o, k) {
       const p = c.pos.get(g.e), q = c.pos.get(o.e), gap = k === 'mirror' ? 1.5 : k === 'tug' ? 3 : 4, x = (p.x + q.x) / 2, z = (p.z + q.z) / 2, a = Math.atan2(q.x - p.x, q.z - p.z);
-      for (const [u, s] of [[g, -1], [o, 1]]) { u.pal = u === g ? o : g; u.pair = { k, x: x + Math.sin(a) * gap / 2 * s, z: z + Math.cos(a) * gap / 2 * s, t: 0, lead: u === g, d: k === 'tug' ? LAST.tug : rnd(9, 15) }; } return true;
+      for (const [u, s] of [[g, -1], [o, 1]]) { u.pal = u === g ? o : g; u.pair = { k, x: x + Math.sin(a) * gap / 2 * s, z: z + Math.cos(a) * gap / 2 * s, t: 0, lead: u === g, d: k === 'tug' ? LAST.tug : rnd(9, 15) }; }
+      if (k === 'tug') { const e = conjure(KP.rope, 2, { x: g.pair.x, y: p.y, z: g.pair.z }, a); props.get(e).t = 30; g.pair.prop = o.pair.prop = e; g.pair.slot = 2; o.pair.slot = 3; } return true;
     }
     function pairUp(g, p) {
       for (const o of mind.values()) { if (o === g || o.mode !== 'idle' || o.pal || o.act || o.m.dead || o.m.stun > 0) continue; const q = c.pos.get(o.e); if (dist(p, q) > 11 || Math.abs(p.y - q.y) > 1.5) continue; return join(g, o, pick(['tug', 'tug', 'catch', 'mirror'])); } return false;
     }
     function together(g, p, dt) {
-      const j = g.pair, o = g.pal, q = o && c.pos.get(o.e); j.t += dt; if (!q || o.pal !== g || o.m.dead || j.t > 30) return part(g); if (!j.there) { if (go(g, p, j, g.m.k.speed * 1.2, dt, .35)) { j.there = true; still(g); face(g, q); } return; } still(g); face(g, q); if (!o.pair.there) return;
+      const j = g.pair, o = g.pal, q = o && c.pos.get(o.e); j.t += dt; if (!q || o.pal !== g || o.m.dead || j.t > 30) return part(g); if (!j.there) { if (go(g, p, j, g.m.k.speed * 1.2, dt, .35)) { j.there = true; still(g); face(g, q); if (j.prop !== undefined && props.has(j.prop)) { const s = spot(j.prop, j.slot); p.x = s.x; p.z = s.z; g.m.yaw = s.yaw; props.get(j.prop).by[j.slot] = g; g.use = { e: j.prop, i: j.slot, k: KP.rope }; } } return; } still(g); if (j.prop === undefined) face(g, q); if (!o.pair.there) return;
       if (j.k === 'mirror') { if (j.lead) { if (!g.act) say(g, pick(['wave', 'stretch', 'hips', 'flex', 'shrug', 'clap', 'taunt'])); } else if (g.name !== 'mirror') say(g, 'mirror', 60, o.e + 1); }
       else if (!g.act && j.lead) { say(g, j.k, 60, o.e + 1); say(o, j.k, 60, g.e + 1); } if (j.lead && (j.d -= dt) < 0) { const mate = o; g.pal = o.pal = null; g.pair = o.pair = null; stop(g); stop(mate); face(g, c.pos.get(mate.e)); say(g, 'bow'); say(mate, 'bow'); }
     }
     function idle(g, p, cr, dt) {
       const v = guest(p, SEE), watched = v && v.d < 11 && looks(v.s, v.q, p, .9); if (g.hits && (g.patience -= dt) < 0) g.hits = 0; if (g.pair) return together(g, p, dt);
       if (g.copying) { if (v && copy(g, p, cr, v, dt)) return; g.copying = null; stop(g); }
+      if (g.goal) return toPlace(g, p, dt); if (g.visit) return visiting(g, p, dt);
       if (g.act) {   // a number is on
-        if (g.name === 'dog') walkies(g, p, cr, dt); else still(g); if (v && g.name === 'freeze') face(g, v.q); if (g.name === 'umbrella' && !fall(p)) g.d = Math.min(g.d, g.t + .5); if (g.name === 'bed' && (!night() || v && v.d < 3 && speed(v.s) > 3)) g.d = g.t; if (g.name === 'gift' && !g.beat && g.t > BEAT.gift) { g.beat = 1; if (v) entities.spawn('apple', { x: p.x + Math.sin(cr.yaw) * .6, y: p.y + 1.2, z: p.z + Math.cos(cr.yaw) * .6 }, { vel: { x: Math.sin(cr.yaw) * 2.4, y: 3, z: Math.cos(cr.yaw) * 2.4 } }); }
+        if (g.air) { airwalk(g, p, dt); return; } if (g.name === 'dog') walkies(g, p, cr, dt); else still(g); if (v && g.name === 'freeze') face(g, v.q); if (g.name === 'umbrella' && !fall(p)) g.d = Math.min(g.d, g.t + .5); if (g.name === 'bed' && (!night() || v && v.d < 3 && speed(v.s) > 3)) g.d = g.t; if (g.name === 'gift' && !g.beat && g.t > BEAT.gift) { g.beat = 1; if (v) entities.spawn('apple', { x: p.x + Math.sin(cr.yaw) * .6, y: p.y + 1.2, z: p.z + Math.cos(cr.yaw) * .6 }, { vel: { x: Math.sin(cr.yaw) * 2.4, y: 3, z: Math.cos(cr.yaw) * 2.4 } }); }
         if (g.t > g.d) { const show = g.show, last = g.name; stop(g); g.show = false; g.idle = rnd(.6, 2.4); if (show && v && !['bow', 'gift', 'hush'].includes(last)) { face(g, v.q); if (g.gift < 0) { g.gift = rnd(70, 140); say(g, 'gift'); } else say(g, 'bow'); g.idle = rnd(1.5, 4); } } return;
       }
       g.gift -= dt; g.trick -= dt; if (g.kind === 1 && v && copy(g, p, cr, v, dt)) return; if (g.kind === 2 && v && trick(g, p, v)) return;
       if (v && v.d < 9 && anim(v.s) === 0 && g.greeted !== v.s) { g.greeted = v.s; still(g); face(g, v.q); say(g, 'bow'); return; } if (v && v.d < 10 && anim(v.s) === 1) { still(g); face(g, v.q); say(g, 'mirror', 1.5, v.s.e + 1); return; } if (!v) g.greeted = null;   // a greeting; a dance is danced along
       if (g.walk) { if (go(g, p, g.walk, g.m.k.speed, dt)) { g.walk = null; still(g); g.idle = rnd(.3, 1.2); } return; } still(g); if ((g.idle -= dt) > 0) { if (v && v.d < 8) face(g, v.q); return; }
-      if (fall(p) && physics.solidCell && !under(p)) return void say(g, 'umbrella', rnd(8, 18)); if (night() && !(v && v.d < 7)) return void say(g, 'bed', rnd(20, 50)); if (gale(p) > 4.6 && chance(.5)) { wind.at(p.x, p.y + 1, p.z, air); g.m.yaw = Math.atan2(-air.x, -air.z); return void say(g, 'wind', rnd(4, 8)); }
-      if (chance(watched ? .25 : .4) && pairUp(g, p)) return; if (chance(watched ? .15 : .45)) { const a = Math.random() * 6.283, r = rnd(2, 7), b = dist(p, g.home) > 16 ? g.home : { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }; g.walk = { x: b.x, z: b.z }; return; }
+      if (fall(p) && physics.solidCell && !under(p)) return void say(g, 'umbrella', rnd(8, 18)); if (night() && !(v && v.d < 7)) return void perform(g, null, 'bed'); if (gale(p) > 4.6 && chance(.5)) { wind.at(p.x, p.y + 1, p.z, air); g.m.yaw = Math.atan2(-air.x, -air.z); return void say(g, 'wind', rnd(4, 8)); }
+      if (chance(.6) && joinIn(g, p)) return; if (chance(watched ? .25 : .4) && pairUp(g, p)) return; if (chance(watched ? .15 : .45)) { const a = Math.random() * 6.283, r = rnd(2, 7), b = dist(p, g.home) > 16 ? g.home : { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }; g.walk = { x: b.x, z: b.z }; return; }
       if (!v && chance(.3)) return void say(g, pick(QUIET)); perform(g, v);
     }
     /** the dog decides where they go */
@@ -116,8 +155,10 @@ const mimes = {
     function under(p) { for (let y = Math.floor(p.y) + 2; y < p.y + 14; y++) if (physics.solidCell(Math.floor(p.x), y, Math.floor(p.z))) return true; return false; }
     /** a number; with an audience it is played towards them, so that a wall stands between */
     function perform(g, v, name = weigh(NUMBERS.filter(n => n[0] !== g.last2))) {
-      g.last2 = name; g.show = !!v; if (v) face(g, v.q); say(g, name, ACTS[name].dur ?? LAST[name] ?? rnd(7, 12)); if (name === 'wall') pane(g, g.d); else if (name === 'box') { const p = c.pos.get(g.e); square(g); if (free(p, null)) g.glass = put(1, p.x, p.y, p.z, 0, g.d, g.e); }
+      g.last2 = name; g.show = !!v; if (v) face(g, v.q); if (NEEDS[name]) { const p = c.pos.get(g.e), d = name === 'bed' ? rnd(20, 50) : ACTS[name].dur ?? LAST[name] ?? rnd(7, 12); let u = vacancy(p, name); if (!u) { const [k, L] = NEEDS[name]; if (name === 'floor' && !clearWay(p, g)) name = 'balloon'; else u = { e: conjure(k, L[0], p, g.m.yaw), i: L[0], k }; } if (u) { use(g, u, name, d); return; } } say(g, name, ACTS[name].dur ?? LAST[name] ?? rnd(7, 12)); if (name === 'wall') pane(g, g.d); else if (name === 'box') { const p = c.pos.get(g.e); square(g); if (free(p, null)) g.glass = put(1, p.x, p.y, p.z, 0, g.d, g.e); }
     }
+    /** is there air for a floor ahead of p, and ground at its end? Turns until there is */
+    function clearWay(p, g) { for (let i = 0; i < 6; i++) { const a = g.m.yaw + i * 1.05, s = Math.sin(a), k = Math.cos(a); let ok = true; for (let z = .4; z < FLOOR.long + .8 && ok; z += .8) { const y = p.y + floorY(z); if (physics.overlaps(p.x + s * z - .3, y + .1, p.z + k * z - .3, p.x + s * z + .3, y + 1.9, p.z + k * z + .3)) ok = false; } const e = FLOOR.long + .8; if (ok && physics.pointSolid(p.x + s * e, p.y - .6, p.z + k * e)) { g.m.yaw = a; return true; } } return false; }
     /** nobody would be cut in two by a box around p */
     const free = (p, but) => { const R = BOX.r + .45; for (const s of sessions) { const q = sessions.pos(s); if (s !== but && Math.max(Math.abs(q.x - p.x), Math.abs(q.z - p.z)) < R + .2 && Math.abs(q.y - p.y) < 2.6) return false; } return true; };
     /** the copycat. In front of you: your mirror, a pane's width away; behind you: on your heels; and if you turn round: a statue */
@@ -183,8 +224,8 @@ const mimes = {
     // ---- a storm: up and away
     function takeOff(g) { if (g.pal) part(g); stop(g); g.mode = 'fly'; g.walk = null; g.copying = null; g.stuck = 0; say(g, 'fly', 1e3); }
     function flying(g, p, cr, dt) {
-      const m = g.m; if (g.t < BEAT.fly) { still(g); return; } wind.at(p.x, p.y + 1, p.z, air); const w = Math.hypot(air.x, air.z), up = g.t - BEAT.fly; m.lift = Math.min(2.6, .7 + up * .8); m.yaw = w > .5 ? Math.atan2(air.x, air.z) : m.yaw; m.sp = Math.max(1.5, Math.min(7, w * .8)); cr.state = ST.move; const v = guest(p, 40); m.look = v ? Math.atan2(v.q.x - p.x, v.q.z - p.z) : m.yaw;
-      if (p.y - (g.lastY ?? p.y - 1) < .1 * dt) g.stuck += dt; else g.stuck = 0; g.lastY = p.y; if (g.stuck > 1.2) { m.lift = undefined; g.mode = 'idle'; g.windy = -8; stop(g); say(g, 'shrug'); return; } if (up > 26 || up > 9 && m.away > 46) entities.remove(g.e);   // a dot in the clouds, and then nothing
+      const m = g.m; if (g.t < BEAT.fly && g.name !== 'float') { still(g); return; } wind.at(p.x, p.y + 1, p.z, air); const w = Math.hypot(air.x, air.z), up = g.t - BEAT.fly; m.lift = Math.min(2.6, .7 + up * .8); m.yaw = w > .5 ? Math.atan2(air.x, air.z) : m.yaw; m.sp = Math.max(1.5, Math.min(7, w * .8)); cr.state = ST.move; const v = guest(p, 40); m.look = v ? Math.atan2(v.q.x - p.x, v.q.z - p.z) : m.yaw;
+      if (p.y - (g.lastY ?? p.y - 1) < .1 * dt) g.stuck += dt; else g.stuck = 0; g.lastY = p.y; if (g.name === 'float') { m.lift = -1.7; m.sp = Math.min(m.sp, 2); if (m.ground || g.stuck > .3) { m.lift = undefined; g.mode = 'idle'; stop(g); say(g, 'nono'); } return; } if (g.stuck > 1.2) { m.lift = undefined; g.mode = 'idle'; g.windy = -8; stop(g); say(g, 'shrug'); return; } if (up > 26 || up > 9 && m.away > 46) entities.remove(g.e);   // a dot in the clouds, and then nothing
     }
     function calm(g) { g.twistT = 0; g.flee = 0; g.tame = 0; stop(g); g.mode = 'idle'; g.target = null; g.idle = 1; g.trick = 20; still(g); }
     // ---- friend
@@ -199,16 +240,16 @@ const mimes = {
     const pets = balloonAnimals({ c, crit, events, sessions, players, survival, entities, go, cover, fx });
     commands.register('mime', { usage: '/mime [showman|copycat|trickster|angry|friend|scared|balloons|two] [act]', help: 'a mime; balloons: cross, with three balloon animals; two: a pair that plays tug, catch or mirror; with the name of an act it plays that: ' + NAMES.slice(1).join(' '), op: true, run(s, a) {
       const p = sessions.pos(s), v = c.avatar.get(s.e).yaw, e = crit.add('mime', p.x + Math.sin(v) * 3, p.y + .3, p.z + Math.cos(v) * 3), K = { showman: 0, copycat: 1, trickster: 2 }[a[0]] ?? 0; let look; do look = Math.floor(Math.random() * 0xffffffff); while (kindOf(look) !== K); const g = adopt(e, look); face(g, p); c.critter.get(e).yaw = g.m.yaw; g.trick = 0;
-      if (a[0] === 'two') { const o = adopt(crit.add('mime', p.x + Math.sin(v) * 3 + Math.cos(v) * 3, p.y + .3, p.z + Math.cos(v) * 3 - Math.sin(v) * 3)); join(g, o, ['tug', 'catch', 'mirror'].includes(a[1]) ? a[1] : 'tug'); return; } if (a[0] === 'balloons' || a[1] === 'twist') { g.mode = 'cross'; g.target = s; g.hits = 2; g.cool = 2; if (a[1] === 'twist') return say(g, 'twist'); for (let i = 0, k = Math.floor(Math.random() * 4); i < MOST; i++) pets.make(g, (k + i) % 4, Math.floor(Math.random() * 5), p.x + Math.sin(v) * 3 + Math.cos(v) * (i - 1) * 1.3, p.y + .6, p.z + Math.cos(v) * 3 - Math.sin(v) * (i - 1) * 1.3); return; } if (a[0] === 'scared') { g.mode = 'cross'; g.target = s; g.hits = 2; g.flee = 4; } if (a[0] === 'angry') { g.mode = 'cross'; g.target = s; g.hits = 2; g.cool = 1; } if (a[0] === 'friend') { g.mode = 'friend'; g.fan = s; g.friendT = 300; } if (a[1]) { if (!(a[1] in ACTS)) throw new Error('no such act'); if (a[1] === 'fly') return takeOff(g); if (a[1] === 'door') { g.mode = 'cross'; g.target = s; g.hits = 2; g.m.yaw += Math.PI; doorway(g, c.pos.get(e), g.m.yaw); return; } if (a[0] === 'angry' && ['boxin', 'lasso', 'hammer', 'shield', 'point'].includes(a[1])) return say(g, a[1]); perform(g, null, a[1]); g.d = 1e6; if (g.glass !== null) glass.get(g.glass).t = 1e6; } } });
+      if (a[0] === 'two') { const o = adopt(crit.add('mime', p.x + Math.sin(v) * 3 + Math.cos(v) * 3, p.y + .3, p.z + Math.cos(v) * 3 - Math.sin(v) * 3)); join(g, o, ['tug', 'catch', 'mirror'].includes(a[1]) ? a[1] : 'tug'); return; } if (a[0] === 'balloons' || a[1] === 'twist') { g.mode = 'cross'; g.target = s; g.hits = 2; g.cool = 2; if (a[1] === 'twist') return say(g, 'twist'); for (let i = 0, k = Math.floor(Math.random() * 4); i < MOST; i++) pets.make(g, (k + i) % 4, Math.floor(Math.random() * 5), p.x + Math.sin(v) * 3 + Math.cos(v) * (i - 1) * 1.3, p.y + .6, p.z + Math.cos(v) * 3 - Math.sin(v) * (i - 1) * 1.3); return; } if (a[0] === 'scared') { g.mode = 'cross'; g.target = s; g.hits = 2; g.flee = 4; } if (a[0] === 'angry') { g.mode = 'cross'; g.target = s; g.hits = 2; g.cool = 1; } if (a[0] === 'friend') { g.mode = 'friend'; g.fan = s; g.friendT = 300; } if (a[1]) { if (!(a[1] in ACTS)) throw new Error('no such act'); if (a[1] === 'fly') return takeOff(g); if (a[1] === 'door') { g.mode = 'cross'; g.target = s; g.hits = 2; g.m.yaw += Math.PI; doorway(g, c.pos.get(e), g.m.yaw); return; } if (a[0] === 'angry' && ['boxin', 'lasso', 'hammer', 'shield', 'point'].includes(a[1])) return say(g, a[1]); perform(g, null, a[1]); const long = ACTS[a[1]].loop ? 1e6 : undefined; if (!long) return; if (g.goal) { g.goal.d = long; return; } g.d = long; if (g.glass !== null) glass.get(g.glass).t = long; } } });
     return {
-      all: mind, glass, pets, adopt, put, say, perform, stop,
+      all: mind, glass, props, pets, adopt, put, say, perform, stop,
       update(dt) {
         now += dt; searches = 0; for (const [e, m] of crit.all) if (m.k.name === 'mime' && !m.own) adopt(e); for (const s of sessions) if (s.boxed > 0) s.boxed -= dt;
-        for (const [e, w] of glass) if ((w.t -= dt) <= 0) entities.remove(e); shots(); heavy(); pets.update(dt);
+        for (const [e, w] of glass) if ((w.t -= dt) <= 0) entities.remove(e); for (const [e, w] of [...props]) { if (w.by.some(o => o && !o.gone && mind.has(o.e))) w.t = Math.max(w.t, LINGER); else if ((w.t -= dt) <= 0) { entities.remove(e); continue; } const q = c.mimeprop.get(e), l = Math.min(LINGER, Math.ceil(w.t)); if (q && q.left !== l) q.left = l; } shots(); balloons(); heavy(); pets.update(dt);
         for (const [e, g] of mind) {
           const p = c.pos.get(e), cr = c.critter.get(e), m = g.m; if (!p || !cr || m.dead) continue; g.t += dt; m.look = undefined; if (g.lost > 0 && g.mode !== 'cross') g.lost -= dt; 
           if (m.stun > 0) continue; if (fire.burns(e)) { if (g.pal) part(g); if (g.act) stop(g); cr.state = ST.move; m.sp = m.k.run; m.yaw += rnd(-1, 1) * dt * 8; continue; }
-          if (['flinch', 'nono', 'sob', 'cower', 'shock', 'point', 'heart'].includes(g.name) && g.mode !== 'cross') { still(g); if (g.t > g.d) stop(g); continue; }
+          if (['flinch', 'nono', 'sob', 'cower', 'shock', 'point', 'heart', 'plop'].includes(g.name) && g.mode !== 'cross') { still(g); if (g.t > g.d) stop(g); continue; }
           if (g.mode === 'idle' && !g.set) { g.windy = gale(p) > 6.1 && !under(p) ? g.windy + dt : Math.min(0, g.windy); if (g.windy > 1.6) takeOff(g); } if (g.mode === 'fly') flying(g, p, cr, dt); else if (g.set) building(g, p, dt); else if (g.mode === 'cross') cross(g, p, cr, dt); else if (g.mode === 'friend') friend(g, p, cr, dt); else idle(g, p, cr, dt);
         }
       },

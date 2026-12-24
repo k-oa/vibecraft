@@ -1,6 +1,6 @@
 // Characters: a parametric Minecraft-style rig. One rig for every body: arm width 3 or 4 px (slim / classic), limbs and
 // body 8, 10 or 12 px tall, head 8x8x8 (32 px = 1.8 m at size 12). Animations only set angles; lengths come from
-// model.dims, so every animation (and the IK of climb.js) works for every size and gender.
+// model.dims, so every clip (client/anim) works for every size and gender.
 //
 // Textures use the standard Minecraft 64x64 skin layout (1.8+, with the outer layer), so a real Minecraft skin would
 // map too; slim arms use the 3-px-wide arm regions like Alex. A part smaller than 12 px uses the top rows of its
@@ -12,9 +12,8 @@
 //   attach.head / attach.body / attach.hips: groups extra parts hang on (hair, ears, hats / breasts / tails, skirts)
 // The model faces +z; its right side is local -x. Lambert materials so faces get light/shade.
 import { THREE } from '../../lib/three.js';
-import { wrapAngle as wrap } from '../../../shared/util/math.js';
 export const PX = 1.8 / 32;
-/** segment length of the reference 12-px body (older code and the climb keyframes are tuned on it) */
+/** segment length of the reference 12-px body (the climb path is measured in it) */
 export const SEG = 6 * PX;
 export const mat = (c, off = 0) => new THREE.MeshLambertMaterial({ color: c, polygonOffset: !!off, polygonOffsetFactor: off, polygonOffsetUnits: off * 2 });
 
@@ -147,9 +146,11 @@ export function buildCharacter(scene, { size = 12, armW = 4, skin = null } = {})
   hips.add(attach.hips); attach.hips.position.y = S * PX;
   return {
     root, hips, P, upper, hand, attach, dims, tex, canvas, material, secondary: [],
-    item: null, pose: 0, armPose: 0, phase: 0, sp: 0, air: 0, land: 0, squash: 0, bank: 0, lastYaw: 0, wasGround: true, time: 0, swing: 0,
+    item: null, pose: 0, phase: 0, sp: 0, air: 0, land: 0, squash: 0, bank: 0, lastYaw: 0, wasGround: true, time: 0, swing: 0,
   };
 }
+/** one straight arm, hanging from its shoulder, with the same skin: for the eye of the player (hands.js) */
+export function buildArm(part, dims, material) { const a = box(part, 'base', dims, dims.armW, dims.size, 4, 0, material); a.geometry.translate(0, -dims.size * PX / 2, 0); const s = box(part, 'outer', dims, dims.armW, dims.size, 4, .5, material); s.geometry.translate(0, -dims.size * PX / 2, 0); a.add(s); return a; }
 /** remove a model from its scene and free its GPU resources */
 export function disposeCharacter(m) {
   if (m.root.parent) m.root.parent.remove(m.root);
@@ -171,18 +172,4 @@ function steveSkin(dims) {
   for (const a of ['armL', 'armR']) { all(a, '#c68e6b'); all(a, '#00a8a8', 0, 4); }
   for (const l of ['legL', 'legR']) { all(l, '#3a3a9a'); all(l, '#4a4a4a', dims.size - 2, 2); fill(l, 'bottom', 0, 0, 4, 4, '#4a4a4a'); }
   return c;
-}
-
-// 2-bone IK in the model's side plane (y up, z forward, model-root space). Sets limb.rotation.x and limb.lower.rotation.x so the
-// limb end reaches target. parentAngle = forward tilt of the limb's parent (torso pitch for arms, 0 for legs).
-// flex = which way the joint may bend: -1 elbow (forearm folds forward/up), +1 knee (shin folds back). The joint never flips to
-// the other side, so arms and legs can't twist or snake. Angle convention: rotation.x=a points the limb along (y,z)=(-cos a,-sin a).
-// Segment length comes from the limb (smaller characters have shorter limbs; out-of-reach targets are reached as far as possible).
-export function solveLimb(limb, parentAngle, ry, rz, ty, tz, flex) {
-  const SEGL = limb.userData.seg || SEG;
-  let dy = ty - ry, dz = tz - rz; const d = Math.max(1e-4, Math.hypot(dy, dz)), ny = dy / d, nz = dz / d, dd = Math.min(d, 2 * SEGL - 1e-4);
-  const h = Math.sqrt(Math.max(0, SEGL * SEGL - dd * dd / 4)), my = ry + ny * dd / 2, mz = rz + nz * dd / 2, ey0 = ry + ny * dd, ez0 = rz + nz * dd;
-  const sol = sg => { const ey = my - nz * h * sg, ez = mz + ny * h * sg, a1 = Math.atan2(-(ez - rz), -(ey - ry)), a2 = Math.atan2(-(ez0 - ez), -(ey0 - ey)); return [a1, wrap(a2 - a1)]; };
-  let [a1, rel] = sol(1); if (rel * flex < 0) [a1, rel] = sol(-1);
-  limb.rotation.x = a1 - parentAngle; limb.lower.rotation.x = rel;
 }

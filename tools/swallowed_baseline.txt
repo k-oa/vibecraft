@@ -73,3 +73,14 @@ game/mimes/server.js: cross   struck more than once: glass boxes, a lasso, a mal
 game/mimes/client/props.js: door slams) and otherwise there is hardly anything to see. acts.js says every frame what is in play: fx.prop(n
 game/mimes/client/acts.js: Pantomime. Every act is a function of time that puts the hands where a thing would be if it were there: a pane
 game/switches/module.js: somebody taps it; e = its machine (0 = the world), x, y, z = its cell
+client/render/models/arms.js: Arms in space, for client/anim/body.js: to() bends an arm so that its hand is at a point, the elbow towards a 
+client/render/models/arms.js: whatever a pose asked for; crown() is how high a head is with its hat on. Everything is worked out in the spac
+client/anim/clip.js: demo    a for the zoo and the tests: an object, or t => object
+client/anim/animator.js: a.play('wave')                                        starts a clip and lets it run by itself until it is over
+client/anim/pose.js: legs(rx, rk, lx, lk)        thigh and knee of the right, then of the left leg;  spread(r, l): legs apart (both
+client/anim/pose.js: foot(side, x, y, z)         a foot goes to a point (pixels, feet 0);  footGrip(side, point): to a point of the
+client/anim/pose.js: (body.js, rest). Bend the knees and it crouches; bend them right back and it kneels; pitch(-1.57) and it lies 
+client/anim/clips/mime.js: p.prop(name, {x, y, z, ...})       the thing itself, seen as a thin outline; a = how bright.   p.fx(...)  what
+game/mimes/server.js: before it makes one up, others join in (the other end of the rope, holding the ladder, the other side of the p
+game/mimes/client/props.js: door slams) and otherwise there is hardly anything to see. The clips (client/anim/clips/mime.js) say what is i
+game/player/client/character.js: character.direct((e, m, t, b, dt, a) => { a.add('swim.crawl', seconds, { k }) })     a = the Animator of this 

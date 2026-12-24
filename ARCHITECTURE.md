@@ -116,15 +116,12 @@ failures. The client shows the first error of each system in the red box, naming
 **UI is a separate layer.** Systems write `ui.set(key, value)` / `ui.say(text)` (`client/ui/UiState.js`); widgets in
 `client/ui/` render them. No game system touches the DOM, except the touch controls (`game/player/client/input.js`).
 
-**Character poses.** `system:character`.`addPose(fn(e, m, t, b, dt))` blends a pose over the animation every frame
-(the paraglider's hanging pose, `game/player/client/glider.js`). After all poses `flow()` looks for joints whose target jumps from one frame to the next (another
-pose took over): the difference is kept and melts away in a third of a second; movement itself is not filtered. Set `m.noFlow` while a pose is a finished curve of its own (sword moves). Small one-off motions (yawn, sneeze, cartwheel ...) are shared by
-players and goblins: `client/render/models/gestures.js`, `gesture(m, name, seconds, strength, mirror)`.
+**How bodies move** is one system for everybody: `client/anim/`, explained in `docs/ANIMATION.md` (how to add a clip, a dance, a prop, a body; the style). In short: a *clip* is one movement that knows nobody; a body has an
+`Animator`, and whoever has something to say calls `a.add(name, seconds, {k, a})` every frame, in `character.direct((e, m, t, b, dt, a) => ...)`. Arms and legs have one owner at a time, trunk and head add up, changes die away by inertia.
+Nothing outside `client/anim/body.js` turns a joint. The same clip name has a first-person clip (`client/anim/fp.js`). Everything can be looked at in the zoo (`/zoo`, `game/zoo`).
 **What a body does by itself** is `game/player/client/life.js`: swimming, flying, jumping, landing, skidding, edges, walls, idle fidgets.
-Sprinting and being out of breath are poses there too, and what one does with the thing in one's hand (toss, edge, pluck, tinker) and answers to the surroundings
-(shake off water, warm the hands, shade the eyes, wave back). **Walk, run and sprint** are key curves (`cyc`, `locomotion` in character.js); the head nods and tips with every step a moment before the trunk, shoulders
-ride with the arms (`shift`: the root of a limb by pixels). Take-off, landing and coming to a halt are short tracks over time there (`m.tk`, `m.lt`, `m.st` = seconds since; `m.tkK`, `m.ll`, `m.stK` = how strong), shared with goblins:
-body first, head a tenth of a second later, arms last, a little past the middle and back. The pose in the air is in life.js. Tame on purpose: a jump on the spot moves the arms by half a radian. `m.toss` / `m.twirl` lift or spin the held thing.
+It decides *when*; how it looks is a clip each (`client/anim/clips`). `character.js` measures what the clips are told: speed, steps (`m.phase`), seconds since take-off, landing and coming to a halt (`m.tk`, `m.lt`, `m.st`; how strong: `m.tkK`, `m.ll`, `m.stK`),
+and `m.busy` = how much the legs are needed for getting about.
 **Faces** change by themselves (`game/player/client/face.js`: the first line that is true wins; others ask with `events.emit('face', name, seconds)`).
 **The camera** (`camera.js`) is a box of .2 blocks, not a point: it stops at terrain and at everything in `physics.extraBoxes` (rafts, wheels, pistons), and next to a wall its near plane
 moves closer. Whatever asks "is there ground?" for a player uses `physics.solidAt` (terrain and moving things); `pointSolid` knows only the terrain.
@@ -135,13 +132,13 @@ light, corner shading and glow follow `TerrainPass.js` and `workers/lib/lighting
 **Things in the hand** (`client/render/models/ItemViews.js`, `viewmodel.js`): blocks are held in front of the fist, plants and torches by the stalk; a tool without a model of its own
 is its icon with thickness (`buildPixels`, grip and size in `PIXELS`).
 
-**First person shows the real body** (`body.js`): the model without its head, hung under the eye, so every animation exists in both views; the camera itself is never moved by an animation.
-`viewmodel.js` draws the classic hand (use: pull back, strike, hold, home a little too far; new things swing in; landing pushes it down) while nothing special goes on (`view.hands` says which of the two). Deaths and waking up (`game/survival/deaths.js`) are always seen from outside.
+**First person** has its own animations. `viewmodel.js` shows the hands (`client/render/models/hands.js`: the arms of the character itself, in a scene of their own) playing the first-person clip of whatever the body plays, and adds weight: they lag behind the view and dip on landing.
+`body.js` hangs the own body under the eye, without head and arms, for whoever looks down. The camera is never moved by an animation; it only goes down when one sits (`view.low`). Sitting, dancing and gliding begin in third person, but one may change back. Deaths and waking up (`game/survival/deaths.js`) are always seen from outside.
 **Wardrobe** (`game/avatar/client/parts.js`): `tbox`/`pbox` boxes (each a hair bigger than the last, so no two faces share a plane) and `vox`
 shapes drawn as rows of characters. After a change: `node tools/dev/vc.mjs flicker` and `... wardrobe headwear --head`.
 **Going down** is `game/survival/deaths.js`: one table entry per cause (`WAYS`), started by `plight.d` = cause + 16 * a die, so everybody sees the same
-fall; its pose comes last and `m.dead` tells the other pose systems to stay out. `m.soot` (0..1) blackens a character, `m.flash` whitens it.
-**Sitting** (`sitting.js`): hands and feet are placed by two-bone reach on ground, knees or the rim of a ledge. `view.calm` (0..1) is the quiet
+fall; its clip (layer `FULL`) leaves nothing to the others, and `m.dead` tells the other systems to stay out. `m.soot` (0..1) blackens a character, `m.flash` whitens it.
+**Sitting**: `sitting.js` finds the ledge, the clips `sit.*` do the rest. `view.calm` (0..1) is the quiet
 view while seated: the HUD fades (`body.calm`), `vista()` picks an open angle, music and drifting petals thicken.
 
 **Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'blockChanged' (x,y,z,id,oldId)` when the block itself changed, `'columnLoaded'`, `'columnUnloading'`,
@@ -688,7 +685,7 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 - **Fear**: below 38% health those with `brave` < .45 run (`panic`), often dropping their weapon, and stay `scared` for a while.
 - **Room and heat** (`server.js`): `apart` pushes goblins off each other (whoever has a seat or bed keeps it), `spare`/`clear` pick free places,
   `wary` steers around flames, hot blocks and burning weapons; about one in twelve is `clumsy` and does not look.
-- **Sword poses** (`game/combat/poses.js`): key poses joined by one smooth curve, starting from the pose the body is in.
+- **Sword moves**: the clips of group `sword` (`client/anim/clips/hands.js`); `game/combat/poses.js` says which one and which second, and draws the ghosts behind it.
 **Friendship** (`bonds.js`): gifts and mercy count up `trust` per player and camp (peace while an apple is in the hand, one that follows, a welcome in the camp), a blow ends it. It also holds
 what goblins feel about each other (comfort, joining a dance, waving back) and what they do about a troll (horn, all together or run).
 
@@ -744,7 +741,8 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 | Bare rock, scree, beds of rock, tree line | `biomes.json` `ground`, `strata`, `treeLine` |
 | Stepped cliffs, coastal shelf, rain shadow | `worldgen.json` relief.terrace, relief.coast, relief.shadow |
 | Meshing, culling, LOD, shaders, light rules | `client/render/…`, `shared/lighting/LightEngine.js` (see §7, §7b) |
-| Character animation, climb, emotes, first person | `game/player/client/character.js`, `life.js`, `climb.js`, `emote.js`, `face.js`, `body.js`, `viewmodel.js`; films: `vc.mjs anims` |
+| How something moves | its clip in `client/anim/clips/` (first person: `client/anim/fp.js`); guide and style: `docs/ANIMATION.md`; look: `/zoo`, `vc.mjs clips`, `vc.mjs eye` |
+| When a player moves how, climbing, emotes, first person | `game/player/client/character.js`, `life.js`, `climb.js`, `emote.js`, `face.js`, `body.js`, `viewmodel.js`; films: `vc.mjs anims` |
 | Slow motion, speed, vibration, voices, ground marks, plants | `game/feel/client/` (nothing there changes the rules) |
 | Music | `Sound.js` `score()` (calm, tense, fight), chosen in `game/ambience/client/sounds.js` |
 | A feeling, an eye shape | numbers in `appearance.json` (`expressions`, `eyes`); how they move and are drawn: `client/render/models/face.js`; who feels what: `game/player/client/face.js`, `mood` in goblins/client.js, trolls/client.js |
@@ -838,8 +836,8 @@ gliding, sprinting and while it refills; it turns red and throbs when one is tir
 
 **Rig** (`client/render/models/character.js`): one parametric Minecraft-style rig for everyone. Arm width 3 px
 (female) or 4 px (male), limbs and body 8, 10 or 12 px tall, head 8³. Limbs are split at elbows and knees. The rig only
-exposes angles to animations; lengths live in `model.dims` (segment length, hip and shoulder height, eye height), and
-`solveLimb` / `climb.js` take them from there, so every animation works for every body. Textures use the standard
+exposes joints; lengths live in `model.dims` (segment length, hip and shoulder height, eye height), and
+`client/anim/body.js` takes them from there, so every clip works for every body. Textures use the standard
 Minecraft 64×64 skin layout with the outer layer (a real Minecraft skin, slim or classic, would map too).
 The collision box is the same for every size (fair gameplay); the camera eye height follows `dims.eye`.
 
@@ -920,18 +918,20 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
   adopted (`m.own`); `WAYS` says how each fights (warning, reach, blow), at most `MOST` for a mime. `critterDied` -> `pop` (pushes players, light animals and things); mime gone, calm or survival off -> `letGo`. Message `mime_fx`: 4 = the air goes out, 10 + colour = pop.
   They are square, see-through boxes without a face: boxes with 8th number 2 go to the mesh `rubber` (critters/client.js), sorted from far to near every frame; in the mime's hands the same boxes are single meshes (`solid`, props.js).
 - `server.js`: `idle` (numbers, `pairUp`/`join`/`together`), `copy` (mirror, shadow, statue), `trick`/`building`, `cross` (with `flee` -> `doorway` -> `leaving`), `takeOff`/`flying` (wind above 6.1 blocks/s; `m.lift` = it rises at that speed instead of falling), `friend`. `say(g, name)` begins an act or a gesture (`GEST + index`).
-- `client/acts.js`: the pantomime. Hands are placed by **point** (`hold`, see Arms), so a hand that holds something stays while the body moves. An act is a small story over seconds (`LAST` = one round of those that go round): getting ready, something happens to him, an end. A new act = a line in `ACTS`, a pose in `acts`,
-  a feeling in `FEEL` (client.js), its effects in `effects`. `node tools/dev/vc.mjs mimes [name name:3-6]` shows them without a world.
-- `client/props.js`: outlines of the things (umbrella, rope, door, ...), rods of light (`g.solid` = real and coloured: the balloon and the animal in its hands); an act says every frame what is in play and how bright (`fx.prop(name, {x, y, z, a})`). `snap`/`wear` copy one body's pose to another, mirrored or not (any player rig).
+- The pantomime is clips like any other (`client/anim/clips/mime.js`, group `pantomime`). A new act = a line in `ACTS`, a clip, its sounds and sparks in `effects` (client.js).
+- **Things belong to nobody.** An act takes place on a *stage* (`Stage`, client/props.js): a spot in the world with a direction, on which the clip puts its things (`p.prop`). He may turn or fall over; they stay. Rope, ladder, bed, chair, counter and the floor in the air are entities (`mime_prop`, component `mimeprop {k, q, left}`): `PROP` (shared.js) has
+  the places to use each from (`slots`). The server (`perform` -> `vacancy`/`conjure` -> `use` -> `toPlace`) sends a mime to a free place, others join in (`joinIn`: a rope with one mime becomes a tug of war, a ladder gets somebody who holds it) and share walls and boxes (`visiting`). `LINGER` seconds after the last one has left it is gone. Players cannot use them; only the balloon can be shot (`balloonAt`, `burst` -> act `plop`, in the wind `float`).
+- `client/props.js`: outlines of the things (umbrella, rope, door, ...), rods of light (`g.solid` = real and coloured: the balloon and the animal in its hands).
 - `client/glass.js`: a pane is drawn only while something touches it (`touch`) or when it has cracks; one shader, pixels of 1/16. `against` in client.js finds who is at a pane (sound, light, the player's own hands on it).
 - They are silent: no voice, no speech bubbles. The things that are not there may make a sound.
 - White paint (`cheeks`: mime, tear) is painted by `whiten` (paint.js); lids and brows then take the colour of the paint (`WHITED`, models.js).
 
 ## Arms and joints (`client/render/models/arms.js`, `character.js`)
 
-- A pose may set angles (`q.R(x, z, l)`) or say **where a hand is**: `hold(m, side, space, x, y, z, k, pole)` with space `head` (pixels on the head), `top` (the same, over the hat) or `body` (metres before the body);
-  `q.rh/lh/rt/lt` are the short forms in gestures. `pole` is where the elbow points. Anything that touches the head must be written this way, never by angles.
-- After all poses the character system calls `settle` (bends the arms to their points; on the way there, k < 1, hand and elbow travel in space), then `flow` (upper arms as turns, `armFlow`), then `clear`: forearms, hands and
-  elbows are pushed out of the boxes of head and chest whatever a pose asked for. `tools/tests/arms.test.mjs` runs every gesture and every act and measures it. Trolls use `to` for their long arms (`o.hand`, `o.hk`).
+- A hand on the head, before the body, on a knee or on a thing is a **point** (`p.rh`, `p.hand`, `p.knee`, `p.grip`: docs/ANIMATION.md), never angles. `to` bends the arm there, `clear` pushes forearms, hands and elbows out of the boxes of head and chest whatever a clip asked for. `tools/tests/clips.test.mjs` measures it for every clip on every body.
 - Elbows and knees: both halves are cut along the plane between them (`updateJoint`, `userData.cut`), so no two faces lie in each other; the texture goes with the cut, and a wedge closes the blunt outer corner of a sharp bend.
-- `node tools/dev/vc.mjs gestures [goblin] [names]` shows gestures on a player or a goblin.
+
+## The zoo (`game/zoo`)
+
+- `layout.js`: who stands where and which blocks the hall is made of; `server.js` builds it once on flat land near by (`/zoo`; again: back) and says where it is (`zoo_place`). `client/stand.js`: one figure and its clips; `client/panel.js`: the panel; `client/cast.js`: how each kind of body is made; `client/gear.js`: what it holds; `client/bones.js`.
+- The figures exist only on the screen. A tap is asked for first with the event `tap` (`{ray, t, used}`, player/client/tools.js). `tools/tests/zoo.test.mjs` makes sure that every clip stands somewhere.

@@ -34,5 +34,6 @@ export const MODULES = [
   'survival',      // heat, cold, breath, quicksand, sparks: the thermometer
   'avatar',        // character appearance, creator, expressions
   'feel',          // finishing blows, speed, vibration, voices, plants that give way (client only)
+  'zoo',           // the hall where every animation is shown (/zoo)
   'debug',         // operator commands (/tp, /fly, /noclip) and client debug overlays
 ];

@@ -5,7 +5,7 @@
 // Pose breakdown (after classic ledge-climb references): reach & grab -> catch the weight (dip) -> feet find the wall ->
 // walk the feet up while pulling (elbows back) -> chest over the edge, switch from pulling to pressing down -> knee onto the top -> stand up.
 import { THREE } from '../../../client/lib/three.js';
-import { PX, SEG, solveLimb } from '../../../client/render/models/character.js';
+import { PX, SEG } from '../../../client/render/models/character.js';
 import { wrapAngle as wrap } from '../../../shared/util/math.js';
 
 const HIP=12*PX,SHOULDER=12*PX;   // reference hip height / shoulder distance (12-px body): the climb path is planned with it;
@@ -58,15 +58,10 @@ function sampleClimb(keys,t){
   return out;
 }
 const ledgeToWorld=(cl,u,f)=>new THREE.Vector3(cl.O.x+cl.fx*f,cl.O.y+u,cl.O.z+cl.fz*f);
-// Rig: model root sits at the feet under the hip, so in root space hip = (HIP,0) and a ledge point (u,f) = (u-hipU+HIP, f-hipF).
-function climbPose(m,cl){
-  const c=cl.pose||sampleClimb(cl.keys,0),P=m.P,th=c.th,L=p=>[p[0]-c.hip[0]+HIP,p[1]-c.hip[1]];
-  m.upper.rotation.x=th;P.head.rotation.x=c.head;
-  const H=m.dims?m.dims.hip:HIP,SH=m.dims?m.dims.shoulder:SHOULDER;
-  const sy=H+SH*Math.cos(th),sz=SH*Math.sin(th),ELBOW=-1,KNEE=1;
-  const hl=L(c.hL),hr=L(c.hR),fl=L(c.fL),fr=L(c.fR);
-  solveLimb(P.armL,th,sy,sz,hl[0],hl[1],ELBOW);solveLimb(P.armR,th,sy,sz,hr[0],hr[1],ELBOW);
-  solveLimb(P.legL,0,H,0,fl[0],fl[1],KNEE);solveLimb(P.legR,0,H,0,fr[0],fr[1],KNEE);
+/** what the clip `mantle` (client/anim/clips/move.js) is told: how the trunk leans, and where hands and feet hold on, in the world */
+function holds(cl,m){
+  const c=cl.pose||sampleClimb(cl.keys,0),w=m.dims.armW/2*PX+4*PX,at=(p,s,o)=>({x:cl.O.x+cl.fx*p[1]+cl.fz*s*o,y:cl.O.y+p[0],z:cl.O.z+cl.fz*p[1]-cl.fx*s*o});   // left of the body = (fz, -fx)
+  return {th:c.th,head:c.head,hR:at(c.hR,-1,w),hL:at(c.hL,1,w),fR:at(c.fR,-1,2*PX),fL:at(c.fL,1,2*PX)};
 }
 
 export default {
@@ -93,7 +88,7 @@ export default {
       return false;
     }
     return {
-      tryClimb, climbPose,
+      tryClimb, holds,
       update(dt){
         const cl=c.climb.get(player);if(!cl)return;
         cl.t=Math.min(cl.dur,cl.t+dt);cl.pose=sampleClimb(cl.keys,cl.t);
