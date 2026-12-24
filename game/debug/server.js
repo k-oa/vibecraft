@@ -1,10 +1,11 @@
+import { places } from './places.js';
 import { inWorld, makeLiq, LIQ_EIGHTH } from '../../shared/world/coords.js';
 
 // Operator commands (server). Flight is an ability the server grants (abilities component, sent to the player's own
 // client); the anticheat can then check movement against it (server/anticheat/Validator.js).
 const debugCommands = {
-  name: 'debugCommands', order: 4, deps: ['ecs', 'events', 'sessions', 'commands', 'world', 'registry', 'liquids', 'terrain', 'seed', 'system:players', 'system:matter', 'system:fire', 'system:shock'],
-  create({ ecs, events, sessions, commands, world, registry, liquids, terrain, seed: worldSeed, 'system:players': players, 'system:matter': matter, 'system:fire': fire, 'system:shock': shock }) {
+  name: 'debugCommands', order: 4, deps: ['ecs', 'events', 'sessions', 'commands', 'world', 'registry', 'liquids', 'terrain', 'physics', 'seed', 'system:chunkLoader', 'system:critters', 'system:players', 'system:matter', 'system:fire', 'system:shock'],
+  create({ ecs, events, sessions, commands, world, registry, liquids, terrain, physics, seed: worldSeed, 'system:chunkLoader': loader, 'system:critters': crit, 'system:players': players, 'system:matter': matter, 'system:fire': fire, 'system:shock': shock }) {
     const c = ecs.c;
     const ability = (name, other, label) => ({
       usage: '/' + name + ' [on|off]', help: label, op: true,
@@ -17,17 +18,36 @@ const debugCommands = {
     commands.register('fly', ability('fly', 'noclip', 'Flight with collision (double-tap jump: fly/walk; jump = up, ⤓ = down)'));
     commands.register('noclip', ability('noclip', 'fly', 'Noclip flight through blocks (double-tap jump: fly/walk)'));
     commands.register('god', ability('god', null, 'Invincible (nothing hurts, no heat, cold or drowning, stamina never ends)'));
-    commands.register('tp', {
-      usage: '/tp x y z', help: 'teleport (~ = relative, e.g. /tp ~ ~10 ~)', op: true,
-      run(s, a) {
-        if (a.length !== 3) throw new Error('usage: /tp x y z');
-        const p = sessions.pos(s), cur = [p.x, p.y, p.z], v = a.map((t, i) => t.startsWith('~') ? cur[i] + (+t.slice(1) || 0) : +t);
-        if (v.some(Number.isNaN)) throw new Error('not a number');
-        if (!inWorld(v[0], v[1], v[2])) throw new Error('that is outside the world');
-        players.teleport(s, v[0], v[1], v[2]);
-        return `Teleported to ${v.map(n => n.toFixed(1)).join(' ')}`;
-      },
-    });
+    // ---- where things are, and going there (server/services/Commands.js: how things and arguments work)
+    commands.where = s => sessions.pos(s); const P = places(terrain, registry), away = (s, q) => { const p = sessions.pos(s); return Math.round(Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z)); }, whole = q => `${Math.floor(q.x)} ${Math.floor(q.y)} ${Math.floor(q.z)}`;
+    if (P) { for (const name of Object.values(P.names).flat()) commands.thing(name, { kind: 'place', find(s) { const q = P.find(name, sessions.pos(s)); if (!q) throw new Error(`No ${name.replace(/_/g, ' ')} anywhere near`); return q; } }); for (const [a, b] of [['camp', 'goblin_camp'], ['goblins', 'goblin_camp']]) commands.thing(a, { ...commands.things.get(b), hidden: true }); }
+    const who = (o, s) => { const p = sessions.pos(o), q = sessions.pos(s); return { e: o.e, player: o, x: p.x, y: p.y, z: p.z, d: Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), label: o === s ? 'You' : o.name, w: .3, h: 1.8 }; };
+    for (const n of ['me', 'here']) commands.thing(n, { kind: 'player', find: s => who(s, s) });
+    commands.finder((name, s) => { const o = [...sessions].find(o => o !== s && o.name.toLowerCase() === name) || (s.name.toLowerCase() === name ? s : null); return o && { kind: 'player', name, label: o.name, find: s => who(o, s) }; });
+    const where = () => P ? `Above: ${P.names.above.join(', ')}\nBelow: ${P.names.below.join(', ')}\nStructures: ${P.names.structures.join(', ')}\nAlso: entrance (a way down), any mob, any player` : 'This world has no biomes: x y z, any mob, any player';
+    /** beside a mob, not inside it */
+    function beside(q) { if (q.beside) for (const dy of [0, 1, -1, 2]) for (let i = 0; i < 8; i++) { const x = q.x + Math.sin(i * .7854) * q.beside, z = q.z + Math.cos(i * .7854) * q.beside, y = Math.floor(q.y + dy + .01); if (!physics.overlaps(x - .3, y, z - .3, x + .3, y + 1.8, z + .3)) return { x, y, z }; } return q; }
+    /** everybody of a list to one place: each gets a spot of its own around it, on the ground where there is some, fish in water */
+    function flock(s, to, list) {
+      list = [...list].sort((a, b) => !!b.player - !!a.player || a.w - b.w); const near = q => Math.hypot(q.x - to.x, q.z - to.z) < 55, staying = [...sessions].some(o => !list.some(q => q.player === o) && near(sessions.pos(o)));
+      if (!staying && !list.some(q => q.player)) throw new Error('Nobody would be there: mobs only live near players. Take yourself along: + me'); loader.loadAround(to.x, to.z, 3); const taken = [], solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
+      const spot = q => {
+        const w = q.w + .05, fits = (x, y, z) => !physics.overlaps(x - w, y + .01, z - w, x + w, y + q.h, z + w) && !taken.some(t => Math.abs(t.x - x) < t.w + w && Math.abs(t.z - z) < t.w + w && y < t.y + t.h && t.y < y + q.h), stands = (x, y, z) => q.swims ? !!world.liquid(Math.floor(x), Math.floor(y), Math.floor(z)) : solid(x, y - .1, z);
+        for (const sure of [true, false]) for (let r = to.beside || 0; r < 16; r += Math.max(.7, w)) for (let i = 0, n = Math.max(1, Math.round(r * 6.283 / Math.max(.8, w * 2))); i < n; i++) {
+          const x = to.x + Math.sin(i / n * 6.283) * r, z = to.z + Math.cos(i / n * 6.283) * r; if (!sure) { if (fits(x, to.y, z)) return { x, y: to.y, z }; continue; }
+          for (const dy of [0, 1, -1, 2, -2, 3, -3]) { const y = dy ? Math.floor(to.y) + dy : to.y; if (stands(x, y, z) && fits(x, y, z)) return { x, y, z }; }
+        }
+        return { x: to.x, y: to.y, z: to.z };
+      };
+      for (const q of list) { const p = spot(q); taken.push({ ...p, w: q.w, h: q.h }); if (q.player) players.teleport(q.player, p.x, p.y, p.z); else crit.place(q.e, p.x, p.y, p.z); }
+    }
+    const go = name => ({ usage: `/${name} position`, help: name === 'go' ? 'the same as /tp. Alone: the names of all places' : 'go there: /tp river   /tp goblin (the nearest)   /tp me+0,20,0   /tp ~ ~10 ~. Others too: /troll.1 + me /tp river   /list goblin /tp me', op: true, subject: true, args: ['position?'], run(s, [to], list) {
+      if (!to) return where(); if (!inWorld(to.x, to.y, to.z)) throw new Error('that is outside the world'); const name = to.label ? `${to.label} at ${whole(to)}` : whole(to);
+      if (list) { flock(s, to, list); return { text: `${commands.count(list)}: now ${to.player ? 'with ' + to.label.toLowerCase() : 'at ' + name}`, list }; }
+      const q = beside(to), d = away(s, q); players.teleport(s, q.x, q.y, q.z); return `${to.label ? '' : 'Teleported to '}${name}, ${d} blocks from where you were`;
+    } });
+    commands.register('tp', go('tp')); commands.register('go', go('go'));
+    commands.register('position', { usage: '/position thing', help: 'where the nearest one is. For places the name is enough: /river', op: true, args: ['position'], run: (s, [q]) => `${q.label ? q.label + ' at ' : ''}${whole(q)}, ${away(s, q)} blocks away` });
     commands.register('biome', {
       usage: '/biome', help: 'the biome you stand in, what kind of land it is and the numbers that chose it',
       run(s) {
@@ -36,47 +56,12 @@ const debugCommands = {
       },
     });
     commands.register('seed', { usage: '/seed', help: 'the number this world was made from (open the page with ?seed=N to get it again)', run: () => `Seed: ${worldSeed}` });
-    // sightseeing: the nearest place of a biome, above or below the ground, or a way down
-    commands.register('go', {
-      usage: '/go name', help: 'to the nearest biome of that name (caves too), or: /go entrance. Without a name: the list', op: true,
-      run(s, a) {
-        const C = terrain.caves; if (!C) throw new Error('this world has no biomes'); const all = [...terrain.biomes, ...C.list]; if (!a[0]) return 'Above: ' + terrain.biomes.map(b => b.name).join(', ') + '\nBelow: ' + C.list.map(b => b.name).join(', ') + '\nAlso: entrance, river';
-        const n = a.join('_').toLowerCase(), p = sessions.pos(s), at = (x, y, z, w) => { players.teleport(s, x + .5, y, z + .5); return `${w} at ${x} ${y} ${z}`; };
-        if (n === 'entrance') { let best = null, bd = 1e9; const ci = Math.floor(p.x / C.entranceCell), cj = Math.floor(p.z / C.entranceCell); for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const e = C.entrance(ci + i, cj + j); if (!e) continue; const d = Math.hypot(e.x - p.x, e.z - p.z); if (d < bd) { bd = d; best = e; } } if (!best) throw new Error('none near'); const x = Math.round(best.shaft ? best.x + best.R + 3 : best.ex + best.dx * 6), z = Math.round(best.shaft ? best.z : best.ez + best.dz * 6); return at(x, terrain.height(x, z) + 1, z, best.shaft ? 'A shaft' : 'A stairway down'); }
-        if (n === 'river') {   // the bank of the nearest river that runs well
-          for (let r = 0; r < 6000; r += 12) for (let i = 0, m = Math.max(1, Math.round(r / 6)); i < m; i++) { const x = Math.round(p.x + Math.cos(i / m * 6.283) * r), z = Math.round(p.z + Math.sin(i / m * 6.283) * r), q = terrain.course?.(x, z); if (!q || q.pool || q.k < .5) continue; for (let s = 1; s < 30; s++) for (const d of [1, -1]) { const X = Math.round(x - q.z * s * d), Z = Math.round(z + q.x * s * d), h = terrain.height(X, Z); if (!terrain.course(X, Z) && !terrain.waterAt(X, Z) && h >= Math.ceil(q.top) - 1) { let y = h + 1; while (y < h + 30 && registry.collision[terrain.gen(X, y, Z)]) y++; return at(X, y, Z, 'River'); } } }
-          throw new Error('no river near');
-        }
-        const b = all.find(b => b.name === n) || all.find(b => b.name.includes(n) || b.label.toLowerCase().includes(a.join(' ').toLowerCase())); if (!b) throw new Error('no such place. /go shows the list');
-        const wet = !b.cave && b.at?.class?.some(c => ['sea', 'deepsea', 'river', 'lake', 'crater'].includes(c)), far = 40000;
-        const ta = terrain.climate && b.at?.t, ma = b.at?.m; let edge = null, stop = 0;
-        const land = (x, z) => { const h = terrain.height(x, z), w = terrain.waterAt(x, z); if (w && !wet) return null; if (wet) return [x, Math.max(h, w) + 1, z]; let y = h + 1; while (y < h + 60 && registry.collision[terrain.gen(x, y, z)]) y++; return [x, y, z]; };
-        // all but river biomes are looked for in the world without rivers (much faster: rivers are worked out in tiles), then checked in the real one
-        const W = (!b.at?.class?.includes('river') && terrain.dry?.()) || terrain;
-        if (b.at?.class?.some(c => ['volcano', 'crater', 'dome', 'ashland'].includes(c))) for (const S of W.spots(p.x, p.z, far)) for (const d of [0, .1, .5, .8, 1.2, 1.5, 1.8]) for (let a = 0; a < 16; a++) {   // rare landforms: look at them, not everywhere
-          const x = Math.round(S.x + Math.cos(a * .3927) * d * S.r), z = Math.round(S.z + Math.sin(a * .3927) * d * S.r); if (W.biome(x, z).index !== b.index || terrain.biome(x, z) !== b) continue; const q = land(x, z); if (q) return at(...q, b.label);
-        }
-        for (let r = 0; r < far; r += r < 4000 ? 32 : 64) for (let i = 0, m = Math.max(1, Math.round(r * 6.283 / (r < 4000 ? 24 : 48))); i < m; i++) {
-          const x = Math.round(p.x + Math.cos(i / m * 6.283) * r), z = Math.round(p.z + Math.sin(i / m * 6.283) * r);
-          if (b.cave) { const q = C.at(x, z); if (q && q.b === b && q.f >= C.waterLevel && !(b.lava && q.f <= C.waterLevel) && q.k - q.f > 9 && ![1, 2, 3].some(y => terrain.gen(x, q.f + y, z) && registry.collision[terrain.gen(x, q.f + y, z)])) return at(x, q.f + 1, z, b.label); }
-          else if (ta && (() => { const f = W.climate(x, z); return f.t < ta[0] - .03 || f.t - .6 > ta[1] || (ma && (f.m < ma[0] - .03 || f.m > ma[1] + .03)); })()) continue;   // the climate rules it out: no need to make the column
-          else if (W.biome(x, z).index === b.index && terrain.biome(x, z) === b) {   // the first place inside it (the same biome 24 blocks round), else the first edge of it
-            const q = land(x, z); if (!q) continue; if (!edge) { edge = q; stop = r + 1500; }
-            if ([[24, 0], [-24, 0], [0, 24], [0, -24]].every(([i, j]) => W.biome(x + i, z + j).index === b.index)) return at(...q, b.label);
-          }
-          if (edge && r > stop) return at(...edge, b.label);
-        }
-        if (edge) return at(...edge, b.label);
-        throw new Error('none within ' + far + ' blocks');
-      },
-    });
-    // building test scenes: /fill and /water (coordinates may be relative: ~, ~3)
-    const coords = (s, a) => { const p = sessions.pos(s), cur = [p.x, p.y, p.z]; const v = a.map((t, i) => Math.floor(t.startsWith('~') ? cur[i % 3] + (+t.slice(1) || 0) : +t)); if (v.some(Number.isNaN)) throw new Error('not a number'); return v; };
+    // building test scenes
+    const cell = q => [Math.floor(q.x), Math.floor(q.y), Math.floor(q.z)];
     commands.register('fill', {
-      usage: '/fill x1 y1 z1 x2 y2 z2 block [state]', help: 'set every block of a box (block = name or air; max 32768 cells)', op: true,
-      run(s, a) {
-        if (a.length < 7) throw new Error('usage: /fill x1 y1 z1 x2 y2 z2 block [state]');
-        const [x1, y1, z1, x2, y2, z2] = coords(s, a.slice(0, 6)), id = a[6] === 'air' ? 0 : registry.id(a[6]), st = +(a[7] || 0) | 0;
+      usage: '/fill position position block [state]', help: 'set every block of a box (block = name or air; max 32768 cells)', op: true, args: ['position', 'position', 'word', 'number?'],
+      run(s, [a, b, block, state = 0]) {
+        const [x1, y1, z1] = cell(a), [x2, y2, z2] = cell(b), id = block === 'air' ? 0 : registry.id(block), st = state | 0;
         const n = (Math.abs(x2 - x1) + 1) * (Math.abs(y2 - y1) + 1) * (Math.abs(z2 - z1) + 1); if (n > 32768) throw new Error('too big: ' + n + ' cells');
         let done = 0;
         for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) for (let z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) if (world.set(x, y, z, id, st)) done++;
@@ -84,11 +69,9 @@ const debugCommands = {
       },
     });
     commands.register('water', {
-      usage: '/water x1 y1 z1 [x2 y2 z2] [eighths]', help: 'put water (default 8/8) into a cell or box', op: true,
-      run(s, a) {
-        if (a.length !== 3 && a.length !== 4 && a.length !== 6 && a.length !== 7) throw new Error('usage: /water x y z [x2 y2 z2] [eighths]');
-        const box = a.length >= 6, [x1, y1, z1] = coords(s, a.slice(0, 3)), [x2, y2, z2] = box ? coords(s, a.slice(3, 6)) : [x1, y1, z1];
-        const e = Math.max(1, Math.min(8, +(a[box ? 6 : 3] || 8))); let done = 0;
+      usage: '/water position [position] [eighths]', help: 'put water (default 8/8) into a cell or box', op: true, args: ['position', 'position?', 'number?'],
+      run(s, [a, b = a, n = 8]) {
+        const [x1, y1, z1] = cell(a), [x2, y2, z2] = cell(b), e = Math.max(1, Math.min(8, n)); let done = 0;
         for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) for (let z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) if (world.setLiquid(x, y, z, makeLiq(liquids.WATER, e * LIQ_EIGHTH))) done++;
         return `${done} cells of water`;
       },

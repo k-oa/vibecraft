@@ -19,6 +19,7 @@ export class Recorder {
     for (const t of Object.keys(KINDS)) addEventListener(t, e => this.touch(t, e), { capture: true, passive: true });
     addEventListener('error', e => this.note('error', e.message + ' ' + (e.error && e.error.stack || e.filename + ':' + e.lineno))); addEventListener('unhandledrejection', e => this.note('error', String(e.reason && e.reason.stack || e.reason)));
     const ce = console.error; console.error = (...a) => { this.note('error', a.map(x => x && x.stack || String(x)).join(' ')); ce.apply(console, a); };
+    ev.on('note', (kind, text) => this.note(kind, text));   // any system can write a line into the report: events.emit('note', kind, text)
     ev.on('tool', () => this.note('item', g('hotbar').current().name || g('hotbar').current().label)); ev.on('panel', t => this.note('panel', t));
     net.on('say', m => this.note('say', m.text)); net.on('command_result', m => this.note('result', m.text)); net.on('faint', m => this.note('died', m.kind)); net.on('correct', () => this.note('corrected', ''));
     for (const n of ['lightning', 'explosion']) net.on(n, m => this.note(n, `${r2(m.x)} ${r2(m.y)} ${r2(m.z)}`));

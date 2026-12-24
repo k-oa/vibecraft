@@ -281,7 +281,7 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   closed; `mesh` joins any two axles that meet with it. Opposite sides turn against each other. A solid box; two of its cogs are to be seen, on sides next to each other (they mesh over the edge), the other two
   axles just come out. State = axis across the ring + 3 x which two sides (`boxSides`, `boxOf`; turned with a machine by `rotState`). The two blocks only differ in how they are put (`boxState`: whatever lets most
   axles beside it in; else flat, or `"upright"`; the cogs on top and towards the player). Drawn as a box that stands with two `gear` and two `stub` models (`BOXES`). Test: `gearbox.test.mjs`.
-- **Rivers that go downhill** (every river of the world, through `courses.gen` = `terrain.course`; the command `/river` still makes a test one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
+- **Rivers that go downhill** (every river of the world, through `courses.gen` = `terrain.course`; the command `/testriver` makes a test one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
   against that height (`river` in fluids.js; a connected stretch shares what is missing), so it costs nothing until it is touched. A waterfall is the liquid `falling_water`: no volume, it stands below an edge while the river
   arrives there (`current.reach` blocks are looked at; all columns of one edge, `fall.key`, start and stop together), pushes down (`current.fall`) and turns water wheels.
   Ordinary water that falls is the same liquid on its way (`streams`, `pour` in fluids.js): the volume goes straight on to where it lands, `falling_water` stands in between as long as more comes and counts as air for everything else.
@@ -449,9 +449,9 @@ lets one thread work a tile out and gives it to the rest (50 KB). The page's sha
 and the server; `pump` gives a mesh to a worker only when its rivers are there, and has missing tiles made by different workers at the same time. Whoever lacks one works it out alone: nothing depends on it.
 The server has a helper thread (`server/world/Generator.js`, `gen.worker.js`; Node: `server/node/gen.mjs`) which makes columns ahead, so a tick only puts them in place. Tests run without it.
 
-**What it brought** (0.51.1 against 0.52.0, one core of the build machine unless told otherwise; the game in headless Chrome with a view of 5 km and two workers on two cores):
+**What it brought** (0.51.1 against 0.54.0, one core of the build machine unless told otherwise; the game in headless Chrome with a view of 5 km and two workers on two cores):
 
-| | 0.51.1 | 0.52.0 | |
+| | 0.51.1 | 0.54.0 | |
 |---|---|---|---|
 | Whole view built / playable after | 62–71 s / 15–16 s | 18–20 s / 9–10 s | 3.5× / 1.6× |
 | Work of the mesh workers for it (two of them; with six) | 106–122 s (333–365 s) | 22–23 s (71–74 s) | 5× |
@@ -801,8 +801,12 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 ⌨ opens the console. Local (view) commands: `/help`, `/freeze` (keep culling and LOD where the camera is now, then
 fly around to inspect), `/hitbox`, `/chunk`, `/stats`, `/pos`, `/seed`, `/net` (bytes in/out), `/dark`, `/sun az el`,
 `/light`. Server commands (forwarded; operators only where marked): `/fly`*, `/noclip`* (flight is an ability the
-server grants; double-tap jump switches flying/walking), `/tp x y z`* (`~` = relative), `/cycle s`*, `/time hh:mm`*,
-`/fill x1 y1 z1 x2 y2 z2 block [state]`* (up to 32768 cells, `~` relative), `/water x y z [x2 y2 z2] [eighths]`*, `/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
+server grants; double-tap jump switches flying/walking), `/tp position`* = `/go`*, `/cycle s`*, `/time hh:mm`*,
+`/fill position position block [state]`* (up to 32768 cells), `/water position [position] [eighths]`*, `/spawn /list /kill /clear mobs`*, `/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
+**Things and arguments** (`server/services/Commands.js`; places: `game/debug/places.js`, mobs: `game/critters/server.js`). Always `/verb thing`; places, mobs and players are things. A thing alone does its usual verb: a place `position`, a mob `spawn`, a
+list `list`. A command says what it takes in `args` (`position mobs thing number word rest`, `?` = optional), so all read them alike. A position is `x y z` or one word: the nearest place, mob or player, or a sum (`shared/expression.js`: `me+20`, `me+0,20,0`,
+`(me+river)/2`, `me.x river.y+5 ~`); mobs are added and taken away (`goblin+me`, `mobs-goblin.1`, `goblin.3` = the three nearest). At the beginning of a line the name of a mob makes a new one (`/sheep + me`, `/sheep 3 + me`); all that are there: `/list sheep + me`. A slash after a space starts the next command, which gets the list of the one before (`/sheep + me /go river`): `run` returns `{text, list}`, and a command takes
+one as its `mobs` or with `subject: true`. Mobs are carried by `system:critters`.`place` (event `mobPlaced`; `m.keep`: not forgotten until the players have arrived). New thing: `commands.thing(name, {kind, find | list + make})`. Test: `commands.test.mjs`.
 ⚙ › Debug views: *Colour LOD levels* tints terrain by chunk scale (1x green, 2x cyan, 4x blue, 8x violet, 16x magenta,
 32x orange, 64x red); *Colour greedy-meshed quads* gives every merged quad its own colour and single-block faces grey,
 with dark quad edges (both on: LOD colours, singles darker). Only the terrain pass: entities and physics grids are not tinted.
@@ -932,7 +936,13 @@ Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arm
   `pulse` (every 5 s frames, main thread, workers, server, memory: `Measure.js`), both for some ten minutes. `/measure` = half a minute of always the same (plains at noon: looking
   round, running, flying over new land, a crowd, a storm) with numbers for each part, in a report file. `vc.mjs info` prints all of it. Kept in memory, written only when the player asks (settings, `/report`, or the
   button on an error box). Android: `Droid.share` -> `Reports.java`. Not recorded: what the server decides by chance, so a replay repeats what
-  the player did, not every goblin.
+  the player did, not every goblin. Any system can add a line to the log: `events.emit('note', kind, text)`.
+- **Bodies in the ground** (`game/buried`, client only): four times a second every body within 64 blocks (players, goblins, mimes, trolls; animals by
+  the corners of their feet) is measured against the real block shapes (`depth.js`: from a point inside a solid up to the top of its shape). A part
+  more than 0.2 below the surface it stands on ("in the ground"), or 0.35 into a wall or ceiling ("in a block"), for 0.75 s is a case: a line in the
+  report with who, where, how deep, which part, in which block, and the clips that played. Going down and climbing are left alone. `/buried` marks
+  them with red boxes, `vc.buried()` lists them, `vc.mjs buried` runs everybody over a field of steps, slabs, stairs, snow and a low roof with a
+  picture of each case; `buried.test.mjs` checks the measuring.
 - **Marks** (`Decals.js` kinds 3 scorch, 5 cracks): `events.emit('crack', x, y, z, size)`.
 - **Splashes** (`client/render/fx/Splashes.js`): drawn after the water (`decals.afterWater`), because water is painted over everything before it.
 

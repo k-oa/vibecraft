@@ -35,5 +35,6 @@ export const MODULES = [
   'avatar',        // character appearance, creator, expressions
   'feel',          // finishing blows, speed, vibration, voices, plants that give way (client only)
   'zoo',           // the hall where every animation is shown (/zoo)
+  'buried',        // notices bodies drawn in the ground or in a block: reports, /buried, vc.buried() (client only)
   'debug',         // operator commands (/tp, /fly, /noclip) and client debug overlays
 ];

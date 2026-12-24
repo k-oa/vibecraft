@@ -21,8 +21,8 @@ const SEE = 15, LOSE = 34, NEAR = 3.1, BACK = 5.6, FAR = 9.5, STASH = 28, wrap =
 const COMMON = [[SPEAR, 5], [CLUB, 4], [BOW, 4], [TORCH, 2.5], [STICK, 3], [ROD, 2], [LEG, 2.5], [PAN, 2]];
 
 const goblins = {
-  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:time', 'system:fire', 'system:weather', 'system:matter'],
-  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter }) {
+  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:time', 'system:fire', 'system:weather', 'system:matter'],
+  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter }) {
     const c = ecs.c, mind = new Map(), camps = new Map(), MADE = WEAPONS.map(w => w.material ? materials.props(w) : null), rnd = (a, b) => a + Math.random() * (b - a), pick = l => l[Math.floor(Math.random() * l.length)], chance = p => Math.random() < p;
     const weighted = l => { let r = Math.random() * l.reduce((n, x) => n + x[1], 0); for (const [k, w] of l) if ((r -= w) <= 0) return k; return l[0][0]; };
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; }, raining = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z)), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -64,6 +64,7 @@ const goblins = {
     /** change what it holds */
     function hold(g, w) { const G = G_(g); if (G.weapon !== w) G.weapon = w; const W = WEAPONS[kind(w)]; g.m.deflect = kind(w) === PAN; if (w & LIT && !(g.was & LIT)) g.litT = W.burns * rnd(.8, 1.2); g.was = w; }
     matter.wears(e => { const G = c.goblin.get(e); return G && kind(G.weapon) ? [MADE[kind(G.weapon)]] : null; });
+    events.on('mobPlaced', (e, p) => { const g = mind.get(e); if (!g) return; const k = g.camp; if (k && Math.hypot(p.x - k.x, p.z - k.z) > 40) { k.people.delete(e); k.pop = Math.max(0, k.pop - 1); g.camp = g.m.camp = null; } g.home = { x: p.x, z: p.z }; g.nav = g.job = g.do = g.want = null; if (g.mode === 'idle') act(g, 0); });   // taken far from its camp it lives there now
     ecs.onRemove('goblin', e => { const g = mind.get(e); if (g && g.camp) g.camp.people.delete(e); mind.delete(e); });
     events.on('critterDied', (e, k, p, by) => {
       const g = mind.get(e), G = c.goblin.get(e); if (!G) return; if (kind(G.weapon)) { drop(c.pos.get(e), G.weapon); G.weapon = 0; } G.act = 0; G.say = 0; if (g && g.camp) { g.camp.pop = Math.max(0, g.camp.pop - 1); g.camp.people.delete(e); }
@@ -347,7 +348,6 @@ const goblins = {
     for (const ev of ['cooked', 'burntOut']) events.on(ev, e => { const l = c.loot.get(e); if (!l || kind(l.k) !== LEG) return; l.k = LEG | DONE; const m = c.matter.get(e); m.props = { ...m.props, flammable: null }; });
     /** players can kick the ball too */
     function balls() { for (const k of camps.values()) { const b = k.ball !== null && c.pos.get(k.ball); if (!b) continue; for (const s of sessions) { const q = sessions.pos(s), v = c.vel.get(s.e), d = dist(b, q); if (d < .75 && Math.abs(b.y - q.y) < 1.2) { const u = c.vel.get(k.ball), sp = Math.hypot(v.x, v.z); if (sp > .8 && Math.hypot(u.x, u.z) < sp + 1) { u.x = (b.x - q.x) / (d || 1) * (2 + sp * 1.25); u.z = (b.z - q.z) / (d || 1) * (2 + sp * 1.25); u.y = 2 + sp * .45; } } } } }
-    commands.register('goblins', { usage: '/goblins', help: 'where the nearest goblin camp is', op: true, run(s) { const p = sessions.pos(s), C = terrain.landmarkCell; let best = null, bd = 1e9; for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) { const L = terrain.landmark(Math.floor(p.x / C) + i, Math.floor(p.z / C) + j); if (L && L.name.startsWith('goblin_camp')) { const d = Math.hypot(L.x - p.x, L.z - p.z); if (d < bd) { bd = d; best = L; } } } s.say(best ? `Goblin camp at ${best.x} ${best.h + 1} ${best.z}, ${Math.round(bd)} blocks away` : 'No goblin camp within 1000 blocks'); } });
     const B = bonds({ c, crit, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm, dist, rnd, pick, chance });
     return {
       camps, all: mind, bonds: B, adopt, rouse, hold, play,
