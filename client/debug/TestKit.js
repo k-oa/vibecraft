@@ -16,6 +16,8 @@ export function installTestKit(V) {
   const look = o => { const a = {}; for (const [key, v] of Object.entries(o)) a[key] = index(key, v); if (a.outfit !== undefined) { const f = opts.outfits[a.outfit]; a.outfitColor ??= f.colors[0]; a.outfitAccent ??= f.colors[1]; } return a; };
   const vc = {
     help: () => Object.keys(vc).join(' '),
+    /** bodies drawn in the ground or in a block (game/buried): every case so far, or with {now: true} what is too deep this very moment */
+    buried(o = {}) { const b = g('system:buried'); return (o.now ? b.look() : b.cases).map(({ e, ...w }) => ({ ...w, d: Math.round(w.d * 100) / 100, x: Math.round(w.x * 10) / 10, y: Math.round(w.y * 10) / 10, z: Math.round(w.z * 10) / 10 })); },
     /** any part of the game by name: vc.get('terrain'), vc.get('system:weather'), vc.get('ecs').c */
     get: g,
     errors: () => errors.concat([...document.querySelectorAll('#err')].map(e => e.textContent)),

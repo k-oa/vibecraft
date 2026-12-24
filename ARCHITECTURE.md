@@ -894,7 +894,13 @@ Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arm
   `pulse` (every 5 s frames, main thread, workers, server, memory: `Measure.js`), both for some ten minutes. `/measure` = half a minute of always the same (plains at noon: looking
   round, running, flying over new land, a crowd, a storm) with numbers for each part, in a report file. `vc.mjs info` prints all of it. Kept in memory, written only when the player asks (settings, `/report`, or the
   button on an error box). Android: `Droid.share` -> `Reports.java`. Not recorded: what the server decides by chance, so a replay repeats what
-  the player did, not every goblin.
+  the player did, not every goblin. Any system can add a line to the log: `events.emit('note', kind, text)`.
+- **Bodies in the ground** (`game/buried`, client only): four times a second every body within 64 blocks (players, goblins, mimes, trolls; animals by
+  the corners of their feet) is measured against the real block shapes (`depth.js`: from a point inside a solid up to the top of its shape). A part
+  more than 0.2 below the surface it stands on ("in the ground"), or 0.35 into a wall or ceiling ("in a block"), for 0.75 s is a case: a line in the
+  report with who, where, how deep, which part, in which block, and the clips that played. Going down and climbing are left alone. `/buried` marks
+  them with red boxes, `vc.buried()` lists them, `vc.mjs buried` runs everybody over a field of steps, slabs, stairs, snow and a low roof with a
+  picture of each case; `buried.test.mjs` checks the measuring.
 - **Marks** (`Decals.js` kinds 3 scorch, 5 cracks): `events.emit('crack', x, y, z, size)`.
 - **Splashes** (`client/render/fx/Splashes.js`): drawn after the water (`decals.afterWater`), because water is painted over everything before it.
 

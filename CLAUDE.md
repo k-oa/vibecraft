@@ -32,13 +32,14 @@ node tools/dev/vc.mjs flicker                    faces of outfits that share a p
 node tools/dev/vc.mjs anims idle sword --fps     films of how a player moves (idle wake ground change emotes use sword water air)
 node /path/script.mjs importing tools/dev/walkers.mjs   do goblins and trolls get stuck? (world(seed, at), meter)
 node tools/dev/vc.mjs deaths                     film of every way to go down
+node tools/dev/vc.mjs buried --seconds 60       everybody over steps, slabs, stairs, snow: who is drawn in the ground or in a block, a picture of each (/buried in the game)
 node tools/dev/vc.mjs info report.json           a player's problem report as text: what they did, which blocks fell, how fast it ran. Start here for a bug
 node tools/dev/vc.mjs replay report.json 0       and played again
 node tools/dev/vc.mjs run 'await vc.go("lowland"); await vc.select("sword"); await vc.freeze(); await film("a", 8, 1.2)'
 ```
 `vc` = `client/debug/TestKit.js` (also in any browser with `?dev`): `cmd(line) go(biome|[x,y,z]) set(dx,dy,dz,block) select(item) wear({outfit,...})
 hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
-errors() report() replay() place(report,segment) measure() watch('troll',{side,dist,h}) orbit([x,y,z],{side,up,dist}) aim(from,at) build(text) get('any service')`. In `run`: also `snap(label)` and `sheet(name, cols)`, `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
+errors() report() replay() place(report,segment) measure() watch('troll',{side,dist,h}) orbit([x,y,z],{side,up,dist}) aim(from,at) build(text) get('any service') buried({now})`. In `run`: also `snap(label)` and `sheet(name, cols)`, `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
 Console commands (`/help`; how they work: `server/services/Commands.js`), always `/verb thing`: a place says where it is (`/river /desert /goblin_camp /entrance`), a mob appears (`/goblin 3`; `/list goblin` = which there are), and all of them work wherever a
 command wants a position or mobs: `/tp river /go goblin /kill goblin 20`. Sums: `/fill me me+20 stone /tp me+0,20,0 /kill mobs-troll me.y`. Pipes: `/goblin 3 + me /go river` (new ones), `/goblin.1 + me /go river` (the nearest; `.3` = the nearest three), `/list goblin /go me` (all). `/go` lists places, `/spawn` mobs. Useful: `/fly /god /time 12:00
