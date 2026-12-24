@@ -1,0 +1,186 @@
+{
+ "_doc": "Animals that are not in the game any more but that mechanics tests use as plain bodies (a sheep a piston pushes, a deer an arrow hits). testServer (load.mjs) adds them after the game's own kinds.",
+ "kinds": [
+  {
+   "name": "sheep",
+   "label": "Sheep",
+   "move": "walk",
+   "w": 0.4,
+   "h": 1.05,
+   "speed": 1.1,
+   "run": 3,
+   "food": true,
+   "group": 3,
+   "variants": 5,
+   "voice": [
+    300,
+    "baa"
+   ],
+   "hp": 14,
+   "head": [
+    0.51,
+    0.93,
+    0.2
+   ]
+  },
+  {
+   "name": "rabbit",
+   "label": "Rabbit",
+   "move": "hop",
+   "w": 0.2,
+   "h": 0.45,
+   "speed": 2.4,
+   "run": 6,
+   "shy": 5,
+   "food": true,
+   "group": 2,
+   "variants": 4,
+   "voice": [
+    1500,
+    "squeak"
+   ],
+   "hp": 5,
+   "head": [
+    0.18,
+    0.38,
+    0.12
+   ]
+  },
+  {
+   "name": "deer",
+   "label": "Deer",
+   "move": "walk",
+   "w": 0.38,
+   "h": 1.35,
+   "speed": 1.3,
+   "run": 7,
+   "shy": 11,
+   "food": true,
+   "group": 2,
+   "variants": 2,
+   "hp": 14,
+   "head": [
+    0.42,
+    1.28,
+    0.2
+   ]
+  },
+  {
+   "name": "chicken",
+   "label": "Chicken",
+   "move": "walk",
+   "w": 0.2,
+   "h": 0.55,
+   "speed": 1.1,
+   "run": 3.5,
+   "shy": 2,
+   "food": true,
+   "group": 3,
+   "variants": 3,
+   "voice": [
+    900,
+    "cluck"
+   ],
+   "hp": 6,
+   "head": [
+    0.18,
+    0.51,
+    0.12
+   ]
+  },
+  {
+   "name": "fish",
+   "label": "Fish",
+   "move": "swim",
+   "w": 0.15,
+   "h": 0.25,
+   "speed": 1.6,
+   "run": 5,
+   "shy": 4,
+   "group": 5,
+   "variants": 6,
+   "hp": 3,
+   "head": [
+    0.11,
+    0.17,
+    0.12
+   ]
+  },
+  {
+   "name": "raptor",
+   "label": "Raptor",
+   "move": "walk",
+   "w": 0.42,
+   "h": 1.7,
+   "speed": 1.8,
+   "run": 5.6,
+   "group": 3,
+   "variants": 3,
+   "hunt": 13,
+   "bite": 1,
+   "voice": [
+    150,
+    "growl"
+   ],
+   "hp": 22,
+   "wind": 0.42,
+   "head": [
+    0.54,
+    1.25,
+    0.23
+   ]
+  },
+  {
+   "name": "trike",
+   "label": "Three-horn",
+   "move": "walk",
+   "w": 0.8,
+   "h": 1.9,
+   "speed": 0.9,
+   "run": 4.2,
+   "group": 2,
+   "variants": 3,
+   "food": true,
+   "guard": 4.5,
+   "bite": 2,
+   "voice": [
+    120,
+    "horn"
+   ],
+   "hp": 60,
+   "wind": 0.65,
+   "mass": 4,
+   "head": [
+    0.68,
+    1.11,
+    0.37
+   ]
+  },
+  {
+   "name": "salamander",
+   "label": "Salamander",
+   "move": "walk",
+   "w": 0.25,
+   "h": 0.35,
+   "speed": 1.1,
+   "run": 4.5,
+   "shy": 4,
+   "swims": true,
+   "group": 2,
+   "variants": 3,
+   "voice": [
+    420,
+    "squeak"
+   ],
+   "hp": 9,
+   "head": [
+    0.31,
+    0.16,
+    0.12
+   ],
+   "props": {
+    "flammable": null
+   }
+  }
+ ]
+}

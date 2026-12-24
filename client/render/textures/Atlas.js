@@ -42,7 +42,7 @@ export class Atlas {
         if (a > 127) { d[o] = img[s]; d[o + 1] = img[s + 1]; d[o + 2] = img[s + 2]; d[o + 3] = 255; } else { d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 0; }
       }
     }
-    this.arrayTex.needsUpdate = true;
+    this.arrayTex.needsUpdate = true; this.version = (this.version || 0) + 1;   // TintView measures the tiles again
   }
   /** a few colours of a block's tile (chips, dust): [0xrrggbb, ...] */
   palette(id) {

@@ -1,7 +1,8 @@
-// Spawn point: the first warm, dry land on a spiral around the origin (the origin itself is open sea with seed 0).
+// Spawn point: the first warm, dry land on a spiral around the origin (the origin itself may be open sea). Rings are 16
+// blocks apart and points on a ring about 100 apart: continents are thousands of blocks wide, so this finds land fast.
 export function findSpawn(terrain, cold = terrain.coldBelow) {
-  for (let r = 0; r < 20000; r += 8) {
-    const n = Math.max(8, Math.ceil(r / 4));
+  for (let r = 0; r < 20000; r += 16) {
+    const n = Math.max(8, Math.ceil(r / 16));
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2, x = Math.round(Math.cos(a) * r), z = Math.round(Math.sin(a) * r), h = terrain.height(x, z);
       if (h > terrain.SEA + 2 && h < 140 && terrain.surf(h, x, z) === terrain.B.GRASS && !terrain.caves?.mouthNear(x, z, 6) && terrain.temperature(x, z) > cold + .04 && open(terrain, x, h, z))

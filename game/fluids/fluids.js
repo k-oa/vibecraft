@@ -267,14 +267,14 @@ export default {
     /** wakes a river cell if water could leave it sideways */
     const beside = (x, y, z) => { for (const d of SIDE_DIRS) { const a = x + d[0], b = z + d[2]; if (!opens(courses.at(x, z), courses.at(a, b)) || !world.isLoaded(a, b)) continue; const v = world.cell(a, y, b); if (!info(v).full[0] || !cellId(v)) { activate(x, y, z); activate(a, y, b); return; } } };
     // ---- waterfalls: a column under the edge of a river. The top cell is there while the river arrives above it (looked at a few times a second), each cell below while the one above it is
-    const falls = []; let fallsOf = -1;
+    const falls = []; let fallsOf = -1, fallsAt = -1e9;
     const stands = (x, y, z) => { const a = world.liquid(x, y + 1, z); if (liqType(a) === FALLING && !streams.has(cellKey(x, y + 1, z))) return true; const q = courses.at(x, z), f = q?.fall; return !!f && y === Math.ceil(f.top - 1e-6) - 1 && f.on; };
     function fallen(x, y, z) {
       if (streams.has(cellKey(x, y, z))) return; if (!stands(x, y, z)) { world.setLiquid(x, y, z, 0); return; }
       if (y > 0 && !info(world.cell(x, y, z)).full[3]) { const v = world.cell(x, y - 1, z), i = info(v), l = cellLiquid(v); if (!i.full[2] && i.liquid.cap && (!l || liqType(l) === WATER && liqAmount(l) < MIN)) world.setLiquid(x, y - 1, z, makeLiq(FALLING, i.liquid.cap)); }
     }
     function lookAtFalls() {
-      if (fallsOf !== courses.version) { fallsOf = courses.version; falls.length = 0; for (const q of courses.cols.values()) if (q.fall) falls.push(q); }
+      if (fallsOf !== courses.version || stepNo - fallsAt > 40) { fallsOf = courses.version; fallsAt = stepNo; falls.length = 0; falls.push(...courses.falls([...sessions].map(s => { const p = sessions.pos(s); return [p.x, p.z]; }), 160)); }   // the generator's near the players, looked for again now and then
       // a fall stops and starts as one: it runs while the river arrives anywhere along its edge
       const on = new Map(), known = new Map(); for (const q of falls) {
         const f = q.fall; if (known.get(f.key) === false) continue; if (![-24, 0, 24].every(i => [-24, 0, 24].every(j => world.isLoaded(q.X + i, q.Z + j)))) { known.set(f.key, false); continue; }   // (what is not loaded is not dammed)

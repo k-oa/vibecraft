@@ -26,7 +26,7 @@ const sumWater = (x0, y0, z0, n, h) => { let v = 0; for (let a = 0; a < n; a++) 
 const [sx, , sz] = w.spawn, base = Math.round(sx) + 8, bz0 = Math.round(sz) + 8, gy = 150;   // test boxes in the air above spawn
 // --- ocean drain: dig a pit next to the sea
 let shore = null;
-for (let r = 1; r < 200 && !shore; r++) for (let a = 0; a < 64 && !shore; a++) { const x = Math.round(sx + Math.cos(a / 64 * 6.283) * r), z = Math.round(sz + Math.sin(a / 64 * 6.283) * r);
+for (let r = 1; r < 4000 && !shore; r += r < 200 ? 1 : 8) for (let a = 0; a < 64 && !shore; a++)   /* continents are big: the sea may be far */ { const x = Math.round(sx + Math.cos(a / 64 * 6.283) * r), z = Math.round(sz + Math.sin(a / 64 * 6.283) * r);
   if (terrain.height(x, z) < terrain.SEA - 3 && !terrain.cold(x, z)) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const h = terrain.height(x + dx * 3, z + dz * 3); if (h >= terrain.SEA && h < terrain.SEA + 3 && !shore) shore = [x, z, dx, dz]; } }
 ok(!!shore, 'found a shore');
 Object.assign(tr, { x: shore[0], y: 80, z: shore[1] }); ticks(80);

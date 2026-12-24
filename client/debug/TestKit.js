@@ -35,9 +35,11 @@ export function installTestKit(V) {
     /** one picture of the newest animal of a kind (critters.json), from `side` degrees around it (0 = its face): await vc.watch('troll', {side: 30, dist: 7, h: 2}) */
     watch(kind, { side = 30, dist = 6, h = 1.5, up = 1.2 } = {}) { let e = null; for (const [i, cr] of c.critter) if (g('resources').critters.kinds[cr.kind].name === kind) e = i; if (e === null) throw new Error('no ' + kind + ' here'); const r = c.rpos.get(e), a = c.critter.get(e).yaw + side * Math.PI / 180, cam = g('renderer').cam; V.paused = true; cam.position.set(r.x + Math.sin(a) * dist, r.y + h + up, r.z + Math.cos(a) * dist); cam.lookAt(r.x, r.y + h, r.z); cam.updateMatrixWorld(); g('renderer').bump(); g('system:render').update(0); },
     select(name) { const it = g('items').byName.get(name); if (!it) throw new Error('no item ' + name); g('hotbar').choose(it.id); },
-    /** a flat dry spot (biome name optional), or coordinates; waits until the ground is there */
-    async go(where = 'plains', up = 0) {
-      const T = g('terrain'); let q = Array.isArray(where) ? where : null; if (!q) for (let r = 60; r < 14000 && !q; r += 70) for (let a = 0; a < 40; a++) { const x = Math.round(Math.cos(a / 6.366) * r), z = Math.round(Math.sin(a / 6.366) * r), h = T.height(x, z); if (h < T.SEA + 2 || T.biome(x, z).name !== where) continue; if ([[5, 0], [-5, 0], [0, 5], [0, -5]].every(([i, j]) => Math.abs(T.height(x + i, z + j) - h) < 2 && T.biome(x + i * 9, z + j * 9).name === where)) { q = [x, h + 1 + up, z]; break; } }
+    /** a biome by name (as /go finds it: the nearest place of it), a flat dry spot (no name), or coordinates; waits until the ground is there */
+    async go(where = null, up = 0) {
+      const T = g('terrain'); let q = Array.isArray(where) ? where : null;
+      if (typeof where === 'string') { const was = V.paused; V.paused = false; const r = await vc.cmd('/go ' + where); if (!/ at -?\d/.test(r)) throw new Error('no place ' + where + ': ' + r); await sleep(300); const p = pos(); q = [Math.floor(p.x), Math.floor(p.y) + up, Math.floor(p.z)]; if (up) await vc.cmd(`/tp ${q.join(' ')}`); for (let i = 0; i < 120; i++) { await sleep(250); if (g('terrainRenderer').readyAt(q[0], q[2]) && i > 8) break; } V.paused = was; return q; }
+      if (!q) for (let r = 60; r < 14000 && !q; r += 70) for (let a = 0; a < 40; a++) { const x = Math.round(Math.cos(a / 6.366) * r), z = Math.round(Math.sin(a / 6.366) * r), h = T.height(x, z); if (h < T.SEA + 2 || (where && T.biome(x, z).name !== where)) continue; if ([[5, 0], [-5, 0], [0, 5], [0, -5]].every(([i, j]) => Math.abs(T.height(x + i, z + j) - h) < 2 && (!where || T.biome(x + i * 9, z + j * 9).name === where))) { q = [x, h + 1 + up, z]; break; } }
       if (!q) throw new Error('no place ' + where); const was = V.paused; V.paused = false; await vc.cmd(`/tp ${q.join(' ')}`); for (let i = 0; i < 120; i++) { await sleep(250); if (g('terrainRenderer').readyAt(q[0], q[2]) && i > 8) break; } V.paused = was; return q;
     },
     /** blocks relative to the player: set(2, 0, 0, 'iron'), or a box set(1,0,1, 3,2,3, 'glass') */
@@ -46,6 +48,8 @@ export function installTestKit(V) {
     wear(o) { g('net').send('set_appearance', { ...c.appearance.get(P), ...look(o) }); },
     /** play a way to go down (cold heat drown quicksand blow lightning fire), n picks the variant; null ends it */
     die(cause, n = 1) { const p = c.plight.get(P); p.d = cause ? CAUSES.indexOf(cause) + 16 * n : 0; p.k = !cause ? 0 : cause === 'cold' ? 3 : 5; },
+    /** a service of the game by name, for looking inside: vc.get('lighting').shadows */
+    get(n) { return g(n); },
     state() { const p = pos(), b = body(), v = view(), T = g('terrain'), q = c.vitals.get(P) || {}; return { pos: [p.x, p.y, p.z].map(x => +x.toFixed(2)), speed: +Math.hypot(b.vx, b.vz).toFixed(2), vy: +b.vy.toFixed(2), ground: b.ground, wet: b.wet, stamina: +(b.stamina ?? 1).toFixed(2), tired: !!b.tired, sprinting: !!b.sprinting, crouch: !!b.crouch, glide: !!b.glide, flying: g('flight').isFlying, first: v.first, item: g('hotbar').current().label, biome: T.biome?.(Math.floor(p.x), Math.floor(p.z))?.name, hp: q.hp, air: q.air, felt: q.felt, plight: { ...c.plight.get(P) }, entities: [...c.prefab].length, open: ['inv', 'menu', 'debugMenu', 'console', 'creator', 'report'].filter(i => { const e = document.getElementById(i); return e && getComputedStyle(e).display !== 'none'; }), errors: vc.errors().length }; },
     /** a sheet of characters on a plain ground. Every entry is a look; views = degrees. Returns a data URL (vc.mjs saves it) */
     async wardrobe(looks, { views = [25, 205], cell = 200, zoom = 1, head = false, bg = 0x484a77 } = {}) {

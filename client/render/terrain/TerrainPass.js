@@ -103,6 +103,10 @@ float caus(vec2 p) { p = floor(p * 8.) / 8.; vec2 a = p * .55, b = mat2(.8, .6, 
 uniform mediump float sun, gamma, aoStr, dirMode; uniform mediump vec3 skyAmb, sunCol, sunDir;
 uniform sampler2D dynTex; uniform vec3 dynOrigin; uniform float dynSize, dynOn;
 uniform highp sampler2D sh0, sh1; uniform vec2 sh0o, sh1o; uniform float sh0n, sh1n, sh1c, shOn, camY;
+uniform sampler2D fd0, fd1; uniform vec2 fd0o, fd1o; uniform float fd0s, fd1s, fdOn;   /* debug: map of a generator number (FieldView.js) */
+uniform sampler2D tg0, tg1, tintK; uniform vec2 tg0o, tg1o; uniform float tg0s, tg1s, tgOn;   /* grass and leaf colours of the biomes (TintView.js): a map 2N wide, grass left, leaves right */
+vec3 tintAt(vec3 q, float side) { vec2 u = (q.xz - tg0o) / tg0s; float h = .5 / 256.; if (u.x > .01 && u.y > .01 && u.x < .99 && u.y < .99) return texture(tg0, vec2(clamp(u.x, h, 1. - h) * .5 + side * .5, u.y)).rgb; u = clamp((q.xz - tg1o) / tg1s, vec2(h), vec2(1. - h)); return texture(tg1, vec2(u.x * .5 + side * .5, u.y)).rgb; }
+vec3 fieldAt(vec3 q) { vec2 u = (q.xz - fd0o) / fd0s; if (u.x > 0. && u.y > 0. && u.x < 1. && u.y < 1.) return texture(fd0, u).rgb; u = (q.xz - fd1o) / fd1s; return texture(fd1, u).rgb; }
 in vec2 v; flat in float l; in mediump float s; in float d; in vec3 wp; flat in vec3 nrm;
 in mediump vec4 lv; in mediump float ao; out vec4 o;
 flat in int fl, axo; flat in ivec3 hc; flat in vec3 flw; uniform float rotOn, fade, lodF;   // fade: how much of a mesh is there while levels of detail change (below 0: on its way out); lodF: where the next level begins
@@ -179,6 +183,10 @@ void main(){
   } else c4 = textureGrad(t, tc, gx, gy);
   if ((fl & 4) != 0 ${lit ? '&& c4.a < (axo == 3 ? .5 : .5 - .5 * smoothstep(.45, .8, d / lodF))' : '&& axo == 3 && c4.a < .5'}) discard;   // see-through leaves close up; their holes fill with shade towards the first far level, whose crowns are solid
   if (m <= 0.) c = c4.rgb; else if (m >= 1.) c = textureLod(t, tc, 4.).rgb; else c = mix(c4.rgb, textureLod(t, tc, 4.).rgb, m);
+  if (tgOn > .5) {   /* one grass and one set of green leaves, coloured by the biome: the texel keeps its brightness, the biome gives the colour */
+    vec2 tk = texelFetch(tintK, ivec2(int(l) & 511, 0), 0).rg; int kind = int(tk.r * 255. + .5);
+    if (kind > 0 && (kind != 2 || (c.g > c.r * 1.04 && c.g > c.b))) { float lu = dot(c, vec3(.299, .587, .114)); c = tintAt(wp, kind == 3 ? 1. : 0.) * (lu / max(tk.g, .05)); }
+  }
   bool isW = abs(l - waterTile) < .5, water = isW && (alpha < 1. || nrm.y > .5);   // far water is opaque but looks the same
   if (isW && axo != 1 && under <= 0. && dot(nrm, wp) > 0.) discard;   // the far side of a waterfall, from inside: it would show as a dark strip through the water
   float foam = 0.;
@@ -214,6 +222,7 @@ void main(){
     c = (dbg & 1) != 0 ? lodCol(dbQ.z) * ((dbg & 2) != 0 && single ? .55 : 1.) : g;
     if ((dbg & 2) != 0) { vec2 e = min(dbK, dbQ.xy - dbK), fw = fwidth(dbK) * 1.5; if (e.x < fw.x || e.y < fw.y) c *= .25; }
   }
+  if (fdOn > .5) c = fieldAt(wp);   /* debug: colour the land by a generator number */
   c *= L * mix(1., .4 + .2 * aoN, aoStr);
   float al = alpha < 1. && !water ? mix(.14, .86, c4.a) : alpha; vec3 vdir = normalize(wp);   // glass and slime: the tile's own see-through parts
   if (under > 0. && alpha >= 1.) c *= 1. + caus(wp.xz + cloudP.xy / cloudP.z + wp.y * .3) * br(lv.a) * under * 1.5 * max(nrm.y, .25) * exp(-d * .025);   // light dancing on the sea floor
@@ -233,7 +242,7 @@ void main(){
   if (fog.a > 0.) { float f = 1. - exp(-pow(d * fog.a, 1.35)); c = mix(c, fog.rgb, f); al = mix(al, 1., f); }
   o = vec4(c + dith(gl_FragCoord.xy), al);
 }`;
-const UNIFORMS = ['fade', 'lodF', 'wo', 'rotOn', 'qbase', 'lodSc', 'dbg', 'meshId', 'viewProj', 'view', 'origin', 't', 'k', 'alpha', 'sun', 'gamma', 'aoStr', 'dirMode', 'skyAmb', 'sunCol', 'cloudTex', 'cloudP', 'waveT', 'waterTile', 'under', 'wetK', 'fog', 'cave', 'breeze', 'bdir', 'feet', 'bodies', 'flowTex', 'flowO', 'foamTex', 'foamO', ...SKY_UNIFORMS, 'sunDir', 'dynTex', 'dynOrigin', 'dynSize', 'dynOn', 'sh0', 'sh1', 'sh0o', 'sh1o', 'sh0n', 'sh1n', 'sh1c', 'shOn', 'camY'];
+const UNIFORMS = ['tg0', 'tg1', 'tintK', 'tg0o', 'tg1o', 'tg0s', 'tg1s', 'tgOn', 'fd0', 'fd1', 'fd0o', 'fd1o', 'fd0s', 'fd1s', 'fdOn', 'fade', 'lodF', 'wo', 'rotOn', 'qbase', 'lodSc', 'dbg', 'meshId', 'viewProj', 'view', 'origin', 't', 'k', 'alpha', 'sun', 'gamma', 'aoStr', 'dirMode', 'skyAmb', 'sunCol', 'cloudTex', 'cloudP', 'waveT', 'waterTile', 'under', 'wetK', 'fog', 'cave', 'breeze', 'bdir', 'feet', 'bodies', 'flowTex', 'flowO', 'foamTex', 'foamO', ...SKY_UNIFORMS, 'sunDir', 'dynTex', 'dynOrigin', 'dynSize', 'dynOn', 'sh0', 'sh1', 'sh0o', 'sh1o', 'sh0n', 'sh1n', 'sh1c', 'shOn', 'camY'];
 
 export class TerrainPass {
   constructor(R, atlasTex) {
@@ -265,6 +274,12 @@ export class TerrainPass {
     // sun shadow horizon maps (R32F, read with texelFetch: no filtering needed)
     this.shTex = [0, 1].map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, p, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([-1e9])); return t; });
     gl.bindTexture(gl.TEXTURE_2D, null); this.shLv = [{ x0: 0, z0: 0, N: 0, cell: 1 }, { x0: 0, z0: 0, N: 0, cell: 4 }]; this.shPending = [null, null]; this.shadowOn = 0; this.lodFar = 1e9;
+    // debug field maps (RGBA8, linear): units 6 and 7
+    this.fdTex = [0, 1].map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255])); return t; });
+    gl.bindTexture(gl.TEXTURE_2D, null); this.fdLv = [{ x0: 0, z0: 0, s: 1 }, { x0: 0, z0: 0, s: 1 }]; this.fdPending = [null, null]; this.fieldOn = 0;
+    const tex = (filter) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([121, 192, 90, 255])); return t; };
+    this.tgTex = [tex(gl.LINEAR), tex(gl.LINEAR)]; this.tkTex = tex(gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, null);
+    this.tintLv = [null, null]; this.tgPending = [null, null]; this.tintOn = 0; this.tkPending = null;
   }
   _program(lit) {
     const gl = this.gl, sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('terrain shader: ' + gl.getShaderInfoLog(s)); return s; };
@@ -294,6 +309,29 @@ export class TerrainPass {
   }
   /** a sun shadow level from the shadow worker: {x0, z0, N, cell, S} (uploaded at the next draw) */
   setShadow(level, lv) { this.shPending[level] = lv; }
+  /** a debug field map from FieldView: {x0, z0, N, cell, data: RGBA8} (uploaded at the next draw) */
+  setField(level, lv) { this.fdPending[level] = lv; }
+  /** grass and leaf colours (TintView): a map of one level; kinds: which tiles take them (tintKinds, 2 bytes a tile) */
+  setTint(level, lv) { this.tgPending[level] = lv; }
+  setTintKinds(kinds) { this.tkPending = kinds; }
+  _uploadTint() {
+    const gl = this.gl; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    for (let l = 0; l < 2; l++) {
+      const lv = this.tgPending[l]; if (!lv) continue; this.tgPending[l] = null;
+      gl.activeTexture(gl.TEXTURE9 + l); gl.bindTexture(gl.TEXTURE_2D, this.tgTex[l]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, lv.N * 2, lv.N, 0, gl.RGBA, gl.UNSIGNED_BYTE, lv.data); this.tintLv[l] = { x0: lv.x0, z0: lv.z0, s: lv.N * lv.cell };
+    }
+    if (this.tkPending) { gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, this.tkTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 512, 1, 0, gl.RG, gl.UNSIGNED_BYTE, this.tkPending); this.tkPending = null; }
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);
+  }
+  _uploadField() {
+    const gl = this.gl;
+    for (let l = 0; l < 2; l++) {
+      const lv = this.fdPending[l]; if (!lv) continue; this.fdPending[l] = null;
+      gl.activeTexture(gl.TEXTURE7 + l); gl.bindTexture(gl.TEXTURE_2D, this.fdTex[l]); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, lv.N, lv.N, 0, gl.RGBA, gl.UNSIGNED_BYTE, lv.data); this.fdLv[l] = { x0: lv.x0, z0: lv.z0, s: lv.N * lv.cell };
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
   _uploadShadows() {
     const gl = this.gl;
     for (let l = 0; l < 2; l++) {
@@ -325,6 +363,8 @@ export class TerrainPass {
     gl.uniform1i(u.dynTex, 1); gl.uniform1f(u.dynOn, this.dynOn); gl.uniform1f(u.dynSize, this.dynSize || 1);
     gl.uniform3f(u.dynOrigin, this.dynOrigin[0] - cp.x, this.dynOrigin[1] - cp.y, this.dynOrigin[2] - cp.z);
     const s0 = this.shLv[0], s1 = this.shLv[1];
+    { const t0 = this.tintLv[0] || this.tintLv[1] || { x0: 0, z0: 0, s: 1 }, t1 = this.tintLv[1] || t0; gl.uniform1i(u.tg0, 9); gl.uniform1i(u.tg1, 10); gl.uniform1i(u.tintK, 11); gl.uniform1f(u.tgOn, this.tintOn && this.tintLv[1] ? 1 : 0); gl.uniform2f(u.tg0o, t0.x0 - cp.x, t0.z0 - cp.z); gl.uniform1f(u.tg0s, t0.s); gl.uniform2f(u.tg1o, t1.x0 - cp.x, t1.z0 - cp.z); gl.uniform1f(u.tg1s, t1.s); }
+    { const f0 = this.fdLv[0], f1 = this.fdLv[1]; gl.uniform1i(u.fd0, 7); gl.uniform1i(u.fd1, 8); gl.uniform1f(u.fdOn, this.fieldOn); gl.uniform2f(u.fd0o, f0.x0 - cp.x, f0.z0 - cp.z); gl.uniform1f(u.fd0s, f0.s); gl.uniform2f(u.fd1o, f1.x0 - cp.x, f1.z0 - cp.z); gl.uniform1f(u.fd1s, f1.s); }
     gl.uniform1i(u.sh0, 2); gl.uniform1i(u.sh1, 3); gl.uniform1f(u.shOn, this.shadowOn); gl.uniform1f(u.camY, cp.y);
     gl.uniform2f(u.sh0o, s0.x0 - cp.x, s0.z0 - cp.z); gl.uniform1f(u.sh0n, s0.N); gl.uniform2f(u.sh1o, s1.x0 - cp.x, s1.z0 - cp.z); gl.uniform1f(u.sh1n, s1.N); gl.uniform1f(u.sh1c, s1.cell);
     P.cur = null;
@@ -340,13 +380,15 @@ export class TerrainPass {
     gl.viewport(0, 0, db.x, db.y);
     if (this.dynPending) this._uploadDynamic();
     if (this.shPending[0] || this.shPending[1]) this._uploadShadows();
+    if (this.fdPending[0] || this.fdPending[1]) this._uploadField();
+    if (this.tgPending[0] || this.tgPending[1] || this.tkPending) this._uploadTint();
     if (this.cloudVer !== this.sky.clouds.shadowVersion) this._uploadClouds();
     if (this.flow && this.flowVer !== this.flow.version) this._uploadFlow();
     if (this.foam && this.foamVer !== this.foam.version) this._uploadFoam();
     for (const P of this.progs) this._use(P, cam, transparent);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, glTex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.dynTex);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.shTex[0]); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.shTex[1]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.cloudTex); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.flowTex); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.foamTex); gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.shTex[0]); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.shTex[1]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.cloudTex); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.flowTex); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.foamTex); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.fdTex[0]); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.fdTex[1]); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.tgTex[0]); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.tgTex[1]); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, this.tkTex); gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     if (transparent) {
       gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -377,7 +419,7 @@ export class TerrainPass {
       }
     }
   }
-  _end() { const gl = this.gl; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.POLYGON_OFFSET_FILL); for (let u = 1; u < 6; u++) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); this.R.resetState(); }
+  _end() { const gl = this.gl; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.POLYGON_OFFSET_FILL); for (let u = 1; u < 12; u++) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); this.R.resetState(); }
   drawOpaque(items, cam) { this.calls = 0; this.quads = 0; this._begin(cam, false); this._draw(items, cam); this._end(); }
   drawTransparent(items, cam) { if (!items.length) return; this._begin(cam, true); this._draw(items, cam); this._end(); }
 }

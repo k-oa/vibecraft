@@ -1,0 +1,69 @@
+client/ui/UiState.js: ui.set('crosshair', true)    ui.get('power')    ui.on('radial', value => ...)    ui.say('text')
+client/world/Replica.js: for (const [e, pos] of ecs.query('prefab', 'pos')) ...      ecs.onAdd('prefab', (e, p) => ...)
+client/world/CellStateMirror.js: const fire = cellStates.layer('fire');   fire.get(x, y, z)   fire.onChange((x, y, z, value, old) => ...)
+client/render/lighting/Lighting.js: open sky (cool in the shade by day, violet at dusk, blue at night), `light` is what the sun (or the moon, from
+client/render/sky/SunGlare.js: count, and a half-hidden sun is half as strong. measure() runs after the opaque world; draw() is the last over
+client/render/sky/SkyDome.js: aurora: three curtains of light over the cold lands, folding slowly; green feet, violet tops
+client/render/models/character.js: P.armL/armR/legL/legR = upper segments (pivot at shoulder/hip); P.xxx.lower = forearm/shin (pivot at elbow/kne
+client/render/models/gestures.js: a function of time that blends itself over whatever the body does. Curves are sines and eased ramps, the parts
+client/render/models/items.js: buildApple(baked) -> Group centred on the apple; userData.bake() turns it into a baked apple.
+client/render/terrain/TerrainPass.js: plants: time, wind strength, the player's feet, and who else walks about (camera-relative; w = how wide)
+client/render/terrain/TerrainPass.js: The pattern on water: a net of bright crests that wanders by itself, drawn in the 16 pixels of a block. It is 
+client/render/workers/mesher.worker.js: undefined: let the terrain look closely
+server/net/Sessions.js: net.on('place', (session, msg) => ...)     handle a client message (any module); runs only for joined sessions
+server/services/Actions.js: actions.register('ignite', (session, msg, item) => { ... })
+server/world/Entities.js: const e = entities.spawn('apple', {x, y, z}, { vel: {x,y,z}, components: { pickup: { delay: 0 } } })
+server/world/CellStates.js: const fire = cellStates.layer('fire');
+server/world/CellStates.js: fire.onChange((x, y, z, value, old) => ...)     for (const [key, v] of fire) ...
+server/world/ServerWorld.js: liquid; setLiquid() changes only the liquid. A block that leaves less room than the liquid needs is handled by
+server/systems/randomTick.js: Register a handler for a block id:   randomTick.onBlock(id, (x, y, z, cell) => ...)   (as many as you like per
+server/systems/randomTick.js: randomTick.onCell({ has: key => bool, tick: (x, y, z, cell, key) => ... })
+server/systems/scheduler.js: scheduler.on(kind, (x, y, z, data) => ...)          register a handler once
+shared/modules.js: game/<name>/client.js   { systems: [...], services: {name: container => value} }  client systems (views, input
+shared/ecs/index.js: ecs.onAdd('apple', (e, data) => ...)   ecs.onRemove('apple', (e, data) => ...)
+shared/ecs/index.js: for (const [e, pos, vel] of ecs.query('pos', 'vel')) ...      entities that have every listed component
+shared/ecs/index.js: export default { name: 'fire', order: 40, deps: ['world', 'events'], create: ({ world, events }) => ({ update(
+shared/worldgen/relief.js: rivers:    lie along the contour where a slow noise is .5 (its stream function gives them a direction for curr
+shared/worldgen/goblincamp.js: l = front (1) to back (-2), w = across (-3..3); put(l, y, w, block, state); side = stairs rising to the ridge
+shared/physics/Wind.js: wind.addSource((x, y, z, out) => { out.y += ... })   wind.at(x, y, z, out) -> out {x, y, z} in blocks/second
+shared/physics/VoxelPhysics.js: DDA over cells; visit(x,y,z) returns a result to stop
+shared/physics/Current.js: current.addSource((x, y, z, out) => { out.x += ... })   current.at(x, y, z, out) -> out {x, y, z} in blocks/se
+shared/atmosphere/atmosphere.js: Everything is a pure function of replicated numbers (game/time, game/weather), so every player sees the same s
+shared/registry/BlockRegistry.js: light drops by max(1, opacity) per block); emit = packed rgb (packRGB)
+shared/registry/BlockRegistry.js: feel underfoot (shared/physics/movement.js): slip 0..1, bounce 0..1, slow = speed multiplier; hot, thorns; aqu
+shared/registry/BlockRegistry.js: inside it: cobweb holds you, quicksand swallows you slowly; magnet = pulls metal
+shared/resources/index.js: node:           loadResources(names, name => JSON.parse(fs.readFileSync(...)))   (see nodeReader in tools/ and
+shared/resources/index.js: Modules can ask for more resources (module.js "resources": [...]); loadModules() returns those names.
+game/combat/poses.js: a = right arm (sword), b = left arm: x forward (-) / back, z out (-) / across, l = elbow; u = torso x lean, y 
+game/combat/poses.js: z forward (blocks), r turn, t tilt; r / l + x, l = legs: hip and knee; bd = the blade against the forearm
+game/glue/server.js: picks: session id -> side; side = {e: machine or 0, cell, face, shift}
+game/chemistry/client.js: system:elementsView: addSize(e => [half width, height, bottom above its position, lives in water] | null) for 
+game/chemistry/client.js: own(e => true) for those whose flames another module draws itself (a club burns at its tip)
+game/chemistry/matter.js: matter.element('fire', { layer: 'fire', body: 'burning', cell: v => level })
+game/chemistry/matter.js: What one holds and wears belongs to one's matter: matter.wears(e => [props, ...]) adds a source of such things
+game/chemistry/server.js: chemistry.blockAt / gridAt / entity     make a target; chemistry.where(target) -> its middle {x, y, z}
+game/feel/client/plants.js: them rustles; leaves that are brushed, or a trunk that is struck, let some leaves go.
+game/physics/server.js: time-of-impact against voxel shapes; substeps (rules.physics.substeps) keep fast things from tunnelling instea
+game/trolls/shared.js: the glowing places where a blade goes deep (client/model.js knows where they are); troll.spot = the one that s
+game/trolls/client/ride.js: With the sword: hold the attack button to raise it, let go to drive it in (deep, where the hide glows). In its
+game/avatar/client/paint.js: All designs are original pixel art. Each list entry of appearance.json is painted by the function with its id 
+game/rotation/module.js: Layer / gridState `spin`: 128 + tenths of a radian per second, around +axis (right-hand rule); absent = still.
+game/critters/module.js: state: ST in server.js; hp = health left in percent. Wet, burning, live: components of game/chemistry
+game/ambience/client/drifting.js: rate = per second at full setting; day / night = share by time; near = spawn radius; y = [low, high] around th
+game/weather/client.js: a bolt: a pixel-art line of upright and sideways bars (white core, cyan and violet edge) with a few branches, 
+game/piston/module.js: from the piston at x y z, looking at face f. out: it pushes (else it goes back). xyz + cells = what moves with
+game/player/client/camera.js: Third-person orbit camera (Project 2, BotW style) with collision against the real block shapes; view.first = f
+game/player/client/emote.js: An emote = {icon, label, dur, pose(m, t, dur)}; pose() runs inside the character system AFTER the base animati
+game/player/client/character.js: Held item: item views build an Object3D for the right hand; item.pose = arm angle (default -.55 when holding).
+game/player/client/sitting.js: right = -x, left = +x; t = time, b = breath
+game/player/client/viewmodel.js: the arms match the character (game/avatar 'avatar:changed'): slim arms are 3/4 as wide; colour = its forearm
+game/player/client/viewmodel.js: springs: x chases target; k = stiffness, z = damping ratio (<1 overshoots a little)
+game/player/client/input.js: Double tap on the stick: crouch or stand up (b.crouch). Running shows a small sprint button under the thermome
+game/goblins/shared.js: ---- weapons. The replicated byte: kind + flags. material = materials.json: whether it burns, conducts (a pan 
+game/goblins/client/things.js: everything held in one hand: grip at the origin, the business end up (+y); userData.tip = where it burns (bloc
+client/render/models/face.js: Feel   what a face does over time: numbers (lids, brows, pupils, mouth) that go quickly to an emotion, hold it
+shared/physics/Carry.js: carry.addSource((x, y, z, out) => bool)   carry.under(x, y, z, out) -> true when the ground at the feet (x, y,
+game/rotation/client.js: The hand on a crank: tap one to take hold, tap it again (or do something else, or walk away) to let go. Crouch
+game/rotation/module.js: A hand crank turns as long as somebody turns it: tap it to take hold (clockwise; crouching: the other way), ta
+game/rotation/module.js: a hand crank: this player takes hold of it (back = the other way round) or lets go; e = its machine (0 = the w
+game/rotation/server.js: ---- hand cranks: whoever took hold of one turns it until they let go or walk away
