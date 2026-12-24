@@ -8,6 +8,7 @@
 //   chunks the pieces that are there, one bit each (pieces.js)
 //   piston bits0-2: the face it looks at (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), bit3: extended. Its head: the same, bit3 = sticky
 //   layer  1..8 = height in eighths (snow layers)
+//   switch bits0-2: the face of the block it sits on (0 +x, 1 -x, 2 +y...: the way it looks), bit3: on, bit4: on a floor or ceiling it lies along x (else z)
 //   fluid  1..8 = level (eighths); full height when the same fluid is above
 //   torch  0 = standing on the block below, 1..4 = on a wall: the supporting block is at TORCH_WALL[state - 1]
 //          (boxes = the selection box; torches have no collision)
@@ -21,6 +22,10 @@ export const LEVELS = 8;
 export const TORCH_WALL = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];   // support offset of a wall torch (state 1..4)
 /** offset to the block a torch (state) hangs on */
 export const torchSupport = st => st ? TORCH_WALL[st - 1] : [0, -1, 0];
+/** the same for whatever hangs on one block (torches, switches, plants): offset to that block, and its face */
+const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+export const hangsOn = (shape, st) => shape === SHAPE.SWITCH ? DIRS[((st & 7) % 6) ^ 1] : torchSupport(shape === SHAPE.TORCH ? st : 0);
+export const hangFace = (shape, st) => shape === SHAPE.SWITCH ? (st & 7) % 6 : torchSupportFace(shape === SHAPE.TORCH ? st : 0);
 /** face of the supporting block the torch touches (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z) */
 /** a wall torch after quarter turns around y (a machine that becomes part of the world again) */
 export const turnTorch = (st, turns) => { for (let t = (turns % 4 + 4) % 4; st && t > 0; t--) st = [0, 4, 3, 1, 2][st]; return st; };
@@ -72,6 +77,7 @@ export function shapeBoxes(shape, state) {
     case SHAPE.CHUNKS: return piecesOf(maskOf(state)).map(pieceBox);
     case SHAPE.PISTON: { const f = (state & 7) % 6; return [along(f, 0, .75, 0, 1, 0), state & 8 ? along(f, .75, 1, .375, .625, 2) : along(f, .75, 1, 0, 1, 1)]; }
     case SHAPE.PISTON_HEAD: { const f = (state & 7) % 6; return [along(f, .75, 1, 0, 1, 1, state & 8 ? 1 : 0), along(f, 0, .75, .375, .625, 2)]; }
+    case SHAPE.SWITCH: return [along((state & 7) % 6, 0, .5, .2, .8, 0).slice(0, 6)];   // hit box only
     case SHAPE.CROSS: return [[.15, 0, .15, .85, .8, .85]];   // plants: hit box only (no collision, hides nothing)
     default: throw new Error('shapeBoxes: fluids use fluidBoxes');
   }

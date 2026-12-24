@@ -9,6 +9,7 @@
 //           makes the cell its full block. The result says which piece is new (`add`).
 //   Things that turn (shafts, cogs, wheels, gearboxes, generators): on another one they go where they join it (rotors.js), at the end of its axle or into its teeth.
 //   Pistons: look at whoever places them (up when one looks down at the ground).
+//   Levers and buttons: on a full face, also upside down.
 //   Flowing blocks are placed full (level 8). Other blocks go into the cell in front of the tapped face.
 //   Torches: on the top of a block (standing) or on its side (on the wall); never on a ceiling, never into a liquid, and
 //            only on a face the block fills completely (Minecraft: no torch on a bottom slab's top or a snow layer).
@@ -43,6 +44,10 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
     const [x, y, z] = hit.prev, tv = access.cell(x, y, z);
     if (!reg.replaceable[cellId(tv)] || cellLiquid(tv)) return null;
     return { x, y, z, id: blockId, state };
+  }
+  if (shape === SHAPE.SWITCH) {   // levers and buttons: on any side of a block, also below a ceiling
+    if (!hid || !shapes || !supports(reg, shapes, hid, hst, hit.face)) return null; const [x, y, z] = hit.prev, tv = access.cell(x, y, z);
+    return !reg.replaceable[cellId(tv)] || cellLiquid(tv) ? null : { x, y, z, id: blockId, state: switchState(hit.face, look) };
   }
   if (shape === SHAPE.CROSS) {   // plants: only on top of a block with a full top face
     if (hit.face !== 2 || !hid || !shapes || !supports(reg, shapes, hid, hst, 2)) return null;
@@ -82,6 +87,9 @@ export function resolvePlacement(reg, access, hit, blockId, look, shapes) {
   if (def.rotor && !fits(def.rotor, state, d => { const v = access.cell(x + d[0], y + d[1], z + d[2]), o = reg.def(cellId(v)); return o?.rotor ? { kind: o.rotor, axis: cellState(v) } : null; })) return null;   // no room beside a large cog
   return { x, y, z, id: blockId, state };
 }
+
+/** a switch on a face, seen by somebody who looks along (x, z): on a floor or ceiling its handle swings towards and away from them */
+export const switchState = (face, { x = 0, z = 0 } = {}) => face | (face >> 1 === 1 && Math.abs(x) > Math.abs(z) ? 16 : 0);
 
 /** piece i of blockId goes into a cell that holds (id, st) -> what the cell becomes, or null */
 export function addPiece(reg, blockId, x, y, z, id, st, i) {

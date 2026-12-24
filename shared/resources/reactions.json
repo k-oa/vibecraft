@@ -4,7 +4,7 @@
     { "name": "heat melts ice and snow around it", "on": ["fire", "heat"], "around": "cube", "if": "melts", "after": "melts.after", "require": { "near": "fire", "around": "cube" }, "do": "melt" },
     { "name": "fire cooks food that touches it", "on": "touch:fire", "if": "cooks", "require": { "not": ["cooked", "anchor"] }, "do": "cook" },
     { "name": "what burns catches fire on embers", "on": "embers", "around": "faces", "if": "flammable.catches", "after": 1.5, "require": { "near": "fire", "around": "faces" }, "do": "ignite" },
-    { "name": "explosives go off", "on": ["fire", "embers", "charge", "lightning"], "around": "touch", "if": "explosive", "after": 0.05, "do": "prime" },
+    { "name": "explosives go off", "on": ["fire", "embers", "charge", "weak", "lightning"], "around": "touch", "if": "explosive", "after": 0.05, "do": "prime" },
     { "name": "lightning melts sand to glass", "on": "lightning", "around": "touch", "if": "fuses", "do": "fuse" }
   ]
 }
