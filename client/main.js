@@ -3,6 +3,7 @@
 // module's client systems, then runs the frame loop. It names no gameplay feature: a module adds itself.
 import { THREE } from './lib/three.js';
 import { loadResources } from '../shared/resources/index.js';
+import { ready } from '../shared/native/load.js';
 import { loadModules, systemsOf } from '../shared/modules.js';
 import { Container, Ecs, EventBus, Scheduler, installSystems } from '../shared/ecs/index.js';
 import { registerContent } from '../shared/registry/content.js';
@@ -50,7 +51,7 @@ addEventListener('unhandledrejection', e => showError(String(e.reason && e.reaso
 
 async function start() {
   const game = await loadModules('client');
-  const resources = await loadResources(game.resources);
+  const resources = await loadResources(game.resources); await ready();   // the world generator (Rust)
   const options = new Options();
   const net = await connect(game.schema);
   net.hold();   // keep messages until every system listens
@@ -76,7 +77,7 @@ async function start() {
     .register('movement', k => createMovement(k.pick(['physics', 'registry', 'shapes', 'rules', 'wind', 'current', 'carry'])))
     .register('renderer', () => createRenderer(options))
     .register('atlas', k => new Atlas(k.pick(['registry', 'shapes', 'events'])))
-    .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world'), registry: k.get('registry') }))
+    .register('terrainRenderer', k => new TerrainRenderer({ renderer: k.get('renderer'), options, atlas: k.get('atlas'), resources, seed: welcome.seed, clientWorld: k.get('world'), registry: k.get('registry'), net }))
     .register('sky', k => new Sky({ renderer: k.get('renderer'), options, resources, terrain: k.get('terrain') }))
     .register('lighting', k => new Lighting({ sky: k.get('sky'), renderer: k.get('renderer'), terrainRenderer: k.get('terrainRenderer'), options, registry: k.get('registry'), world: k.get('world') }))
     .register('arcs', k => new Arcs(k.pick(['renderer'])))

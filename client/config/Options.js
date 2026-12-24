@@ -15,7 +15,8 @@ export const DEFAULTS = {
   // debug: the Debug button is shown (/debug)
   debug: false, showLod: false, showGreedy: false, showField: 0, flySpeed: 12,
   // looks: leaves you can see through (off: opaque leaves, fewer faces), tiles turned per block (grass, sand, snow, stone)
-  fancyLeaves: true, variedTextures: true,
+  // leafDepth: inside a crown a leaf's face is left out when the next so many blocks that way are leaves too (0: draw them all)
+  fancyLeaves: true, leafDepth: 2, variedTextures: true,
   // sky (render/sky): 3D clouds, their shadows on the ground, lens ghosts and rays, airflow strings (game/weather)
   clouds: true, cloudShadows: true, sunFlare: true, airflow: true,
   // controls: the target button next to the sword's (off: you aim by looking, moves still find the nearest enemy)

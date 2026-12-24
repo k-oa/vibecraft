@@ -22,7 +22,7 @@ export class Lighting {
   constructor({ renderer, terrainRenderer, options, registry, world, sky }) {
     this.skyView = sky; terrainRenderer.pass.sky = sky; sky.lightDir = [0, 1, 0];
     this.r = renderer; this.tr = terrainRenderer; this.O = options.values; this.reg = registry;
-    this.shadows = new SunShadows({ terrain: terrainRenderer, init: terrainRenderer.init, world, registry });
+    this.shadows = new SunShadows({ terrain: terrainRenderer, world, registry });
     this.dirVec = [0, 1, 0]; this.dirStr = 1;
     this.dark = false; this.sun = 1; this.sunDir = new THREE.Vector3(.45, .8, .35).normalize();
     this.cycle = 0; this.time = 0; this.trueSun = new THREE.Vector3(0, 1, 0); this.amb = [1, 1, 1]; this.lit = [0, 0, 0]; this.lightDir = this.sunDir.clone();

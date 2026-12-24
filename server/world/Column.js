@@ -14,15 +14,10 @@ export class Column {
     this.uniform = new Array(16).fill(0);   // packed cell of a uniform section
     this.changed = new Set();               // local indexes changed since generation (sent to clients, saved on unload)
   }
-  /** build from full generated arrays (same local layout) */
-  static fromArrays(cx, cz, ids, sts, liq) {
-    const c = new Column(cx, cz);
-    for (let s = 0; s < 16; s++) {
-      const o = s * SEC, a = ids[o], b = sts[o], l = liq[o]; let same = true;
-      for (let i = 1; i < SEC && same; i++) if (ids[o + i] !== a || sts[o + i] !== b || liq[o + i] !== l) same = false;
-      if (same) c.uniform[s] = packCell(a, b, l);
-      else { c.ids[s] = ids.slice(o, o + SEC); c.sts[s] = sts.slice(o, o + SEC); c.liq[s] = liq.slice(o, o + SEC); }
-    }
+  /** from what the generator made (shared/worldgen/Terrain.js column) */
+  static from(cx, cz, { mixed, uniform, ids, sts, liq }) {
+    const c = new Column(cx, cz); c.uniform = uniform; let k = 0;
+    for (let s = 0; s < 16; s++) if (mixed >> s & 1) { c.ids[s] = ids.subarray(k, k + SEC); c.sts[s] = sts.subarray(k, k + SEC); c.liq[s] = liq.subarray(k, k + SEC); k += SEC; }
     return c;
   }
   /** is a section stored as one value? (random ticks skip uniform sections without tickable content) */
@@ -31,7 +26,7 @@ export class Column {
   id(i) { const s = i >> 12, a = this.ids[s]; return a ? a[i & 4095] : cellId(this.uniform[s]); }
   _alloc(s) {
     const u = this.uniform[s];
-    this.ids[s] = new Uint16Array(SEC).fill(cellId(u)); this.sts[s] = new Uint8Array(SEC).fill(cellState(u)); this.liq[s] = new Uint16Array(SEC).fill(cellLiquid(u));
+    this.ids[s] = new Uint8Array(SEC).fill(cellId(u)); this.sts[s] = new Uint8Array(SEC).fill(cellState(u)); this.liq[s] = new Uint16Array(SEC).fill(cellLiquid(u));
   }
   /** write all three layers; false when unchanged */
   set(i, id, st, liq) {

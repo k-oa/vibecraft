@@ -1,5 +1,5 @@
 // Terrain drawn with raw WebGL2, outside three.js's object loop (the main-thread cost of three.js is per object: matrices,
-// program/uniform checks, state). One GL buffer per chunk mesh, one record per quad (render/workers/lib/buffers.js),
+// program/uniform checks, state). One GL buffer per chunk mesh, one record per quad (rust/src/quads.rs),
 // expanded to a 4-vertex triangle strip in the vertex shader from gl_VertexID; one instanced draw per visible range.
 //
 // Lighting (Minecraft's, with RGB block light):
@@ -18,7 +18,7 @@
 // multiple of 90 degrees and maybe mirrored, mirror = random left/right flip; the choice is a hash of the block's world
 // cell, worked out per pixel from the face coordinates, so a merged greedy rectangle still gets a different turn in each
 // block (no extra quads). textureGrad keeps the mip level of the unrotated coordinates (no seams at block edges).
-// glow (bit 15) = the tile's bright pixels shine in the dark. cutout = texels with alpha < .5 are discarded (leaves, plants). Axis 3 = a diagonal plant plane (buffers.js).
+// glow (bit 15) = the tile's bright pixels shine in the dark. cutout = texels with alpha < .5 are discarded (leaves, plants). Axis 3 = a diagonal plant plane (quads.rs).
 // Debug views (⚙ menu, `debugView`: bit 1 = LOD, bit 2 = greedy): LOD tints each chunk by its scale (1x green, 2x cyan,
 // 4x blue, 8x violet, 16x magenta, 32x orange, 64x red); greedy paints every quad of several blocks its own colour and
 // single-block faces grey, with dark quad edges, so merging is visible. Both: LOD colours, singles darker, edges on.
@@ -68,7 +68,7 @@ void main(){
     hc = ivec3(floor(O.x), floor(O.y), floor(O.z)) + ivec3(wo.x, 0, wo.y);
   } else {
     P = O + U * (float(qb.x) * .125 * k.x) + V * (float(qb.y) * .125 * k.y);
-    ${lit ? `if ((qd.y & 16384u) != 0u) { P = O + U * k.x + V * k.y; int q = int(k.x) + 2 * int(k.y); P.y = O.y + float((q < 2 ? qb.x >> (8 * q) : qb.y >> (8 * (q - 2))) & 255) / 120. - .5; }   /* water that is not level: heights of the corners (lib/buffers.js) */` : ''}
+    ${lit ? `if ((qd.y & 16384u) != 0u) { P = O + U * k.x + V * k.y; int q = int(k.x) + 2 * int(k.y); P.y = O.y + float((q < 2 ? qb.x >> (8 * q) : qb.y >> (8 * (q - 2))) & 255) / 120. - .5; }   /* water that is not level: heights of the corners (lib/quads.rs) */` : ''}
     v = ax == 0 ? P.zy : ax == 1 ? P.zx : P.xy;
     ${lit ? `if ((fl & 4) != 0 && breeze > 0.) {   // leaves: the crown heaves with the gusts (the same shift for the same place, so blocks stay together)
       vec3 W = P + vec3(float(wo.x), 0., float(wo.y)); float g = breeze * (.4 + .6 * sin(W.x * .11 + W.z * .08 - waveT * 1.2) * sin(W.x * .05 - W.z * .07 + waveT * .5)), am = .014 + .05 * max(g, 0.);

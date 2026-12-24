@@ -2,7 +2,7 @@
 // water keeps to that height instead of to its neighbours. Service `courses`, the same on both sides.
 //   courses.at(x, z) -> {x, z: the way it runs (length 1), k: how hard, top: height of its surface, part: number of the stretch, source, mouth: it begins / ends here,
 //                        fall: {top, x, z} below an edge: the height of the river above, and the step up to it; key: which fall it belongs to} or null
-// Courses come from the generator (terrain.course, the rivers of shared/worldgen/rivers.js; `gen`, asked once per column and kept) and from the
+// Courses come from the generator (terrain.course, the rivers of rust/src/rivers.rs; `gen`, asked once per column and kept) and from the
 // command /testriver (testRiver), which go first.
 const F = Math.floor, K = (x, z) => x * 67108864 + z;
 export class Courses {

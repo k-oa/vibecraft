@@ -41,7 +41,7 @@ const tower = (blocks, side = 1) => { clear(); flow = 0; b(0, 2, 0, 'water_wheel
 
 // ---- the rivers of the real world
 { const { server: s2 } = await testServer({ biomes: true }), g = n => s2.container.get(n), T = g('terrain'), w = g('world'), cu = g('current'), riv = g('system:currents').river; let best = null;
-  // a river well above the sea (rivers have their own surface: shared/worldgen/rivers.js), running, not frozen, not at a fall
+  // a river well above the sea (rivers have their own surface: rust/src/rivers.rs), running, not frozen, not at a fall
   for (let r = 0; r < 4000 && !best; r += 12) for (let i = 0; i < r / 6 + 1 && !best; i++) { const x = Math.round(Math.cos(i / (r / 6 + 1) * 6.283) * r), z = Math.round(Math.sin(i / (r / 6 + 1) * 6.283) * r), q = T.course(x, z); if (!q || q.pool || q.fall || q.k < .6 || q.top < T.SEA + 3 || T.cold(x, z)) continue; const Y = Math.ceil(q.top) - .5; if (Math.hypot(cu.at(x + .5, Y, z + .5).x, cu.at(x + .5, Y, z + .5).z) > .5) best = { x, z, q, Y }; }
   ok(!!best, `there is a river (${best && [best.x, best.z]})`); const { x, z, q, Y } = best, a = cu.at(x + .5, Y, z + .5, {}); ok(Math.abs(a.x * q.z - a.z * q.x) < .05 * Math.hypot(a.x, a.z) && Math.hypot(a.x, a.z) > .5, `it runs (${Math.hypot(a.x, a.z).toFixed(2)} blocks/s)`); ok(!cu.at(x + .5, Y + 2, z + .5).x, 'not above the water');
   let X2 = x, Z2 = z, n = 0; while (n < 400) { const o = T.course(Math.floor(X2), Math.floor(Z2)); if (!o || o.pool) break; X2 += o.x; Z2 += o.z; n++; } ok(n > 60, `what floats on it goes a long way (${n} blocks)`);

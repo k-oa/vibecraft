@@ -8,14 +8,13 @@
 const NEAR = 32, WIDE = 48;   // the box: for torches in hands, and as soon as a machine carries lights
 
 export class DynamicLight {
-  constructor({ terrain, workerUrl, init }) {
+  constructor({ terrain, workerUrl }) {
     this.tr = terrain; this.S = NEAR; this.rgb = null; this.box = null; this.busy = false; this.sig = ''; this.dirty = false; this.id = 0; this.ms = 0; this.jobs = 0;
-    this.w = new Worker(workerUrl, { type: 'module' }); this.w.postMessage(init);
-    this.w.onmessage = ({ data }) => {
+    this.w = terrain.worker(workerUrl, data => {
       this.busy = false; if (data.dyn !== this.id) return;
       this.rgb = data.rgb; this.box = [data.x0, data.y0, data.z0]; this.boxS = data.S; this.ms = data.ms; this.jobs++;
       this.tr.pass.setDynamic(data.rgb, data.S, data.x0, data.y0, data.z0); this.tr.r.bump();
-    };
+    });
   }
   /** an edit at (x,y,z): the box must be recomputed if it contains it */
   edit(x, y, z) { const S = this.S, b = this.want || this.box; if (b && x >= b[0] - 1 && x <= b[0] + S && y >= b[1] - 1 && y <= b[1] + S && z >= b[2] - 1 && z <= b[2] + S) this.dirty = true; }

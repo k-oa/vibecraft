@@ -25,7 +25,7 @@ export class DebugPanel {
         options.save();
         if (key === 'antialias') return renderer.bump();
         if (key === 'workers') { this.terrain.spawnWorkers(); this.terrain.reset(); }
-        if (['chunk', 'greedy', 'lod', 'farTrees', 'smoothLight', 'fancyLeaves'].includes(key)) this.terrain.reset();
+        if (['chunk', 'greedy', 'lod', 'farTrees', 'smoothLight', 'fancyLeaves', 'leafDepth'].includes(key)) this.terrain.reset();
         if (['chunk', 'lod', 'radius', 'd2'].includes(key)) net.send('sync_radius', { r: options.syncRadius() });
         this.terrain.lodDirty = true;
         this.apply();
@@ -59,7 +59,7 @@ export class DebugPanel {
     this.sections = new Map(); this.section = name => { let b = this.sections.get(name); if (!b) this.sections.set(name, b = section({ Player: 'run', Show: 'target', 'Time and weather': 'graphics' }[name] || 'gear', name, true, DM)); return b; };
     for (const n of ['Player', 'Show', 'Time and weather']) this.section(n); row(this.section('Player'), 'flySpeed', 'Flying speed', 4, 80, 2, ' m/s'); const pf = section('gear', 'Performance', false, DM);
     row(this.section('Show'), 'stats', 'Stats'); row(pf, 'workers', 'Worker threads', 1, 8, 1); row(pf, 'idle', 'Skip frames when nothing moves'); row(pf, 'frustum', 'Frustum culling'); row(pf, 'backface', 'Backface culling'); row(pf, 'faceCull', 'Face-direction culling');
-    row(pf, 'occlusion', 'Occlusion culling'); row(pf, 'lod', 'Levels of detail'); row(pf, 'greedy', 'Greedy meshing'); row(pf, 'chunk', '16-block chunks');
+    row(pf, 'occlusion', 'Occlusion culling'); row(pf, 'lod', 'Levels of detail'); row(pf, 'greedy', 'Greedy meshing'); row(pf, 'chunk', '16-block chunks'); row(pf, 'leafDepth', 'Leaves drawn into a crown (0 = all)', 0, 3, 1);
     note(pf, 'Custom detail distances');
     [400, 800, 1600, 2500, 4000, 5000].forEach((max, i) => row(pf, 'd' + (2 << i), (1 << i) + 'x detail up to', 50, max, 50, ' m'));
     const dv = this.section('Show'); row(dv, 'dirSun', 'Directional sun with the clock stopped'); row(dv, 'showLod', 'Colour detail levels'); row(dv, 'showGreedy', 'Colour merged faces');

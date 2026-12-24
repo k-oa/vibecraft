@@ -77,7 +77,7 @@ If others can use it, it is an entity: a line in `PROP` (`game/mimes/shared.js`)
 People know these movements and like them. A new system, a new body or a cleaner formula is no reason for a clip to look different.
 
 - Change what is wrong (in the floor, through the head, a jump) and leave the rest: pose, speed, and how long it takes.
-- Compare before and after in numbers: how far the hands and feet are apart, the top speed of a hand, how deep anything is in the floor. In 0.50.0 many clips were redrawn on the way to the new system; 0.54.0 compared all 233 with 0.47.0 and brought back the ones that had been better.
+- Compare before and after in numbers: how far the hands and feet are apart, the top speed of a hand, how deep anything is in the floor. In 0.50.0 many clips were redrawn on the way to the new system; 0.55.0 compared all 233 with 0.47.0 and brought back the ones that had been better.
 - Calm things stay calm. A hand waving, clapping or scratching moves at 5 to 13 m/s, a player's blow at 25 to 45, a troll's at 60 (it is four metres tall: faster cannot be read).
 - A body never bends further than it needs to be understood: stretching is slow, a sneeze does not fold anybody in half, an angry goblin bounces on its feet.
 

@@ -1,6 +1,7 @@
 # VibeCraft
 
-Voxel sandbox for Android (WebView + three.js r160, plain JavaScript ES modules, no build step for the game code).
+Voxel sandbox for Android (WebView + three.js r160, plain JavaScript ES modules, no build step for the game code; the heavy
+arithmetic, such as the world generator and the meshes, is Rust in `rust/`, already built in `shared/native/wasm.js`).
 It merges two prototypes:
 
 - **Project 1 (Voxels)**: infinite procedural terrain and the renderer optimizations (LOD quadtree, binary greedy

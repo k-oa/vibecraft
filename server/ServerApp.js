@@ -13,6 +13,10 @@ import { Carry } from '../shared/physics/Carry.js';
 import { Courses } from '../shared/physics/Courses.js';
 import { loadModules, systemsOf } from '../shared/modules.js';
 import { ServerWorld } from './world/ServerWorld.js';
+import { Generator } from './world/Generator.js';
+import { TileShare } from '../shared/worldgen/TileShare.js';
+import { compiled } from '../shared/native/native.js';
+import '../shared/native/load.js';
 import { CellStates } from './world/CellStates.js';
 import { Entities } from './world/Entities.js';
 import { findSpawn } from './world/spawn.js';
@@ -33,9 +37,10 @@ export const newSeed = () => (Math.random() * 4294967296 | 0) || 1;
 
 /**
  * resources: loadResources() result. options.game: loadModules('server') result (loaded here when absent),
+ * options.helper(init): starts a helper thread that makes land (world/gen.worker.js) and returns it, or null,
  * options.onPerf({ avg, worst }): how long the last hundred ticks took, in ms (problem reports). options.seed, options.onError(where, err): where errors go (default: console; tests rethrow).
  */
-export async function createServer(resources, { seed, game, onError, onPerf } = {}) {
+export async function createServer(resources, { seed, game, onError, onPerf, helper } = {}) {
   game ||= await loadModules('server');
   const report = onError || ((where, err) => console.error(where + ':', err));
   const k = new Container(), schema = game.schema;
@@ -45,6 +50,8 @@ export async function createServer(resources, { seed, game, onError, onPerf } = 
     .register('terrain', k => createTerrain(worldgenCfg, k.get('registry'), k.get('liquids')))
     .register('events', () => new EventBus())
     .register('ecs', () => new Ecs(1))
+    .register('tiles', k => new TileShare(k.get('terrain')))   // rivers worked out by one thread for all
+    .register('generator', k => new Generator({ terrain: k.get('terrain'), tiles: k.get('tiles'), onError: report, worker: helper ? helper({ type: 'init', blocks: resources.blocks, liquids: resources.liquids, worldgen: resources.worldgen, seed: worldgenCfg.seed, native: compiled() }) : null }))
     .register('world', k => new ServerWorld(k.pick(['terrain', 'events'])))
     .register('cellStates', k => new CellStates(k.pick(['schema', 'events'])))
     .register('entities', k => new Entities(k.pick(['ecs', 'prefabs', 'schema', 'events'])))
@@ -95,7 +102,7 @@ export async function createServer(resources, { seed, game, onError, onPerf } = 
   let timer = null;
   const dt = 1 / cfg.tickRate;
   return {
-    container: k, scheduler: tickScheduler, addClient, spawn, schema,
+    container: k, scheduler: tickScheduler, addClient, spawn, schema, tiles: k.get('tiles'),
     tick: (d = dt) => tickScheduler.update(d),
     start() { let n = 0, sum = 0, worst = 0; timer = setInterval(() => { if (!onPerf) return tickScheduler.update(dt); const t = performance.now(); tickScheduler.update(dt); const ms = performance.now() - t; sum += ms; worst = Math.max(worst, ms); if (++n === 100) { onPerf({ avg: Math.round(sum) / 100, worst: Math.round(worst * 10) / 10 }); n = sum = worst = 0; } }, dt * 1000); },
     stop() { clearInterval(timer); },

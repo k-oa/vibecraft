@@ -1,7 +1,7 @@
 // A block of the world as an object that can move: it looks exactly like the block the terrain draws at (x, y, z), so the two can change places without
 // anybody noticing (the animation of placing: game/ambience/client/building.js). Atlas.blockModel is the block for the hand: evenly lit, textures upright.
 //   texture   laid out like the terrain's (TerrainPass.js: v), with the same random turn per block
-//   light     per corner from the cells in FRONT of each face, face shade and corner shading (TerrainPass.js, workers/lib/lighting.js). Never from one point
+//   light     per corner from the cells in FRONT of each face, face shade and corner shading (TerrainPass.js, rust/src/mesh.rs). Never from one point
 //             beside the block: that may lie inside another block, where it is dark
 import { THREE } from '../../lib/three.js';
 import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
