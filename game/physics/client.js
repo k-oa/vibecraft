@@ -189,7 +189,7 @@ function buildMesh(cells, registry, shapes, atlas, light = null) {
     const a = at(-1, -1), b = at(1, -1), c = at(-1, 1), d = at(1, 1); if (b && c || a && d) return .4; return 1 - .2 * (a + b + c + d);
   };
   for (const [k, b] of cells) {
-    const def = registry.def(b.id); if (def.machine?.wheel || def.rotor && def.render === 'model' || registry.shape[b.id] === SHAPE.TORCH) continue;   // drawn by their own views
+    const def = registry.def(b.id); if (def.machine?.wheel || (def.rotor || def.model) && def.render === 'model' || registry.shape[b.id] === SHAPE.TORCH) continue;   // drawn by their own views
     const x = kx(k), y = ky(k), z = kz(k), cube = registry.isOpaqueCube(b.id);
     if (registry.shape[b.id] === SHAPE.CROSS) {   // plants: two diagonal planes, seen from both sides
       const t = registry.tile(b.id, 0); if (light) light.corner([x + .5, y + .5, z + .5], 1, 1, q); else q[0] = q[1] = q[2] = 0;
@@ -327,10 +327,10 @@ const gridView = {
           for (let i = 0; i < want; i++) { const k = gf[Math.floor(i * skip)], f = v.burn[i]; f.position.set(kx(k) + .5, ky(k) + .5, kz(k) + .5).applyMatrix4(g.m); }   // from the block's middle
           if (want) { const k = gf[Math.random() * gf.length | 0], w = P3.set(kx(k) + .5, ky(k) + 1, kz(k) + .5).applyMatrix4(g.m); light.addSource(w.x, w.y, w.z, [13, 8, 3]); }
           // live metal: arcs crawl over its blocks
-          const L = stateLayer(c.gridState.get(e), 'charge'), live = L && L.cells;
+          const S = stateLayer(c.gridState.get(e), 'charge'), L = S || stateLayer(c.gridState.get(e), 'weak'), red = !S, live = L && L.cells;   // red: only the weak current of a lever
           if (live) for (let i = Math.min(18, 4 + live.length * .5) * dt * 9; i > 0; i--) {
             if (Math.random() > i) break; const j = Math.random() * live.length | 0, k = live[j], f = Math.random() * 6 | 0, blk = g.cells.get(k), some = blk && registry.shape[blk.id] === SHAPE.CHUNKS ? piecesOf(L.parts[j] || maskOf(blk.state)) : null, B = some ? pieceBox(some[Math.random() * some.length | 0]) : [0, 0, 0, 1, 1, 1], on = () => { const p = [0, 1, 2].map(i => B[i] + Math.random() * (B[i + 3] - B[i])); p[f >> 1] = f & 1 ? B[f >> 1] - .03 : B[(f >> 1) + 3] + .03; const q = P3.set(kx(k) + p[0], ky(k) + p[1], kz(k) + p[2]).applyMatrix4(g.m); return [q.x, q.y, q.z]; }, a = on(), b = on();
-            arcs.add({ a, b, w: .03, life: .07 + Math.random() * .09, jag: .2, color: Math.random() < .3 ? 0xfbff86 : 0x8ff8e2, fork: Math.random() < .25 ? 1 : 0 }); light.addSource(a[0], a[1], a[2], [5, 9, 11]);
+            arcs.add({ a, b, w: red ? .034 : .03, hot: red ? .12 : .92, life: .07 + Math.random() * .09, jag: .2, color: red ? Math.random() < .3 ? 0xff5a3c : 0xff2a1e : Math.random() < .3 ? 0xfbff86 : 0x8ff8e2, fork: !red && Math.random() < .25 ? 1 : 0 }); light.addSource(a[0], a[1], a[2], red ? [5, 1, 1] : [5, 9, 11]);
           }
           // light: the brighter of the centre and above the top (the centre of a solid machine is inside blocks: dark)
           // its own torches are baked into its blocks: of the dynamic light only what others give counts here
