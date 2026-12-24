@@ -1,13 +1,14 @@
 // Shared by server and client: what a mime is doing. dur: seconds; loop: until something else begins. Numbers are sent: add at the end.
-import { GI } from '../../client/render/models/gestures.js';
+import { GI } from '../../client/anim/clips/gestures.js';
 export const ACTS = {
   none: {}, wall: { loop: true }, box: { loop: true }, rope: { loop: true }, ladder: { dur: 7.4 }, wind: { loop: true }, flower: { dur: 7 }, balloon: { dur: 7.5 }, dog: { loop: true }, chair: { loop: true },
   lean: { loop: true }, umbrella: { loop: true }, bed: { loop: true }, mirror: { loop: true }, shadow: { loop: true }, freeze: { loop: true }, bow: { dur: 2.6 }, tug: { loop: true }, catch: { loop: true }, hush: { dur: 1.7 },
   heart: { dur: 2.8 }, build: { dur: .9 }, boxin: { dur: 1.1 }, lasso: { dur: 1.3 }, hammer: { dur: 1.25 }, shield: { loop: true }, sob: { dur: 2.6 }, point: { dur: 2.4 }, gift: { dur: 3.2 }, stairs: { dur: 5 },
   lift: { dur: 6.6 }, bump: { dur: 1.7 }, nono: { dur: 1.4 }, clap: { dur: 2.2 }, die: { dur: 3 }, door: { dur: 1 }, jeer: { dur: 2.6 }, fly: { loop: true }, twist: { dur: 2.45 },
+  brace: { loop: true }, floor: { loop: true }, plop: { dur: 1.9 }, float: { loop: true },
 };
 export const NAMES = Object.keys(ACTS), A = Object.fromEntries(NAMES.map((n, i) => [n, i]));
-/** gestures everybody knows (client/render/models/gestures.js) follow the acts */
+/** gestures everybody knows (client/anim/clips/gestures.js) follow the acts */
 export const GEST = 64, gest = n => GEST + GI[n];
 /** when something happens in an act (seconds): the server does it, the client shows it */
 export const BEAT = { build: .55, boxin: [.45, .85], lasso: .6, hammer: .72, gift: 1.9, door: .4, fly: 1.5, twist: 2.15 };
@@ -20,6 +21,27 @@ export const LAST = { wall: 26.5, box: 14, rope: 10.6, lean: 8.8, tug: 11.3 };
 export const CATCH = 1.5, THROW = 2 * CATCH;   // an invisible ball: from one to the other, and there and back
 export { dice, isFemale } from '../goblins/shared.js';
 export const KIND = ['showman', 'copycat', 'trickster'], kindOf = look => (look >>> 3) % 3;
+
+// ---- things that are not there but have a place in the world: entities with the component `mimeprop` {k, q: yaw, left: seconds until it is gone when nobody uses it}. Nobody but mimes can use
+// them; every mime may use everybody's. still: how it looks when nobody plays with it (client/props.js). slots: where one stands to use it, and for which act: [x, z, yaw, act], in the space of the prop.
+export const LINGER = 6;
+export const PROP = [
+  { name: 'rope', still: [['rope', { from: [0, .05, -2.4], to: [0, .05, 2.4], a: .3 }]], slots: [[0, -2.5, 0, 'rope'], [0, 2.5, Math.PI, 'rope'], [0, -1.5, 0, 'tug'], [0, 1.5, Math.PI, 'tug']] },
+  { name: 'ladder', still: [['ladder', { a: .34 }]], slots: [[0, -.5, 0, 'ladder'], [0, .5, Math.PI, 'brace']] },
+  { name: 'bed', still: [['bed', { a: .3 }]], slots: [[-.95, 0, 0, 'bed'], [1.1, -.5, -Math.PI / 2, 'hush']] },
+  { name: 'chair', still: [['chair', { a: .3 }]], slots: [[0, .06, 0, 'chair']] },
+  { name: 'counter', still: [['counter', { a: .3 }]], slots: [[-.72, 0, 0, 'lean'], [.72, 0, Math.PI, 'lean'], [-.5, 0, Math.PI / 2, 'stairs']] },
+  { name: 'floor', still: [['floor', { a: .3 }]], slots: [[0, -.4, 0, 'floor'], [0, 9.2, Math.PI, 'floor']] },
+], KP = Object.fromEntries(PROP.map((p, i) => [p.name, i]));
+/** the prop an act needs: [kind, slots that will do] */
+export const NEEDS = {}; PROP.forEach((p, k) => p.slots.forEach((s, i) => { const n = NEEDS[s[3]] || (NEEDS[s[3]] = [k, []]); n[1].push(i); }));
+/** a floor in the air: steps up, a way across, steps down (z along the prop: 0 .. FLOOR.long). How high it is there */
+export const FLOOR = { steps: 4, rise: .32, run: .45, flat: 5.2, wide: .9 }; FLOOR.long = FLOOR.steps * FLOOR.run * 2 + FLOOR.flat; FLOOR.top = FLOOR.steps * FLOOR.rise;
+export const floorY = z => { const a = Math.min(z, FLOOR.long - z); return a <= 0 ? 0 : Math.min(FLOOR.steps, Math.ceil(a / FLOOR.run)) * FLOOR.rise; };
+/** where a slot of the prop q at p is in the world */
+export function slotAt(q, p, i) { const [x, z, yaw] = PROP[q.k].slots[i], s = Math.sin(q.q), c = Math.cos(q.q); return { x: p.x + x * c + z * s, y: p.y, z: p.z - x * s + z * c, yaw: q.q + yaw }; }
+/** the balloon a mime hangs on or holds (act balloon, fly): its middle over the feet and radius at second t, or null. Arrows pop it */
+export const balloonAt = (name, t) => name === 'fly' ? (t > 1.5 ? [3.05, .48] : null) : name === 'balloon' && t > 2.6 && t < 6.45 ? [2.86 + .95 * Math.max(0, Math.min(1, (t - 3) / 1.6)), .36] : null;
 
 // ---- glass. k 0: a wall, 1: a box, 2: a door that is open (nothing is in the way yet; shut, it is a wall). Boxes are axis-aligned, so a wall faces one of four ways (q quarter turns)
 export const WALL = { w: 1.3, h: 2.6, d: .07 }, BOX = { r: 1.02, h: 2.45, d: .07 };

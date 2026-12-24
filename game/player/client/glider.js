@@ -5,7 +5,6 @@
 // turns and rocks gently, more in an updraft. Original design: cream and rust panels with a wooden bar.
 import { THREE } from '../../../client/lib/three.js';
 import { lerp, smooth, wrapAngle as wrap } from '../../../shared/util/math.js';
-import { rig, mix } from '../../../client/render/models/gestures.js';
 
 const D = Math.PI / 180;
 const PANELS = 9, SPAN = 2.7, ARC = 1.05, CHORD = 1.05, LIFT = 1.05;   // wing: panels, width (blocks), arc angle, depth, height above the hands
@@ -43,27 +42,11 @@ function buildGlider() {
   return g;
 }
 
-/**
- * Hanging under the wing, blended by k over the animation the character system already computed. The body is a pendulum: `s.pit` and `s.rol` are springs
- * pushed by speeding up, slowing down and turning (update below), so legs trail behind when it goes fast, swing through when it opens or brakes, and
- * sway into turns. Slow and calm: the legs dangle, one after the other.
- */
-function hangPose(m, k, s, b) {
-  const q = rig(m), P = m.P, t = m.time, fast = smooth(2.5, 7, s.sp), calm = 1 - fast, lift = Math.min(1, Math.max(0, (b.lift || 0) / 5)), sink = smooth(-2, -5, b.vy), tuck = s.open;
-  const pull = -.1 - .32 * tuck - .25 * lift, turn = s.rol;
-  q.R(-2.98 + s.pit * .55, -.17, pull * 1.6 - Math.max(0, turn) * .55, k); q.L(-2.98 + s.pit * .55, .17, pull * 1.6 + Math.min(0, turn) * .55, k); P.armR.lower.rotation.z = P.armL.lower.rotation.z = 0;
-  const d = Math.sin(t * 1.9), e = Math.sin(t * 1.9 - 1.3); q.legs(mix(.12 + d * .16, .34 + d * .04, fast) - 1.05 * tuck + s.pit * .5, mix(.32 + Math.max(0, e) * .4, .22, fast) + 1.35 * tuck, mix(-.16 - d * .16, .2 - d * .04, fast) - .85 * tuck + s.pit * .5, mix(.5 - Math.min(0, e) * .4, .5, fast) + 1.2 * tuck, k);
-  P.legL.rotation.z = lerp(P.legL.rotation.z, .06 + turn * .3, k); P.legR.rotation.z = lerp(P.legR.rotation.z, -.06 + turn * .3, k); for (const g of [P.legL, P.legR]) g.position.y = lerp(g.position.y, g.userData.y, k);
-  m.upper.rotation.x = lerp(m.upper.rotation.x, .1 + .12 * fast, k); m.upper.rotation.y = lerp(m.upper.rotation.y, turn * .35 + d * .04 * calm, k); m.upper.rotation.z = lerp(m.upper.rotation.z, 0, k);
-  P.head.rotation.x = lerp(P.head.rotation.x, -.2 - .4 * fast + .3 * sink, k); P.head.rotation.y = lerp(P.head.rotation.y, turn * -.5 + Math.sin(t * .7) * .16 * calm, k); m.hips.position.y *= 1 - k;
-  const a = (s.pit + .16 + .52 * fast) * k, r = turn * .62 * k, c = 1.85 * q.F; m.hips.rotation.x += a; m.hips.position.y += c - c * Math.cos(a); m.hips.position.z -= c * Math.sin(a); m.hips.rotation.z += r; m.hips.position.x += c * Math.sin(r);   // it swings from the hands
-}
-
 export default {
   name: 'glider', order: 72.5, deps: ['ecs', 'renderer', 'particles', 'sound', 'player', 'system:character', 'system:life'],
   create({ ecs, renderer, particles: P, sound, player, 'system:character': character }) {
     const c = ecs.c, gliders = new Map(), hand = new THREE.Vector3();
-    character.addPose((e, m, t, b, dt) => {
+    character.direct((e, m, t, b, dt, a) => {
       m.glideK = m.glideK || 0; const s = m.gl_ || (m.gl_ = { pit: 0, vp: 0, rol: 0, vr: 0, sp: 0, open: 0, yaw: t.yaw, fwd: 0, on: false }), h = Math.min(dt, .04);
       m.glideK += ((b.glide ? 1 : 0) - m.glideK) * Math.min(1, dt * (b.glide ? 9 : 6));
       if (b.glide && !s.on) { s.open = 1; s.vp += 3.2; sound.play('swing', { x: t.pos.x, y: t.pos.y + 2, z: t.pos.z, pitch: .5, vol: 1.1, gap: 0 }); P.burst(10, { x: t.pos.x, y: t.pos.y + 2.4, z: t.pos.z, color: 0xffffff, size: .1, size2: .5, life: .4, kind: 2, a: .35 }, { p: .7, v: 1.6 }); } s.on = !!b.glide;
@@ -71,7 +54,8 @@ export default {
       // springs: the body lags behind when the wing speeds up, swings forward when it brakes, out when it turns
       const fwd = b.vx * Math.sin(t.yaw) + b.vz * Math.cos(t.yaw), acc = (fwd - s.fwd) / Math.max(h, .004), yr = wrap(t.yaw - s.yaw) / Math.max(h, .004); s.fwd = fwd; s.yaw = t.yaw; s.sp += (Math.hypot(b.vx, b.vz) - s.sp) * Math.min(1, dt * 4); s.open = Math.max(0, s.open - dt * 1.9);
       s.vp += (Math.max(-14, Math.min(14, acc)) * .55 - s.pit * 26 - s.vp * 3.4) * h; s.pit = Math.max(-.9, Math.min(.9, s.pit + s.vp * h)); s.vr += (Math.max(-4, Math.min(4, -yr)) * 5.5 - s.rol * 24 - s.vr * 4) * h; s.rol = Math.max(-.8, Math.min(.8, s.rol + s.vr * h));
-      hangPose(m, m.glideK, s, b);
+      // the body is a pendulum: legs trail behind when it goes fast, swing through when it opens or brakes, and sway into turns (clip `glide`)
+      a.add('glide', m.time, { k: m.glideK, a: { pit: s.pit, roll: s.rol, fast: smooth(2.5, 7, s.sp), sink: smooth(-2, -5, b.vy), tuck: s.open } }); m.busy = 1;
       if (b.glide) m.hand.visible = false;   // the held item is put away while both hands hold the bar
     });
     ecs.onRemove('model', e => { const g = gliders.get(e); if (g) { g.removeFromParent(); gliders.delete(e); } });
