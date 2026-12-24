@@ -48,7 +48,7 @@ export async function measure(k, { here = false, say = () => {}, short = 1 } = {
     await part('looking round', 6, dt => { view.yaw += dt * Math.PI / 3; });
     await part('running', 6, dt => { intent.mz = -1; intent.sprint = true; view.yaw += dt * .25; });
     await part('flying over new land', 8, dt => { intent.mz = -1; intent.sprint = true; intent.jump = pos.y < spot[1] + 28; view.pitch = -.35; view.yaw += dt * .05; }, async () => { g('flight').setFlying(true); });
-    await part('a crowd', 6, dt => { view.yaw += dt * .8; }, async () => { run(`tp ${spot.join(' ')}`); await sleep(500); g('flight').setFlying(false); view.pitch = -.2; await ready(); for (const n of ['goblin', 'goblin', 'mime', 'goblin', 'goblin', 'mime', 'goblin', 'goblin', 'mime', 'goblin']) run(n === 'mime' ? 'mime showman' : 'critter ' + n); await sleep(700); });
+    await part('a crowd', 6, dt => { view.yaw += dt * .8; }, async () => { run(`tp ${spot.join(' ')}`); await sleep(500); g('flight').setFlying(false); view.pitch = -.2; await ready(); for (const n of ['goblin', 'goblin', 'mime', 'goblin', 'goblin', 'mime', 'goblin', 'goblin', 'mime', 'goblin']) run(n === 'mime' ? 'mime showman' : n); await sleep(700); });
     await part('a storm', 4, dt => { view.yaw += dt * .8; }, async () => { run('clear'); run('weather storm now'); await sleep(500); });
     return { place, options: { ...O, idle: was.idle }, screen: [innerWidth, innerHeight, devicePixelRatio], parts: out };
   } finally {
