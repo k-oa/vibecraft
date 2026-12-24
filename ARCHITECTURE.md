@@ -117,12 +117,14 @@ failures. The client shows the first error of each system in the red box, naming
 `client/ui/` render them. No game system touches the DOM, except the touch controls (`game/player/client/input.js`).
 
 **Character poses.** `system:character`.`addPose(fn(e, m, t, b, dt))` blends a pose over the animation every frame
-(the paraglider's hanging pose, `game/player/client/glider.js`). After all poses `flow()` low-passes every joint, so nothing snaps; set
-`m.noFlow` while a pose is a finished curve of its own (sword moves). Small one-off motions (yawn, sneeze, cartwheel ...) are shared by
+(the paraglider's hanging pose, `game/player/client/glider.js`). After all poses `flow()` looks for joints whose target jumps from one frame to the next (another
+pose took over): the difference is kept and melts away in a third of a second; movement itself is not filtered. Set `m.noFlow` while a pose is a finished curve of its own (sword moves). Small one-off motions (yawn, sneeze, cartwheel ...) are shared by
 players and goblins: `client/render/models/gestures.js`, `gesture(m, name, seconds, strength, mirror)`.
 **What a body does by itself** is `game/player/client/life.js`: swimming, flying, jumping, landing, skidding, edges, walls, idle fidgets.
 Sprinting and being out of breath are poses there too, and what one does with the thing in one's hand (toss, edge, pluck, tinker) and answers to the surroundings
-(shake off water, warm the hands, shade the eyes, wave back). **Walk, run and sprint** are key curves (`cyc`, `locomotion` in character.js). `m.toss` / `m.twirl` lift or spin the held thing.
+(shake off water, warm the hands, shade the eyes, wave back). **Walk, run and sprint** are key curves (`cyc`, `locomotion` in character.js); the head nods and tips with every step a moment before the trunk, shoulders
+ride with the arms (`shift`: the root of a limb by pixels). Take-off, landing and coming to a halt are short tracks over time there (`m.tk`, `m.lt`, `m.st` = seconds since; `m.tkK`, `m.ll`, `m.stK` = how strong), shared with goblins:
+body first, head a tenth of a second later, arms last, a little past the middle and back. The pose in the air is in life.js. Tame on purpose: a jump on the spot moves the arms by half a radian. `m.toss` / `m.twirl` lift or spin the held thing.
 **Faces** change by themselves (`game/player/client/face.js`: the first line that is true wins; others ask with `events.emit('face', name, seconds)`).
 **The camera** (`camera.js`) is a box of .2 blocks, not a point: it stops at terrain and at everything in `physics.extraBoxes` (rafts, wheels, pistons), and next to a wall its near plane
 moves closer. Whatever asks "is there ground?" for a player uses `physics.solidAt` (terrain and moving things); `pointSolid` knows only the terrain.
@@ -134,7 +136,7 @@ light, corner shading and glow follow `TerrainPass.js` and `workers/lib/lighting
 is its icon with thickness (`buildPixels`, grip and size in `PIXELS`).
 
 **First person shows the real body** (`body.js`): the model without its head, hung under the eye, so every animation exists in both views; the camera itself is never moved by an animation.
-`viewmodel.js` draws the classic hand while nothing special goes on (`view.hands` says which of the two). Deaths and waking up (`game/survival/deaths.js`) are always seen from outside.
+`viewmodel.js` draws the classic hand (use: pull back, strike, hold, home a little too far; new things swing in; landing pushes it down) while nothing special goes on (`view.hands` says which of the two). Deaths and waking up (`game/survival/deaths.js`) are always seen from outside.
 **Wardrobe** (`game/avatar/client/parts.js`): `tbox`/`pbox` boxes (each a hair bigger than the last, so no two faces share a plane) and `vox`
 shapes drawn as rows of characters. After a change: `node tools/dev/vc.mjs flicker` and `... wardrobe headwear --head`.
 **Going down** is `game/survival/deaths.js`: one table entry per cause (`WAYS`), started by `plight.d` = cause + 16 * a die, so everybody sees the same
@@ -683,7 +685,8 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 | Character animation, climb, emotes, first person | `game/player/client/character.js`, `life.js`, `climb.js`, `emote.js`, `face.js`, `body.js`, `viewmodel.js`; films: `vc.mjs anims` |
 | Slow motion, speed, vibration, voices, ground marks, plants | `game/feel/client/` (nothing there changes the rules) |
 | Music | `Sound.js` `score()` (calm, tense, fight), chosen in `game/ambience/client/sounds.js` |
-| A hairstyle, outfit, eye shape, ear, tail, hat, expression | an entry in `appearance.json` + its painter in `game/avatar/client/paint.js` and/or its 3D part in `parts.js` (§12) |
+| A feeling, an eye shape | numbers in `appearance.json` (`expressions`, `eyes`); how they move and are drawn: `client/render/models/face.js`; who feels what: `game/player/client/face.js`, `mood` in goblins/client.js, trolls/client.js |
+| A hairstyle, outfit, ear, tail, hat | an entry in `appearance.json` + its painter in `game/avatar/client/paint.js` and/or its 3D part in `parts.js` (§12) |
 
 ## 9. Debugging
 
@@ -792,20 +795,24 @@ fox), headwear (witch hat, flower crown, maid headband, ribbon, beret, circlet, 
 gown, tapered, with `legSwing` < 1 so long dresses take smaller steps), kimono sleeves, and the chest (female only,
 after Wildfire's Female Gender mod: size, separation, height, lift; physics on/off, bounce, floppiness; the boxes show
 the torso's own front pixels so clothes continue on them). `models.js` systems: `avatars` (rebuild a model when its
-appearance changes), `faces` (expressions + blinking: only the head's front is repainted), `secondary` (springs for
+appearance changes), `faces` (feelings, blinking, where the eyes look), `secondary` (springs for
 hair, ears, tails, skirts, sleeves and chest, pushed by the body's motion and vertical acceleration).
 
-**Expressions**: neutral, happy, laugh, angry, sad, surprised, sleepy, wink, shy (`appearance.json` `expressions`).
-They are entries on the emote wheel (`emotes.addRadial`), last 10 s, and travel in `player_state.face` → the
-`avatar.face` field other clients read. Any entity can show one through an `expression {id, t}` component.
+**Faces** (`client/render/models/face.js`, people, goblins and trolls). `Feel` turns a feeling into numbers over time: brows and lids go there within a tenth of a second and a little too
+far, everything lets go slowly; it blinks and moves the eyes (`m.lookAt`, `m.glance`, turning, else they wander). `Face` draws the numbers on an 8 x 8 head in one small mesh in front of the skin: whites and
+irises cut off by the lids, cheeks, sweat, and one line per eye: lash and brow in one, in the brow's colour, on the edge of the upper lid (a straight line that tilts smoothly, never steps). A feeling can bring
+its own eye (`expressions[].eye`: big and wet when sad, wide when surprised, none at all when happy, only the bent brow line: `bare`), the shape glides over; an eye can refuse or change that (`eyes[].sad: false`, `surprised: {...}`). A white glint only when sad, a mouth only when
+surprised (whole pixels; a troll also opens it to roar and eat). `Mark`: the anger mark beside the head, a sprite made on first use. A troll's `face(n, lid)` (trolls/client/model.js) moves its boxes by the
+same numbers. Six feelings: neutral, happy, sad, angry, surprised, tired (pain = eyes shut) (`appearance.json` `expressions`, all numbers; `eyes` too). One byte on the wire (`player_state.face` -> `avatar.face`,
+or component `expression {id, t}`): the row, plus SHUT, WINK. Who feels what: `game/player/client/face.js` (`choose`, `GEST`: may change during a gesture), `mood` in goblins/client.js and trolls/client.js. Sheet: `vc.mjs faces`.
+The emote wheel has three entries: Hi, Dance, Sit (`emotes.addRadial` adds more).
 
 **Creator** (`creator.js`): the hanger button, and automatically on the first start. The world is replaced by a
 studio (`renderer.stage`, no second WebGL context); the preview is a real character entity (component `studio`: not
 tinted by world light) animated by the normal systems: idle / walk / run / wave buttons, expression buttons, drag to
 turn, double-tap to zoom on the face. Thumbnails are the player's own character in 3D, rendered a few per frame and cached.
 
-Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arms beyond the 3-px painting, eyes that
-look around, hair physics on the outer layer (only the extra hair pieces swing).
+Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arms beyond the 3-px painting, hair physics on the outer layer (only the extra hair pieces swing).
 
 ## Debugging, reports and splashes
 

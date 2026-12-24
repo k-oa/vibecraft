@@ -11,8 +11,10 @@ import { hex } from './paint.js';
 import { icon } from '../../../client/ui/icons.js';
 
 const STORE = 'vibecraft.appearance';
-export function loadSaved(opts) { try { const s = JSON.parse(localStorage.getItem(STORE)); return s ? sanitize(s, opts) : null; } catch (e) { return null; } }
-function save(app) { try { localStorage.setItem(STORE, JSON.stringify(app)); } catch (e) { /* storage unavailable (private mode): the look still applies this session */ } }
+/** looks saved before 0.42 had thirteen eyes: which one of today's comes closest */
+const OLD_EYES = [0, 1, 2, 2, 2, 3, 3, 4, 1, 2, 3, 2, 4];
+export function loadSaved(opts) { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && !s.v) s.eyes = OLD_EYES[s.eyes] ?? 1; return s ? sanitize(s, opts) : null; } catch (e) { return null; } }
+function save(app) { try { localStorage.setItem(STORE, JSON.stringify({ ...app, v: 2 })); } catch (e) { /* storage unavailable (private mode): the look still applies this session */ } }
 
 const CSS = `
 #creator{position:fixed;inset:0;z-index:50;display:none;font-size:14px}
@@ -105,7 +107,7 @@ export default {
     const TW = 96, tScene = new THREE.Scene(), tCam = new THREE.PerspectiveCamera(26, 1, .05, 30), tCache = new Map(), tCanvas = document.createElement('canvas'), tQueue = [];
     addLights(tScene); let tTarget = null;
     // kind: doll (whole body, tall), head (from the front), back (tails)
-    function thumbHTML(app, kind) { const key = kind + JSON.stringify(app), url = tCache.get(key); if (url) return `<img class="${kind}" src="${url}">`; tQueue.push({ key, app, kind }); return `<img class="${kind}" data-key="${tQueue.length - 1}">`; }
+    function thumbHTML(app, kind) { const key = kind + JSON.stringify({ ...app, v: 2 }), url = tCache.get(key); if (url) return `<img class="${kind}" src="${url}">`; tQueue.push({ key, app, kind }); return `<img class="${kind}" data-key="${tQueue.length - 1}">`; }
     function drawThumb(q) {
       const R = renderer.R, H = q.kind === 'doll' ? TW * 2 : TW, m = avatars.makeModel(q.app, tScene), h = m.dims.height; m.root.rotation.y = q.kind === 'back' ? 2.6 : .42;
       m.P.armL.rotation.z = .07; m.P.armR.rotation.z = -.07;
@@ -141,7 +143,7 @@ export default {
         <h4>Skin</h4>${colors('skin', opts.palettes.skin)}`,
       face: () => `<h4>Eyes</h4>${grid('eyes', opts.eyes, 'head')}<h4>Eye color</h4>${colors('eyeColor', opts.palettes.eyes)}
         <h4>Eye position</h4>${seg('eyeY', [[-1, 'Up'], [0, 'Middle'], [1, 'Down']])} <div style="height:6px"></div>${seg('eyeGap', [[0, 'Apart'], [1, 'Close']])}
-        <h4>Mouth</h4>${chips('mouth', opts.mouths)}<h4>Cheeks</h4>${chips('cheeks', opts.cheeks)}`,
+        <h4>Cheeks</h4>${chips('cheeks', opts.cheeks)}`,
       hair: () => `<h4>Hairstyle</h4>${grid('hair', opts.hair, 'head')}<h4>Hair color</h4>${colors('hairColor', opts.palettes.hair)}
         <h4>Two-tone</h4>${chips('hairAccent', opts.hairAccents)}${work.hairAccent ? `<h4>Second color</h4>${colors('accentColor', opts.palettes.hair)}` : ''}`,
       extras: () => `<h4>Headwear</h4>${grid('headwear', opts.headwear, 'head')}<h4>Ears</h4>${grid('ears', opts.ears, 'head')}<h4>Tail</h4>${grid('tail', opts.tails, 'back')}`,
@@ -156,7 +158,7 @@ export default {
       tabs.innerHTML = list.map(t => `<b class="${t === tab ? 'on' : ''}" data-tab="${t}">${icon(TAB_ICONS[t])}${TAB_LABELS[t]}</b>`).join('');
       const scroll = body.scrollTop; tQueue.length = 0; body.innerHTML = TABS[tab](); body.scrollTop = scroll;
       $('[data-anim]').innerHTML = [['idle', 'stand', 'Stand'], ['walk', 'walk', 'Walk'], ['run', 'run', 'Run'], ...emotes.list.map((m, i) => ['emote' + i, m.icon, m.label])].map(([k, ic, l]) => `<b class="chip${anim === k ? ' on' : ''}" data-anim="${k}" title="${l}">${icon(ic)}</b>`).join('');
-      $('[data-expr]').innerHTML = EX.map((x, i) => x.auto ? '' : `<b class="chip${previewExpr === i ? ' on' : ''}" data-expr="${i}" title="${x.label}">${icon(x.icon)}</b>`).join('');
+      $('[data-expr]').innerHTML = EX.map((x, i) => `<b class="chip${previewExpr === i ? ' on' : ''}" data-expr="${i}" title="${x.label}">${icon(x.icon)}</b>`).join('');
     }
     root.addEventListener('click', e => {
       const t = e.target.closest('[data-tab],[data-f],[data-act],[data-anim],[data-expr]'); if (!t) return;

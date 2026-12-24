@@ -73,7 +73,7 @@ export function buildTroll(look, scene) {
   }
   // ---- head: low between the shoulders, a great nose
   const hd = joint('head', J.trunk, 0, 11.6, 4.4), top = (x, y, z, f) => f === 2 || (y > 4.6 && f !== 4) || y > 5.6 ? rough(x, y, z, K.top) : hide(x, y, z, f); hd.box(0, 1.9, 2.4, 9, 7.6, 7.4, top); solid('head', 0, 2, 2.5, 9, 7.8, 7.6);
-  hd.box(0, 4.2, 6.5, 8.6, 1.5, 1.2, strand); hd.box(-2.4, 4.6, 6.9, 3.4, 1.2, 1, strand, { rz: -.16 }); hd.box(2.4, 4.6, 6.9, 3.4, 1.2, 1, strand, { rz: .16 });   // brows
+  hd.box(0, 4.2, 6.5, 8.6, 1.5, 1.2, strand);   // the ridge; the brows on it move (below)
   const N = (x, y, z, f, v) => hash(Math.floor(x + 20), Math.floor(y + 20), Math.floor(z + 20), seed) < .14 ? hide(x, y, z, f) : K.nose; hd.box(0, 2.6, 7.4, 2.4, 3, 3, N); hd.box(0, 1, 8.6, 3.6, 3, 3.6, N); hd.box(1.4, .3, 10.2, .9, .9, .8, 0x3a2a2a); hd.box(-1.4, .3, 10.2, .9, .9, .8, 0x3a2a2a); if (R(1) < .6) hd.box(1.7, 2.6, 9.4, 1, 1, 1, hide);   // a wart
   for (const s of [-1, 1]) hd.box(s * 2.7, 2.3, 6.05, 2.6, 2.2, .8, 0x2e222f);
   if (kind !== 'rock') { for (const s of [-1, 1]) for (let z = -1; z <= 4; z++) { const l = 5 + 3 * hash(z + 9, s + 3, 5, seed); hd.box(s * 4.9, 4.6 - l / 2, z, 1, l, 1, strand); } fringe(hd, -4, 4, 5, -1.6, 8); fringe(hd, -3, 3, 6.4, 6.3, 2.2, .8); }
@@ -83,8 +83,10 @@ export function buildTroll(look, scene) {
   // jaw with an underbite
   const jw = joint('jaw', J.head, 0, -.6, 2.4); jw.box(0, -1.4, 1.1, 8, 2.2, 6.4, (x, y, z, f) => hide(x, y, z, f)); for (const s of [-1, 1]) { jw.box(s * 2.7, .4, 4.3, 1.1, 2.4, 1.1, claw); } for (const x of [-1.1, .3, 1.5]) jw.box(x, -.1, 4, .8, .9, .7, claw); if (kind !== 'rock') fringe(jw, -3, 3, -1.8, 4.5, 5, .9); else jw.box(0, -2.8, 3.6, 4, 1.6, 2, hide);
   // eyes: glow, pupil and lids are small meshes of their own
-  const eye = new THREE.MeshBasicMaterial({ color: K.eye }), dark = new THREE.MeshBasicMaterial({ color: 0x241626 }), cube = new THREE.BoxGeometry(U, U, U), eyes = [], lids = []; mats.push(eye, dark);
-  for (const s of [-1, 1]) { const g = new THREE.Group(); g.position.set(s * 2.7 * U, 2.3 * U, 6.5 * U); J.head.add(g); const w = new THREE.Mesh(cube, eye), p = new THREE.Mesh(cube, dark); w.scale.set(2, 1.7, .4); p.scale.set(.8, 1.1, .5); p.position.z = .05 * U; g.add(w, p); eyes.push({ g, w, p }); const l = new THREE.Group(), lp = new Part(seed); lp.box(0, -.95, 0, 2.5, 1.9, .7, (x, y, z, f) => rough(x, y, z, K.skin)); l.position.set(s * 2.7 * U, 3.3 * U, 6.75 * U); l.add(lp.mesh(mat)); J.head.add(l); lids.push(l); }
+  const eye = new THREE.MeshBasicMaterial({ color: K.eye }), dark = new THREE.MeshBasicMaterial({ color: 0x241626 }), cube = new THREE.BoxGeometry(U, U, U), wet = new THREE.MeshBasicMaterial({ color: 0xffffff }), eyes = [], lids = [], lows = [], brows = []; mats.push(eye, dark, wet);
+  for (const s of [-1, 1]) { const g = new THREE.Group(); g.position.set(s * 2.7 * U, 2.3 * U, 6.5 * U); J.head.add(g); const w = new THREE.Mesh(cube, eye), p = new THREE.Mesh(cube, dark); w.scale.set(2, 1.7, .4); p.scale.set(.8, 1.1, .5); p.position.z = .05 * U; const h = new THREE.Mesh(cube, wet); h.scale.set(.42, .42, .5); h.visible = false; g.add(w, p, h); eyes.push({ g, w, p, h }); const l = new THREE.Group(), lp = new Part(seed); lp.box(0, -.95, 0, 2.5, 1.9, .7, (x, y, z, f) => rough(x, y, z, K.skin)); l.position.set(s * 2.7 * U, 3.3 * U, 6.75 * U); l.add(lp.mesh(mat)); J.head.add(l); lids.push(l);
+    const lo = new THREE.Group(), op = new Part(seed); op.box(0, .7, 0, 2.5, 1.4, .66, (x, y, z, f) => rough(x, y, z, K.skin)); lo.position.set(s * 2.7 * U, 1.35 * U, 6.72 * U); lo.add(op.mesh(mat)); J.head.add(lo); lows.push(lo);
+    const br = new THREE.Group(), bp = new Part(seed); bp.box(0, 0, 0, 3.5, 1.25, 1.1, strand); br.position.set(s * 2.4 * U, 4.6 * U, 7 * U); br.userData.y = 4.6 * U; br.userData.s = s; br.add(bp.mesh(mat)); J.head.add(br); brows.push(br); }
   // ears: large and hanging, they lag behind the head
   for (const [n, s] of [['earR', -1], ['earL', 1]]) { const e = joint(n, J.head, s * 4.6, 2.8, 1.2); e.box(s * 2.4, .1, 0, 5, 3, 1.2, hide); e.box(s * 2.4, 0, .5, 3.6, 1.8, .8, K.nose); e.box(s * 5.6, -.6, 0, 2, 1.8, 1, hide); if (R(s + 5) < .7) e.box(s * 4.4, -2, .2, .9, 1.6, .9, 0xf9c22b); }
   // ---- tail with a tuft
@@ -113,7 +115,11 @@ export function buildTroll(look, scene) {
   for (const [g, p] of parts) if (p.p.length) g.add(p.mesh(mat));
   scene.add(root); const size = .95 + R(9) * .12; root.scale.setScalar(size); root.traverse(o => { o.userData.noTint = true; });
   const grey = new THREE.Color();
-  return { root, J, solids, spots, glow, rock, line, eyes, lids, kind, size, stone, top: K.top, chips: K.skin, tint(c) { mat.color.copy(c); const d = 1 - stone.value; eye.color.set(K.eye).lerp(grey.setRGB(.25 * c.r, .26 * c.g, .29 * c.b), 1 - d); }, dispose() { scene.remove(root); root.traverse(o => o.isMesh && o.geometry.dispose()); mats.forEach(m => m.dispose()); } };
+  /** shows a face: n = the numbers of a Feel (client/render/models/face.js), lid = how far the eyes are closed */
+  function face(n, lid) {
+    const big = 1 + .28 * Math.max(0, -n.lid); lids.forEach((l, i) => { l.scale.y = Math.max(.1, lid); l.rotation.z = (i ? 1 : -1) * n.slant * .3 * (1 - lid * .6); }); for (const l of lows) l.scale.y = Math.max(.05, n.low * .9); for (const x of brows) { x.position.y = x.userData.y + (n.brow * .75 - .1 * n.tilt) * U; x.rotation.z = x.userData.s * n.tilt * .34; } for (const x of eyes) { x.w.scale.y = 1.7 * big; x.p.scale.set(.8 * n.pupil, 1.1 * n.pupil, .5); x.p.position.x = n.gx * .52 * U; x.p.position.y = n.gy * .32 * U; x.h.visible = n.shine > .5; x.h.position.set(x.p.position.x + .16 * U, x.p.position.y + .1 * U, .09 * U); }
+  }
+  return { root, J, face, solids, spots, glow, rock, line, eyes, lids, lows, brows, kind, size, stone, top: K.top, chips: K.skin, tint(c) { mat.color.copy(c); const d = 1 - stone.value; eye.color.set(K.eye).lerp(grey.setRGB(.25 * c.r, .26 * c.g, .29 * c.b), 1 - d); }, dispose() { scene.remove(root); root.traverse(o => o.isMesh && o.geometry.dispose()); mats.forEach(m => m.dispose()); } };
 }
 /** a boulder on its own (in flight) */
 export function boulder(look) { const p = new Part(look + 3), L = LOOK.rock, f = l => (x, y, z) => pick(l, hash(Math.floor(x + 40), Math.floor(y + 40), Math.floor(z + 40), look)); p.box(0, 0, 0, 7, 6, 6.4, f(L.skin)); p.box(.6, .4, -.3, 5.4, 7.2, 5, f(L.belly), { ry: .5 }); const m = p.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), g = new THREE.Group(); g.add(m); g.userData.free = () => { m.geometry.dispose(); m.material.dispose(); }; return g; }

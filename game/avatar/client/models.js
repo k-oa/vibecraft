@@ -1,18 +1,22 @@
 // Client systems of the avatar module:
 //   avatars    (re)builds the model of every entity that has an appearance: painted skin + parts (paint.js, parts.js)
-//   faces      expressions and blinking: repaints only the front of the head when they change
+//   faces      feelings, blinking and where the eyes look (client/render/models/face.js)
 //   secondary  physics of hair, tails, ears, skirts, sleeves and breasts (springs pushed by the body's motion)
-// Expressions: component expression {id, t} (the creator's preview, goblins); a player's is sent with the movement ('player_state'.face)
-// and replicated in other players' avatar component. Any entity can have one: component expression {id, t}.
+// Feelings: component expression {id, t} (the creator's preview, goblins); a player's is sent with the movement ('player_state'.face) and replicated in
+// other players' avatar component. id = row of appearance.json expressions + SHUT, WINK. Others may set on the model: m.asleep = seconds with closed
+// eyes, m.lookAt = {yaw, pitch} (from the body's front) for the eyes, m.glance = {x, y, t} (a quick look: -1..1, seconds).
 import { buildCharacter, disposeCharacter, PX } from '../../../client/render/models/character.js';
-import { paintSkin, paintFace } from './paint.js';
+import { paintSkin } from './paint.js';
+import { Face, Feel, Mark } from '../../../client/render/models/face.js';
 import { buildParts } from './parts.js';
 
 /** build a full character model for an appearance (also used by the creator's preview) */
 export function makeModel(app, opts, scene) {
   const canvas = paintSkin(document.createElement('canvas'), app, opts);
   const m = buildCharacter(scene, { size: opts.sizes[app.size], armW: opts.genders[app.gender].armWidth, skin: canvas });
-  buildParts(m, app, opts); m.app = { ...app }; m.face = { id: -1, blink: false };
+  buildParts(m, app, opts); m.app = { ...app };
+  m.face = new Face(m.attach.head, { eye: opts.eyes[app.eyes], rows: opts.expressions, iris: app.eyeColor, skin: app.skin, hair: app.hairColor, y: app.eyeY, close: !!app.eyeGap, blush: opts.cheeks[app.cheeks].id === 'blush', fringe: opts.hair[app.hair].id !== 'bald' });
+  m.feel = new Feel(opts.expressions); m.feel.v.gx = m.feel.v.gy = 0; m.face.draw(m.feel.v); m.mark = new Mark(m.attach.head, 6 * PX, 10 * PX, 0, 6 * PX);
   return m;
 }
 
@@ -41,21 +45,19 @@ const avatars = {
 };
 
 const faces = {
-  name: 'faces', order: 71, deps: ['ecs', 'resources', 'player'],
-  create({ ecs, resources, player }) {
-    const c = ecs.c, opts = resources.appearance, ids = opts.expressions.map(x => x.id);
+  name: 'faces', order: 71, deps: ['ecs', 'player', 'renderer'],
+  create({ ecs, player, renderer }) {
+    const c = ecs.c, cam = renderer.cam, look = { x: 0, y: 0 }, lim = v => Math.max(-1, Math.min(1, v));
     return {
       update(dt) {
-        for (const [e, ex] of c.expression) if (ex.t > 0 && (ex.t -= dt) <= 0) c.expression.delete(e);   // expressions wear off
+        for (const [e, ex] of c.expression) if (ex.t > 0 && (ex.t -= dt) <= 0) c.expression.delete(e);   // they wear off
         for (const [e, m] of c.model) {
-          if (!m.app) continue;
-          const own = c.expression.get(e), av = c.avatar.get(e), id = own ? own.id : e !== player && av ? av.face : 0;
-          m.blinkT = (m.blinkT ?? 1 + Math.random() * 3) - dt;
-          if (m.blinkT < -.13) m.blinkT = 2 + Math.random() * 4;            // blink for 0.13 s every 2-6 s
-          const blink = m.blinkT < 0;
-          if (m.face.id === id && m.face.blink === blink) continue;
-          m.face = { id, blink };
-          paintFace(m.canvas, m.app, opts, { id: ids[id] || 'neutral', blink }); m.tex.needsUpdate = true;
+          if (!m.feel || !m.root.visible) continue; const f = m.feel, own = c.expression.get(e), av = c.avatar.get(e), id = own ? own.id : e !== player && av ? av.face : 0, p = m.root.position, far = c.studio.has(e) ? 0 : Math.hypot(p.x - cam.position.x, p.y - cam.position.y, p.z - cam.position.z);
+          const asleep = m.asleep > 0; if (asleep) m.asleep -= dt; if (m.glance && (m.glance.t -= dt) <= 0) m.glance = null;
+          if (far > 45 && id === f.id) continue; f.set(id); if (m.land > .4 && !(m.landWas > .4)) f.blink(); m.landWas = m.land;
+          // the eyes: a quick look, somebody to look at, the way one turns; otherwise they wander
+          let to = null; if (m.glance) to = m.glance; else if (m.lookAt) { const h = m.P.head.rotation, u = m.upper.rotation; look.x = lim((m.lookAt.yaw - h.y - u.y - m.hips.rotation.y) / .55); look.y = lim((h.x + u.x + m.hips.rotation.x - m.lookAt.pitch) / .55); to = look; } else if (Math.abs(m.turnRate || 0) > 1.2) { look.x = lim(m.turnRate * .16); look.y = 0; to = look; }
+          const v = f.update(dt, to, asleep); m.face.draw(v); m.mark.draw(v);
         }
       },
     };

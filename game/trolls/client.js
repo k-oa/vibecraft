@@ -3,6 +3,7 @@
 import { THREE } from '../../client/lib/three.js';
 import { buildTroll, boulder, U } from './client/model.js';
 import { bubble } from '../../client/render/models/bubble.js';
+import { Feel, Mark, faceCode } from '../../client/render/models/face.js';
 import ride from './client/ride.js';
 import { ACT, DUR, HIT, MOOD, TEMPER, TSAY, ROCK } from './shared.js';
 const S = Math.sin, C = Math.cos, mix = (a, b, k) => a + (b - a) * k, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, up = (t, a, b) => sm((t - a) / (b - a)), hump = (t, a, b, c, d) => up(t, a, b) * (1 - up(t, c, d)), wrap = a => Math.atan2(S(a), C(a)), R = (a, b) => a + Math.random() * (b - a);
@@ -42,11 +43,13 @@ const DO = {
   wave(o, t) { const k = hump(t, 0, .35, 1.8, 2.2), s = S(t * 9.5); o.lx = mix(o.lx, -2.75, k); o.lz = mix(o.lz, .35 + s * .4, k); o.le = mix(o.le, -.35, k); o.tz = .1 * k; o.nz = -.16 * k + s * .05 * k; o.nx = mix(o.nx, -.4, k); o.tx = mix(o.tx, .1, k); o.jaw = .4 * k; o.lid = .3 * k; o.tail = s * .6 * k; o.y = -.04 * Math.abs(s) * k; },
   belly(o, t, T) { const k = hump(t, 0, .5, 2.1, 2.6), s = S(t * 5); o.lx = mix(o.lx, -.8 + s * .1, k); o.lz = mix(o.lz, -.6 + C(t * 5) * .12, k); o.le = mix(o.le, -1.35, k); o.nx = mix(o.nx, .16, k); o.tx = mix(o.tx, .2, k); o.jaw = .3 * k + .1 * S(T * 3) * k; o.lid = .5 * k; },
 };
-const NAMES = Object.keys(ACT);
+const NAMES = Object.keys(ACT), MOUTH = new Set(['roar', 'eat', 'chew']);
+/** what it feels while it does something (rows of appearance.json expressions, the same as people's) */
+const FEEL = { roar: 'angry', stomp: 'angry', smash: 'angry', sweep: 'angry', shake: 'angry', swat: 'angry', grab: 'angry', throw: 'angry', eat: 'happy', chew: 'happy', toss: 'happy', ouch: 'neutral+shut', dance: 'happy', wave: 'happy', happy: 'happy', belly: 'sad', puzzled: 'surprised', sniff: 'neutral', pick: 'neutral', yawn: 'tired', scratch: 'happy', wake: 'surprised' };
 
 const trollView = {
-  name: 'trollView', order: 67.5, deps: ['ecs', 'net', 'renderer', 'lighting', 'sound', 'particles', 'decals', 'events', 'player', 'physics', 'arcs', 'system:critterView', 'system:lighting', 'terrainRenderer'],
-  create({ ecs, net, renderer, lighting, sound, particles: P, decals, events, player, physics, arcs, 'system:critterView': crit, 'system:lighting': light, terrainRenderer }) {
+  name: 'trollView', order: 67.5, deps: ['ecs', 'net', 'renderer', 'lighting', 'sound', 'particles', 'decals', 'events', 'player', 'physics', 'arcs', 'system:critterView', 'system:lighting', 'terrainRenderer', 'resources'],
+  create({ resources, ecs, net, renderer, lighting, sound, particles: P, decals, events, player, physics, arcs, 'system:critterView': crit, 'system:lighting': light, terrainRenderer }) {
     const c = ecs.c, view = new Map(), cam = renderer.cam, L = new THREE.Color(), W = new THREE.Vector3(), fr = new THREE.Frustum(), FM = new THREE.Matrix4(), sph = new THREE.Sphere(), flying = [], chunks = [];
     /** pieces of a broken one */
     function pieces(dt) { for (let i = chunks.length; i--;) { const q = chunks[i]; q.t += dt; q.vy -= 18 * dt; const y = q.y + q.vy * dt; if (physics.pointSolid(q.x, y - q.r, q.z)) { if (q.vy < -3) { sound.play('thud', { x: q.x, y: q.y, z: q.z, vol: .4, gap: 60 }); dust({ x: q.x, y: q.y - q.r, z: q.z }, 3, .5); } q.vy *= -.28; q.vx *= .6; q.vz *= .6; q.w *= .55; } else q.y = y; q.x += q.vx * dt; q.z += q.vz * dt; q.g.position.set(q.x, q.y, q.z); q.g.rotation.x += q.w * dt; q.g.rotation.z += q.w * .6 * dt; const o = q.t - q.life; if (o > 0) q.g.position.y -= o * .5; if (o > .8) { renderer.scene.remove(q.g); q.g.userData.free(); chunks.splice(i, 1); } renderer.bump(); } }
@@ -80,6 +83,11 @@ const trollView = {
       if (name === 'puzzled' && on(.3)) voice(v, 'trollhum', { p: 1.6 }); if (name === 'happy' && (on(.2) || on(1.1))) voice(v, 'trollhum', { p: 1.8 }); if (name === 'yawn' && on(.7)) voice(v, 'trollhum', { p: .8 }); if (name === 'sniff' && (on(.35) || on(.85) || on(1.35))) voice(v, 'pant', { p: .8, vol: .7 }); if (name === 'scratch' && (on(.6) || on(1.1) || on(1.6))) sound.play('slide', { ...r, pitch: .5, gap: 0 });
       if (name === 'sleep' && t > 2.5) { const b = Math.floor(v.T * .9 / 6.283); if (b !== v.snore) { v.snore = b; voice(v, 'trollhum', { p: .7, vol: .5 }); P.add({ ...at(v, 'head', 0, 7, 6), vy: .5, color: 0xffffff, size: .25, size2: .5, life: 2, sway: .5, kind: 2, a: .4 }); } }
     }
+    const face = faceCode(Object.fromEntries(resources.appearance.expressions.map((x, i) => [x.id, i])));
+    function mood(v, D, cr) {
+      if (cr.state === 8) return v.fall < 1.4 ? 'surprised' : 'sad'; const n = NAMES[D.act]; if (n === 'stone' || n === 'sleep') return 'neutral'; if (n === 'topple') return v.t < 1.1 ? 'surprised' : v.t < 4.6 ? 'tired' : 'angry'; if (v.flash > .3) return 'neutral+shut'; if (FEEL[n]) return FEEL[n];
+      if (D.mood === MOOD.angry) return v.rider ? 'surprised' : 'angry'; return 'neutral';
+    }
     /** its mouth waters */
     const drool = v => { const p = at(v, 'jaw', R(-2, 2), -1, 5); P.add({ ...p, vy: -.3, color: 0xbfe9ff, size: .13, size2: .06, life: 1, g: 9, floor: true }); };
     const o = { ...REST };
@@ -107,7 +115,9 @@ const trollView = {
       const live = D.act === ACT.stone || cr.state === 8 && v.fall > 2.6 ? 0 : 1, lag = (k, to, st, da) => { const s = v.lag[k] || (v.lag[k] = [to, 0]); s[1] += ((to - s[0]) * st - s[1] * da) * Math.min(dt, .04); s[0] += s[1] * Math.min(dt, .04); return s[0]; }, hy = lag('h', q.ny + q.ty + v.yaw0, 70, 7), hx = lag('hx', q.nx + q.tx, 80, 7), hz = lag('hz', q.nz + q.tz, 80, 7);
       const ey = wrap(hy - (q.ny + q.ty + v.yaw0)), ex = hx - (q.nx + q.tx), ez = hz - (q.nz + q.tz), tw = v.ear > 0 ? S(v.ear * 30) * .25 : 0; J.earR.rotation.set(0, .35 + ey * .8, .42 + ez + ex * .5 + tw - .25 * v.angry + .3 * play - .2 * hun); J.earL.rotation.set(0, -.35 + ey * .8, -.42 + ez - ex * .5 + .25 * v.angry - .3 * play + .2 * hun);
       J.grow.rotation.set(ex * .9 + S(T * 1.1) * .03 * live, 0, ez * .9 + S(T * .8 + 1) * .03 * live); for (let i = 0; i < 5; i++) J['tail' + i].rotation.set(i ? (i > 2 ? .24 : -.06) + S(T * 1.3 - i * .5) * .05 * live : -.75, (q.tail * .5 + S(T * .9 - i * .7) * .1 * live) * (.5 + i * .15), 0);
-      const bl = v.blink > 0 ? 1 : 0, lid = Math.max(q.lid, bl); for (const l of b.lids) l.scale.y = Math.max(.12, lid); for (const e of b.eyes) { e.p.position.x = Math.max(-.5, Math.min(.5, (v.gy - q.ny * .3) * .5)) * U; e.p.position.y = Math.max(-.3, Math.min(.3, -v.gx * .5)) * U; }
+      // the face: lids and brows from the feeling, the eyes on whoever it looks at; what an act does with its eyes (sleeping, yawning) goes over it
+      const F = v.feel || (v.feel = new Feel(resources.appearance.expressions)); F.set(face(mood(v, D, cr))); v.eye.x = (v.gy - q.ny * .3) * 1.1; v.eye.y = -v.gx * 1.3; const n = dt > 0 && live ? F.update(dt, v.eye) : F.v, lid = Math.max(n.shut || 0, n.bare, q.lid > .5 ? q.lid : .1 + .75 * Math.max(0, n.lid)); b.face(n, lid); (v.mark || (v.mark = new Mark(b.J.head, 7 * U, 8.5 * U, 5 * U, 6.5 * U))).draw(n); // the mouth stays shut unless it is surprised, roars or eats
+      const say = MOUTH.has(NAMES[D.act]) ? 1 : 0; v.jawK = (v.jawK ?? say) + (say - (v.jawK ?? say)) * Math.min(1, dt * 12); J.jaw.rotation.x = mix(.04 + (n.open || 0) * .8, J.jaw.rotation.x, v.jawK);
       b.root.updateMatrixWorld(true);
     }
     return {
@@ -122,10 +132,10 @@ const trollView = {
         rocks(dt0); pieces(dt0);
         const eye = terrainRenderer.frozen || cam; fr.setFromProjectionMatrix(FM.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse)); let any = false; const me = c.transform.get(player).pos;
         for (const [e, D, r] of ecs.query('troll', 'rpos')) {
-          const cr = c.critter.get(e); if (!cr) continue; let v = view.get(e); if (!v) { view.set(e, v = { e, b: buildTroll(D.look, renderer.scene), T: R(0, 20), t: D.act === ACT.stone ? 9 : 0, n: D.n, yaw: cr.yaw, yaw0: cr.yaw, sp: 0, ph: 0, x: r.x, y: r.y, z: r.z, q: {}, lag: {}, gy: 0, gx: 0, angry: 0, blink: 0, blinkT: 2, ear: 0, step: 0, fall: 0, stonePose: (D.look >>> 9) % 3, chat: R(6, 16), flash: 0, say: bubble(renderer.scene, TSAY, 2.3), held: 0, rise: 0, turn: 0, tdir: 0, tph: 0, want: 0, act: D.act }); v.b.stone.value = D.act === ACT.stone ? 1 : 0; }
+          const cr = c.critter.get(e); if (!cr) continue; let v = view.get(e); if (!v) { view.set(e, v = { e, b: buildTroll(D.look, renderer.scene), T: R(0, 20), t: D.act === ACT.stone ? 9 : 0, n: D.n, yaw: cr.yaw, yaw0: cr.yaw, sp: 0, ph: 0, x: r.x, y: r.y, z: r.z, q: {}, lag: {}, gy: 0, gx: 0, eye: { x: 0, y: 0 }, angry: 0, earT: 2, ear: 0, step: 0, fall: 0, stonePose: (D.look >>> 9) % 3, chat: R(6, 16), flash: 0, say: bubble(renderer.scene, TSAY, 2.3), held: 0, rise: 0, turn: 0, tdir: 0, tph: 0, want: 0, act: D.act }); v.b.stone.value = D.act === ACT.stone ? 1 : 0; }
           const V = crit.of(e), dt = V && V.freeze > 0 ? 0 : dt0, stone = D.act === ACT.stone; if (D.n !== v.n) { if ([ACT.sit, ACT.sleep].includes(v.act) && ![ACT.sit, ACT.sleep, ACT.topple].includes(D.act)) v.rise = 1.1; v.act = D.act; v.n = D.n; v.t = 0; v.swatLow = v.rider && v.rider.y < 2.3; } const t0 = v.t; v.t += dt; if (!stone) v.T += dt;
           const vx = (r.x - v.x), vz = (r.z - v.z), far = Math.hypot(vx, vz) > 6; v.x = r.x; v.z = r.z; v.y = far ? r.y : v.y + (r.y - v.y) * Math.min(1, dt0 * 9); const sp = dt > 0 && !far ? Math.min(6, Math.hypot(vx, vz) / dt) : v.sp; v.sp += (sp - v.sp) * Math.min(1, dt * 5); v.ph += Math.min(sp, 6) * dt * 2.15 / v.b.size; { const y0 = v.yaw; v.yaw0 = v.yaw += wrap(cr.yaw - v.yaw) * Math.min(1, dt * 8); const rate = dt > 0 ? wrap(v.yaw - y0) / dt : 0, tn = v.sp < .5 ? Math.min(1, Math.abs(rate) / 1.1) : 0; v.turn += (tn - v.turn) * Math.min(1, dt * 5); if (Math.abs(rate) > .1) v.tdir += (Math.sign(rate) - v.tdir) * Math.min(1, dt * 5); v.tph += Math.abs(rate) * dt * 4.2; v.rise = Math.max(0, v.rise - dt); v.want = sp; }
-          v.angry += ((D.mood === MOOD.angry ? 1 : 0) - v.angry) * Math.min(1, dt * 3); if (cr.state === 8) v.fall += dt; if ((v.blinkT -= dt) < 0) { v.blinkT = R(1.5, 5); v.blink = .16; if (Math.random() < .4) v.ear = .5; } v.blink -= dt; v.ear -= dt;
+          v.angry += ((D.mood === MOOD.angry ? 1 : 0) - v.angry) * Math.min(1, dt * 3); if (cr.state === 8) v.fall += dt; if ((v.earT -= dt) < 0) { v.earT = R(3, 11); v.ear = .5; } v.ear -= dt;
           // it looks at whoever is near, over its shoulder at whoever sits on it
           { const dx = me.x - v.x, dz = me.z - v.z, d = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - v.yaw), see = d < 12 && Math.abs(a) < 2 && !v.rider; const ty = v.rider ? Math.max(-.9, Math.min(.9, -v.rider.x * 1.4)) : see ? Math.max(-.95, Math.min(.95, a)) : S(v.T * .23) * .5, tx = v.rider ? -.35 : see ? Math.max(-.5, Math.min(.5, Math.atan2(v.y + 3.6 - me.y - 1.4, d) - .1)) : 0; v.gy += (ty - v.gy) * Math.min(1, dt * 2.6); v.gx += (tx - v.gx) * Math.min(1, dt * 2.6); }
           sph.center.set(v.x, v.y + 2.4, v.z); sph.radius = 4.5; const d = near(v), seen = d < 130; v.b.root.visible = seen && fr.intersectsSphere(sph); pose(v, D, cr, dt); if (!seen) continue; any = any || !stone || v.b.stone.value < 1; if (dt > 0) cues(v, D.act, t0, v.t, v);
