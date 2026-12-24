@@ -16,12 +16,17 @@ const MG = 15;   // light border around a full-detail chunk (= mesher.worker.js 
 const UPLOAD_BUDGET = 768 * 1024;
 import { FieldView } from './FieldView.js';
 import { TintView, tintKinds } from './TintView.js';
+import { Reach } from './Reach.js';
+import { TileShare } from '../../../shared/worldgen/TileShare.js';
+import { compiled } from '../../../shared/native/native.js';
 const MESHER_URL = new URL('../workers/mesher.worker.js', import.meta.url), OCC_URL = new URL('../workers/occlusion.worker.js', import.meta.url);
 
 export class TerrainRenderer {
-  constructor({ renderer, options, atlas, resources, seed, clientWorld, registry }) {
+  constructor({ renderer, options, atlas, resources, seed, clientWorld, registry, net }) {
     this.r = renderer; this.O = options.values; this.options = options; this.world = clientWorld; this.reg = registry;
-    this.init = { type: 'init', blocks: resources.blocks, liquids: resources.liquids, worldgen: resources.worldgen, seed };
+    this.init = { type: 'init', blocks: resources.blocks, liquids: resources.liquids, worldgen: resources.worldgen, seed, native: compiled() };
+    // rivers are worked out once, by whoever is free, and handed to every thread (shared/worldgen/TileShare.js)
+    this.tiles = new TileShare(clientWorld.terrain); this.wanted = []; this.tiles.listeners.add(() => this.pumpSoon()); if (net?.tiles) net.tiles(this.tiles);
     this.pass = new TerrainPass(renderer.R, atlas.arrayTex);
     this.pass.waterTile = registry.tiles.indexOf('water');
     atlas.setAnisotropy(Math.min(4, renderer.R.capabilities.getMaxAnisotropy()));
@@ -33,13 +38,12 @@ export class TerrainRenderer {
     this.fr = new THREE.Frustum(); this.M = new THREE.Matrix4();
     this.spawnWorkers();
     // occlusion worker: only when the eye moves or the candidate list changes
-    this.occ = new Worker(OCC_URL, { type: 'module' }); this.occ.postMessage(this.init);
-    this.fieldView = new FieldView(this.pass, this.init, () => this.r.bump());   // debug: colour the land by a generator number
-    this.tintView = new TintView(this.pass, this.init, () => this.r.bump()); this.atlas = atlas; this.tintsFor = -1;   // grass and leaves take the colours of the biomes
+    this.occ = this.worker(OCC_URL, data => { this.occBusy = false; this.occMs = data.ms; this.hiddenSet.clear(); for (const id of data.hidden) this.hiddenSet.add(id); this.r.bump(); });
+    this.fieldView = new FieldView(this.pass, this, () => this.r.bump());   // debug: colour the land by a generator number
+    this.tintView = new TintView(this.pass, this, () => this.r.bump()); this.atlas = atlas; this.tintsFor = -1;   // grass and leaves take the colours of the biomes
     this.occBusy = false; this.occMs = 0; this.occSig = ''; this.hiddenSet = new Set();
-    this.occ.onmessage = ({ data }) => { this.occBusy = false; this.occMs = data.ms; this.hiddenSet.clear(); for (const id of data.hidden) this.hiddenSet.add(id); this.r.bump(); };
-    this.lightField = new LightField(this.O.chunk);
-    this.dyn = new DynamicLight({ terrain: this, workerUrl: MESHER_URL, init: this.init });
+    this.lightField = new LightField(this.O.chunk); this.reach = new Reach(this.O.chunk);   // what no way leads to cannot be seen (Reach.js)
+    this.dyn = new DynamicLight({ terrain: this, workerUrl: MESHER_URL });
     clientWorld.onEdit((x, y, z, v) => this.edit(x, y, z, v));
     this.applyOptions();
   }
@@ -49,12 +53,17 @@ export class TerrainRenderer {
     this.pass.debugView = (O.showLod ? 1 : 0) | (O.showGreedy ? 2 : 0); this.pass.rotate = O.variedTextures ? 1 : 0;
     this.lodDirty = true; this.r.bump();
   }
+  /** a worker with its own copy of the world, that shares river tiles with the others; f(data): what it answers */
+  worker(url, f) {
+    const w = new Worker(url, { type: 'module' }), post = m => w.postMessage(m); post(this.init); w.leave = this.tiles.join(w, post);
+    w.onmessage = ({ data }) => { if (data.type === 'tile') this.tiles.add(data, post); else f(data); }; w.onerror = e => console.error('worker ' + url.pathname.split('/').pop(), e.message); return w;
+  }
+  /** are the rivers known for x0..x1, z0..z1? If not they are worked out when a worker has nothing more urgent to do */
+  landReady(x0, z0, x1, z1) { const l = this.tiles.lacks(x0, z0, x1, z1); if (!l.length) return true; for (const t of l) if (!this.wanted.some(q => q[0] === t[0] && q[1] === t[1])) this.wanted.push(t); this.pumpSoon(); return false; }
   spawnWorkers() {
-    this.pool.forEach(w => w.terminate()); this.pool = [];
+    this.pool.forEach(w => { w.leave?.(); w.terminate(); }); this.tiles.asked.clear(); this.pool = [];
     for (let i = 0; i < this.O.workers; i++) {
-      const w = new Worker(MESHER_URL, { type: 'module' }); w.postMessage(this.init);
-      w.onmessage = e => { this.idle.push(w); this.workMs += e.data.ms; this.inbox.push(e.data); this.pump(); };
-      w.onerror = e => { console.error('mesher worker', e.message); };
+      const w = this.worker(MESHER_URL, data => { this.idle.push(w); this.workMs += data.ms; if (data.out) this.inbox.push(data); this.pump(); });
       this.pool.push(w);
     }
     this.idle = [...this.pool];
@@ -104,13 +113,17 @@ export class TerrainRenderer {
   enqueue(n) { if (!n.queued) { n.queued = true; this.queue.push(n); } this.queueDirty = true; }
   // queue sorted by descending priority value, taking the most urgent job is a pop()
   pump() {
-    const q = this.queue; if (!this.idle.length || !q.length) return;
+    this.tiles.own(); const q = this.queue; if (!this.idle.length || !(q.length || this.wanted.length)) return; const wait = [], make = t => this.idle.length && this.tiles.ask(t, m => this.idle.pop().postMessage(m));
     if (this.queueDirty) { q.sort((a, b) => b.pri - a.pri); this.queueDirty = false; }
-    while (this.idle.length && q.length) {
-      const n = q.pop(); n.queued = false; if (n.dead) continue; n.dirty = false; n.busy = true;
-      const edits = n.sc === 1 ? this.collectEdits(n.x, n.z) : new Int32Array(0);
-      this.idle.pop().postMessage({ key: n.key, x0: n.x, z0: n.z, sc: n.sc, edits, N: this.O.chunk, merge: this.O.greedy, trees: this.O.farTrees, smooth: this.O.smoothLight, fancy: this.O.fancyLeaves }, [edits.buffer]);
+    while (this.idle.length && q.length && wait.length < 200) {
+      const n = q.pop(); if (n.dead) { n.queued = false; continue; }
+      // the rivers of its land first, each tile by one worker while the others make other tiles or meshes that have all they need
+      const l = this.tiles.lacks(n.x, n.z, n.x + this.O.chunk * n.sc, n.z + this.O.chunk * n.sc); if (l.length) { wait.push(n); for (const t of l) make(t); continue; }
+      n.queued = false; n.dirty = false; n.busy = true; const edits = n.sc === 1 ? this.collectEdits(n.x, n.z) : new Int32Array(0);
+      this.idle.pop().postMessage({ key: n.key, x0: n.x, z0: n.z, sc: n.sc, edits, N: this.O.chunk, merge: this.O.greedy, trees: this.O.farTrees, smooth: this.O.smoothLight, fancy: this.O.fancyLeaves, leafDepth: this.O.leafDepth }, [edits.buffer]);
     }
+    while (wait.length) q.push(wait.pop());
+    if (this.wanted.length) { this.wanted = this.wanted.filter(([i, j]) => !this.tiles.T.has(i, j)); for (const t of this.wanted) make(t); }
   }
   // ---- levels of detail take over from each other softly: for a moment both are drawn, each in its own share of the pixels (TerrainPass: fade)
   /** who comes and who goes: called with the nodes shown before and now */
@@ -129,13 +142,13 @@ export class TerrainRenderer {
   drop(n) {
     const l = n.leave; if (l) { if (n.dead) { l.own = true; n.meshes = []; return; } this.leaving.delete(l); n.leave = null; this.allList = null; }
  for (const m of n.meshes) this.pass.deleteBuffer(m.buf); if (n.meshes.length) this.r.bump(); n.meshes = []; }
-  done({ key, out, probe }) {
+  done({ key, out, probe, links }) {
     const n = this.nodes.get(key); if (!n) return; n.busy = false; this.drop(n); n.bytes = 0;
-    if (probe) { const N = this.O.chunk; this.lightField.set(n.x / N, n.z / N, probe); n.probeBytes = probe.d.byteLength; }
+    if (probe) { const N = this.O.chunk; this.lightField.set(n.x / N, n.z / N, probe); n.probeBytes = probe.d.byteLength; } if (links) this.reach.set(n.x / n.sc / this.O.chunk, n.z / n.sc / this.O.chunk, links);
     for (const d of out) {
       const nq = d.gr[16] + d.gr[15], buf = this.pass.createBuffer(d.p); n.bytes += d.p.byteLength;
       const lo = new THREE.Vector3(d.bb[0], d.bb[1], d.bb[2]), hi = new THREE.Vector3(d.bb[3], d.bb[4], d.bb[5]);
-      n.meshes.push({ buf, ox: n.x, oz: n.z, sc: n.sc, gr: d.gr, total: nq, tr: d.tr, lit: d.lit, cave: !!d.cave, id2: ++this.meshId, box: new THREE.Box3(lo, hi).translate(new THREE.Vector3(n.x, 0, n.z)), ranges: [0, nq], fade: n.in ?? 1 });
+      n.meshes.push({ buf, ox: n.x, oz: n.z, sc: n.sc, gr: d.gr, total: nq, tr: d.tr, lit: d.lit, cave: !!d.cave, sec: d.sec, cx: n.x / this.O.chunk, cz: n.z / this.O.chunk, id2: ++this.meshId, box: new THREE.Box3(lo, hi).translate(new THREE.Vector3(n.x, 0, n.z)), ranges: [0, nq], fade: n.in ?? 1 });
     }
     this.allList = null; this.lodDirty = true; n.ready = true; this.r.bump(); if (n.dirty) this.enqueue(n);
   }
@@ -158,12 +171,12 @@ export class TerrainRenderer {
     this.last = [p.x, p.y, p.z]; this.lodDirty = false;
     for (let x = Math.floor((p.x - r) / T); x <= (p.x + r) / T; x++) for (let z = Math.floor((p.z - r) / T); z <= (p.z + r) / T; z++) this.visit(x * T, z * T, sc, p);
     this.swap(was); this.pass.lodFar = O.lod ? this.options.lodDistance(2) + O.chunk * .4 : 1e9;
-    for (const [k, n] of this.nodes) if (!this.want.has(n)) { n.dead = true; this.drop(n); this.nodes.delete(k); if (n.sc === 1) this.lightField.delete(n.x / O.chunk, n.z / O.chunk); }
+    for (const [k, n] of this.nodes) if (!this.want.has(n)) { n.dead = true; this.drop(n); this.nodes.delete(k); if (n.sc === 1) { this.lightField.delete(n.x / O.chunk, n.z / O.chunk); this.reach.set(n.x / O.chunk, n.z / O.chunk, null); } }
     let j = 0; const q = this.queue; for (let i = 0; i < q.length; i++) { const n = q[i]; if (n.dead) n.queued = false; else q[j++] = n; } q.length = j;
     this.queueDirty = true; this.allList = null; this.r.bump(); this.pump();
   }
   reset() {
-    for (const l of this.leaving) { l.n.leave = null; if (l.own) for (const m of l.meshes) this.pass.deleteBuffer(m.buf); } this.leaving.clear(); this.epoch++; for (const n of this.nodes.values()) { n.dead = true; this.drop(n); } this.nodes.clear(); this.chunkEdits.clear(); this.lightField = new LightField(this.O.chunk);
+    for (const l of this.leaving) { l.n.leave = null; if (l.own) for (const m of l.meshes) this.pass.deleteBuffer(m.buf); } this.leaving.clear(); this.epoch++; for (const n of this.nodes.values()) { n.dead = true; this.drop(n); } this.nodes.clear(); this.chunkEdits.clear(); this.lightField = new LightField(this.O.chunk); this.reach = new Reach(this.O.chunk);
     for (const [k, v] of this.world.edits) { const c = this.world.unkey(k); this.indexEdit(c[0], c[1], c[2], v); }
     for (const n of this.queue) n.queued = false; this.queue.length = 0; this.inbox.length = 0; this.shown = []; this.vis = []; this.visTr = []; this.allList = null; this.lodDirty = true; this.last = [1e9, 1e9, 1e9]; this.tick = 0; this.r.bump();
   }
@@ -221,7 +234,8 @@ export class TerrainRenderer {
     this.vis.length = 0; this.visTr.length = 0; this.cand.length = 0; this.hidden = 0;
     const all = this.allList || (this.allList = [...this.shown.flatMap(n => n.meshes), ...[...this.leaving].flatMap(l => l.meshes)]);
     // frustum cull BEFORE occlusion so the occlusion worker never traces meshes behind the camera
-    for (let i = 0; i < all.length; i++) { const m = all[i]; if (O.frustum && !this.fr.intersectsBox(m.box)) continue; if (this.otherLayer(m, ep)) continue; this.cand.push(m); }
+    if (O.occlusion) this.reach.update(ep.x, ep.y, ep.z);
+    for (let i = 0; i < all.length; i++) { const m = all[i]; if (O.frustum && !this.fr.intersectsBox(m.box)) continue; if (O.occlusion && m.sc === 1 && !this.reach.has(m.cx, m.sec, m.cz)) { this.hidden++; continue; } if (this.otherLayer(m, ep)) continue; this.cand.push(m); }
     const occ = O.occlusion && !this.under.deep; if (occ) this.occlude(this.cand.filter(m => !m.cave), ep);
     for (const m of this.cand) {
       if (occ && !m.cave && this.hiddenSet.has(m.id2)) { this.hidden++; continue; }
@@ -230,6 +244,11 @@ export class TerrainRenderer {
     }
     this.vis.sort((a, b) => a.dist - b.dist);     // front to back: early depth rejection
     this.visTr.sort((a, b) => b.dist - a.dist);   // back to front: blending
+  }
+  /** draw the creatures (scene.children with userData.being, their size) that can be seen, as f does; the others stand in a place that no way leads to */
+  onlySeen(scene, f) {
+    const away = []; if (this.O.occlusion) for (const o of scene.children) { const r = o.userData.being, p = o.position; if (r && o.visible && this.reach.hides(p.x - r, p.y - r / 2, p.z - r, p.x + r, p.y + r * 1.5, p.z + r)) { o.visible = false; away.push(o); } }
+    this.unseen = away.length; f(); for (const o of away) o.visible = true;
   }
   drawOpaque(cam) { this.pass.drawOpaque(this.vis, cam); }
   drawTransparent(cam) { this.pass.drawTransparent(this.visTr, cam); }

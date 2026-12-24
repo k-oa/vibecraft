@@ -1,5 +1,6 @@
 # build output
 build/
+rust/target/
 *.apk
 *.idsig
 # signing key (each developer generates their own debug key in build.sh)

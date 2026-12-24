@@ -1,5 +1,6 @@
 // Test helpers: load resources and modules from disk (Node), build the shared services, start a server, fake clients.
 import './seed.mjs';
+import '../../shared/native/load.js';
 import fs from 'node:fs';
 import { loadResources } from '../../shared/resources/index.js';
 import { loadModules } from '../../shared/modules.js';
@@ -12,7 +13,7 @@ const dir = new URL('../../shared/resources/', import.meta.url);
 const TEST_ANIMALS = JSON.parse(fs.readFileSync(new URL('./animals.json', import.meta.url), 'utf8'));
 export const nodeReader = n => JSON.parse(fs.readFileSync(new URL(n + '.json', dir), 'utf8'));
 
-/** rivers: false = a world without rivers (fast to look at as a whole; shared/worldgen/rivers.js is tiles of drainage) */
+/** rivers: false = a world without rivers (fast to look at as a whole; rust/src/rivers.rs is tiles of drainage) */
 export async function shared(side = null, { layeredSand = false, rivers = true, seed } = {}) {   // seed: a player's world (a report's seed)
   const game = await loadModules(side);
   const res = await loadResources(game.resources, nodeReader);

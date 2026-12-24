@@ -26,18 +26,17 @@ export function tintKinds(registry, atlas) {
 }
 
 export class TintView {
-  constructor(pass, init, bump) { this.pass = pass; this.init = init; this.bump = bump; this.w = null; this.busy = [false, false]; this.at = [null, null]; this.on = false; }
+  constructor(pass, terrain, bump) { this.pass = pass; this.tr = terrain; this.bump = bump; this.w = null; this.busy = [false, false]; this.at = [null, null]; this.on = false; }
   /** has: the world has biomes (else grass keeps its painted colour); eye: the camera */
   update(has, eye) {
     this.pass.tintOn = has && this.on ? 1 : 0; if (!has) return;
     if (!this.w) {
-      this.w = new Worker(URL_, { type: 'module' }); this.w.postMessage(this.init);
-      this.w.onmessage = ({ data }) => { this.busy[data.level] = false; this.pass.setTint(data.level, data); if (data.level === 1 || this.pass.tintLv[1]) this.on = true; this.bump(); };
+      this.w = this.tr.worker(URL_, data => { this.busy[data.level] = false; this.pass.setTint(data.level, data); if (data.level === 1 || this.pass.tintLv[1]) this.on = true; this.bump(); });
     }
     for (let l = 0; l < 2; l++) {
-      const { N, cell, blur } = LEVELS[l], span = N * cell, a = this.at[l]; if (this.busy[l] || (a && Math.abs(eye.x - a[0]) < span / 5 && Math.abs(eye.z - a[1]) < span / 5)) continue;
+      const { N, cell, blur } = LEVELS[l], span = N * cell, a = this.at[l]; if (this.busy[l] || (a && Math.abs(eye.x - a[0]) < span / 5 && Math.abs(eye.z - a[1]) < span / 5)) continue; const dry = cell >= 16; if (!dry && !this.tr.landReady(eye.x - span / 2, eye.z - span / 2, eye.x + span / 2, eye.z + span / 2)) continue;   // the coarse map does without rivers: it is there at once
       this.busy[l] = true; this.at[l] = [eye.x, eye.z];
-      this.w.postMessage({ type: 'tint', level: l, N, cell, blur, x0: Math.floor((eye.x - span / 2) / cell) * cell, z0: Math.floor((eye.z - span / 2) / cell) * cell });
+      this.w.postMessage({ type: 'tint', level: l, dry, N, cell, blur, x0: Math.floor((eye.x - span / 2) / cell) * cell, z0: Math.floor((eye.z - span / 2) / cell) * cell });
     }
   }
 }

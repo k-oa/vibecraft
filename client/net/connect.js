@@ -8,7 +8,7 @@ import { PortTransport, WebSocketTransport, Endpoint } from '../../shared/net/Tr
 import { lanAvailable, findHost, joinHost, hostLan } from './lan.js';
 
 export async function connect(schema, { url = new URLSearchParams(location.search).get('server'), lan = new URLSearchParams(location.search).get('lan') !== '0' } = {}) {
-  let transport, mode = 'local', host = null;
+  let transport, mode = 'local', host = null, server = null;
   if (url) {
     transport = new WebSocketTransport(new WebSocket(url)); mode = 'server';
     transport.onClose(() => showError('Disconnected from ' + url));
@@ -29,7 +29,7 @@ export async function connect(schema, { url = new URLSearchParams(location.searc
   if (!transport) {
     const worker = new Worker(new URL('../../server/main.worker.js' + (/^-?\d+$/.test(new URLSearchParams(location.search).get('seed') || '') ? '?seed=' + new URLSearchParams(location.search).get('seed') : ''), import.meta.url), { type: 'module' });
     worker.addEventListener('error', e => showError('Server worker: ' + (e.message || e)));
-    transport = new PortTransport(worker); if (/[?&]dev/.test(location.search)) window.vcWorker = worker;
+    server = worker; transport = new PortTransport(worker); if (/[?&]dev/.test(location.search)) window.vcWorker = worker;
     try { if (lan && lanAvailable() && hostLan(worker, schema.fingerprint)) mode = 'lan-host'; }
     catch (err) { console.error('[lan] could not host on the local network:', err); }
   }
@@ -37,7 +37,9 @@ export async function connect(schema, { url = new URLSearchParams(location.searc
   const ep = new Endpoint(transport, schema, 's2c', { onError: (err, m) => showError('Network' + (m ? ' (' + m.$type + ')' : '') + ': ' + (err && err.stack || err)) });
   // the worker reports a crash while starting as a plain object, not an encoded message
   const onMsg = transport.port ? transport.port.onmessage : null;
-  if (transport.port) transport.port.onmessage = e => { if (e.data && e.data.error) showError('Server: ' + e.data.error); else if (e.data && e.data.perf) ep.serverMs = e.data.perf; else onMsg(e); };
+  if (transport.port) transport.port.onmessage = e => { if (e.data && e.data.error) showError('Server: ' + e.data.error); else if (e.data && e.data.perf) ep.serverMs = e.data.perf; else if (e.data && e.data.type === 'tile') tile(e.data); else onMsg(e); };
+  // rivers go both ways between this page and its own server (shared/worldgen/TileShare.js): what comes before the renderer is there waits
+  const early = [], post = m => server.postMessage(m); let tile = m => early.push(m); if (server) ep.tiles = share => { tile = m => share.add(m, post); early.splice(0).forEach(tile); share.join(server, post); };
   ep.on('kick', m => showError('Refused by the server: ' + m.reason));
   ep.mode = mode; ep.host = host;
   return ep;
