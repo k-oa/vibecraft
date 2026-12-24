@@ -1,0 +1,22 @@
+// Arms (client/render/models/arms.js): no gesture and no act of a mime puts a forearm or a hand into the head or the chest, elbows bend the right way, nothing is NaN (node tools/tests/arms.test.mjs).
+import { createRequire } from 'node:module';
+globalThis.THREE = createRequire(import.meta.url)('../../client/lib/three.min.js');
+const load = f => import('../../' + f), { THREE } = await load('client/lib/three.js'), { buildCharacter, updateJoint, PX } = await load('client/render/models/character.js'), { GESTURES, rig, hold } = await load('client/render/models/gestures.js'), { settle, clear } = await load('client/render/models/arms.js');
+const { acts } = await load('game/mimes/client/acts.js'), { ACTS, LAST } = await load('game/mimes/shared.js');
+let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const skin = { width: 64, height: 64, getContext: () => ({ getImageData: () => ({ data: [9, 9, 9, 255] }) }) }, limbs = ['armL', 'armR', 'legL', 'legR'], P = new THREE.Vector3(), fx = new Proxy({}, { get: () => () => {} });
+/** how deep the middle of forearm and hand is in the box of the head or the chest, in pixels (their own half thickness is 2) */
+function depth(m) {
+  m.root.updateMatrixWorld(true); let worst = -9; for (const n of ['armL', 'armR']) for (const t of [.35, .6, .86]) for (const [o, h, w, y0, y1, d] of [[m.P.head, 0, 4, 0, 8, 4], [m.upper, 0, 4, 0, m.dims.size, 2]]) { void h; P.set(0, -m.dims.seg * t, 0); m.P[n].lower.localToWorld(P); o.worldToLocal(P); P.divideScalar(PX); const x = w - Math.abs(P.x), y = Math.min(P.y - y0, y1 - P.y), z = d - Math.abs(P.z); worst = Math.max(worst, Math.min(x, y, z)); } return worst;
+}
+const sane = m => limbs.every(k => [m.P[k], m.P[k].lower].every(j => [j.rotation.x, j.rotation.y, j.rotation.z].every(Number.isFinite))) && limbs.slice(0, 2).every(k => m.P[k].lower.rotation.x < .5);
+for (const [size, armW] of [[12, 4], [8, 3]]) {
+  const m = buildCharacter(null, { size, armW, skin }), q = rig(m), a = { q, m, fx, at: () => false, hand: (s, x, y, z, k, pole) => hold(m, s, 'body', x, y, z, k, pole), first: true }; m.sp = 0; m.face = null; const list = [...Object.entries(GESTURES).map(([n, g]) => [n, g.loop ? 4 : g.dur, T => g.pose(q, T, 1)]), ...Object.entries(acts).map(([n, f]) => [n, ACTS[n].dur || LAST[n] || 12, T => { a.T = a.tm = T; a.n = Math.floor(T * 3); a.wins = T % .2 < .1; f(a); }])]; let worst = [-9], odd = null, before = 0;
+  for (const [n, dur, pose] of list) for (let T = 0; T <= dur; T += .05) { m.hips.position.set(0, 0, 0); m.spin = 0; for (const j of [m.hips, m.upper, m.P.head, ...limbs.flatMap(k => [m.P[k], m.P[k].lower])]) j.rotation.set(0, 0, 0); q.mirror = false; pose(T); settle(m); before = Math.max(before, depth(m)); clear(m); for (const k of limbs) updateJoint(m.P[k]); const d = depth(m); if (d > worst[0]) worst = [d, n, T]; if (!sane(m)) odd = odd || [n, T]; }
+  ok(worst[0] < -.4, `size ${size}: nowhere in the head or the chest (deepest ${worst[0].toFixed(2)} px, ${worst[1]} at ${(worst[2] || 0).toFixed(2)} s; the poses alone: ${before.toFixed(1)} px)`); ok(!odd, `size ${size}: all angles are sound${odd ? ': ' + odd : ''}`);
+}
+{ // a hand goes where it is told
+  const m = buildCharacter(null, { skin }), at = (s, k) => { m.root.updateMatrixWorld(true); P.set(0, -m.dims.seg, 0); m.P[s > 0 ? 'armL' : 'armR'].lower.localToWorld(P); return P.clone(); }; m.upper.rotation.set(.2, .3, -.1); m.hips.position.set(.1, -.1, .05); hold(m, 1, 'body', .3, 1.3, .55); hold(m, -1, 'body', -.2, 1.5, .5, 1, [1, .2, 0]); settle(m); const L = at(1), R = at(-1); ok(L.distanceTo(P.set(.3, 1.3, .55)) < .01 && R.distanceTo(new THREE.Vector3(-.2, 1.5, .5)) < .01, 'a hand goes to its point, however the body is turned'); }
+{ // the two halves of a limb meet in one plane
+  const m = buildCharacter(null, { skin }), l = m.P.legR; l.lower.rotation.x = 1.2; updateJoint(l); m.root.updateMatrixWorld(true); const inner = o => { const g = o.geometry.attributes.position; let r = null; for (const i of new Set(o.geometry.index.array)) { P.fromBufferAttribute(g, i); if (Math.abs(P.z + 2 * PX) < 1e-5 && P.x > 0) { const y = P.y; if (r === null || (o === l ? y < r.y : y > r.y)) r = P.clone(); } } return o.localToWorld(r); }; ok(inner(l).distanceTo(inner(l.lower)) < 1e-4, 'inside the bend the edges meet: nothing overlaps, nothing flickers'); }
+console.log(bad ? bad + ' FAILED' : 'all passed'); process.exit(bad ? 1 : 0);

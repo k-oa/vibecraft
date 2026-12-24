@@ -16,11 +16,11 @@ const combat = {
       if (s.blowT > 0 && s.blows > 14) return; if (s.blowT <= 0) { s.blowT = 1; s.blows = 0; } s.blows++;   // at most 14 a second (the flurry)
       if (m.move === M.flurry && s.rage <= 0) return; const p = sessions.pos(s); let n = 0;
       for (const id of m.ids.slice(0, 12)) {
-        const k = critters.kindOf(id), q = k && c.pos.get(id); if (!q || !touches(mv, p, m.yaw, q, k.w, k.h, 1.6)) continue;
+        const k = critters.kindOf(id), q = k && c.pos.get(id); if (!q || !touches(mv, p, m.yaw, q, k.w, k.h, 1.6) || critters.cover?.({ x: p.x, y: p.y + 1.1, z: p.z }, { x: q.x, y: q.y + Math.min(1.1, k.h * .6), z: q.z })) continue;   // (cover: a mime's glass is in between; it takes the blow)
         const head = onHead(mv, p, m.yaw, k, q, c.critter.get(id).yaw, 1);
         if (critters.hurt(id, B.dmg * (head ? HEAD : BODY) * (.92 + Math.random() * .16), p, { kb: B.kb, up: B.up, by: s, kind: 'sword', head, push: B.push, heavy: B.dmg >= 9, stun: s.rage > 0 ? .7 : mv.push ? .55 : undefined })) n++;
       }
-      if (n && m.move !== M.whirlwind) fill(s, 7 + n * 2);
+      events.emit('blow', s, p, m.yaw, mv, B.dmg); if (n && m.move !== M.whirlwind) fill(s, 7 + n * 2);
       if (m.move !== M.flurry) mow(p, m.yaw, mv);
     });
     /** grass and flowers inside the arc */

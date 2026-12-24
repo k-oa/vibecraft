@@ -266,7 +266,7 @@ const goblins = {
       const G = G_(g), W = WEAPONS[g.do && g.do.fists ? 0 : kind(G.weapon)], m = g.m, v = c.vel.get(g.e), f = cr.yaw, lit = !!(G.weapon & LIT), dmg = W.dmg + (lit ? 1 : 0), reach = W.reach + .25; v.x = Math.sin(f) * 5.4; v.z = Math.cos(f) * 5.4; sessions.broadcast('critter_fx', { id: g.e, fx: 3 });
       if (lit) { const x = Math.floor(p.x + Math.sin(f) * 2.1), z = Math.floor(p.z + Math.cos(f) * 2.1); for (let y = Math.floor(p.y) + 1; y >= Math.floor(p.y) - 1; y--) if (chance(.2) && fire.ignite(x, y, z, 2)) break; }
       for (const s of sessions) {
-        const q = sessions.pos(s), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > reach || Math.abs(q.y - p.y) > 1.9 || (d > .8 && Math.abs(wrap(Math.atan2(dx, dz) - f)) > (W.move === 'swing' ? 1.15 : .8))) continue;
+        const q = sessions.pos(s), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > reach || Math.abs(q.y - p.y) > 1.9 || (d > .8 && Math.abs(wrap(Math.atan2(dx, dz) - f)) > (W.move === 'swing' ? 1.15 : .8)) || crit.cover?.({ x: p.x, y: p.y + .8, z: p.z }, { x: q.x, y: q.y + 1, z: q.z })) continue;
         if ((s.dodgeT || 0) > 0) { m.stun = 1.9; g.cool = 2.4; g.do = null; sessions.broadcast('critter_fx', { id: g.e, fx: 6 }); events.emit('perfectDodge', s, g.e); continue; }
         if (survival.busy(s) || s.whirl > 0) continue; players.push(s, dx / (d || 1) * W.kb, 3.2 + W.kb * .12, dz / (d || 1) * W.kb); survival.hurt(s, dmg); if (lit) survival.scorch(s, 26);
       }

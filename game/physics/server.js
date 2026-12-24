@@ -383,6 +383,7 @@ const physicsWorld = {
       const j = rw.createImpulseJoint(RAPIER.JointData.revolute(onAt, at, ax), on.body, b.body, true); j.setContactsEnabled(false); j.configureMotorModel(RAPIER.MotorModel.ForceBased); return j;
     }
     function unhinge(b, joint) { if (b.fixed) { b.fixed = false; b.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true); } if (joint?.isValid()) rw.removeImpulseJoint(joint, true); }
+    const placing = [];   // fn(e, x, y, z) -> why no block may go into this cell of machine e, or nothing
     const locks = [];   // fn({list} cells of the world | {e} a machine) -> why the wrench cannot take it now, or nothing
     const locked = q => { for (const f of locks) { const why = f(q); if (why) return why; } return null; };
     /** make room below the local origin: every cell moves up by s = [x, y, z] and the origin down (the blocks stay where they are). false = it would get too big */
@@ -391,7 +392,7 @@ const physicsWorld = {
       const off = qrot(b.body.rotation(), { x: -sx, y: -sy, z: -sz }); for (const rb of [b.body, ...b.slides.map(o => o.body)]) { const t = rb.translation(); rb.setTranslation({ x: t.x + off.x, y: t.y + off.y, z: t.z + off.z }, true); }
       for (const [, rd] of c.riding) if (rd.grid === e) { rd.l.x += sx; rd.l.y += sy; rd.l.z += sz; }
       b.states = moveStates(b, b.cells, up); b.dirty = true; for (const o of b.slides) { o.keys = new Set([...o.keys].map(up)); o.at = { x: o.at.x + sx, y: o.at.y + sy, z: o.at.z + sz }; } if (b.edits.size) b.edits = new Map([...b.edits].map(([k, v]) => [up(k), v]));
-      const g = c.grid.get(e); g.shift = (g.shift || 0) + key(sx, sy, sz); b.cells = map; return true;
+      if (b.anchor >= 0) b.anchor = up(b.anchor); const g = c.grid.get(e); g.shift = (g.shift || 0) + key(sx, sy, sz); b.cells = map; return true;
     }
     /** world position of a grid cell's centre */
     function cellWorld(b, k, out = { x: 0, y: 0, z: 0 }, at = MID) {
@@ -424,6 +425,7 @@ const physicsWorld = {
       const [dx, dy, dz] = spot ? spot.d : tiny && !tiny.out ? [0, 0, 0] : N6[m.face] || [0, 1, 0];
       let x = m.x + dx, y = m.y + dy, z = m.z + dz;
       if (x > 255 || y > 255 || z > 255) return s.say('The machine cannot grow that way');
+      { const why = placing.map(f => f(m.e, x, y, z)).find(Boolean); if (why) return s.say(why); }
       // growing below its local origin: move every cell up one and the origin down one (the blocks stay where they are)
       if (x < 0 || y < 0 || z < 0) { const by = [Math.max(0, -x), Math.max(0, -y), Math.max(0, -z)]; if (!grow(m.e, by)) return s.say('The machine cannot grow that way'); x += by[0]; y += by[1]; z += by[2]; }
       const map = new Map(b.cells); { const o = map.get(k); if (rotor === 'shaft' && registry.def(o.id).rotor === 'belt' && partOf(o.state) === PART.MIDDLE) { map.set(k, { id: o.id, state: o.state + 12 * (PART.PULLEY - PART.MIDDLE) }); return setCells(m.e, map); } }   // an axle in the middle of a belt
@@ -731,7 +733,7 @@ const physicsWorld = {
 
     // ---- the tick ------------------------------------------------------------------------------------------------------
     return {
-      gridFromWorld, takeOff, hinge, unhinge, locks, linked, density, tips, moved, intoWorld, intoGrid, ghost, put, setCells, slideCells, drive, railed, endSlide, release, grow, pusher, bodies, cellWorld, cellAt, grids, world: rw,
+      bulk, placing, gridFromWorld, takeOff, hinge, unhinge, locks, linked, density, tips, moved, intoWorld, intoGrid, ghost, put, setCells, slideCells, drive, railed, endSlide, release, grow, pusher, bodies, cellWorld, cellAt, grids, world: rw,
       /** debug: counts for /physics */
       stats: () => ({ bodies: bodies.size, sections: sections.size, colliders: rw.colliders.len(), awake: [...bodies.values()].filter(b => !b.body.isSleeping()).length }),
       update(dt) {

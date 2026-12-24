@@ -101,7 +101,7 @@ const rotation = {
       for (const n of all.values()) if (n.kind === 'generator') { if (n.e !== undefined && !bodies.bodies.has(n.e)) continue; const w = gens.get(n.id) || 0; next.set(n.id, w); if (Math.abs(w) >= R.minSpeed && (fed.get(n.id) || 0) <= now) { fed.set(n.id, now + R.every); shock.feed(n.e === undefined ? { x: n.x, y: n.y, z: n.z } : { e: n.e, k: n.k }, reach(w)); } }
       for (const id of fed.keys()) if (!all.has(id)) fed.delete(id);
       for (const [id, w] of next) {
-        const n = all.get(id), old = shown.get(id) || 0, v = Math.abs(w - old) < .13 && (w !== 0 || !old) ? old : w; if (v) shown.set(id, v); else shown.delete(id);   // small changes are not worth sending
+        const n = all.get(id), old = shown.get(id) || 0, v = Math.abs(w - old) < (Math.abs(w) < .4 ? .06 : .13) && (w !== 0 || !old) ? old : w; if (v) shown.set(id, v); else shown.delete(id);   // small changes are not worth sending
         const q = toSpin(v); if (n.e === undefined) spin.set(n.x, n.y, n.z, q); else if (matter.grids.block(n.e, n.k) && (matter.grids.get(n.e, 'spin', n.k)?.v || 0) !== q) matter.grids.set(n.e, 'spin', n.k, q ? { v: q, m: q } : null);
       }
       for (const id of shown.keys()) if (!all.has(id)) shown.delete(id); speeds.clear(); for (const [id, w] of next) if (w) speeds.set(id, w);
