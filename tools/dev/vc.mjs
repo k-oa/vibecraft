@@ -14,6 +14,7 @@
 //   node tools/dev/vc.mjs sheet plains desert 10,80,-20 --times 8:00,18:00 --cam 180,-.1,6    places (rows) at times (columns)
 //   node tools/dev/vc.mjs at report.json [segment] ['script']               the camera exactly where a report was; then the script
 //   node tools/dev/vc.mjs deaths                                            films of every way to go down
+//   node tools/dev/vc.mjs buried [--seconds 60]                             everybody over awkward ground: who is drawn in the ground, with a picture of each case
 //   node tools/dev/vc.mjs replay report.json [segment] [--film]             plays a player's problem report again
 //   node tools/dev/vc.mjs info report.json [--all]                          what is in a report: device, speed, what the player did, errors (no browser needed)
 // In scripts: vc.* is client/debug/TestKit.js (every call is awaited in the page), and
@@ -23,7 +24,7 @@
 // Options: --out dir (default /tmp/vc)  --seed n (0)  --size 800x450  --query a=b&c=d  --radius n (120)  --quiet
 // Without a graphics card a drawn frame takes 0.1 to 0.5 s: freeze and step (vc.step draws only the last frame), small sizes.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), argv = process.argv.slice(2), O = { out: '/tmp/vc', seed: '0', size: '800x450', query: '', radius: '', root: '', times: '10:30', cam: '160,-.1,6', ref: 'origin/main', who: '', group: '', side: '', zoom: '', n: '', items: '' }, args = [];
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), argv = process.argv.slice(2), O = { out: '/tmp/vc', seconds: '', seed: '0', size: '800x450', query: '', radius: '', root: '', times: '10:30', cam: '160,-.1,6', ref: 'origin/main', who: '', group: '', side: '', zoom: '', n: '', items: '' }, args = [];
 for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const n = argv[i].slice(2); if (n in O) O[n] = argv[++i]; else O[n] = true; } else args.push(argv[i]);
 const [cmd, ...rest] = args, ROOT = path.resolve(O.root || HERE), STILL = /^(scene|compare|sheet)$/.test(cmd); O.radius ||= STILL ? '64' : '120'; fs.mkdirSync(O.out, { recursive: true });
 const load = f => JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -88,6 +89,27 @@ try {
       if (G.place === 'lake') { const q = await page(() => { const T = vibecraft.container.get('terrain'); for (let r = 60; r < 9000; r += 40) for (let a = 0; a < 40; a++) { const x = Math.round(Math.cos(a / 6.366) * r), z = Math.round(Math.sin(a / 6.366) * r); if ([[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]].every(([i, j]) => T.height(x + i, z + j) < T.SEA - 9)) return [x, T.SEA + 1, z]; } }); await vc.go(q); } else { await vc.go(); await vc.set(-22, 0, -22, 22, 9, 22, 'air'); await vc.set(-22, -1, -22, 22, -1, 22, 'grass'); await vc.wait(1.5); }
       await vc.freeze(); if (G.before) await G.before(vc, page); await page(() => { delete globalThis.home; }); if (O.fps) await page(() => { const v = vibecraft.container.get('ecs').c.view.get(vibecraft.container.get('player')); v.first = true; v.cur = 0; v.pitch = -.12; }); await film((O.fps ? 'fps_' : 'an_') + n, 9, G.secs, { side: G.side, dist: G.dist || 2.7, pitch: -.1, first: !!O.fps, w: O.fps ? 260 : 190, h: 190, rows: G.rows.map(r => async () => { await vc.hold(null); await page(() => { const K = vibecraft.container, t = K.get('ecs').c.transform.get(K.get('player')), b = K.get('ecs').c.body.get(K.get('player')); globalThis.home ??= [t.pos.clone(), t.yaw, K.get('ecs').c.view.get(K.get('player')).yaw]; t.pos.copy(home[0]); t.yaw = home[1]; K.get('ecs').c.view.get(K.get('player')).yaw = home[1] + Math.PI; b.vx = b.vy = b.vz = 0; }); await r[1](vc, page); }) }); if (G.after) await G.after(page); await vc.hold(null); print(n + ': ' + G.rows.map(r => r[0]).join(', ')); await vc.thaw(); }
     print(await vc.errors());
+  }
+  else if (cmd === 'buried') {   // a field of steps, slabs, stairs, snow and a low roof; goblins, a troll, mimes, balloon animals and the player on it (game/buried)
+    const secs = +(O.seconds || 60), W = 24, D = 16, hash = (x, z) => ((Math.imul(x * 73856093 ^ z * 19349663, 2654435761) >>> 0) % 1000) / 1000, L0 = [], L1 = [];
+    for (let z = 0; z < D; z++) { let a = '', b = ''; for (let x = 0; x < W; x++) { const h = hash(x, z), roof = z >= 7 && z <= 8 && x >= 4 && x <= 19; let c = '.', d = roof ? '_' : '.';
+      if (z === 7 || z === 8) c = '.'; else if (h < .14) c = 's'; else if (h < .28) c = String(1 + Math.floor(hash(z, x) * 7)); else if (h < .38) c = 'S'; else if (h < .48) c = 'ABCD'[Math.floor(hash(x + 5, z) * 4)]; else if (h < .53) { c = 'S'; d = 'S'; }
+      a += c; b += d; } L0.push(a); L1.push(b); }
+    const roof = Array.from({ length: D }, (_, z) => Array.from({ length: W }, (_, x) => z >= 6 && z <= 9 && x >= 4 && x <= 19 && (z === 6 || z === 9 || true) ? 'R' : '.').join(''));
+    const text = ['S = stone', 's = stone_slab:0', 'A = stone_stairs:0', 'B = stone_stairs:1', 'C = stone_stairs:2', 'D = stone_stairs:3', 'R = stone', ...[1, 2, 3, 4, 5, 6, 7].map(n => `${n} = snow_layer:${n}`), 'y 0', ...L0, 'y 1', ...L1, 'y 2', ...roof].join('\n');
+    await vc.cmd('/survival off'); await vc.cmd('/time 11:00'); await vc.cmd('/weather clear now'); await vc.go(); await vc.hud(false);
+    const B = await vc.build(text), [ox, oy, oz] = B.at, mid = [ox + W / 2, oy, oz + D / 2]; await vc.wait(2); await vc.cmd(`/tp ${ox + 2} ${oy + 3} ${oz + 7.5}`); await vc.wait(2);
+    for (const l of ['/goblin 5', '/troll forest neutral', '/mime showman', '/mime balloons', '/mime two']) { await vc.cmd(l); await vc.wait(.5); }
+    await vc.cmd('/buried on'); const seen = new Set(), pics = []; const t0 = Date.now(); let k = 0;
+    while (Date.now() - t0 < secs * 1000) {
+      await vc.hold({ mx: k % 8 < 4 ? 1 : -1, mz: Math.sin(k / 3) }); await vc.wait(1); k++;
+      const cases = await page(() => vc.buried()); for (const w of cases) { const id = `${w.who} ${w.x} ${w.z} ${w.at}`; if (seen.has(id)) continue; seen.add(id); if (pics.length >= 9) continue;
+        await vc.freeze(); await vc.orbit([w.x, w.y, w.z], { side: 30 + 70 * pics.length, up: 20, dist: 3.2 }); pics.push([`${w.who} ${w.kind} ${w.d} ${w.part}`, await vc.picture(400, 300)]); await vc.thaw(); }
+    }
+    await vc.hold(null); const cases = await page(() => vc.buried()), by = {}; for (const w of cases) { const key = `${w.who} ${w.kind === 'ground' ? 'in the ground' : 'in a block'}: ${w.part} in ${w.block}`; (by[key] ||= []).push(w.d); }
+    print(`${cases.length} cases in ${secs} s on ${W} x ${D} blocks of steps, slabs, stairs, snow and a low roof`); for (const [key, ds] of Object.entries(by).sort((a, b) => b[1].length - a[1].length)) print(`  ${ds.length} x ${key} (deepest ${Math.max(...ds)})`);
+    for (const w of cases.slice(0, 30)) print(`    ${w.who} ${w.kind} ${w.d} ${w.part} in ${w.block} at ${w.x} ${w.y} ${w.z}${w.clips ? ' while ' + w.clips : ''}`);
+    if (pics.length) save("buried", await vc.sheet(pics, { cols: 3 })); else { await vc.orbit(mid, { side: 30, up: 35, dist: 22 }); await shot('buried'); }
   }
   else if (cmd === 'deaths') { await vc.cmd('/survival off'); await vc.go(); await vc.hud(false); await film('deaths', 9, 2.8, { rows: ['cold', 'heat', 'drown', 'quicksand', 'blow', 'lightning', 'fire'].map(d => async () => { await vc.die(null); await vc.step(.6); await vc.die(d, 1); }) }); }
   else if (cmd === 'replay') { const seg = +(rest[1] || 0), r = await page(([rep, o]) => vc.replay(rep, o), [rep, { from: seg, drawEvery: O.film ? 6 : 20 }]); print(r); await shot('replay_end'); if (rep.picture) { fs.writeFileSync(path.join(O.out, 'recorded_end.jpg'), Buffer.from(rep.picture.split(',')[1], 'base64')); print(path.join(O.out, 'recorded_end.jpg')); } }
