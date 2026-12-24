@@ -6,8 +6,8 @@ import { THREE } from '../../../client/lib/three.js';
 import { buildSteve } from '../../../client/render/models/character.js';
 
 export default {
-  name: 'remotePlayers', order: 68, deps: ['ecs', 'events', 'renderer', 'items', 'itemViews', 'player'],
-  create({ ecs, events, renderer, items, itemViews, player }) {
+  name: 'remotePlayers', order: 68, deps: ['ecs', 'events', 'renderer', 'items', 'itemViews', 'player', 'system:character'],
+  create({ ecs, events, renderer, items, itemViews, player, 'system:character': character }) {
     const c = ecs.c;
     ecs.onRemove('model', (e, m) => renderer.scene.remove(m.root));
     events.on('replica:spawn', e => {
@@ -20,9 +20,7 @@ export default {
     // held item: shown in the hand (its light is a dynamic light, heldLight.js)
     function hold(e, r, held) {
       if (r.held === held) return; r.held = held; const m = c.model.get(e);
-      if (m.item) { m.hand.remove(m.item); m.item = null; }
-      const it = held ? items.byName.get(held) : null, v = it ? itemViews.held(it) : null;
-      m.heldKind = it ? it.kind === 'block' ? 'block' : it.name : ''; if (v) { m.item = v; m.hand.add(v); } m.pose = it ? it.pose ?? (v ? -.55 : 0) : 0;
+      const it = held ? items.byName.get(held) : null, next = () => { const view = it ? itemViews.held(it) : null; return { view, kind: it ? it.kind === 'block' ? 'block' : it.name : '', pose: it ? it.pose ?? (view ? -.55 : 0) : 0 }; }; next.kind = it?.name; character.hold(m, next, !r.seen); r.seen = true;
     }
     const target = new THREE.Vector3();
     return {

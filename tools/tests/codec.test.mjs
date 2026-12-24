@@ -17,7 +17,7 @@ threw = false; try { new GameSchema([{ name: 'a', components: { pos: {} } }, { n
 ok(threw, 'two modules declaring the same component is an error naming the module');
 const g1 = await loadModules(null), g2 = await loadModules(null, [...g1.manifests.map(m => m.name)].reverse());
 ok(g1.schema.fingerprint === g2.schema.fingerprint, 'the module order in game/modules.js does not change the protocol: ' + g1.schema.fingerprint);
-const g3 = await loadModules(null, g1.manifests.map(m => m.name).filter(n => n !== 'combat' && n !== 'goblins' && n !== 'trolls' && n !== 'mimes' && n !== 'feel'));
+const g3 = await loadModules(null, g1.manifests.map(m => m.name).filter(n => n !== 'combat' && n !== 'goblins' && n !== 'trolls' && n !== 'mimes' && n !== 'feel' && n !== 'zoo'));
 ok(g3.schema.fingerprint !== g1.schema.fingerprint, 'removing a module changes the fingerprint (clients and servers must match)');
 threw = false; try { await loadModules(null, ['fire']); } catch (e) { threw = /requires module/.test(e.message); }
 ok(threw, 'a module whose requirements are missing is refused with a clear error');

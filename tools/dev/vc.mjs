@@ -4,8 +4,9 @@
 //   node tools/dev/vc.mjs shot plains [side] [pitch] [dist]                 one picture of the player somewhere
 //   node tools/dev/vc.mjs wardrobe headwear [ids...] [--head] [--female]    a sheet of outfits / headwear / hair / ears / tail
 //   node tools/dev/vc.mjs faces                                             every feeling on every eye shape
-//   node tools/dev/vc.mjs mimes [wall rope ...]                            what mimes play, a row for each act
-//   node tools/dev/vc.mjs gestures [goblin] [yawn cry ...]                 the same for gestures of players and goblins (gestures.js)
+//   node tools/dev/vc.mjs eye use slash:0-.6 [--items sword,bow,stone] [--n 9]      the first-person clips (all, if none is named)
+//   node tools/dev/vc.mjs clips wave wall:0-9 move+cry [--who player,goblin,mime,troll] [--group dances] [--bones] [--side 35] [--zoom 1] [--n 11]
+//                                                                           any animation on any body, a row each (client/anim); a+b = mixed
 //   node tools/dev/vc.mjs flicker                                           every part of every outfit: faces that share a plane
 //   node tools/dev/vc.mjs anims [ground change emotes use sword water air] [--fps]   films of how a player moves (tools/dev/anims.mjs)
 //   node tools/dev/vc.mjs deaths                                            films of every way to go down
@@ -17,7 +18,7 @@
 // Options: --out dir (default /tmp/vc)  --seed n (0)  --size 800x450  --query a=b&c=d  --radius n (120)  --quiet
 // Without a graphics card a drawn frame takes 0.1 to 0.5 s: freeze and step (vc.step draws only the last frame), small sizes.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), argv = process.argv.slice(2), O = { out: '/tmp/vc', seed: '0', size: '800x450', query: '', radius: '120' }, args = [];
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), argv = process.argv.slice(2), O = { out: '/tmp/vc', seed: '0', size: '800x450', query: '', radius: '120', who: '', group: '', side: '', zoom: '', n: '', items: '' }, args = [];
 for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const n = argv[i].slice(2); if (n in O) O[n] = argv[++i]; else O[n] = true; } else args.push(argv[i]);
 const [cmd, ...rest] = args; fs.mkdirSync(O.out, { recursive: true });
 const load = f => JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -57,8 +58,8 @@ try {
   if (cmd === 'run') await exec(fs.existsSync(rest[0]) ? fs.readFileSync(rest[0], 'utf8') : rest[0]);
   else if (cmd === 'shot') { await vc.cmd('/time 10:30'); await vc.go(rest[0] || 'plains'); await vc.freeze(); await vc.hud(false); await vc.step(.5); await vc.cam({ side: +(rest[1] || 180), pitch: +(rest[2] || -.2), dist: +(rest[3] || 4) }); await vc.step(); await shot('shot'); print(await vc.state()); }
   else if (cmd === 'wardrobe') { const key = rest[0] || 'outfit', list = rest.length > 1 ? rest.slice(1) : await page(k => { const o = vibecraft.container.get('resources').appearance, L = { outfit: 'outfits', headwear: 'headwear', hair: 'hair', ears: 'ears', tail: 'tails' }[k]; return o[L].map(x => x.id); }, key); save('wardrobe_' + key, await vc.wardrobe(list.map(id => ({ gender: O.female ? 'female' : 'male', [key]: id })), { head: !!O.head, views: O.head ? [30, 90, 200] : [25, 205], cell: O.head ? 170 : 160 })); }
-  else if (cmd === 'mimes') save('mimes', await vc.acts(rest));
-  else if (cmd === 'gestures') save('gestures', await vc.acts(rest.filter(x => !/^(player|goblin|mime)$/.test(x)), { who: rest.find(x => /^(player|goblin|mime)$/.test(x)) || 'player' }));
+  else if (cmd === 'eye') save('eye', await vc.eye(rest, { n: +(O.n || 9), items: String(O.items || '').split(',') }));
+  else if (cmd === 'clips') save('clips', await vc.clips(rest, { who: String(O.who || 'player').split(','), group: O.group || '', bones: !!O.bones, side: +(O.side || 35), zoom: +(O.zoom || 1), n: +(O.n || 11) }));
   else if (cmd === 'faces') save('faces', await vc.faces());
   else if (cmd === 'flicker') { const looks = await page(() => { const o = vibecraft.container.get('resources').appearance, L = { headwear: 'headwear', ears: 'ears', tail: 'tails', hair: 'hair' }, r = []; for (const g of ['male', 'female']) { for (const x of o.outfits) r.push({ gender: g, outfit: x.id }); } for (const [k, l] of Object.entries(L)) for (const x of o[l]) r.push({ [k]: x.id }); return r; }), r = await vc.flicker(looks); r.forEach(l => print(l)); print(`${looks.length} looks, ${r.length} places that would flicker`); if (r.length) process.exitCode = 1; }
   else if (cmd === 'anims') {

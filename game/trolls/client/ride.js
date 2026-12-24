@@ -10,8 +10,6 @@
 // With the sword: hold the attack button to raise it, let go to drive it in (deep, where the hide glows). In its hand: press anything to wriggle free.
 // The player's own movement is off meanwhile (b.ride, game/player/client/movement.js); others see it by avatar.cling and find the holds themselves.
 import { THREE } from '../../../client/lib/three.js';
-import { rig } from '../../../client/render/models/gestures.js';
-import { bodyOf } from '../../player/client/sitting.js';
 import { ACT, STAB, WRIGGLE } from '../shared.js';
 const HANG = .29, CHEST = .95, GRIP = 1.55, S = Math.sin, C = Math.cos, mix = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = a => Math.atan2(S(a), C(a)), V3 = () => new THREE.Vector3();
 // the four limbs: side (-1 right, 1 left), height over the chest, distance from the middle; the diagonal ones move together
@@ -62,7 +60,7 @@ export default {
     function keep(p) { r.part = part; local(part, p, r.l); r.n.copy(N); }
     function leave(vx = 0, vy = 0, vz = 0, pause = .4) {
       if (!r) return; const b = body(), w = c.view.get(player), t = c.transform.get(player); r.v.rider = null; r.v.aim = false; if (!r.held) net.send('troll_ride', { id: idOf(r.v.e), on: false }); else ui.set('power', null); b.ride = null; b.cling = 0; b.face = null; w.soft = 0; if (hits(t.pos) && r.free) t.pos.copy(r.free); for (let i = 0; i < 12 && hits(t.pos); i++) t.pos.y += .15;
-      b.vx = vx; b.vy = vy; b.vz = vz; b.ground = false; b.jumps = 1; b.baseY = t.pos.y; if (first) w.first = true; first = false; wait = pause; push = 0; combat.S.charge = 0; const m = c.model.get(player); if (m) { m.noFlow = false; m.hand.rotation.x = 0; } r = null;
+      b.vx = vx; b.vy = vy; b.vz = vz; b.ground = false; b.jumps = 1; b.baseY = t.pos.y; if (first) w.first = true; first = false; wait = pause; push = 0; combat.S.charge = 0; const m = c.model.get(player); if (m) { m.hand.rotation.x = 0; } r = null;
     }
     const jumpOff = (x, y, z, pause) => { const p = c.transform.get(player).pos; sound.play('swing', { pitch: .75, vol: .5, gap: 0 }); tufts(r.v, p, 5); leave(x, y, z, pause); };
     events.on('teleported', () => { if (r) { r.free = null; leave(); } }); net.on('troll_off', m => { if (r) { const held = r.held; leave(m.vx, m.vy, m.vz, held ? 1.2 : .8); body().stun = held ? .15 : .5; events.emit('shake', held ? .4 : .7); sound.play(held ? 'swing' : 'thud', { gap: 0 }); } }); net.on('faint', () => leave());
@@ -169,46 +167,34 @@ export default {
       const l = local(v.b.root, p, t1); v.rider = { x: l.x, y: l.y, z: l.z };
     }
 
-    // ---- what it looks like. Hands and feet go where the holds are; everything else is weight
-    const px = (t, w, F, o) => { const x = w.x - t.pos.x, z = w.z - t.pos.z, s = S(t.yaw), k = C(t.yaw); o[0] = (x * k - z * s) / F; o[1] = (w.y - t.pos.y) / F; o[2] = (x * s + z * k) / F; return o; }, o = [0, 0, 0];
+    // ---- what it looks like: the clips cling, in.fist, ride.neck, sway, all.fours, stab.* (client/anim). Hands and feet go where the holds are; everything else is weight
     function follow(e, t) {   // somebody else who climbs: the holds are found here too
       let g = others.get(e), v = null, bd = 1.2; at.set(t.pos.x, t.pos.y + CHEST, t.pos.z); for (const w of trolls.all.values()) { if (w.gone || Math.hypot(w.x - at.x, w.z - at.z) > 6) continue; const d = Math.abs(field(w, at)); if (d < bd) { bd = d; v = w; } } if (!v) { others.delete(e); return null; } if (!g || g.W.v !== v) others.set(e, g = { W: climber(v), a: 0, c: 0, q: at.clone() }); return g;
     }
-    character.addPose((e, m, t, b, dt) => {
-      const me = e === player, g = me ? r : b.cling ? follow(e, t) : null; let grabbed = me && !!r?.held; if (!me) for (const v of trolls.all.values()) if (v.held && replica.local(v.held) === e) { grabbed = true; const h = trolls.hand(v); m.gripW = (m.gripW || 0) + (1 - (m.gripW || 0)) * Math.min(1, dt * 14); t.pos.lerp(t1.set(h.x, h.y - 1.02, h.z), m.gripW); t.yaw = Math.atan2(v.x - t.pos.x, v.z - t.pos.z); } if (!grabbed) m.gripW = 0;
-      const q = rig(m), T = m.time; q.mirror = false;
-      const H = m.held_ = mix(m.held_ || 0, grabbed && !m.dead ? 1 : 0, Math.min(1, dt * 14)); if (H > .01) {   // in a fist: both hands on the thumb, legs kicking
-        const k = me && r ? r.kick || 0 : .4, f = T * (9 + 8 * k); q.R(-.95 - .3 * k * S(f), .5, -1.1, H); q.L(-.95 + .3 * k * S(f), -.5, -1.1, H); q.legs(-.35 + S(f) * (.35 + .5 * k), .8 + S(f + 1) * .5, -.35 - S(f) * (.35 + .5 * k), .8 - S(f + 1) * .5, H); q.torso((-.12 + .2 * k * S(f * 1.3)) * H, S(f * .8) * (.12 + .4 * k) * H, S(f * .6) * .1 * H); q.head(-.3 * H, S(T * 5) * .25 * H, 0); m.hand.visible = false;
-      }
-      const w = m.cl_ = mix(m.cl_ || 0, b.cling && !m.dead ? 1 : 0, Math.min(1, dt * 14)), st = me && r && !r.held ? r.stab : null; if (!me && g) { const W = g.W; settle(W.v, W.p.copy(at.set(t.pos.x, t.pos.y + CHEST, t.pos.z))); W.n.copy(N); if (dt > 0) W.vel.lerp(t1.set(b.vx, b.vy, b.vz), Math.min(1, dt * 8)); b.lean = Math.asin(clamp(N.y, -1, 1)); limbs(W, dt); }
-      if (w > .01) {
-        const lean = clamp((b.lean || 0) * .95, -.6, 1.15), leap = me && r?.leap ? S(clamp(r.leap.t / r.leap.d, 0, 1) * 3.1416) : 0, a = g?.a || 0, pe = Math.max(0, g?.c || 0), shake = b.hold ? 1 : 0, swing = clamp((Math.abs(a) + pe * 1.2 - .16) / .3, 0, 1), tired = clamp(1 - (b.stamina ?? 1) / .25, 0, 1) * (me ? 1 : 0), W = g?.W, sp = W ? W.vel.length() : 0, br = S(T * (2.4 + tired * 5)) * (.02 + .03 * tired);
-        m.noFlow = w > .9; const u = m.upper.rotation, h = m.P.head.rotation; m.hips.position.set(0, 0, 0); m.hips.rotation.set(0, 0, 0); u.set(mix(u.x, .1 + br, w), mix(u.y, 0, w), mix(u.z, 0, w)); q.pitch(lean * w, CHEST); q.pitch(pe * w, GRIP); q.roll(a * w, GRIP); q.legs(-.7, 1.2, -.7, 1.2, w);
-        if (W) {   // the shoulder of the higher hand comes forward, the hip gives way to the other side
-          const dh = clamp((W.limbs[0].w.y - W.limbs[1].w.y) * 1.1, -.5, .5); u.y += dh * .4 * w; u.z += dh * .22 * w; m.hips.position.x -= dh * .07 * w; m.hips.rotation.z -= dh * .1 * w; const B = bodyOf(m, w), F = B.F, foot = 1 - Math.max(swing, leap);
-          if (leap > .05) { const d = r.leap; q.R(-2.9, -.1 - d.dir.dot(W.left) * .4, -.1, leap * w); q.L(-2.9, .1 - d.dir.dot(W.left) * .4, -.1, leap * w); q.legs(.35 * leap, .5, -.5, 1.3 * (1 - leap * .4), leap * w); }
-          if (swing > .02) { const f = T * 13; q.legs(.15 + S(f) * .4 * swing, .35 + S(f + .8) * .3, .05 - S(f) * .4 * swing, .4 - S(f + .8) * .3, swing * w); }
-          // left in peace for a while it lets one arm hang, shakes it out and looks round; then the other
-          const rs = me ? r?.rest || 0 : 0, rk = sm((rs - 1.6) / .6) * (1 - swing), ri = Math.floor(rs / 4.2) & 1, rp = (rs % 4.2) / 4.2, one = rk * sm(rp / .12) * (1 - sm((rp - .82) / .15)); if (one > .02) { const f = S(T * 15) * .16 * sm((rp - .15) / .1) * (1 - sm((rp - .4) / .1)); if (ri) q.R(.12 + f, -.28, -.25 + f, one * w); else q.L(.12 + f, .28, -.25 + f, one * w); q.torso(-.1 * one * w, (ri ? -.35 : .35) * one * w, (ri ? .1 : -.1) * one * w); m.hips.rotation.z += (ri ? .07 : -.07) * one * w; }
-          const loose = tired * (S(T * 1.7) > .55 ? 1 : 0);   // hardly any strength left: one hand slips and catches hold again
-          for (let i = 0; i < 4; i++) { if (i === 0 && st) continue; const arm = LIMBS[i][3], kk = (arm ? 1 - leap : foot) * (i === 1 && loose ? .25 : 1) * (i === (ri ? 0 : 1) ? 1 - one : 1); if (kk < .02) continue; t1.copy(W.limbs[i].w).addScaledVector(W.n, .035); if (i === 1 && loose) t1.y -= .25; px(t, t1, F, o); const X = bodyOf(m, w * kk); if (arm) X.hand(i ? m.P.armL : m.P.armR, o[0], o[1], o[2]); else X.foot(i === 3 ? m.P.legL : m.P.legR, o[0], o[1], o[2]); }
-          // looks where it goes; hides its face when it is shaken; looks about while it rests
-          const vu = W.vel.dot(W.up) / 2, vl = W.vel.dot(W.left) / 2; h.x = mix(h.x, shake ? .35 : -.3 - .35 * clamp(vu, -.9, 1) - lean * .4, w); h.y = mix(h.y, shake ? .2 : one > .1 ? (ri ? -.9 : .9) * one + S(T * .9) * .25 : sp > .2 ? clamp(vl, -1, 1) * .9 : S(T * .6) * .5 * (1 - tired), w); h.z = mix(h.z, S(T * 38) * .05 * shake, w); if (tired > .3 && Math.random() < dt * 5) P.add({ x: t.pos.x, y: t.pos.y + 1.75, z: t.pos.z, vx: (Math.random() - .5) * 1.5, vy: 1.4, vz: (Math.random() - .5) * 1.5, color: 0x8fd3ff, size: .08, size2: .04, life: .5, g: 8 });
+    character.direct((e, m, t, b, dt, an) => {
+      const me = e === player, g = me ? r : b.cling ? follow(e, t) : null; let grabbed = me && !!r?.held; if (!me) for (const v of trolls.all.values()) if (v.held && replica.local(v.held) === e) { grabbed = true; const h = trolls.hand(v); m.gripW = (m.gripW || 0) + (1 - (m.gripW || 0)) * Math.min(1, dt * 14); t.pos.lerp(t1.set(h.x, h.y - 1.02, h.z), m.gripW); t.yaw = Math.atan2(v.x - t.pos.x, v.z - t.pos.z); } if (!grabbed) m.gripW = 0; if (m.dead) return;
+      const T = m.time; if (grabbed) { an.add('in.fist', T * (9 + 8 * (me && r ? r.kick || 0 : .4)) / 9, { a: { k: me && r ? r.kick || 0 : .4 } }); m.hand.visible = false; m.busy = 1; return; }
+      const st = me && r && !r.held ? r.stab : null; if (!me && g) { const W = g.W; settle(W.v, W.p.copy(at.set(t.pos.x, t.pos.y + CHEST, t.pos.z))); W.n.copy(N); if (dt > 0) W.vel.lerp(t1.set(b.vx, b.vy, b.vz), Math.min(1, dt * 8)); b.lean = Math.asin(clamp(N.y, -1, 1)); limbs(W, dt); }
+      if (b.cling) {
+        const lean = clamp((b.lean || 0) * .95, -.6, 1.15), leap = me && r?.leap ? S(clamp(r.leap.t / r.leap.d, 0, 1) * 3.1416) : 0, a = g?.a || 0, pe = Math.max(0, g?.c || 0), kick = clamp((Math.abs(a) + pe * 1.2 - .16) / .3, 0, 1), tired = clamp(1 - (b.stamina ?? 1) / .25, 0, 1) * (me ? 1 : 0), W = g?.W, A = { lean, swing: a, peel: pe, tired, leap, kick, dir: leap && me ? r.leap.dir.dot(W.left) : 0, shake: b.hold ? 1 : 0, dh: 0, rest: 0, look: [-.3, 0], hold: [] };
+        if (W) {
+          A.dh = clamp((W.limbs[0].w.y - W.limbs[1].w.y) * 1.1, -.5, .5);   // the shoulder of the higher hand comes forward, the hip gives way to the other side
+          const rs = me ? r?.rest || 0 : 0, rk = sm((rs - 1.6) / .6) * (1 - kick), ri = Math.floor(rs / 4.2) & 1, rp = (rs % 4.2) / 4.2, one = rk * sm(rp / .12) * (1 - sm((rp - .82) / .15)); A.rest = ri ? -one : one;   // left in peace it lets one arm hang, shakes it out and looks round; then the other
+          const loose = tired * (S(T * 1.7) > .55 ? 1 : 0), foot = 1 - Math.max(kick, leap);   // hardly any strength left: one hand slips and catches hold again
+          A.hold = W.limbs.map((l, i) => { if (i === 0 && st) return null; const arm = LIMBS[i][3], q = t1.copy(l.w).addScaledVector(W.n, .035); return { x: q.x, y: q.y - (i === 1 && loose ? .25 : 0), z: q.z, k: (arm ? 1 - leap : foot) * (i === 1 && loose ? .25 : 1) * (i === (ri ? 0 : 1) ? 1 - one : 1) }; });
+          const vu = W.vel.dot(W.up) / 2, vl = W.vel.dot(W.left) / 2; A.look = [-.3 - .35 * clamp(vu, -.9, 1) - lean * .4, one > .1 ? (ri ? -.9 : .9) * one + S(T * .9) * .25 : W.vel.length() > .2 ? clamp(vl, -1, 1) * .9 : S(T * .6) * .5 * (1 - tired)]; if (tired > .3 && Math.random() < dt * 5) P.add({ x: t.pos.x, y: t.pos.y + 1.75, z: t.pos.z, vx: (Math.random() - .5) * 1.5, vy: 1.4, vz: (Math.random() - .5) * 1.5, color: 0x8fd3ff, size: .08, size2: .04, life: .5, g: 8 });
         }
-        if (!st) m.hand.visible = false; if (w < .9) m.noFlow = false;
-      } else if (me && m.wasCl) { m.noFlow = false; } m.wasCl = w > .01;
-      const dk = m.dr_ = mix(m.dr_ || 0, me && r?.drive ? 1 : 0, Math.min(1, dt * 9)); if (dk > .01) {   // on its shoulders: legs either side of the neck, hands in its hair, swaying with every step
-        const wv = S(T * 2.2) * .03 + clamp(r?.vel?.y || 0, -2, 2) * .05; q.legs(-1.15, 1.1, -1.15, 1.1, dk); m.P.legR.rotation.z = -.55 * dk; m.P.legL.rotation.z = .55 * dk; q.R(-.95 + wv, .12, -.55, dk); q.L(-.95 - wv, -.12, -.55, dk); q.torso((.16 + wv) * dk, S(T * 1.1) * .08 * dk, S(T * 1.7) * .04 * dk); q.head(-.1 * dk, S(T * .7) * .25 * dk);
+        an.add(st ? 'cling.stab' : 'cling', T, { id: 'cling', a: A }); m.busy = 1; if (!st) m.hand.visible = false;
       }
-      if (me && r && !r.held && !r.drive && r.k > .3) {   // standing on something that moves: knees soft, arms out, down on all fours while it shakes
-        const sway = clamp(Math.hypot(r.acc.x, r.acc.z) / 26 + r.vel.length() * .1, 0, 1), k = r.k, go = r.va = mix(r.va || 0, r.vault > 0 ? sm(r.vault / .3) : b.hold ? 1 : 0, Math.min(1, dt * 16)), z = r.sw_ = mix(r.sw_ || 0, sway, Math.min(1, dt * 5)); if (z > .02 && !st && go < .9) { const a = clamp(r.a, -.5, .5); q.crouch(.28 * z * k, .7 * z * k * (m.sp < .4 ? 1 : 0)); q.R(-.3 - a * .8, -.95 + a * .7, -.35, z * .85 * k); q.L(-.3 + a * .8, .95 + a * .7, -.35, z * .85 * k); q.torso(.08 * z * k, 0, -a * .55 * k); q.head(0, 0, a * .3 * k); }
-        if (go > .02) { q.crouch(.85 * go, go); q.torso(.62 * go); q.head(-.45 * go); const F = bodyOf(m, 1).F; for (const s of [-1, 1]) { const y = t.yaw; t1.copy(r.W.p); t1.x += S(y) * .42 + C(y) * .24 * s; t1.z += C(y) * .42 - S(y) * .24 * s; settle(r.v, t1, 2); px(t, t1, F, o); bodyOf(m, go).hand(s < 0 ? m.P.armR : m.P.armL, o[0], o[1], o[2]); } }
+      if (me && r?.drive) { an.add('ride.neck', T, { a: { bump: clamp(r.vel?.y || 0, -2, 2) } }); m.busy = 1; }
+      if (me && r && !r.drive && r.k > .3 && !b.cling) {   // standing on something that moves: knees soft, arms out, down on all fours while it shakes
+        const sway = clamp(Math.hypot(r.acc.x, r.acc.z) / 26 + r.vel.length() * .1, 0, 1), z = r.sw_ = mix(r.sw_ || 0, sway, Math.min(1, dt * 5)), low = r.vault > 0 || b.hold; if (z > .02 && !st && !low) an.add('sway', T, { k: z * r.k, a: { a: clamp(r.a, -.5, .5), legs: m.sp < .4 ? 1 : 0 } });
+        if (low) { const y = t.yaw, h = [-1, 1].map(s => { t1.copy(r.W.p); t1.x += S(y) * .42 + C(y) * .24 * s; t1.z += C(y) * .42 - S(y) * .24 * s; settle(r.v, t1, 2); return { x: t1.x, y: t1.y, z: t1.z }; }); an.add('all.fours', T, { a: { hR: h[0], hL: h[1] } }); m.busy = 0; }
       }
-      if (st) {   // the sword: up over the head with all one has, then down with the whole weight
-        const u = st.down ? 1 - sm(st.t / .1) : sm(st.t / .3), k = st.down && st.t > .28 ? 1 - sm((st.t - .28) / .14) : 1, dn = 1 - u; if (st.down && st.quick) {   // quick ones: the blade draws across, one way and back, then a short jab
-        const n = st.quick, a = sm(st.t / .13), z = 1 - sm((st.t - .17) / .1), d = n === 1 ? 1 : -1; m.hand.visible = true; m.noFlow = true; const h = r.stand ? 0 : 1; if (n === 3) { q.R(mix(-.4, -1.35 - .5 * h, a), -.05, mix(-1.9, -.1, a), z); m.hand.rotation.x = mix(1.1, .25, a) * z; q.torso(.2 * a * z, mix(-.4, .35, a) * z); } else { q.R(-1.15 - .55 * h, mix(-1.15, .85, d > 0 ? a : 1 - a), mix(-.7, -.12, S(a * 3.14)), z); m.hand.rotation.x = .35 * z; q.torso(.24 * z * (1 - h), mix(-.6, .6, d > 0 ? a : 1 - a) * z * (1 - .5 * h)); } if (r.stand) { q.crouch(.42 * z, z); q.L(.5, .7, -.7, z); } } else { m.hand.visible = true; m.noFlow = true; m.hand.rotation.x = 2.75 * k; if (r.stand) { q.both(mix(-.75, -2.75, u), .32, mix(-.35, -.75, u), k); q.torso((.55 * dn - .28 * u) * k); q.head((-.25 * dn + .1 * u) * k); q.crouch((st.down ? .62 * dn : .2 * u) * k, k); } else { q.R(mix(-1.5, -2.9, u), -.35 * u, mix(-.5, -.9, u), k); q.torso(-.16 * u * k, -.4 * u * k); }
-        if (!st.down && st.k >= 1) { m.upper.rotation.z += S(T * 40) * .02; if (Math.random() < dt * 20) P.add({ x: t.pos.x + (Math.random() - .5) * .4, y: t.pos.y + 2.2, z: t.pos.z + (Math.random() - .5) * .4, vy: .8, color: 0xfbff86, size: .12, size2: .02, life: .35, kind: 1 }); }
-        } } else if (me && m.stabbed) m.hand.rotation.x = 0; if (me) m.stabbed = !!st;
+      if (st) {   // the sword: up over the head with all one has, then down with the whole weight; quick ones draw across, one way and back, then a short jab
+        m.hand.visible = true; const stand = r.stand ? 1 : 0; if (st.down && st.quick) an.add('stab.quick', st.t, { id: 'stab', a: { n: st.quick, stand } }); else if (st.down) an.add('stab.down', st.t, { id: 'stab', a: { stand } }); else an.add('stab.raise', T, { id: 'stab', a: { u: sm(st.t / .3), stand } });
+        if (!st.down && st.k >= 1 && Math.random() < dt * 20) P.add({ x: t.pos.x + (Math.random() - .5) * .4, y: t.pos.y + 2.2, z: t.pos.z + (Math.random() - .5) * .4, vy: .8, color: 0xfbff86, size: .12, size2: .02, life: .35, kind: 1 });
+      }
     });
     return {
       get riding() { return r; }, field, normal, leave, attach,

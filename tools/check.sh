@@ -27,7 +27,9 @@ node tools/tests/bonds.test.mjs
 node tools/tests/walk.test.mjs
 node tools/tests/trolls.test.mjs
 node tools/tests/mimes.test.mjs
-node tools/tests/arms.test.mjs
+node tools/tests/clips.test.mjs
+node tools/tests/fp.test.mjs
+node tools/tests/zoo.test.mjs
 node tools/tests/chemistry.test.mjs
 node tools/tests/chunks.test.mjs
 node tools/tests/machinelight.test.mjs
