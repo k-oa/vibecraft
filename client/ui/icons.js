@@ -48,6 +48,7 @@ const FACES = {
 };
 // item pictures: filled, a dark rim, light from the top-left (inventory and hotbar)
 const ITEMS = {
+  belt: ['', '', '..kkkkkkkkkkkk..', '.kddddddddddddk.', 'kdkkkkkkkkkkkkdk', 'kdk.nn....nn.kdk', 'kdknmmn..nmmnkdk', 'kdknmmn..nmmnkdk', 'kdk.nn....nn.kdk', 'kdkkkkkkkkkkkkdk', '.kddddddddddddk.', '..kkkkkkkkkkkk..'],
   slimeball: ['', '', '.....eeeee......', '...eeggggee.....', '..egghhggggee...', '..eghwhgggggge..', '.egghhggggggge..', '.egggggggggggee.', '.eggggggggggGGe.', '.egggggggggGGGe.', '..egggggggGGGe..', '..eegGGGGGGGee..', '....eeeeeeee....'],
   wrench: ['', '..........kkk...', '.........kllk...', '........kllk....', '........klk...k.', '........klmk.kmk', '........kllmkmmk', '.......kllmmmmk.', '......kllmkkkk..', '.....kllmk......', '....kllmk.......', '...kllmk........', '..kllmk.........', '..klmk..........', '...kk...........'],
   fire: ['.......r........', '.......rr.......', '......rrr..r....', '......rorr.rr...', '..r..rroor.rr...', '..rr.roooorror..', '..rrrroyoorroor.', '..rorooyyoroooor', '.rroooyyyoooooor', '.rooooywyyoooor.', '.roooyywwyyooor.', '.rrooywwwwyoor..', '..rooywwwwyoor..', '...rooywwyoor...', '....rroooorr....'],

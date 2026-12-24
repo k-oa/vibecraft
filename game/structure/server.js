@@ -5,7 +5,7 @@
 // the anchors, highest first:
 //   a block resting on a held block (or on an anchor)      stability = its own span + 1
 //   a block next to (or hanging under) a held block        stability = min(neighbour's stability - 1, its own span)
-//   a glued block (game/glue) next to a held block        stability = 16, however far out it is
+//   a glued block (game/glue) or a cell of a belt next to a held block        stability = 16, however far out it is
 // Natural ground that was dug free on all sides (fewer than ISLET blocks, touching no other ground; not the small islands that float by themselves) is no anchor any more: it is a block like others, and falls.
 //   (so a stone block, span 8, on a pillar holds a bridge of 8 blocks out from the pillar)
 // A block of a weak material (foliage) only holds blocks of its own material: a log can't hang from a neighbour's leaves.
@@ -14,7 +14,7 @@
 import { cellKey, cellFromKey, cellId, cellState } from '../../shared/world/coords.js';
 
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
-import { TEETH, toothed } from '../../shared/world/rotors.js';
+import { linksOn, toothed } from '../../shared/world/rotors.js';
 import { maskOf, piecesMeet } from '../../shared/world/pieces.js';
 
 const FACE = [3, 0, 1, 4, 5, 2];   // face index (shapes.js) of each direction of N6
@@ -61,13 +61,15 @@ const structure = {
       if (!sys.enabled || !world.isLoaded(x, z)) return;
       if (span[id] && !isAnchor(x, y, z, id)) queue.add(cellKey(x, y, z));
       for (const d of N6) queue.add(cellKey(x + d[0], y + d[1], z + d[2]));
-      if (TEETH[cog(old)]) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) if (TEETH[cog(world.id(x + i, y + j, z + k))]) queue.add(cellKey(x + i, y + j, z + k));
+      if (linksOn(cog(old))) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) if (linksOn(cog(world.id(x + i, y + j, z + k)))) queue.add(cellKey(x + i, y + j, z + k));
     });
     const p = [0, 0, 0], small = id => registry.shape[id] === SHAPE.CHUNKS;
     /** small blocks hold only what they touch: is there a gap between (x,y,z) and its neighbour in direction n? */
     function gap(x, y, z, id, n, nid) { if (!small(id) && !small(nid)) return false; const d = N6[n]; return !piecesMeet(small(id) ? maskOf(world.state(x, y, z)) : 255, small(nid) ? maskOf(world.state(x + d[0], y + d[1], z + d[2])) : 255, FACE[n]); }
+    /** a belt hangs between its axles, however long it is */
+    const belt = new Uint8Array(4096); for (const d of registry.defs) if (d?.rotor === 'belt') belt[d.id] = 1; const tied = (x, y, z, id) => belt[id] || sys.sticky(x, y, z);
     /** cogs hold each other by their teeth, also where their blocks only meet at an edge */
-    const cog = id => registry.def(id)?.rotor, teeth = (x, y, z, id) => TEETH[cog(id)] ? toothed(cog(id), world.state(x, y, z) % 3, d => { const v = world.cell(x + d[0], y + d[1], z + d[2]), r = cog(cellId(v)); return r ? { kind: r, axis: cellState(v) % 3 } : null; }) : [];
+    const cog = id => registry.def(id)?.rotor, teeth = (x, y, z, id) => linksOn(cog(id)) ? toothed(cog(id), world.state(x, y, z), d => { const v = world.cell(x + d[0], y + d[1], z + d[2]), r = cog(cellId(v)); return r ? { kind: r, axis: cellState(v) } : null; }) : [];
     /** returns the unheld cells of the structure containing (x,y,z), or [] (held / anchor / not a structure / too big) */
     function check(x, y, z) {
       const id0 = world.id(x, y, z); if (!span[id0] || isAnchor(x, y, z, id0)) return [];
@@ -82,7 +84,7 @@ const structure = {
           const nid = world.id(ax, ay, az); if (nid && gap(cx, cy, cz, id, n, nid)) continue;
           if (nid && (isAnchor(ax, ay, az, nid) || holds[nid] || (!span[nid] && registry.hasCollision(nid) && n === 0))) {
             // held directly: resting on an anchor (or on any solid non-structure block below), or touching one
-            const s = sys.sticky(cx, cy, cz) ? 16 : n === 0 ? span[id] + 1 : span[id];
+            const s = tied(cx, cy, cz, id) ? 16 : n === 0 ? span[id] + 1 : span[id];
             if (s > (best.get(list[i]) || 0)) { best.set(list[i], s); work.push(list[i]); }
             continue;
           }
@@ -99,12 +101,12 @@ const structure = {
         cellFromKey(k, p); const [cx, cy, cz] = p;
         for (let n = 0; n < 6; n++) {
           const d = N6[n], nk = cellKey(cx + d[0], cy + d[1], cz + d[2]), nid = comp.get(nk); if (nid === undefined || gap(cx, cy, cz, ck, n, nid)) continue;
-          const glued = sys.sticky(cx + d[0], cy + d[1], cz + d[2]);
+          const glued = tied(cx + d[0], cy + d[1], cz + d[2], nid);
           if (weak[ck] && !glued && matOf[nid] !== matOf[ck]) continue;       // leaves only hold leaves
           const v = glued ? 16 : n === 5 ? span[nid] + 1 : Math.min(sv - 1, span[nid]);   // the neighbour above rests on this one
           if (v > (best.get(nk) || 0)) { best.set(nk, v); work.push(nk); }
         }
-        for (const d of teeth(cx, cy, cz, ck)) { const nk = cellKey(cx + d[0], cy + d[1], cz + d[2]), nid = comp.get(nk); if (nid === undefined) continue; const v = sys.sticky(cx + d[0], cy + d[1], cz + d[2]) ? 16 : Math.min(sv - 1, span[nid]); if (v > (best.get(nk) || 0)) { best.set(nk, v); work.push(nk); } }
+        for (const d of teeth(cx, cy, cz, ck)) { const nk = cellKey(cx + d[0], cy + d[1], cz + d[2]), nid = comp.get(nk); if (nid === undefined) continue; const v = tied(cx + d[0], cy + d[1], cz + d[2], nid) ? 16 : Math.min(sv - 1, span[nid]); if (v > (best.get(nk) || 0)) { best.set(nk, v); work.push(nk); } }
       }
       const out = []; for (const k of list) if (!best.get(k)) out.push(k);
       return out;

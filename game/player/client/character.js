@@ -128,8 +128,9 @@ function play(m){
 }
 const SCL=new THREE.Vector3();
 export default {
-  name: 'character', order: 70, deps: ['ecs', 'events', 'player', 'hotbar', 'itemViews', 'system:emote', 'system:climb', 'renderer'],
-  create({ ecs, events, player, hotbar, itemViews, 'system:emote': emotes, 'system:climb': climb, renderer }) {
+  name: 'character', order: 70, deps: ['ecs', 'events', 'player', 'hotbar', 'itemViews', 'system:emote', 'system:climb', 'renderer', 'carry'],
+  create({ ecs, events, player, hotbar, itemViews, 'system:emote': emotes, 'system:climb': climb, renderer, carry }) {
+    const band = { x: 0, y: 0, z: 0, top: 0 };   // a belt under the feet: legs move by the speed over the ground they stand on
     const c = ecs.c, climbPose = climb.climbPose, poses = [];
     events.on('use', () => { const m = c.model.get(player); if (m) m.swing = 1; });
     function equip() {
@@ -147,9 +148,9 @@ export default {
       addPose(fn) { poses.push(fn); },
       update(dt) {
         for (const [e, m] of c.model) {
-    const t=c.transform.get(e),b=c.body.get(e),v=c.view.get(e),sp=Math.hypot(b.vx,b.vz),k=Math.min(1,dt*12);
+    const t=c.transform.get(e),b=c.body.get(e),v=c.view.get(e),on=b.ground&&!b.wet&&carry.under(t.pos.x,t.pos.y,t.pos.z,band),wx=b.vx-(on?band.x:0),wz=b.vz-(on?band.z:0),sp=Math.hypot(wx,wz)+(m.wx=wx,m.wz=wz,0),k=Math.min(1,dt*12);
     const em=c.emote.get(e),cl=c.climb.get(e),turn=(to,r)=>{t.yaw+=wrap(to-t.yaw)*Math.min(1,dt*r)};
-    if(cl)turn(cl.yaw,12);else if(b.face!=null&&!em)turn(b.face,26);else if(!em&&v&&v.first&&v.cur<.8)turn(v.yaw+Math.PI,18);else if(!em&&sp>.1)turn(Math.atan2(b.vx,b.vz),lerp(14,8,smooth(2,5,sp)));   // emotes keep the facing
+    if(cl)turn(cl.yaw,12);else if(b.face!=null&&!em)turn(b.face,26);else if(!em&&v&&v.first&&v.cur<.8)turn(v.yaw+Math.PI,18);else if(!em&&sp>.1)turn(Math.atan2(wx,wz),lerp(14,8,smooth(2,5,sp)));   // emotes keep the facing
     const yawRate=wrap(t.yaw-m.lastYaw)/Math.max(dt,1e-3);m.lastYaw=t.yaw;
     m.yawNow=t.yaw;m.turnRate=yawRate;if(!m.dead)m.spin=0;m.toss=0;m.time+=dt;m.sp+=(sp-m.sp)*Math.min(1,dt*10);
     const grounded=b.ground||b.wet||!!cl;

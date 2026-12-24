@@ -12,7 +12,7 @@ export class LiquidRegistry {
       const t = blocks.tiles.indexOf(d.tile); if (t < 0) throw new Error('Liquid ' + d.name + ': unknown tile ' + d.tile);
       this.tile[d.id] = t; this.lightOpacity[d.id] = d.lightOpacity ?? 1;
     }
-    this.WATER = this.id('water');
+    this.WATER = this.id('water'); this.FALLING = this.id('falling_water');
   }
   id(name) { const d = this.byName.get(name); if (!d) throw new Error('Unknown liquid ' + name); return d.id; }
   def(id) { return this.defs[id]; }

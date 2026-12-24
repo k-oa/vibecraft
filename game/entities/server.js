@@ -21,9 +21,9 @@ const anchors = {
 // the first solid cell it enters (arrows, `substeps` per tick so fast ones do not tunnel). Water carries them like it carries machines: what is
 // lighter than water (its material's density) comes up and floats, the rest sinks slowly. Machines and logs are solid for them too.
 const bodies = {
-  name: 'bodies', order: 55, deps: ['ecs', 'world', 'physics', 'rules', 'current'],
-  create({ ecs, world, physics, rules, current }) {
-    const c = ecs.c, flow = { x: 0, y: 0, z: 0 }, AX = ['x', 'y', 'z'], P = rules.physics, F = Math.floor, solid = (x, y, z) => physics.pointSolid(x, y, z) || !!(physics.movingSolid && physics.movingSolid(x, y, z));
+  name: 'bodies', order: 55, deps: ['ecs', 'world', 'physics', 'rules', 'current', 'carry'],
+  create({ ecs, world, physics, rules, current, carry }) {
+    const c = ecs.c, flow = { x: 0, y: 0, z: 0 }, belt = { x: 0, y: 0, z: 0, top: 0, slope: false }, AX = ['x', 'y', 'z'], P = rules.physics, F = Math.floor, solid = (x, y, z) => physics.pointSolid(x, y, z) || !!(physics.movingSolid && physics.movingSolid(x, y, z));
     /** share (0..1) of a body around p that is under water */
     function sunk(p, r) {
       const lo = p.y - r, hi = p.y + r, x = F(p.x), z = F(p.z); let wet = 0;
@@ -45,6 +45,7 @@ const bodies = {
             continue;
           }
           const r = b.radius || 0;
+          if (v.y < 1 && carry.under(p.x, p.y - r, p.z, belt) && belt.h < .2) { v.x = belt.x; v.z = belt.z; if (belt.slope && carry.under(p.x + v.x * dt, p.y - r, p.z + v.z * dt, belt)) { p.y = Math.max(p.y, belt.top + r + .08); v.y = Math.max(0, v.y); } }   // a belt takes it along, up its slope too
           for (const ax of AX) {
             const old = p[ax]; p[ax] += v[ax] * dt;
             const qx = p.x + (ax === 'x' ? Math.sign(v.x) * r : 0), qy = p.y + (ax === 'y' ? Math.sign(v.y) * r : 0), qz = p.z + (ax === 'z' ? Math.sign(v.z) * r : 0);

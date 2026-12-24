@@ -11,6 +11,7 @@
 //   fluid  1..8 = level (eighths); full height when the same fluid is above
 //   torch  0 = standing on the block below, 1..4 = on a wall: the supporting block is at TORCH_WALL[state - 1]
 //          (boxes = the selection box; torches have no collision)
+import { beltBoxes } from './belts.js';
 import { SHAPE } from '../registry/BlockRegistry.js';
 import { LIQ_FULL } from './coords.js';
 import { maskOf, pieceBox, piecesOf } from './pieces.js';
@@ -66,6 +67,8 @@ export function shapeBoxes(shape, state) {
       const ax = [1, 0, 2][state % 3] ?? 1, disc = [0, 0, 0, 1, 1, 1], end = s => { const b = [5 / 16, 5 / 16, 5 / 16, 11 / 16, 11 / 16, 11 / 16]; b[ax] = s ? 11 / 16 : 0; b[ax + 3] = s ? 1 : 5 / 16; return b; }; disc[ax] = 5 / 16; disc[ax + 3] = 11 / 16;
       return [disc, end(0), end(1)];
     }
+    case SHAPE.BELT: return beltBoxes(state);
+    case SHAPE.CRANK: { const ax = [1, 0, 2][state % 3], lo = state > 2, b = [3 / 16, 3 / 16, 3 / 16, 13 / 16, 13 / 16, 13 / 16]; b[ax] = lo ? 6 / 16 : 0; b[ax + 3] = lo ? 1 : 10 / 16; return [b]; }   // its axle goes into the block it is fixed to; the handle reaches further
     case SHAPE.CHUNKS: return piecesOf(maskOf(state)).map(pieceBox);
     case SHAPE.PISTON: { const f = (state & 7) % 6; return [along(f, 0, .75, 0, 1, 0), state & 8 ? along(f, .75, 1, .375, .625, 2) : along(f, .75, 1, 0, 1, 1)]; }
     case SHAPE.PISTON_HEAD: { const f = (state & 7) % 6; return [along(f, .75, 1, 0, 1, 1, state & 8 ? 1 : 0), along(f, 0, .75, .375, .625, 2)]; }

@@ -1,20 +1,21 @@
-// Rotation (client): water wheels, shafts and cogs, in the world and on machines, drawn turning (one draw for each kind); spray where paddles hit the water.
+// Rotation (client): water wheels, shafts, cogs, gearboxes, belts and hand cranks, in the world and on machines, drawn turning (one draw for each kind); spray where paddles hit the water.
 // What turns together is worked out here as on the server (shared/world/rotors.js) and has one angle: so teeth stay in their gaps, whatever the speeds that are sent are rounded to.
 import { THREE } from '../../client/lib/three.js';
 import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
-import { rotorGeometry, rotorMaterial, WHEEL_R, ROTOR_R } from '../../client/render/models/rotors.js';
+import { rotorGeometry, rotorMaterial, BOXES, BELTS, CRANKS, RIBS, WHEEL_R, ROTOR_R } from '../../client/render/models/rotors.js';
 import { key, kx, ky, kz, stateLayer } from '../physics/cells.js';
 import { network } from '../../shared/world/rotors.js';
 import { fromSpin } from './shared.js';
+import { PART } from '../../shared/world/belts.js';
 
 const rotorView = {
-  name: 'rotorView', order: 61.5, deps: ['world', 'registry', 'atlas', 'renderer', 'lighting', 'cellStates', 'ecs', 'movement', 'splashes', 'sound', 'system:grids', 'system:outline'],
-  create({ world, registry, atlas, renderer, lighting, cellStates, ecs, movement, splashes, sound, 'system:grids': grids, 'system:outline': outline }) {
-    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256 }, spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => MAX[kind(id)] ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
+  name: 'rotorView', order: 61.5, deps: ['world', 'registry', 'atlas', 'renderer', 'lighting', 'cellStates', 'ecs', 'movement', 'splashes', 'sound', 'system:grids', 'system:outline', 'rules'],
+  create({ world, registry, atlas, renderer, lighting, cellStates, ecs, movement, splashes, sound, 'system:grids': grids, 'system:outline': outline, rules }) {
+    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256, gearbox: 256, gear: 512, stub: 512, strip: 1024, strip_end: 256, slope: 512, slope_end: 128, ribs4: 2048, ribs2: 512, ribs6: 1024, ribs3: 256, ribs_round: 384, drum: 512, foot: 64, crank: 64 }, OURS = new Set(['wheel', 'shaft', 'cog', 'large_cog', 'gearbox', 'belt', 'crank']), spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => OURS.has(kind(id)) ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
     for (const n in MAX) {
       const m = mesh[n] = new THREE.InstancedMesh(rotorGeometry(n, atlas), rotorMaterial(atlas), MAX[n]); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX[n] * 3).fill(1), 3); m.count = 0; m.frustumCulled = false; m.userData.noTint = true; renderer.scene.add(m);
     }
-    let dirty = true, regroup = true; const onCell = (x, y, z, v) => { const k = cellKey(x, y, z), t = drawn(cellId(v)); if (t) { const o = list.get(k); list.set(k, { x, y, z, t, kind: t, axis: cellState(v) % 3, a: o ? o.a : 0, w: o ? o.w : 0 }); dirty = regroup = true; } else if (list.delete(k)) dirty = regroup = true; };
+    let dirty = true, regroup = true; const onCell = (x, y, z, v) => { const k = cellKey(x, y, z), t = drawn(cellId(v)); if (t) { const o = list.get(k); list.set(k, { x, y, z, t, kind: t, axis: cellState(v), state: cellState(v), a: o ? o.a : 0, w: o ? o.w : 0 }); dirty = regroup = true; } else if (list.delete(k)) dirty = regroup = true; };
     /** what turns together: [{list, th: the angle of its first, w: its speed}]; those that were turning go on where they are */
     function groups(all, at) { const out = [], done = new Set(); for (const o of all) { if (done.has(o)) continue; const g = network(o, at), was = g.list.find(q => q.w) || o; for (const q of g.list) done.add(q); out.push({ list: g.list, th: (was.a - was.f) / was.r, w: was.w / was.r }); } return out; }
     let nets = [];
@@ -24,8 +25,21 @@ const rotorView = {
     const LIE = [new THREE.Quaternion(), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1))];
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), LC = new THREE.Color(), L2 = new THREE.Color(), n = {}; let relight = 0;
     function draw(o, m, wx, wy, wz) {
-      const s = mesh[o.t], i = n[o.t]++; if (i >= MAX[o.t]) { n[o.t]--; return; } q.setFromAxisAngle(UP, o.a).premultiply(LIE[o.axis]); M.compose(P.set(o.x + .5, o.y + .5, o.z + .5), q, ONE); if (m) M.premultiply(m); s.setMatrixAt(i, M);
-      lighting.lightColor(wx, wy, wz, LC); lighting.lightColor(wx, wy + 1, wz, L2); if (L2.r + L2.g + L2.b > LC.r + LC.g + LC.b) LC.copy(L2); s.setColorAt(i, LC);
+      lighting.lightColor(wx, wy, wz, LC); lighting.lightColor(wx, wy + 1, wz, L2); if (L2.r + L2.g + L2.b > LC.r + LC.g + LC.b) LC.copy(L2);
+      const one = (t, q, along = 0) => { const s = mesh[t], i = n[t]; if (i >= MAX[t]) return; n[t]++; P.set(along, 0, 0).applyQuaternion(q); M.compose(P.set(o.x + .5 + P.x, o.y + .5 + P.y, o.z + .5 + P.z), q, ONE); if (m) M.premultiply(m); s.setMatrixAt(i, M); s.setColorAt(i, LC); };
+      if (o.t === 'belt') return strap(o, one);
+      if (o.t === 'crank') { const C = CRANKS[o.state % 6]; one('foot', C.q); return one('crank', q.setFromAxisAngle(UP, C.s * o.a).premultiply(C.q)); }
+      if (o.t !== 'gearbox') return one(o.t, q.setFromAxisAngle(UP, o.a).premultiply(LIE[o.axis % 3]));
+      const B = BOXES[o.state]; one(o.t, B.q); for (const g of B.parts) one(g.kind, q.setFromAxisAngle(UP, g.s * o.a + g.f).premultiply(g.q));   // the box stands, its cogs and axles turn
+    }
+    const HALF = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
+    /** a cell of a belt: its strips stand, its ribs run (on the lower side the other way: the same model turned round), the axles with their drums turn */
+    function strap(o, one) {
+      const B = BELTS[o.state % 48], [gap, count] = B.slope ? RIBS.slope : RIBS.flat, L = gap * count, u = (((o.a * rules.belts.radius) / gap) % 1 + 1) % 1, s = u * gap, end = B.part === PART.START || B.part === PART.END;
+      if (B.part !== PART.MIDDLE) one('drum', q.setFromAxisAngle(UP, o.a).premultiply(LIE[o.axis % 3]));
+      qb.copy(B.q); if (B.part === PART.START) qb.multiply(HALF);   // seen from the other end
+      qc.copy(qb).multiply(HALF); if (!end) { one(B.slope ? 'slope' : 'strip', qb); const r = B.slope ? 'ribs6' : 'ribs4'; one(r, qb, s - L / 2); one(r, qc, s - L / 2); return; }
+      const r = B.slope ? 'ribs3' : 'ribs2'; one(B.slope ? 'slope_end' : 'strip_end', qb); one(r, qb, s - L / 2); one(r, qc, s); one('ribs_round', q.setFromAxisAngle(UP, u * Math.PI / 4).premultiply(qb));
     }
     const cam = renderer.cam.position;
     // the whole disc of a wheel or cog can be tapped with a slimeball (its solid part is only the axle)
@@ -63,7 +77,7 @@ const rotorView = {
         for (const g of nets) turn(g, o => spin.get(o.x, o.y, o.z)); for (const o of list.values()) wet(o, o.x + .5, o.y + .5, o.z + .5, dt);
         for (const [e, g] of grids.all) {
           let v = onGrids.get(e); if (!v || v.rev !== g.rev) {
-            const old = v && v.shift === g.shift ? v.at : new Map(), at = new Map(); for (const [k, b] of g.cells || []) { const t = drawn(b.id); if (t) { const o = old.get(k); at.set(k, { k, x: kx(k), y: ky(k), z: kz(k), t, kind: t, axis: b.state % 3, a: o ? o.a : 0, w: o ? o.w : 0 }); } }
+            const old = v && v.shift === g.shift ? v.at : new Map(), at = new Map(); for (const [k, b] of g.cells || []) { const t = drawn(b.id); if (t) { const o = old.get(k); at.set(k, { k, x: kx(k), y: ky(k), z: kz(k), t, kind: t, axis: b.state, state: b.state, a: o ? o.a : 0, w: o ? o.w : 0 }); } }
             onGrids.set(e, v = { rev: g.rev, shift: g.shift, at, nets: groups(at.values(), (n, d) => { const x = n.x + d[0], y = n.y + d[1], z = n.z + d[2]; return x < 0 || y < 0 || z < 0 ? null : at.get(key(x, y, z)); }) }); dirty = true;
           }
           if (!v.at.size) continue; moving = true; const S = stateLayer(ecs.c.gridState.get(e), 'spin'), sent = new Map(); if (S) S.cells.forEach((k, i) => sent.set(k, S.parts[i])); for (const q of v.nets) turn(q, o => sent.get(o.k) || 0);
@@ -77,4 +91,26 @@ const rotorView = {
     };
   },
 };
-export default { systems: [rotorView] };
+// The hand on a crank: tap one to take hold, tap it again (or do something else, or walk away) to let go. Crouching turns it the other way round.
+const crankHand = {
+  name: 'crankHand', order: 64.5, deps: ['net', 'events', 'ui', 'ecs', 'player', 'system:rotorView', 'system:grids', 'world', 'registry', 'sound'],
+  create({ net, events, ui, ecs, player, 'system:rotorView': view, 'system:grids': grids, world, registry, sound }) {
+    let mine = null, t = 0, told = false; const c = ecs.c;
+    const send = on => net.send('crank', { on, back: mine?.back || false, e: mine?.e || 0, x: mine?.x || 0, y: mine?.y || 0, z: mine?.z || 0 });
+    const off = tell => { if (!mine) return; if (tell) send(false); mine = null; ui.say('You let go of the crank'); };
+    events.on('crank', h => {
+      const e = h.grid !== undefined ? c.net.get(h.grid)?.id || 0 : 0; if (mine && mine.e === e && mine.x === h.x && mine.y === h.y && mine.z === h.z) return off(true);
+      mine = { e, grid: h.grid, x: h.x, y: h.y, z: h.z, back: !!c.body.get(player).crouch }; t = 0; send(true); ui.say(told ? 'You turn the crank' : 'You turn the crank. Tap it again to let go; crouch to turn it the other way'); told = true;
+    });
+    net.on('crank_off', () => off(false)); events.on('attack', () => off(true));
+    return {
+      get mine() { return mine; },
+      update(dt) {
+        if (!mine) return; const back = !!c.body.get(player).crouch; if (back !== mine.back) { mine.back = back; send(true); }
+        if ((t -= dt) < 0) { t = .55; events.emit('use'); const p = c.transform.get(player).pos; sound.play('waterwheel', { x: p.x, y: p.y + 1, z: p.z, vol: .25, pitch: 1.5 + Math.random() * .2, gap: 200 }); }
+        if (mine.grid === undefined && registry.def(world.id(mine.x, mine.y, mine.z))?.rotor !== 'crank') off(true);
+      },
+    };
+  },
+};
+export default { systems: [rotorView, crankHand] };

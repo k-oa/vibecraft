@@ -12,9 +12,9 @@ import { BODY, HEAD, headOf } from '../combat/shared.js';
 export const ST = { idle: 0, move: 1, flee: 2, follow: 3, rest: 4, happy: 5, hunt: 6, wind: 7, dead: 8 };
 
 const critters = {
-  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire'],
-  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire }) {
-    const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let spawnT = 0, frame = 0;
+  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'carry', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire'],
+  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, carry, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire }) {
+    const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, belt = { x: 0, y: 0, z: 0, top: 0, slope: false }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let spawnT = 0, frame = 0;
     const rnd = (a, b) => a + Math.random() * (b - a), water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; };
     function floorAt(x, y, z, down = 24) { let h = Math.floor(y); for (let i = 0; i < down; i++, h--) if (solid(x, h, z) || water(x, h, z)) return h + 1; return -1; }
@@ -169,6 +169,9 @@ const critters = {
         else { const kk = Math.min(1, dt * (m.lift === undefined ? 9 : 1.4)); if (wet) current.at(p.x, p.y + .2, p.z, air); else air.x = air.z = 0; v.x += (fx * want + air.x * .8 - v.x) * kk; v.z += (fz * want + air.z * .8 - v.z) * kk; }
         const fell = v.y, blocked = step(p, m, v, dt); if (m.ground && fell < -13 && !wet) hurt(e, (-fell - 11) * 1.4, null, { kind: 'fall' });
         if (blocked && (onG || wet) && k.climbs && sp > 0) { const x0 = p.x, y0 = p.y, z0 = p.z; let up = false; for (const h of wet ? [.55, 1.05, 2.05, 3.05, 4.05] : [.55, 1.05, 2.05, 3.05]) if (!physics.overlaps(p.x - k.w, y0 + h, p.z - k.w, p.x + k.w, y0 + h + k.h, p.z + k.w)) { p.y = y0 + h; v.x = fx * want; v.z = fz * want; const vy = v.y; v.y = 0; step(p, m, v, dt); v.y = vy; if (Math.hypot(p.x - x0, p.z - z0) > want * dt * .5) { up = true; m.ground = true; break; } Object.assign(p, { x: x0, y: y0, z: z0 }); } if (!up) m.bump = .3; } else if (blocked && (onG || wet) && sp > 0) { const X = p.x + fx * (k.w + .4), Z = p.z + fz * (k.w + .4), up = h => !solid(X, p.y + h, Z) && !solid(X, p.y + h + 1, Z) && !solid(p.x, p.y + h + 1, p.z); if (up(1.3) || !k.vaults && !solid(X, p.y + 1.3, Z)) v.y = k.jump || 7.2; else if (k.vaults && up(2.3)) v.y = 9.9; else if (m.sure) m.bump = .3; else m.yaw += rnd(1, 2.4) * (e & 1 ? 1 : -1); }
+        if (!wet && v.y < 1 && carry.under(p.x, p.y, p.z, belt) && (onG || belt.slope)) {   // a belt takes it along, up its slope too
+          const { x, z, slope } = belt, was = m.ground; if (slope && carry.under(p.x + x * dt, p.y, p.z + z * dt, belt)) p.y = Math.max(p.y, belt.top + Math.min(.5, k.w) + .07); step(p, m, { x, y: 0, z }, dt); m.ground = was;
+        }
         m.was = m.ground;
       }
       const to = m.look ?? m.yaw; cr.yaw += Math.atan2(Math.sin(to - cr.yaw), Math.cos(to - cr.yaw)) * Math.min(1, dt * (k.turn || 7));   // m.look: it faces somewhere else than it walks
