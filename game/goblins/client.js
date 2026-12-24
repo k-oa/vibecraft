@@ -6,6 +6,7 @@ import { THREE } from '../../client/lib/three.js';
 import { disposeCharacter, PX } from '../../client/render/models/character.js';
 import { GNAMES, GESTURES } from '../../client/anim/clips/gestures.js';
 import { sm, mix } from '../../client/anim/pose.js';
+import { GAITS } from '../../client/anim/clips/move.js';
 import { tintObject } from '../../client/render/lighting/Lighting.js';
 import { goblinModel, SCALE } from './client/looks.js';
 import { tool, arrow, pebble, meat, stash, campfire, ball } from './client/things.js';
@@ -28,7 +29,7 @@ const goblinView = {
     function make(e, D, r) {
       const m = goblinModel(D.look, opts, renderer.scene), g = { m, act: 0, at: 0, key: -1, w: 0, bubble: bubble(renderer.scene, SAY), female: isFemale(D.look), size: SCALE * (.94 + (D.look >>> 8 & 15) / 15 * .12), fall: 0, chat: Math.random() * 9, ear: 2 + Math.random() * 5, lefty: (D.look >>> 5 & 7) === 0, poi: null, poiT: Math.random(), hx: 0, hy: 0, beat: 0, sweat: 0 };
       g.food = meat(); g.food.visible = false; m.hand.add(g.food); g.stone = pebble(); g.stone.visible = false; m.hand.add(g.stone); g.back = new THREE.Group(); g.back.position.set(0, -4 * PX, -3.4 * PX); g.back.rotation.set(0, 0, .6); m.attach.body.add(g.back); g.stones = [0, 1, 2].map(() => { const s = pebble(); s.visible = false; m.upper.add(s); return s; });
-      const yaw = c.critter.get(e).yaw; c.transform.set(e, { pos: new THREE.Vector3(r.x, r.y, r.z), yaw }); c.body.set(e, { vx: 0, vy: 0, vz: 0, ground: true, wet: false, face: yaw }); m.goblin = g; c.model.set(e, m); view.set(e, g); return g;
+      const yaw = c.critter.get(e).yaw; c.transform.set(e, { pos: new THREE.Vector3(r.x, r.y, r.z), yaw }); c.body.set(e, { vx: 0, vy: 0, vz: 0, ground: true, wet: false, face: yaw }); m.goblin = g; m.gait = GAITS.goblin; c.model.set(e, m); view.set(e, g); return g;
     }
     /** the weapon in the hand, or on the back while the hands have something nicer to do */
     function arm(g, D) {
@@ -45,7 +46,7 @@ const goblinView = {
     const CLIP = { [ACT.eat]: 'eat', [ACT.sleep]: 'sleep', [ACT.pick]: 'pick.up', [ACT.throw]: 'throw', [ACT.draw]: 'bow.draw', [ACT.loose]: 'bow.loose', [ACT.take]: 'take', [ACT.alert]: 'alert', [ACT.dance]: 'dance.hop', [ACT.light]: 'light.up', [ACT.cast]: 'cast', [ACT.crank]: 'crank' };
     character.direct((e, m, t, b, dt, an) => {
       const g = m.goblin; if (!g) return; const cr = c.critter.get(e), D = c.goblin.get(e); if (!cr || !D) return; const V = crit.of(e), { sit, a, g: gi } = actOf(g.act), T = g.at, tm = m.time + g.chat, w = kind(D.weapon), held = g.away ? 0 : w, W = WEAPONS[w], name = gi !== undefined ? GNAMES[gi] : null, angry = cr.state === 6 || cr.state === 7, busy = a || name, run = sm((m.sp - 2) / 1.2), k5 = Math.min(1, dt * 5);
-      m.size = g.size; if (m.sp > .4) an.add('goblin.trot', m.phase / 6.2832, { k: Math.min(1, m.sp / 2.5) * (1 - m.air) }); if (!busy && !angry) an.add('idle.weight', tm, { k: 1 - sm(m.sp / 2.2) });
+      m.size = g.size; if (!busy && !angry) an.add('idle.weight', tm, { k: 1 - sm(m.sp / 2.2) });
       const look = a !== ACT.sleep && !STILL.has(name) && cr.state !== 8 ? 1 : 0; g.hy = mix(g.hy, look && g.poi ? g.poi.yaw : 0, k5); g.hx = mix(g.hx, look && g.poi ? g.poi.pitch : 0, k5); an.add('gaze', 0, { id: 'poi', a: { x: g.hx * .6, y: g.hy * .75, body: .26 } });   // eyes on whoever is near
       if (g.sit > .01) an.add('sit.ground', tm, { k: sm(g.sit) }); if (cr.state === 8) { an.add('knocked.out', Math.min(.899, g.fall = Math.min(.9, g.fall + dt))); m.busy = 0; return; }
       // a weapon in the hand is carried its own way: ready for a fight, or at ease

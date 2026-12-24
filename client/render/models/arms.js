@@ -45,9 +45,11 @@ export function clear(m) {
       }
       if (!any) break; U.subVectors(E, S).setLength(L); E.copy(S).add(U); F.subVectors(H, E).setLength(L); H.copy(E).add(F);
     }
-    if (hit) bend(arm, E, H, 1); void s;
+    const o = pushed[s > 0 ? 1 : 0].set(0, 0, 0); if (hit) { qb.copy(arm.quaternion); bend(arm, E, H, 1); turnOf(arm.quaternion, qb, o); }
   }
 }
+/** how far clear() has pushed each arm out of the way this time [right, left], as turns (axis * angle): client/anim/animator.js softens it when that changes at once */
+export const pushed = [new THREE.Vector3(), new THREE.Vector3()];
 /** the way a turn has changed, as a vector (axis * angle) */
 export function turnOf(a, b, out) { qa.copy(b).invert().premultiply(a); if (qa.w < 0) qa.set(-qa.x, -qa.y, -qa.z, -qa.w); const n = Math.hypot(qa.x, qa.y, qa.z), f = n < 1e-6 ? 2 : 2 * Math.atan2(n, qa.w) / n; return out.set(qa.x * f, qa.y * f, qa.z * f); }
 export function turnBy(q, v, k) { const n = v.length() * k; if (n > 1e-6) { const h = Math.sin(n / 2) / n * k; qa.set(v.x * h, v.y * h, v.z * h, Math.cos(n / 2)); q.premultiply(qa); } return q; }

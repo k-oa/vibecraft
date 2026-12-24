@@ -77,7 +77,8 @@ A new test: `import { check, arena } from './kit.mjs'` (server, player and an em
 - A thing of a mime is never a child of the mime: it stands on a stage or is an entity. A direction that is `undefined` makes a thing invisible without an error.
 - Whoever is sent to blocks that were built this very moment falls through them: his client has to get them first (game/zoo/server.js, `due`).
 - Java: anonymous classes only, no lambdas (dx cannot translate them).
-- Poses are not filtered (animator.js only melts changes from clip to clip): write curves as they should look, a shaky one shows.
+- Poses are not filtered (animator.js only melts changes from clip to clip, and the `cuts` a clip names): write curves as they should look, a shaky one shows.
+- Do not redraw a movement that exists while changing something else (`docs/ANIMATION.md`, "Before you change a movement that exists"). Players, goblins and mimes share one walk; they differ by `GAITS`.
 - Goblins melt their parts into one mesh (`bake`, looks.js): anything that moves by itself must be in `nodes` or be skipped there, as the face is.
 - Terrain must stay the same on every side: `genPacked` and `fill` agree (caves.test.mjs), and a column may follow only from the seed and its place, never from what was asked before.
 - Views of WebAssembly memory (`io()`, `u8(...)`) die with the next call: read or copy first.
