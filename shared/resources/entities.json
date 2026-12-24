@@ -120,6 +120,10 @@
       "material": "none",
       "components": {}
     },
+    "mime_glass": {
+      "material": "none",
+      "components": {}
+    },
     "goblin_ball": {
       "material": "wood",
       "components": {

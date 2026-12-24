@@ -68,6 +68,12 @@ export const OUTFIT_STYLE = {
   bunny: { puff: 0xffffff, tails: 'A' }, gothic: { skirt: 'knee', tiers: 2, collar: 'lace' }, swim: {}, steampunk: { tails: 'A', gear: true, collar: 'coat' }, succubus: { wings: true }, kigurumi: { kigu: true }, blazer: { skirtFemale: 'short', collar: 'coat', plaid: true },
 };
 const OUTFITS = {
+  mime(P, d, A, B) {   // a sailor's stripes, high trousers on braces, white gloves, dancing shoes
+    const S = d.size, w = waist(S), W = 0xf7f3ee, line = (part, y) => P.band(part, 'base', y, 1, A), buckle = 0xf9c22b;
+    torso(P, d, W); for (let y = 1; y < w; y += 2) line('body', y); P.rect('body', 'base', 'front', 2, 0, 4, 1, P.skin);
+    P.sides('body', 'base', w, S - w, A); P.band('body', 'base', w, 1, lt(A, .14)); for (const x of [1, 6]) { P.rect('body', 'outer', 'front', x, 0, 1, w + 1, B); P.rect('body', 'outer', 'back', x === 1 ? 2 : 5, 0, 1, w + 1, B); P.rect('body', 'outer', 'top', x, 0, 1, 4, B); P.px('body', 'outer', 'front', x, w, buckle); }
+    sleeves(P, d, S - 3, W, W); for (const a of ARMS) for (let y = 1; y < S - 3; y += 2) line(a, y); gloves(P, d, 3, 0xffffff, 0xdfe3ec); pants(P, d, A); for (const l of LEGS) P.band(l, 'base', S - 3, 1, W); boots(P, d, 2, dk(A, .35));
+  },
   tribal(P, d, A, B, skin, male) {   // hides sewn together: jagged hems, a painted zigzag, a necklace of teeth, wrapped shins
     const S = d.size, w = waist(S), s = dk(A, .18), l = lt(A, .28), bone = 0xfdf6e6;
     torso(P, d, A); for (const f of ['front', 'back']) { P.rect('body', 'base', f, 0, w - 2, 8, 1, s); for (let x = 0; x < 8; x++) P.px('body', 'base', f, x, w - 2 + (x % 2), B); for (const [x, y] of [[1, 2], [5, 1], [6, 3], [2, w - 4]]) P.px('body', 'base', f, x, y, l); }
@@ -292,9 +298,19 @@ export function paintFace(canvas, app, opts, dims = dimsOf(opts.sizes[app.size],
   const P = painter(canvas, dims), F = (x, y, c) => P.px('head', 'base', 'front', x, y, c); P.skin = app.skin; P.rect('head', 'base', 'front', 0, 0, 8, 8, app.skin);
   if (opts.hair[app.hair].id !== 'bald') { P.rect('head', 'base', 'front', 0, 0, 8, 1, app.hairColor); F(0, 1, app.hairColor); F(7, 1, app.hairColor); }
   if (opts.cheeks[app.cheeks].id === 'freckles') { const c = mix(app.skin, 0x7a4a2a, .4), y = 6 + app.eyeY; F(1, y, c); F(6, y, c); if (y < 7) { F(2, y + 1, c); F(5, y + 1, c); } }
+  if (WHITED.has(opts.cheeks[app.cheeks].id)) whiten(P, F, app, opts);
+}
+// ---- theatre paint: a white face that ends a little before the ears, thin black marks, red on the cheeks and a small painted mouth
+export const WHITED = new Set(['mime', 'tear']), CHALK = 0xf7f3ee;
+function whiten(P, F, app, opts) {
+  const bald = opts.hair[app.hair].id === 'bald', y = Math.min(6, 6 + app.eyeY), k = opts.cheeks[app.cheeks].id, red = 0xe0545e, soft = mix(CHALK, red, .5);
+  for (let j = bald ? 0 : 1; j < 8; j++) for (let i = 0; i < 8; i++) if (bald || j > 1 || i && i < 7) F(i, j, (i === 0 || i === 7) && j === 7 ? app.skin : CHALK);
+  for (const f of ['right', 'left']) for (let j = 2; j < 7; j++) P.px('head', 'base', f, f === 'right' ? 7 : 0, j, CHALK);
+  F(0, y, soft); F(7, y, soft); F(3, 7, red); F(4, 7, red);
+  if (k === 'mime') { for (const x of [1, 6]) { F(x, y, INK); } } else F(1, y, INK);
 }
 
-const GLOVED = new Set(['adventurer', 'ranger', 'knight', 'princess', 'hero', 'demonlord', 'ninja', 'samurai', 'darkknight', 'steampunk', 'succubus']);
+const GLOVED = new Set(['mime', 'adventurer', 'ranger', 'knight', 'princess', 'hero', 'demonlord', 'ninja', 'samurai', 'darkknight', 'steampunk', 'succubus']);
 /** paint everything; returns the canvas (64x64) */
 export function paintSkin(canvas, app, opts) {
   canvas.width = canvas.height = 64;

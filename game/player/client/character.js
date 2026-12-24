@@ -5,6 +5,7 @@
 // Held item: item views build an Object3D for the right hand; item.pose = arm angle (default -.55 when holding).
 import { THREE } from '../../../client/lib/three.js';
 import { PX, SEG, solveLimb, updateJoint } from '../../../client/render/models/character.js';
+import { settle, clear, turnOf, turnBy } from '../../../client/render/models/arms.js';
 import { SIT } from './emote.js';
 import { lerp, smooth, wrapAngle as wrap } from '../../../shared/util/math.js';
 
@@ -96,6 +97,16 @@ function crouchPose(m,k){
 // off, an item taken out) the difference is remembered and melts away: quickly at first, gone after a third of a second. (Filtering every frame, as before,
 // took a third off every quick movement.) A very short lag stays, so that hands trail a hair behind the shoulders. Not over sword moves: m.noFlow.
 const MELT=.34;
+const DV=new THREE.Vector3(),QT=new THREE.Quaternion();
+/** the same for the turn of an upper arm, which may point anywhere: worked out with turns instead of angles */
+function armFlow(a,dt,skip,lim){
+  let s=a.userData.flow;const q=a.quaternion;if(!Number.isFinite(q.x+q.y+q.z+q.w)){a.rotation.set(0,0,0)}
+  if(!s||skip){if(!s)s=a.userData.flow={out:new THREE.Quaternion(),was:new THREE.Quaternion(),v:new THREE.Vector3(),off:new THREE.Vector3(),t:1,know:false};s.out.copy(q);s.was.copy(q);s.t=1;s.know=false;s.v.set(0,0,0);return}
+  const d=turnOf(q,s.was,DV),n=d.length();if(s.know===false)s.v.set(0,0,0);d.sub(s.v);
+  if(d.length()>(s.know?lim:3*lim)&&n>lim){s.off.multiplyScalar(s.t<1?(1-s.t)**3:0).sub(d);s.t=0;s.know=false}else{s.v.add(d);s.know=true}
+  s.was.copy(q);QT.copy(q);if(s.t<1){s.t=Math.min(1,s.t+dt/MELT);turnBy(QT,s.off,(1-s.t)**3)}
+  s.out.slerp(QT,1-Math.exp(-dt*55));q.copy(s.out);
+}
 function flow(m,dt){
   const P=m.P,F=m.fl||(m.fl=[]),skip=m.noFlow||dt<=0,lim=.07+480*dt*dt;let n=0;
   // F[id] = [target last frame, its change then, what is left of an old pose, age of that, output]
@@ -104,7 +115,7 @@ function flow(m,dt){
     const was=q[1]===q[1]?q[1]:0;if(Math.abs(d-was)>(was===q[1]?L:3*L)&&Math.abs(d)>L){const left=q[3]<1?q[2]*(1-q[3])**3:0;q[2]=left-w(d-was);q[3]=0;q[1]=NaN}else q[1]=d;   // (NaN: the speed after it is not known yet, only a much bigger step is another jump)
     q[0]=v;
     let y=v;if(q[3]<1){q[3]=Math.min(1,q[3]+dt/MELT);y=v+q[2]*(1-q[3])**3}q[4]+=w(y-q[4])*(1-Math.exp(-dt*rate));o[k]=q[4]};
-  for(const a of [P.armR,P.armL]){f(a.rotation,'x',55);f(a.rotation,'z',50);f(a.lower.rotation,'x',42);f(a.lower.rotation,'z',42)}
+  for(const a of [P.armR,P.armL]){armFlow(a,dt,skip,lim);f(a.lower.rotation,'x',42);f(a.lower.rotation,'z',42)}
   for(const l of [P.legR,P.legL]){f(l.rotation,'x',90);f(l.rotation,'z',80);f(l.lower.rotation,'x',90)}
   const u=m.upper.rotation,h=P.head.rotation,q=m.hips;f(u,'x',60);f(u,'y',55);f(u,'z',55);f(h,'x',48);f(h,'y',34);f(h,'z',44);f(q.rotation,'y',50);f(q.rotation,'z',50);f(q.position,'x',50,false);f(q.position,'y',90,false);f(q.position,'z',60,false);
 }
@@ -149,7 +160,7 @@ export default {
     m.air+=((grounded?0:1)-m.air)*Math.min(1,dt*(grounded?16:6));m.land=Math.max(0,m.land-dt*3.2);
     m.bank+=(Math.max(-.24,Math.min(.24,-yawRate*.05*smooth(1,5,m.sp)))-m.bank)*Math.min(1,dt*6);
     m.swing=Math.max(0,m.swing-dt/.52);m.armPose+=(m.pose-m.armPose)*k;
-    for(const a of [m.P.armL,m.P.armR,m.P.armL.lower,m.P.armR.lower,m.P.legL,m.P.legR,m.P.legL.lower,m.P.legR.lower])a.rotation.z=0;
+    for(const a of [m.P.armL,m.P.armR,m.P.armL.lower,m.P.armR.lower,m.P.legL,m.P.legR,m.P.legL.lower,m.P.legR.lower])a.rotation.z=a.rotation.y=0;
     m.hips.position.set(0,0,0);m.hips.rotation.set(0,0,0);for(const g of [m.P.legL,m.P.legR,m.P.armL,m.P.armR,m.P.head])g.position.copy(g.userData.p0||(g.userData.p0=g.position.clone()));
     locomotion(m,b,dt);itemLayer(m);
     m.crouch=(m.crouch||0)+((b.crouch&&grounded&&!b.wet&&!cl&&!em?1:0)-(m.crouch||0))*Math.min(1,dt*14);if(m.crouch>.01)crouchPose(m,m.crouch);
@@ -159,7 +170,7 @@ export default {
       for(const a of [m.P.armL,m.P.armR,m.P.legL,m.P.legR])a.rotation.z=0;climbPose(m,cl)}
     else if(em)emotes.list[em.id].pose(m,em.t,em.dur);
     for(const f of poses)f(e,m,t,b,dt);
-    flow(m,dt);
+    settle(m);flow(m,dt);if(!cl&&!b.cling)clear(m);
     if(m.shiver){const j=Math.sin(m.time*46)*.035;m.upper.rotation.z+=j;m.P.head.rotation.z-=j*1.4;m.P.armL.rotation.x=lerp(m.P.armL.rotation.x,-.7,.7);m.P.armR.rotation.x=lerp(m.P.armR.rotation.x,-.7,.7);m.P.armL.rotation.z=-.25+j;m.P.armR.rotation.z=.25-j}   // cold: hugging itself
     for(const k of ['armL','armR','legL','legR'])updateJoint(m.P[k]);play(m);
     m.root.position.copy(t.pos);m.root.position.y+=t.stepOffset||0;m.root.rotation.y=t.yaw+(m.spin||0);m.root.visible=v?v.cur>.8:true;

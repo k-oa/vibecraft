@@ -6,7 +6,7 @@
 // other players' avatar component. id = row of appearance.json expressions + SHUT, WINK. Others may set on the model: m.asleep = seconds with closed
 // eyes, m.lookAt = {yaw, pitch} (from the body's front) for the eyes, m.glance = {x, y, t} (a quick look: -1..1, seconds).
 import { buildCharacter, disposeCharacter, PX } from '../../../client/render/models/character.js';
-import { paintSkin } from './paint.js';
+import { paintSkin, WHITED, CHALK } from './paint.js';
 import { Face, Feel, Mark } from '../../../client/render/models/face.js';
 import { buildParts } from './parts.js';
 
@@ -14,8 +14,8 @@ import { buildParts } from './parts.js';
 export function makeModel(app, opts, scene) {
   const canvas = paintSkin(document.createElement('canvas'), app, opts);
   const m = buildCharacter(scene, { size: opts.sizes[app.size], armW: opts.genders[app.gender].armWidth, skin: canvas });
-  buildParts(m, app, opts); m.app = { ...app };
-  m.face = new Face(m.attach.head, { eye: opts.eyes[app.eyes], rows: opts.expressions, iris: app.eyeColor, skin: app.skin, hair: app.hairColor, y: app.eyeY, close: !!app.eyeGap, blush: opts.cheeks[app.cheeks].id === 'blush', fringe: opts.hair[app.hair].id !== 'bald' });
+  const white = WHITED.has(opts.cheeks[app.cheeks].id); buildParts(m, app, opts); m.app = { ...app };
+  m.face = new Face(m.attach.head, { eye: opts.eyes[app.eyes], rows: opts.expressions, iris: app.eyeColor, skin: white ? CHALK : app.skin, hair: white ? 0x4a3a50 : app.hairColor, y: app.eyeY, close: !!app.eyeGap, blush: opts.cheeks[app.cheeks].id === 'blush', fringe: opts.hair[app.hair].id !== 'bald' });
   m.feel = new Feel(opts.expressions); m.feel.v.gx = m.feel.v.gy = 0; m.face.draw(m.feel.v); m.mark = new Mark(m.attach.head, 6 * PX, 10 * PX, 0, 6 * PX);
   return m;
 }

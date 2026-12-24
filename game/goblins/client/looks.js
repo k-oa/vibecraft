@@ -30,7 +30,7 @@ export function goblinModel(look, opts, scene) {
 }
 
 /** one mesh for everything of a body part that has the skin texture, one for all its coloured pieces (their textures packed together) */
-function bake(m) {
+export function bake(m) {
   m.root.updateMatrixWorld(true); const nodes = new Set([m.hips, m.upper, m.hand, m.P.head, m.P.body, m.attach.hips, ...['armL', 'armR', 'legL', 'legR'].flatMap(k => [m.P[k], m.P[k].lower, m.P[k].joint]), ...m.secondary.map(s => s.obj)]);
   const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'); let x = 0, y = 0, row = 0; const flat = new Map();
   const place = (w, h) => { if (x + w + 1 > 256) { x = 0; y += row + 1; row = 0; } const at = [x, y]; x += w + 1; row = Math.max(row, h); return at; };
@@ -38,10 +38,11 @@ function bake(m) {
   const inv = new THREE.Matrix4(), M = new THREE.Matrix4();
   for (const n of nodes) {
     if (n.isMesh && n === m.P.armL.joint) continue; const skin = [], rest = [];
-    const walk = o => { if (o !== n && nodes.has(o) || o.userData.face) return; if (o.isMesh && !Object.values(m.P).some(p => p.joint === o)) (o.material === m.material ? skin : rest).push(o); for (const k of o.children) walk(k); }; walk(n); if (skin.length + rest.length < 2 && !rest.length) continue; inv.copy(n.matrixWorld).invert();
+    const walk = o => { if (o !== n && nodes.has(o) || o.userData.face || o.isMesh && !o.geometry.attributes.uv) return;   // (voxel pieces have colours, no texture: they stay as they are)
+      if (o.isMesh && !Object.values(m.P).some(p => p.joint === o)) (o.material === m.material ? skin : rest).push(o); for (const k of o.children) walk(k); }; walk(n); if (skin.length + rest.length < 2 && !rest.length) continue; inv.copy(n.matrixWorld).invert();
     const melt = (list, uvOf) => {
-      const pos = [], nor = [], uv = [], idx = []; for (const o of list) { const ge = o.geometry.clone().applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)), b = pos.length / 3, f = uvOf ? uvOf(o) : null, u = ge.attributes.uv; pos.push(...ge.attributes.position.array); nor.push(...ge.attributes.normal.array); for (let i = 0; i < u.count; i++) { if (f) { const [a, c] = f(u.getX(i), u.getY(i)); uv.push(a, c); } else uv.push(u.getX(i), u.getY(i)); } for (const i of ge.index.array) idx.push(i + b); ge.dispose(); }
-      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setIndex(idx); return G;
+      const pos = [], nor = [], uv = [], idx = [], cuts = []; for (const o of list) { const ge = o.geometry.clone().applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)), b = pos.length / 3, cut = o.geometry.userData.cut; if (cut) cuts.push({ ...cut, at: cut.at.map(q => ({ ...q, i: q.i + b })) }); const f = uvOf ? uvOf(o) : null, u = ge.attributes.uv; pos.push(...ge.attributes.position.array); nor.push(...ge.attributes.normal.array); for (let i = 0; i < u.count; i++) { if (f) { const [a, c] = f(u.getX(i), u.getY(i)); uv.push(a, c); } else uv.push(u.getX(i), u.getY(i)); } for (const i of ge.index.array) idx.push(i + b); ge.dispose(); }
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setIndex(idx); if (cuts.length) G.userData.cut = cuts; return G;
     };
     const packed = o => {
       const img = o.material.map && o.material.map.image; if (img) { const [px, py] = place(img.width, img.height); g.drawImage(img, px, py); return (u, v) => [(px + u * img.width) / 256, 1 - (py + (1 - v) * img.height) / 256]; }
@@ -50,5 +51,6 @@ function bake(m) {
     const A = skin.length ? melt(skin) : null, B = rest.length ? melt(rest, packed) : null, gone = o => { if (o !== n) o.removeFromParent(); trash.push(o); }; for (const o of [...skin, ...rest]) { for (const k of [...o.children]) if (nodes.has(k) || !k.isMesh) o.parent && o !== n && o.parent.add(k); gone(o); }
     if (n.isMesh) { if (A) { n.geometry = A; if (B) n.add(new THREE.Mesh(B, pieces)); } else { n.geometry = B; n.material = pieces; } } else { if (A) n.add(new THREE.Mesh(A, m.material)); if (B) n.add(new THREE.Mesh(B, pieces)); }
   }
+  for (const k of ['armL', 'armR', 'legL', 'legR']) { m.P[k].cuts = null; m.P[k].userData.was = undefined; }   // (joints: updateJoint in character.js)
   tex.needsUpdate = true; m.baked = { tex, h: y + row };
 }

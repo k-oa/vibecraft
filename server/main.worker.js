@@ -23,6 +23,8 @@ self.onmessage = e => early.push(e);   // messages that arrive while resources l
       const d = e.data;
       if (d && d.lan === 'open') { const t = new PortTransport(e.ports[0]); server.addClient(t); lanPlayers.set(d.id, t); }
       else if (d && d.lan === 'close') { const t = lanPlayers.get(d.id); lanPlayers.delete(d.id); if (t) t.close(); }
+      else if (d && d.dev === 'hold') d.on ? server.stop() : (server.stop(), server.start());   // films (client/debug/TestKit.js: walk): the server waits and goes on tick by tick
+      else if (d && d.dev === 'tick') { server.tick(); e.ports[0].postMessage(1); }
       else local(e);
     };
     server.start();

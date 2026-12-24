@@ -70,6 +70,7 @@ export function createMovement({ physics, shapes, rules, wind = null, current = 
       const d = vel * dt; if (!d) continue;
       const moved = move(p, axis, d);
       if (Math.abs(moved - d) < 1e-6) continue;
+      const tall = physics.lastExtra && physics.lastExtra[4] > p.y + 1.3;   // stopped by something that is no block (glass of a mime, a machine) and too high to jump on
       // blocked: walk up low steps (slab, stair step, layers) while on the ground
       if (b.ground && P.stepHeight > 0) {
         const save = { x: p.x, y: p.y, z: p.z }, up = move(p, 1, P.stepHeight);
@@ -78,7 +79,7 @@ export function createMovement({ physics, shapes, rules, wind = null, current = 
         p.x = save.x; p.y = save.y; p.z = save.z;
       }
       // Project 2 auto-jump: a 1-block step with free headroom (not while a blow carries the body: b.noHop)
-      if (Math.abs(d) > 1e-4 && !b.noHop) { const q = { x: p.x, y: p.y + 1.05, z: p.z }; q[AX[axis]] += Math.sign(d) * .35; if (!hits(q)) autoJump = true; }
+      if (Math.abs(d) > 1e-4 && !b.noHop && !tall) { const q = { x: p.x, y: p.y + 1.05, z: p.z }; q[AX[axis]] += Math.sign(d) * .35; if (!hits(q)) autoJump = true; }
     }
     // walking down stairs and slabs: stay on the ground when it is at most a step below (no fall, no bounce)
     if (b.ground && !wet && !i.jump && !autoJump && b.vy <= 0 && P.stepHeight > 0 && (b.vx || b.vz)) {

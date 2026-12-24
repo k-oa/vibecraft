@@ -26,6 +26,8 @@ node tools/tests/goblins.test.mjs
 node tools/tests/bonds.test.mjs
 node tools/tests/walk.test.mjs
 node tools/tests/trolls.test.mjs
+node tools/tests/mimes.test.mjs
+node tools/tests/arms.test.mjs
 node tools/tests/chemistry.test.mjs
 node tools/tests/chunks.test.mjs
 node tools/tests/machinelight.test.mjs
