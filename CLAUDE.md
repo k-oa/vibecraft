@@ -30,8 +30,8 @@ node tools/dev/vc.mjs run 'await vc.go("plains"); await vc.select("sword"); awai
 hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
 errors() report() replay() watch('troll',{side,dist,h})`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
-Console commands (`/help`; how they work: `server/services/Commands.js`), always `/verb thing`: a place says where it is (`/river /desert /goblin_camp /entrance`), a mob appears (`/goblin 3`), its plural lists them (`/goblins`), and all of them work wherever a
-command wants a position or mobs: `/tp river /go goblin /kill goblin 20`. Sums: `/fill me me+20 stone /tp me+0,20,0 /kill mobs-sheep me.y`. Pipes: `/sheep + me /go river`, `/goblins /go me`. `/go` lists places, `/spawn` mobs. Useful: `/fly /god /time 12:00
+Console commands (`/help`; how they work: `server/services/Commands.js`), always `/verb thing`: a place says where it is (`/river /desert /goblin_camp /entrance`), a mob appears (`/goblin 3`; `/list goblin` = which there are), and all of them work wherever a
+command wants a position or mobs: `/tp river /go goblin /kill goblin 20`. Sums: `/fill me me+20 stone /tp me+0,20,0 /kill mobs-sheep me.y`. Pipes: `/sheep 3 + me /go river` (new ones), `/sheep.1 + me /go river` (the nearest; `.3` = the nearest three), `/list sheep /go me` (all). `/go` lists places, `/spawn` mobs. Useful: `/fly /god /time 12:00
 /weather storm now /testriver /chem fire|wet|dry|shock /hitbox /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act]`.
 
 ## Before finishing

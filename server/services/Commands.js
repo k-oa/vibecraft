@@ -8,12 +8,14 @@
 // THINGS are what commands are about: places (biomes, caves, structures), kinds of mobs, players.
 //   commands.thing('river', { kind: 'place', find: session => ({x, y, z, label}) })
 //   commands.thing('goblin', { kind: 'mob', list: session => [{e, x, y, z, d, label}] (nearest first), spawn: (session, words) => list })
-// A line is always `/verb thing...`. A thing on its own does what one mostly wants of it: a place says where it is, a mob appears (its plural: which ones there are), a sum shows its result.
+// A line is always `/verb thing...`. A thing on its own does what one mostly wants of it: a place says where it is, a mob appears, a sum shows its result.
 // `args` says what a command takes, and every command reads it the same way ('?' at the end = may be left out):
 //   position   x y z (~ = from where one stands), or one word: river  me  goblin (the nearest)  me+20 (20 further on every axis)  me+0,20,0  ~+20 -> {x, y, z, label?, beside?}
-//   mobs       a kind, its plural or `mobs` (all), a sum of them: sheep+goblin  mobs-goblin.nearest  sheep+me -> a list
+//   mobs       all of a kind, or `mobs` (all kinds); goblin.nearest or goblin.1; goblin.3 (the nearest three); a sum of them: sheep+goblin  mobs-goblin.1  sheep+me -> a list
 //   number     20  me.y  river.x/2  sheep.count     word -> a word     thing -> a thing     rest -> the words that are left
 // So everything can be calculated with (shared/expression.js): + - * / and brackets, .x .y .z .position .nearest .count. Spaces around a sign are fine; `~ -5` with a space only before it are two numbers.
+// At the beginning of a line the name of a mob makes a new one: `/sheep + me` one, `/sheep 3 + me` three. Those that are there: `/sheep.1 + me`, `/sheep.3 + me`, all of them: `/list sheep + me`.
+// (After a command the name says which kind: /kill sheep, /go sheep. So it does behind a minus.)
 // PIPES: `/sheep + me /go river`: a slash with a space before it starts a second command, and that gets the things of the first (or what the first one made: `/goblin 3 /go river`). They go where its
 // `mobs` would stand, or, if it says `subject: true`, into the third argument of run(session, args, list). run() returns a text or {text, list}.
 // Without `args` a command gets its words as they are.
@@ -30,9 +32,9 @@ export class Commands {
   list(session) { return [...this.map.values()].filter(c => !c.op || session.op); }
   names(kind) { return [...this.things.values()].filter(t => t.kind === kind && !t.hidden).map(t => t.name); }
 
-  /** the thing of exactly this name; the plural of a mob is the same thing with `many` */
+  /** the thing of exactly this name */
   exact(name, s) {
-    const t = this.things.get(name); if (t) return t; const one = name.endsWith('s') && this.things.get(name.slice(0, -1)); if (one && one.kind === 'mob') return { ...one, many: true };
+    const t = this.things.get(name); if (t) return t;
     for (const f of this.finders) { const o = f(name, s); if (o) return o; }
   }
   /** reads a sum from words[i...]: {t: its tree, i}. Names of several words may be written with spaces (dark forest), with `part` places also in part */
@@ -56,10 +58,12 @@ export class Commands {
     const one = u => { return typeOf(u) !== 'num' ? this.position(u, s) : { x: this.number(u, s, 'x'), y: this.number(u, s, 'y'), z: this.number(u, s, 'z') }; }, a = one(t.a), b = one(t.b), f = (p, q) => t.o === '+' ? p + q : t.o === '-' ? p - q : t.o === '*' ? p * q : q ? p / q : bad('nothing can be divided by 0');
     return { x: f(a.x, b.x), y: f(a.y, b.y), z: f(a.z, b.z) };
   }
-  mobs(t, s) {
+  /** make: a single mob is not one that is there but a new one */
+  mobs(t, s, make = false) {
+    if (t.k === 'made' || make && t.k === 'name' && t.t.spawn && !t.t.many) { if (!make) bad('New mobs can only be made at the beginning of a line'); return t.t.spawn(s, [String(t.n ?? 1)]).list; }
     if (t.k === 'name') { if (t.t.list) return t.t.list(s); if (t.t.kind === 'player') return [t.t.find(s)]; bad(`${t.t.label} is a place, not somebody`); }
-    if (t.k === '.' && t.p === 'nearest') return this.mobs(t.a, s).slice(0, 1); if (t.k !== 'op' || t.o !== '+' && t.o !== '-') bad('mobs can only be added (sheep+goblin) and taken away (mobs-goblin)');
-    const a = this.mobs(t.a, s), b = this.mobs(t.b, s), has = (l, q) => l.some(o => o.e === q.e); return t.o === '-' ? a.filter(q => !has(b, q)) : [...a, ...b.filter(q => !has(a, q))].sort((p, q) => p.d - q.d);
+    if (t.k === '.' && t.p === 'nearest') return this.mobs(t.a, s).slice(0, t.n ?? 1); if (t.k !== 'op' || t.o !== '+' && t.o !== '-') bad('mobs can only be added (sheep+goblin) and taken away (mobs-goblin)');
+    const a = this.mobs(t.a, s, make), b = this.mobs(t.b, s, make && t.o === '+'), has = (l, q) => l.some(o => o.e === q.e); return t.o === '-' ? a.filter(q => !has(b, q)) : [...a, ...b.filter(q => !has(a, q))].sort((p, q) => p.d - q.d);
   }
 
   // ---- arguments
@@ -82,19 +86,21 @@ export class Commands {
 
   /** one command of a line, with what the one before it left: {text, list} */
   step(line, s, given, last) {
-    const words = tidy(line.trim().replace(/^\//, '')).split(/\s+/).filter(Boolean); let cmd = this.map.get((words[0] || '').toLowerCase()), rest = words.slice(1);
+    const one = n => { const t = this.things.get(n.toLowerCase()); return t?.spawn && !t.many; };   // sheep 3+me -> sheep:3+me
+    const text = tidy(line.trim().replace(/^\//, '')), words = (this.map.has(text.split(/\s/)[0].toLowerCase()) ? text : text.replace(/([a-z_]+) (\d+)(?=[-+]\D)|([-+])([a-z_]+) (\d+)(?=[-+]|$)/gi, (all, a, n, sign, b, m) => one(a || b) ? sign ? `${sign}${b}:${m}` : `${a}:${n}` : all)).split(/\s+/).filter(Boolean); let cmd = this.map.get((words[0] || '').toLowerCase()), rest = words.slice(1);
     if (!cmd) {
       const r = words.length ? this.read(words, 0, s) : null; if (!r) bad('Unknown command. /help lists them.'); const type = typeOf(r.t), all = r.i === words.length, name = r.t.k === 'name' ? r.t.t : null; if (!s.op) bad('You are not allowed to do that');
-      if (given) bad('After a list there must be a command, like /go'); if (all && !last) { if (type !== 'who') bad('Only mobs and players can be sent on to another command'); const list = this.mobs(r.t, s); return list.length ? { text: '', list } : bad(`There is no ${name ? name.label : 'such mob'} around here`); }
+      if (given) bad('After a list there must be a command, like /go'); if (all && !last) { if (type !== 'who') bad('Only mobs and players can be sent on to another command'); const list = this.mobs(r.t, s, true); return list.length ? { text: '', list } : bad(`There is no ${name ? name.label : 'such mob'} around here`); }
       if (name && !(name.kind === 'mob' && name.many)) { cmd = this.map.get(name.kind === 'mob' && name.spawn ? 'spawn' : 'position'); rest = [name.name, ...words.slice(r.i)]; }
-      else if (type === 'num' && all) return { text: String(+this.number(r.t, s).toFixed(3)) }; else { cmd = this.map.get(type === 'who' ? 'list' : 'position'); rest = words; }
+      else if (type === 'num' && all) return { text: String(+this.number(r.t, s).toFixed(3)) }; else { cmd = this.map.get(type === 'who' ? 'list' : 'position'); rest = words; if (type === 'who') { given = this.mobs(r.t, s, true); rest = words.slice(r.i); } }
     }
-    if (cmd.op && !s.op) bad('You are not allowed to use /' + cmd.name); if (given && !cmd.subject && !cmd.args?.some(a => a.startsWith('mobs'))) bad(`/${cmd.name} does nothing with a list`);
+    if (cmd.op && !s.op) bad('You are not allowed to use /' + cmd.name);
     const out = cmd.run(s, cmd.args ? this.parse(cmd, rest, s, cmd.subject ? null : given) : rest, given); return out && typeof out === 'object' ? out : { text: out == null ? '' : String(out) };
   }
   run(session, line) {
     try {
       const steps = String(line).trim().split(/\s+(?=\/[a-z_(~])/i), said = []; let given = null; if (steps.length > 8) bad('too many commands in one line');
+      for (const l of steps.slice(1)) { const c = this.map.get(l.slice(1).split(/\s/)[0].toLowerCase()); if (!c?.subject && !c?.args?.some(a => a.startsWith('mobs'))) bad(`${l} is not a command that can take a list`); }   // before anything is made
       steps.forEach((l, i) => { if (i && !given?.length) bad(`There is nothing for ${l} to work with`); const r = this.step(l, session, given, i === steps.length - 1); if (r.text) said.push(r.text); given = r.list; }); return { ok: true, text: said.join('\n') };
     } catch (e) { return { ok: false, text: String(e && e.message || e) }; }
   }
