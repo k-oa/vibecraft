@@ -78,7 +78,7 @@ const grids = {
     function support() {
       const p = c.transform.get(player).pos, b = c.body.get(player); if (!b || b.vy > 2 || c.climb.has(player)) return null;
       const lo = [p.x - .25, p.y - .15, p.z - .25], hi = [p.x + .25, p.y + .35, p.z + .25];
-      let best = null; for (const bx of physics.extraBoxes(lo, hi)) if (bx[4] - p.y > -.15 && bx[4] - p.y < .35 && (!best || bx[4] > best[4])) best = bx;
+      let best = null; for (const bx of physics.extraBoxes(lo, hi)) if (bx[6] && bx[4] - p.y > -.15 && bx[4] - p.y < .35 && (!best || bx[4] > best[4])) best = bx;
       return best;
     }
 

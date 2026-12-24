@@ -29,7 +29,7 @@ export async function connect(schema, { url = new URLSearchParams(location.searc
   if (!transport) {
     const worker = new Worker(new URL('../../server/main.worker.js' + (/^-?\d+$/.test(new URLSearchParams(location.search).get('seed') || '') ? '?seed=' + new URLSearchParams(location.search).get('seed') : ''), import.meta.url), { type: 'module' });
     worker.addEventListener('error', e => showError('Server worker: ' + (e.message || e)));
-    transport = new PortTransport(worker);
+    transport = new PortTransport(worker); if (/[?&]dev/.test(location.search)) window.vcWorker = worker;
     try { if (lan && lanAvailable() && hostLan(worker, schema.fingerprint)) mode = 'lan-host'; }
     catch (err) { console.error('[lan] could not host on the local network:', err); }
   }

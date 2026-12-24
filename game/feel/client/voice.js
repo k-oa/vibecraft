@@ -14,7 +14,7 @@ export default {
       update(dt) {
         quiet -= dt;
         for (const [e, m] of c.model) {
-          if (m.goblin || !(e === player || c.player?.has(e)) || c.studio?.has(e)) continue; const b = c.body.get(e); if (!b) continue; let s = S.get(m); if (!s) S.set(m, s = { act: null, ground: true, vy: 0, hp: 10, em: -1, leap: null, g: null }); const a = combat.acts.get(e), me = e === player, L = life.of(m);
+          if (m.goblin || m.mime || !(e === player || c.player?.has(e)) || c.studio?.has(e)) continue; const b = c.body.get(e); if (!b) continue; let s = S.get(m); if (!s) S.set(m, s = { act: null, ground: true, vy: 0, hp: 10, em: -1, leap: null, g: null }); const a = combat.acts.get(e), me = e === player, L = life.of(m);
           if (a && a !== s.act && a.mv) { const big = a.mv.dmg >= 9, i = MOVES.indexOf(a.mv); if (i === M.whirlwind || i === M.slam || i === M.finish || big) say(e, 'heavy', 1, .5); else if (i !== M.flurry && Math.random() < .62) say(e, 'ha', .9); else if (i === M.flurry && Math.random() < .3) say(e, 'ha', .6); } s.act = a || null;
           if (s.ground && !b.ground && b.vy > 4 && !b.wet && !a && Math.random() < .5) say(e, 'hup', .55, .3); if (!s.ground && b.ground && s.vy < -13) say(e, 'oof', .9, .4); s.ground = !!b.ground; s.vy = b.vy;
           const em = c.emote.get(e)?.id ?? -1; if (em !== s.em) { s.em = em; if (em === 0) say(e, 'hm', .8); if (em === 1) say(e, 'yay', 1, 1); } if (L.g !== s.g) { s.g = L.g; if (['laugh', 'joy'].includes(L.g)) say(e, 'yay', .6); else if (['yawn', 'stretch'].includes(L.g)) say(e, 'aah', .35); else if (L.g === 'hum') say(e, 'hm', .5); }

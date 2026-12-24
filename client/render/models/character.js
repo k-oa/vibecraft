@@ -72,12 +72,17 @@ function box(part, layer, dims, w, h, d, grow, material, rows, ends, hang) {
   const g = new THREE.BoxGeometry((w + grow) * PX, (h + grow) * PX, (d + grow) * PX);
   if (hang) g.translate(0, -h * PX / 2, 0);
   mapUV(g, part, layer, dims, rows, ends);
+  if (hang) {   // half a limb: its open end is cut where it meets the other half (updateJoint). No lid there; the corners remember how much of the texture goes with their height
+    const low = !ends.bottom, end = low ? -h * PX : 0, p = g.attributes.position, uv = g.attributes.uv, ix = g.index.array, at = [], lid = low ? 3 : 2, cut = low ? -(h + grow / 2) * PX : grow / 2 * PX;
+    g.setIndex([...ix].filter((_, i) => Math.floor(i / 6) !== lid)); for (let i = 0; i < p.count; i++) if (Math.floor(i / 4) !== lid && Math.abs(p.getY(i) - (low ? cut - h * 0 : cut)) < 1e-5) at.push({ i, z: p.getZ(i), v: uv.getY(i) });
+    g.userData.cut = { end, low, at, dv: rows[1] / 64 / (h * PX) };
+  }
   return new THREE.Mesh(g, material);
 }
 
-// two-segment limb hanging from (x, y) px: upper and lower halves joined at the elbow/knee pivot. When the joint bends,
-// a triangular wedge fills the gap that opens on the outer side, so the limb reads as one piece. Only the two side
-// triangles and the outer face are drawn. updateJoint() reshapes it every frame.
+// two-segment limb hanging from (x, y) px: upper and lower halves joined at the elbow/knee pivot. When the joint bends, both halves are cut along
+// the plane between them, like the corner of a picture frame: inside nothing overlaps (it flickered), outside they grow to a corner, and the texture
+// goes with them. Beyond a certain bend the corner stays blunt and a wedge closes it. updateJoint() does it every frame.
 function limb(part, dims, material, jointMat, x, y) {
   const [w, , d] = partSize(part, dims), s = dims.segPx, [outer, outer2] = { armL: [.64, .57], armR: [.68, .605], legL: [.43, .36], legR: [.395, .325] }[part];   // no two sleeves, trouser legs or the shirt (.5) share a plane
   const u = box(part, 'base', dims, w, s, d, 0, material, [0, s], { top: true, bottom: false }, true);
@@ -91,11 +96,17 @@ function limb(part, dims, material, jointMat, x, y) {
   u.userData = { y: y * PX, seg: dims.seg, halfW: w / 2 * PX, halfD: d / 2 * PX };
   return u;
 }
+const BLUNT = 1.15 * PX;   // how far the outer corner may grow
 export function updateJoint(limb) {
-  const th = limb.lower.rotation.x, j = limb.joint; j.visible = Math.abs(th) > .02; if (!j.visible) return;
-  const ud = limb.userData, s = Math.sign(th), w = ud.halfW, D = ud.halfD, y0 = -ud.seg, O = [y0, 0], A = [y0, D * s], Bp = [y0 - D * s * Math.sin(th), D * s * Math.cos(th)];
+  const th = limb.lower.rotation.x, ud = limb.userData; if (Math.abs(th - (ud.was ?? 9)) < .002) return; ud.was = th;
+  const cuts = limb.cuts || (limb.cuts = [...new Set([limb, limb.lower].flatMap(o => [o, ...o.children]).map(o => o.geometry).filter(g => g && g.userData.cut))]), k = Math.tan(Math.max(-2.75, Math.min(2.75, th)) / 2), most = ud.seg * .94;
+  for (const g of cuts) for (const c of [].concat(g.userData.cut)) {
+    const p = g.attributes.position, uv = g.attributes.uv; for (const q of c.at) { let y = Math.max(-BLUNT, Math.min(most, -q.z * k)); if (!c.low) y = -y; p.setY(q.i, c.end + y); uv.setY(q.i, q.v + y * c.dv); } p.needsUpdate = uv.needsUpdate = true;
+  }
+  const s = Math.sign(th) || 1, D = ud.halfD, a = Math.abs(k) * D, j = limb.joint; j.visible = a > BLUNT + .001; if (!j.visible) return;
+  const w = ud.halfW, y0 = -ud.seg, C = Math.cos(th), S = Math.sin(th), low = (y, z) => [y0 + y * C - z * S, y * S + z * C], I = [y0 + Math.min(most, a), -D * s], A = [y0 - BLUNT, D * s], Bp = low(BLUNT, D * s);   // inner corner, the two outer ones
   const v = (x, p) => [x, p[0], p[1]], tri = (a, b, c) => [...a, ...b, ...c];
-  const pos = [...tri(v(-w, O), v(-w, A), v(-w, Bp)), ...tri(v(w, O), v(w, Bp), v(w, A)),               // side triangles
+  const pos = [...tri(v(-w, I), v(-w, A), v(-w, Bp)), ...tri(v(w, I), v(w, Bp), v(w, A)),               // side triangles
     ...tri(v(-w, A), v(w, A), v(w, Bp)), ...tri(v(-w, A), v(w, Bp), v(-w, Bp))];                     // outer face
   const at = j.geometry.attributes.position; at.array.set(pos); at.needsUpdate = true; j.geometry.computeVertexNormals();
 }

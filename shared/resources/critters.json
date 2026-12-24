@@ -890,6 +890,160 @@
     2.63,
     1.15
    ]
+  },
+  {
+   "name": "mime",
+   "props": {
+    "flammable": {
+     "spread": 0.06
+    }
+   },
+   "label": "Mime",
+   "move": "walk",
+   "w": 0.3,
+   "h": 1.75,
+   "speed": 1.6,
+   "run": 4.5,
+   "turn": 9,
+   "vaults": true,
+   "group": 2,
+   "variants": 1,
+   "hp": 30,
+   "voice": [
+    0,
+    ""
+   ],
+   "head": [
+    0,
+    1.55,
+    0.27
+   ]
+  },
+  {
+   "name": "balloon_dog",
+   "label": "Balloon dog",
+   "move": "walk",
+   "w": 0.26,
+   "h": 0.85,
+   "speed": 2.2,
+   "run": 5.2,
+   "vaults": true,
+   "head": [
+    0.42,
+    0.72,
+    0.16
+   ],
+   "group": 1,
+   "variants": 5,
+   "hp": 1,
+   "material": "rubber",
+   "props": {
+    "flammable": {
+     "time": 1,
+     "catches": true
+    },
+    "density": 0.05
+   },
+   "voice": [
+    900,
+    "squeak"
+   ],
+   "balloon": true,
+   "turn": 10
+  },
+  {
+   "name": "balloon_rabbit",
+   "label": "Balloon rabbit",
+   "move": "hop",
+   "w": 0.25,
+   "h": 0.95,
+   "speed": 2.2,
+   "run": 4.2,
+   "head": [
+    0.18,
+    0.62,
+    0.16
+   ],
+   "group": 1,
+   "variants": 5,
+   "hp": 1,
+   "material": "rubber",
+   "props": {
+    "flammable": {
+     "time": 1,
+     "catches": true
+    },
+    "density": 0.05
+   },
+   "voice": [
+    900,
+    "squeak"
+   ],
+   "balloon": true,
+   "turn": 10
+  },
+  {
+   "name": "balloon_giraffe",
+   "label": "Balloon giraffe",
+   "move": "walk",
+   "w": 0.3,
+   "h": 1.75,
+   "speed": 1.7,
+   "run": 3.9,
+   "vaults": true,
+   "head": [
+    0.5,
+    1.6,
+    0.16
+   ],
+   "group": 1,
+   "variants": 5,
+   "hp": 1,
+   "material": "rubber",
+   "props": {
+    "flammable": {
+     "time": 1,
+     "catches": true
+    },
+    "density": 0.05
+   },
+   "voice": [
+    900,
+    "squeak"
+   ],
+   "balloon": true,
+   "turn": 10
+  },
+  {
+   "name": "balloon_bird",
+   "label": "Balloon bird",
+   "move": "fly",
+   "w": 0.28,
+   "h": 0.55,
+   "speed": 3,
+   "run": 6,
+   "head": [
+    0.3,
+    0.42,
+    0.14
+   ],
+   "group": 1,
+   "variants": 5,
+   "hp": 1,
+   "material": "rubber",
+   "props": {
+    "flammable": {
+     "time": 1,
+     "catches": true
+    },
+    "density": 0.05
+   },
+   "voice": [
+    900,
+    "squeak"
+   ],
+   "balloon": true,
+   "turn": 10
   }
  ]
 }

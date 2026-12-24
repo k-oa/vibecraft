@@ -22,7 +22,7 @@ export default {
           if (room(v.yaw, v.pitch) < 1.6) { let best = 0, by = v.yaw, bp = v.pitch; for (const pt of [-.35, -.8, -1.25]) for (const a of [0, .8, -.8, 1.6, -1.6, 3.1]) { const k = room(v.yaw + a, pt) - Math.abs(a) * .1; if (k > best) { best = k; by = v.yaw + a; bp = pt; } } v.yaw += (by - v.yaw) * Math.min(1, dt * 6); v.pitch += (bp - v.pitch) * Math.min(1, dt * 6); } }
         // the camera is as wide as R, not a point, and what floats or turns (rafts, wheels) is in its way like any block, except what the head itself is in
         const ext = physics.extraBoxes ? physics.extraBoxes([0, 1, 2].map(i => Math.min(eye.getComponent(i), eye.getComponent(i) - fwd.getComponent(i) * (far + .2)) - R), [0, 1, 2].map(i => Math.max(eye.getComponent(i), eye.getComponent(i) - fwd.getComponent(i) * (far + .2)) + R)) : [];
-        const inBox = (b, x, y, z, r) => x + r > b[0] && x - r < b[3] && y + r > b[1] && y - r < b[4] && z + r > b[2] && z - r < b[5], ways = ext.filter(b => !inBox(b, eye.x, eye.y, eye.z, .02));
+        const inBox = (b, x, y, z, r) => x + r > b[0] && x - r < b[3] && y + r > b[1] && y - r < b[4] && z + r > b[2] && z - r < b[5], ways = ext.filter(b => b.glass === undefined && !inBox(b, eye.x, eye.y, eye.z, .02));
         const full = (x, y, z, r) => physics.overlaps(x - r, y - r, z - r, x + r, y + r, z + r) || ways.some(b => inBox(b, x, y, z, r)), wide = full(eye.x, eye.y, eye.z, R) ? .04 : R;
         for (let d = 0; d < dist; d += .1) { q.copy(eye).addScaledVector(fwd, -d - .1); if (full(q.x, q.y, q.z, wide) || !out && d > 1.4 && v.solid && v.solid(q)) {   // v.solid: something large that is no block (a troll) stands in the way
             dist = Math.max(0, d - (wide < R ? .15 : .02)); break; } }

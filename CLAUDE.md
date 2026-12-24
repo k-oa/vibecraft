@@ -16,6 +16,8 @@ Everything has a material (`materials.json`): burning, conducting, wetness, floa
 node tools/dev/vc.mjs shot plains 180            the player from the front in a biome
 node tools/dev/vc.mjs wardrobe headwear --head   sheet of hats (outfit, hair, ears, tail; --female; ids)
 node tools/dev/vc.mjs faces                      every feeling (columns) on every eye shape
+node tools/dev/vc.mjs mimes wall:0-9 rope        what mimes play (a row for each act; seconds)
+node tools/dev/vc.mjs gestures goblin yawn cry   gestures of a player or goblin, without a world
 node tools/dev/vc.mjs flicker                    faces of outfits that share a plane (must be 0)
 node tools/dev/vc.mjs anims idle sword --fps     films of how a player moves (idle wake ground change emotes use sword water air)
 node /path/script.mjs importing tools/dev/walkers.mjs   do goblins and trolls get stuck? (world(seed, at), meter)
@@ -28,7 +30,7 @@ node tools/dev/vc.mjs run 'await vc.go("plains"); await vc.select("sword"); awai
 hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
 errors() report() replay() watch('troll',{side,dist,h})`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
-Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /troll forest hungry|neutral|playful|stone|angry|friend /clear /chem fire|wet|dry|shock /goblins /go biome /hitbox`.
+Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /clear /chem fire|wet|dry|shock /goblins /go biome /hitbox`.
 
 ## Before finishing
 - `sh tools/check.sh` (syntax and all Node tests, 2 to 3 minutes); one test: `node tools/tests/<name>.test.mjs`. Network play:
@@ -46,7 +48,8 @@ Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather stor
   texture coordinates a hair inside (`Atlas.stripU`, `inV` in TerrainPass.js); three.js maps are `centroid` (client/lib/three.js).
 - Things in the normal scene are painted over by water: use `decals.afterWater(mesh)`.
 - A panel must open on click (release), not on pointerdown, or the release lands on the panel.
-- In a browser film the server goes on in real time: use a `stone` troll and set `troll.act` / `n` in the page to film one act.
+- In a browser film the server goes on in real time. For what the server does quickly use `film(..., {lock: true})`: it goes tick by tick with the picture (`vc.lock(true)`, `await vc.walk(seconds)`); or use a `stone` troll and set `troll.act` / `n`.
+- A hand on the head is a place (`q.rh`, `hold`), not angles: see Arms in ARCHITECTURE.md. Angles put arms through heads.
 - Java: anonymous classes only, no lambdas (dx cannot translate them).
 - Poses are not filtered any more (character.js `flow` only melts sudden changes of pose): write curves as they should look, a shaky one shows.
 - Goblins melt their parts into one mesh (`bake`, looks.js): anything that moves by itself must be in `nodes` or be skipped there, as the face is.

@@ -9,7 +9,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 ## 1. The big picture
 
 ```
- game/modules.js ── [core, player, entities, chemistry, structure, physics, fluids, fire, electricity, torches, apples, arrows, time, weather, tnt, critters, ambience, goblins, trolls, combat, survival, avatar, feel, debug]
+ game/modules.js ── [core, player, entities, chemistry, structure, physics, fluids, fire, electricity, torches, apples, arrows, time, weather, tnt, critters, ambience, goblins, trolls, mimes, combat, survival, avatar, feel, debug]
         │  each game/<m>/module.js declares messages, replicated components, cell-state layers
         ▼
    GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
@@ -202,7 +202,7 @@ pickups 57 → critters 58 → apples 60 → bow 65 → **replication 900**.
 
 Client frame: input 1 → debugCommands 2 → sky 3 → weather 3 → creator 4 → currents 17 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
 entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → gridView 61 → wheelBlocks 61 → rotorView 61.5 → torches 62 → tntView 62 → critterView 62 → lightning 63 → tools 64 →
-arrowView 65 → emote 66 → remotePlayers 68 → avatars 69 → life 69.5 → character 70 → faces 71 → secondary 72 → glider 72.5 → goblinThings 73 → aim 79 → camera 80 → airflow 82 → building 84 → feet 85 → waterFx 85.5 → drifting 85.7 → air 86 → zoom 86 → viewmodel 87 →
+arrowView 65 → emote 66 → mimeView 67.2 → remotePlayers 68 → avatars 69 → life 69.5 → character 70 → faces 71 → secondary 72 → glider 72.5 → goblinThings 73 → aim 79 → camera 80 → airflow 82 → building 84 → feet 85 → waterFx 85.5 → drifting 85.7 → air 86 → zoom 86 → viewmodel 87 →
 outline 88 → sounds 89 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
 Protocol today (29 messages, 18 replicated components, 2 layers):
@@ -848,3 +848,31 @@ them like goblins (`m.own`; `m.sure` = its mind looks where it goes, `m.guard(n,
 - A friend can be steered: `driving` in ride.js sends `troll_steer`, `T.steered` in server.js walks and strikes. Trolls also fight goblins (`T.prey`, `opt.src`).
 - Weight decides about knockback (`critters/server.js` `hurt`): a push is divided by `mass`, and one too weak for the body does nothing. A move's `push` says up to which mass it throws freely.
 - Wild ones (`roam`) appear rarely in forests, mountains and snow; daylight makes them stone (`m.proof`: cannot be hurt) until dusk. `/troll` makes ones that stay awake.
+
+## Mimes (`game/mimes`)
+
+Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = faces another way than it walks). Component `mime {look, act, n, who}` is all a client needs; `who` = network id + 1 of whom it plays with or copies.
+- `shared.js`: `ACTS` (seconds, or loop; numbers are sent, add at the end), `BEAT` (when something happens in an act: the server does it, the client shows it), and the **glass**: `panes(glass, place)` are its boxes,
+  `solidGlass(physics, c, at)` puts them on top of `physics.extraBoxes`, so players (client) and everything the server moves are stopped by the same boxes. `through` = first pane on a line. The camera ignores glass (`b.glass`).
+- Glass is an entity `mime_glass` with component `glass {k (0 wall, 1 box, 2 a door that is open: solid only once it is shut and becomes 0), q (quarter turns), hp}`; `M.put` makes one. It is axis-aligned, stops nobody who already stands in it, goes away by itself, and breaks by
+  `strike`: swords (event `blow`, from game/combat), arrows (`shots`), explosions, bodies with `mass` of 4 or more (`heavy`). Event `glassBroke`. How long each kind stands: `LIFE` (shared.js).
+- **Glass is cover**: `system:critters`.`cover(a, b)` (set by the mimes module) says whether a pane is between two points. Sword blows, blows of goblins and animals and the mime's own mallet ask it and then hurt nobody behind it; the pane takes the blow.
+- `balloons.js`: the balloon animals, the only things a mime makes that can be seen. Act `twist` (`cross` chooses it while its target is boxed, behind glass, high up or far away) makes one at `BEAT.twist`; `petOf(look, n)` tells server and client which. Bodies are animals `balloon_*` (critters.json: 1 hp, rubber),
+  adopted (`m.own`); `WAYS` says how each fights (warning, reach, blow), at most `MOST` for a mime. `critterDied` -> `pop` (pushes players, light animals and things); mime gone, calm or survival off -> `letGo`. Message `mime_fx`: 4 = the air goes out, 10 + colour = pop.
+  They are square, see-through boxes without a face: boxes with 8th number 2 go to the mesh `rubber` (critters/client.js), sorted from far to near every frame; in the mime's hands the same boxes are single meshes (`solid`, props.js).
+- `server.js`: `idle` (numbers, `pairUp`/`join`/`together`), `copy` (mirror, shadow, statue), `trick`/`building`, `cross` (with `flee` -> `doorway` -> `leaving`), `takeOff`/`flying` (wind above 6.1 blocks/s; `m.lift` = it rises at that speed instead of falling), `friend`. `say(g, name)` begins an act or a gesture (`GEST + index`).
+- `client/acts.js`: the pantomime. Hands are placed by **point** (`hold`, see Arms), so a hand that holds something stays while the body moves. An act is a small story over seconds (`LAST` = one round of those that go round): getting ready, something happens to him, an end. A new act = a line in `ACTS`, a pose in `acts`,
+  a feeling in `FEEL` (client.js), its effects in `effects`. `node tools/dev/vc.mjs mimes [name name:3-6]` shows them without a world.
+- `client/props.js`: outlines of the things (umbrella, rope, door, ...), rods of light (`g.solid` = real and coloured: the balloon and the animal in its hands); an act says every frame what is in play and how bright (`fx.prop(name, {x, y, z, a})`). `snap`/`wear` copy one body's pose to another, mirrored or not (any player rig).
+- `client/glass.js`: a pane is drawn only while something touches it (`touch`) or when it has cracks; one shader, pixels of 1/16. `against` in client.js finds who is at a pane (sound, light, the player's own hands on it).
+- They are silent: no voice, no speech bubbles. The things that are not there may make a sound.
+- White paint (`cheeks`: mime, tear) is painted by `whiten` (paint.js); lids and brows then take the colour of the paint (`WHITED`, models.js).
+
+## Arms and joints (`client/render/models/arms.js`, `character.js`)
+
+- A pose may set angles (`q.R(x, z, l)`) or say **where a hand is**: `hold(m, side, space, x, y, z, k, pole)` with space `head` (pixels on the head), `top` (the same, over the hat) or `body` (metres before the body);
+  `q.rh/lh/rt/lt` are the short forms in gestures. `pole` is where the elbow points. Anything that touches the head must be written this way, never by angles.
+- After all poses the character system calls `settle` (bends the arms to their points; on the way there, k < 1, hand and elbow travel in space), then `flow` (upper arms as turns, `armFlow`), then `clear`: forearms, hands and
+  elbows are pushed out of the boxes of head and chest whatever a pose asked for. `tools/tests/arms.test.mjs` runs every gesture and every act and measures it. Trolls use `to` for their long arms (`o.hand`, `o.hk`).
+- Elbows and knees: both halves are cut along the plane between them (`updateJoint`, `userData.cut`), so no two faces lie in each other; the texture goes with the cut, and a wedge closes the blunt outer corner of a sharp bend.
+- `node tools/dev/vc.mjs gestures [goblin] [names]` shows gestures on a player or a goblin.
