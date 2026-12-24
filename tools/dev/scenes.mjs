@@ -97,7 +97,7 @@ SSSSSS
 js vibecraft.container.get('net').send('command', { line: 'water ' + (o[0] + 2) + ' ' + o[1] + ' ' + (o[2] + 1) })
 wait 3
 cam 30 35 8 a block of water in a basin`,
-  goblin: 'place plains\ncmd /critter goblin\nwait .5\nwatch goblin 40 3 .7 face\nwatch goblin 270 3 .7 side\nwatch goblin 180 3 .7 back',
+  goblin: 'place plains\ncmd /goblin\nwait .5\nwatch goblin 40 3 .7 face\nwatch goblin 270 3 .7 side\nwatch goblin 180 3 .7 back',
   mimes: 'place plains\nsurvival on\ncmd /mime angry boxin\nwait 1.5\nwatch mime 60 5.5 1 trap\nwait 3\nwatch mime 60 5.5 1 later\ncmd /clear\ncmd /mime balloons\nwait 1.5\nwatch mime 60 5.5 1 balloon animals',
   hands: ['place plains', ...['sword', 'torch_orange', 'apple', 'stone', 'iron_chunk', 'lever'].map(i => `item ${i}\nwait .3\nplayer 140 -.1 2.6 ${i}`)].join('\n'),
   first: ['place plains', ...['sword', 'stone_slab', 'snow_layer', 'stone', 'torch_orange', 'poppy', 'iron_chunk', 'lever', 'bucket'].map(i => `item ${i}\nwait .4\neyes ${i}`)].join('\n'),

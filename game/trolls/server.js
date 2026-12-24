@@ -24,6 +24,7 @@ const trolls = {
       // the hide: from the ground a blade only scratches it, but the legs feel every blow
       m.guard = (n, opt) => { if (opt.kind === 'stab' || opt.kind === 'fire' || opt.kind === 'fall') return n; if (T.act === ACT.topple) return n * 1.15; if (!T.riders.has(opt.by)) T.leg += opt.kind === 'sword' ? n : opt.kind === 'blast' ? 45 : n * .4; return n * (opt.kind === 'sword' ? .45 : .7); }; return T;
     }
+    events.on('mobPlaced', (e, p) => { const T = mind.get(e); if (T) { T.home = { x: p.x, z: p.z }; T.way = null; T.round = 0; } });
     ecs.onRemove('troll', e => { const T = mind.get(e); if (T) { drop(T, 0, 3, 0); mind.delete(e); } });
     const D = T => c.troll.get(T.e), P = T => c.pos.get(T.e), still = T => { T.m.sp = 0; const cr = c.critter.get(T.e); if (cr.state !== ST.dead) cr.state = T.angry > 0 || T.prey ? ST.hunt : ST.idle; };
     const say = (T, what, secs = 3) => { T.sayT = secs; const d = D(T); if (d && d.say !== what) d.say = what; }, temper = (T, t) => { if (t !== undefined) D(T).temper = t; return D(T).temper; }, hungry = T => temper(T) === TEMPER.hungry, playful = T => temper(T) === TEMPER.playful;
@@ -189,7 +190,7 @@ const trolls = {
       const e = crit.add('troll', x + .5, h + 1.1, z + .5); if (e !== null) adopt(e, { kind: home[1], wild: true, stone: !night() && !terrain.under?.(x, h, z) });
     }
     const WORDS = [...KINDS, ...TEMPERS, 'stone', 'angry', 'friend'];
-    commands.register('troll', { usage: '/troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]', help: 'spawn a troll in front of you. stone = one that sleeps as a stone until night', op: true, run(s, a) {
+    commands.thing('troll', { usage: '/troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]', help: 'stone = one that sleeps as a stone until night', make(s, i, a) {
       const kind = a.map(x => KINDS.indexOf(x)).find(i => i >= 0), bad = a.find(x => !WORDS.includes(x)); if (bad) throw new Error('usage: /troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]'); const p = sessions.pos(s), v = c.avatar.get(s.e).yaw; let q = null;
       for (const d of a.includes('hungry') ? [14, 12, 16, 10, 7, 5] : [5.5, 7, 4.5, 9]) {   // the hungry one leaves a head start
         for (const o of [0, .5, -.5, 1, -1, 2, -2, 3.1]) { const x = Math.floor(p.x + Math.sin(v + o) * d) + .5, z = Math.floor(p.z + Math.cos(v + o) * d) + .5; for (let y = Math.floor(p.y) + 6; y > p.y - 9; y--) { if (!physics.overlaps(x - 1.1, y, z - 1.1, x + 1.1, y + 4, z + 1.1)) { if ([[0, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([i, j]) => solid(x + i, y - 1, z + j))) { q = { x, y, z }; break; } } } if (q) break; } if (q) break; }

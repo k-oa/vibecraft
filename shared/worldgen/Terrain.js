@@ -148,9 +148,10 @@ export function createTerrain(cfg, reg, liquids) {
   const FIELDS = { c: 0, e: 0, w: 0, t: 0, m: 0, v: 0, mount: 0, slope: 0, ground: 0, h: 0, water: 0, biome: 0, cls: '' };
   function column(x, z) {
     const k = (Math.imul(x, 73856093) ^ Math.imul(z, 19349663)) & SM; if (CX[k] === x && CZ[k] === z) return k;
+    const broad = BC ? heightBroad(x, z) : 0;   // first of all: what it has not remembered it asks RL.land for, and that writes over the numbers read below (RL.fields, RL.B)
     const o = RL.column(x, z), h = o.h, f = RL.fields(x, z), jt = (noise(x / 97 + 7.7, z / 97 - 3.1) - .5) * .06, jm = (noise(x / 83 - 41, z / 83 + 9) - .5) * .06;
     CX[k] = x; CZ[k] = z; CH[k] = h; CW[k] = o.water; CR[k] = Math.round(o.river * 255); CRT[k] = o.top; CFT[k] = o.fall; CM[k] = RL.B.mount; CK[k] = RL.B.crater > 0 ? 1 : 0;
-    const hb = BC ? Math.max(Math.min(h, SEA + 2), heightBroad(x, z)) : h;   // broad height (but low land at the shore stays low)
+    const hb = BC ? Math.max(Math.min(h, SEA + 2), broad) : h;   // broad height (but low land at the shore stays low)
     P.t = f.t + jt - LAPSE * Math.max(0, hb - SEA) / 100; P.m = f.m + jm; P.c = f.c; P.e = f.e; P.w = f.w; P.alt = hb - SEA;
     P.v = f.v; { const S = cfg.relief.biomeCell, wx = x + (noise(x / 290 + 3.7, z / 290) - .5) * S * .7 + (noise(x / 37, z / 37 + 9) - .5) * 30, wz = z + (noise(x / 290 - 8, z / 290 + 41) - .5) * S * .7 + (noise(x / 37 + 5, z / 37) - .5) * 30; P.ci = Math.floor(wx / S); P.cj = Math.floor(wz / S); }
     const Bq = RL.B; Object.assign(Q, { water: o.water > h ? o.water : 0, pond: o.pond, lake: o.lake, crater: Bq.crater > 0, river: o.river, spot: Bq.spot, spotD: Bq.spotD, mount: Bq.mount, plateau: Bq.plateau, slope: Bq.slope });

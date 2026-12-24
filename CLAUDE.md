@@ -40,7 +40,9 @@ node tools/dev/vc.mjs run 'await vc.go("lowland"); await vc.select("sword"); awa
 hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
 errors() report() replay() place(report,segment) measure() watch('troll',{side,dist,h}) orbit([x,y,z],{side,up,dist}) aim(from,at) build(text) get('any service')`. In `run`: also `snap(label)` and `sheet(name, cols)`, `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
-Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /clear /chem fire|wet|dry|shock /goblins /go biome /biome /hitbox /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
+Console commands (`/help`; how they work: `server/services/Commands.js`), always `/verb thing`: a place says where it is (`/river /desert /goblin_camp /entrance`), a mob appears (`/goblin 3`; `/list goblin` = which there are), and all of them work wherever a
+command wants a position or mobs: `/tp river /go goblin /kill goblin 20`. Sums: `/fill me me+20 stone /tp me+0,20,0 /kill mobs-troll me.y`. Pipes: `/goblin 3 + me /go river` (new ones), `/goblin.1 + me /go river` (the nearest; `.3` = the nearest three), `/list goblin /go me` (all). `/go` lists places, `/spawn` mobs. Useful: `/fly /god /time 12:00
+/weather storm now /testriver /chem fire|wet|dry|shock /hitbox /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /biome /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
 
 ## Test
 ```

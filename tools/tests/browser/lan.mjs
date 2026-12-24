@@ -24,6 +24,8 @@ async function open(tag) {
   await page.evaluate(() => document.querySelector('[data-act=done]')?.click());
   return page;
 }
+/** closes a page. Its goodbye goes out first: a browser may end a page before a message from `pagehide` is sent (a real connection is closed by the system) */
+const leave = async p => { await p.evaluate(() => dispatchEvent(new Event('pagehide'))); await p.waitForTimeout(100); await p.close({ runBeforeUnload: true }); };
 const players = p => p.evaluate(() => { const c = vibecraft.container.get('ecs').c; return [...c.player.values()].map(x => x.name).sort(); });
 const mode = p => p.evaluate(() => vibecraft.net.mode);
 const host = await open('host');
@@ -46,12 +48,12 @@ const spot = await host.evaluate(() => {
 await guest.waitForTimeout(2500);
 const seen = await guest.evaluate(s => vibecraft.container.get('world').id(s.x, s.y, s.z), spot);
 ok(seen > 0, 'a block the host places appears in the guest\'s world (id ' + seen + ')');
-await guest.close({ runBeforeUnload: true });
+await leave(guest);
 for (let i = 0; i < 100 && (await players(host)).length > 1; i++) await host.waitForTimeout(200);
-ok((await players(host)).length === 1, 'when the guest closes the game, the host sees them leave');
+ok((await players(host)).length === 1, 'when the guest closes the game, the host sees them leave (goodbyes that arrived: ' + await host.evaluate(() => globalThis.byes || 0) + ')');
 const guest2 = await open('guest2');
 ok(await mode(guest2) === 'lan-guest', 'another player joins the same host');
-await host.close({ runBeforeUnload: true });
+await leave(host);
 let msg = ''; const t0 = Date.now();   // a slow machine without a graphics card may need a few seconds for its next frame
 while (!msg && Date.now() - t0 < 40000) { await guest2.waitForTimeout(250); msg = await guest2.evaluate(() => [...document.querySelectorAll('#err')].map(e => e.textContent).join(' ')); }
 console.log(`     (told after ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
