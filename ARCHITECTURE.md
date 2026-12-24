@@ -279,7 +279,7 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   closed; `mesh` joins any two axles that meet with it. Opposite sides turn against each other. A solid box; two of its cogs are to be seen, on sides next to each other (they mesh over the edge), the other two
   axles just come out. State = axis across the ring + 3 x which two sides (`boxSides`, `boxOf`; turned with a machine by `rotState`). The two blocks only differ in how they are put (`boxState`: whatever lets most
   axles beside it in; else flat, or `"upright"`; the cogs on top and towards the player). Drawn as a box that stands with two `gear` and two `stub` models (`BOXES`). Test: `gearbox.test.mjs`.
-- **Rivers that go downhill** (a trial: only the command `/river` makes one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
+- **Rivers that go downhill** (a trial: only the command `/testriver` makes one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
   against that height (`river` in fluids.js; a connected stretch shares what is missing), so it costs nothing until it is touched. A waterfall is the liquid `falling_water`: no volume, it stands below an edge while the river
   arrives there (`current.reach` blocks are looked at; all columns of one edge, `fall.key`, start and stop together), pushes down (`current.fall`) and turns water wheels.
   Ordinary water that falls is the same liquid on its way (`streams`, `pour` in fluids.js): the volume goes straight on to where it lands, `falling_water` stands in between as long as more comes and counts as air for everything else.
@@ -706,8 +706,11 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 ⌨ opens the console. Local (view) commands: `/help`, `/freeze` (keep culling and LOD where the camera is now, then
 fly around to inspect), `/hitbox`, `/chunk`, `/stats`, `/pos`, `/seed`, `/net` (bytes in/out), `/dark`, `/sun az el`,
 `/light`. Server commands (forwarded; operators only where marked): `/fly`*, `/noclip`* (flight is an ability the
-server grants; double-tap jump switches flying/walking), `/tp x y z`* (`~` = relative), `/cycle s`*, `/time hh:mm`*,
-`/fill x1 y1 z1 x2 y2 z2 block [state]`* (up to 32768 cells, `~` relative), `/water x y z [x2 y2 z2] [eighths]`*, `/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
+server grants; double-tap jump switches flying/walking), `/tp position`* = `/go`*, `/cycle s`*, `/time hh:mm`*,
+`/fill position position block [state]`* (up to 32768 cells), `/water position [position] [eighths]`*, `/spawn /list /kill /clear mobs`*, `/who`. While flying, jump = up and ⤓ = down. ⚙ = Project 1's performance menu (with per-system timings).
+**Things and arguments** (`server/services/Commands.js`; places: `game/debug/places.js`, mobs: `game/critters/server.js`). Commands are verbs, places, mobs and players are things; `thing.verb rest` = `/verb thing rest`, brackets and commas are spaces. A thing
+alone does its usual verb: a place `position`, a mob `spawn`, a plural `list`. A command says what it takes in `args` (`position mobs thing number word rest`, `?` = optional), so all read them alike; a position is `x y z` (with `~`), or the nearest place, mob or player.
+New thing: `commands.thing(name, {kind, find | list + make})`; a new command on mobs: `args: ['mobs', 'number?']`. Test: `commands.test.mjs`.
 ⚙ › Debug views: *Colour LOD levels* tints terrain by chunk scale (1x green, 2x cyan, 4x blue, 8x violet, 16x magenta,
 32x orange, 64x red); *Colour greedy-meshed quads* gives every merged quad its own colour and single-block faces grey,
 with dark quad edges (both on: LOD colours, singles darker). Only the terrain pass: entities and physics grids are not tinted.

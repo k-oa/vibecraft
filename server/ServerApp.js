@@ -70,7 +70,7 @@ export async function createServer(resources, { seed, game, onError } = {}) {
   // engine messages: sync radius, console commands
   sessions.on('sync_radius', (s, m) => { s.syncRadius = Math.max(32, Math.min(2048, m.r || 160)); });
   const commands = k.get('commands');
-  commands.register('help', { usage: '/help', help: 'list commands', run: s => commands.list(s).map(c => (c.usage || '/' + c.name).padEnd(16) + ' ' + (c.help || '')).join('\n') });
+  commands.register('help', { usage: '/help', help: 'list commands', run: s => commands.list(s).map(c => (c.usage || '/' + c.name).padEnd(16) + ' ' + (c.help || '')).join('\n') + (s.op ? '\n' + commands.names('mob').map(n => commands.things.get(n)).filter(t => t.usage).map(t => t.usage + ' ' + t.help).join('\n') + '\n\nThings: a place says where it is (/river, /desert, /goblin_camp), a mob appears (/goblin), its plural lists them (/goblins). They work wherever a command wants a position or mobs: /tp river, /go goblin, /kill goblin 20.\n/goblin.kill 20 and /kill(goblin, 20) are the same. /go lists the places, /spawn the mobs' : '') });
   sessions.on('command', (s, m) => { const r = commands.run(s, m.line); s.send('command_result', r); });
 
   let nextSession = 1;

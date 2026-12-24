@@ -189,7 +189,7 @@ const trolls = {
       const e = crit.add('troll', x + .5, h + 1.1, z + .5); if (e !== null) adopt(e, { kind: home[1], wild: true, stone: !night() && !terrain.under?.(x, h, z) });
     }
     const WORDS = [...KINDS, ...TEMPERS, 'stone', 'angry', 'friend'];
-    commands.register('troll', { usage: '/troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]', help: 'spawn a troll in front of you. stone = one that sleeps as a stone until night', op: true, run(s, a) {
+    commands.thing('troll', { usage: '/troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]', help: 'stone = one that sleeps as a stone until night', make(s, i, a) {
       const kind = a.map(x => KINDS.indexOf(x)).find(i => i >= 0), bad = a.find(x => !WORDS.includes(x)); if (bad) throw new Error('usage: /troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]'); const p = sessions.pos(s), v = c.avatar.get(s.e).yaw; let q = null;
       for (const d of a.includes('hungry') ? [14, 12, 16, 10, 7, 5] : [5.5, 7, 4.5, 9]) {   // the hungry one leaves a head start
         for (const o of [0, .5, -.5, 1, -1, 2, -2, 3.1]) { const x = Math.floor(p.x + Math.sin(v + o) * d) + .5, z = Math.floor(p.z + Math.cos(v + o) * d) + .5; for (let y = Math.floor(p.y) + 6; y > p.y - 9; y--) { if (!physics.overlaps(x - 1.1, y, z - 1.1, x + 1.1, y + 4, z + 1.1)) { if ([[0, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([i, j]) => solid(x + i, y - 1, z + j))) { q = { x, y, z }; break; } } } if (q) break; } if (q) break; }

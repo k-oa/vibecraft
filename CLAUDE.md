@@ -30,7 +30,9 @@ node tools/dev/vc.mjs run 'await vc.go("plains"); await vc.select("sword"); awai
 hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
 errors() report() replay() watch('troll',{side,dist,h})`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
-Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /clear /chem fire|wet|dry|shock /goblins /go biome /hitbox`.
+Console commands (`/help`; how they work: `server/services/Commands.js`): `thing.verb` = `/verb thing`. A place says where it is (`/river /desert /goblin_camp /entrance`), a mob appears (`/goblin 3`), its plural lists them (`/goblins`), and all of them
+work wherever a command wants a position or mobs: `/tp river /go goblin /kill goblin 20 /clear sheep /fill me ~ ~5 ~ stone`. `/go` lists places, `/spawn` mobs. Useful: `/fly /god /time 12:00 /weather storm now /testriver /chem fire|wet|dry|shock /hitbox
+/troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act]`.
 
 ## Before finishing
 - `sh tools/check.sh` (syntax and all Node tests, 2 to 3 minutes); one test: `node tools/tests/<name>.test.mjs`. Network play:

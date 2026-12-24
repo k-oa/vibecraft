@@ -17,7 +17,7 @@ const currents = {
       }
       structure.enabled = on;
     }
-    commands.register('river', { usage: '/river [0-3]', help: 'a small river that goes downhill, with a waterfall, on a hill of its own, to try things out. The number is the way it runs', op: true, run(s, a) {
+    commands.register('testriver', { usage: '/testriver [0-3]', help: 'a small river that goes downhill, with a waterfall, on a hill of its own, to try things out. The number is the way it runs', op: true, run(s, a) {
       const p = sessions.pos(s), X = Math.floor(p.x), Z = Math.floor(p.z); let best = null;   // where the hill for it is smallest, somewhere around
       for (let dir = 0; dir < 4; dir++) if (a[0] === undefined || (+a[0] & 3) === dir) { const { cells } = testRiver({ x: 0, y: 0, z: 0, dir }), some = cells.filter((c, i) => c.top !== undefined ? i % 7 === 0 : i % 13 === 0);
         for (let i = -128; i <= 128; i += 16) for (let j = -128; j <= 128; j += 16) { let y = -1e9, low = 1e9; for (const c of some) { const h = terrain.height(X + i + c.X, Z + j + c.Z); y = Math.max(y, c.top !== undefined ? h - c.bed + 1 : h - c.land); low = Math.min(low, h); } const score = y - low; if ((!best || score < best.score) && some.every(c => world.isLoaded(X + i + c.X, Z + j + c.Z))) best = { x: X + i, y, z: Z + j, dir, score }; } }

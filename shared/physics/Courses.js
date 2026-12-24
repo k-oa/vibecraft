@@ -2,7 +2,7 @@
 // water keeps to that height instead of to its neighbours. Service `courses`, the same on both sides.
 //   courses.at(x, z) -> {x, z: the way it runs (length 1), k: how hard, top: height of its surface, part: number of the stretch, source, mouth: it begins / ends here,
 //                        fall: {top, x, z} below an edge: the height of the river above, and the step up to it; key: which fall it belongs to} or null
-// Today a course is made by the command /river (testRiver); the generator can fill the same table later.
+// Today a course is made by the command /testriver (testRiver); the generator can fill the same table later.
 const F = Math.floor, K = (x, z) => x * 67108864 + z;
 export class Courses {
   constructor() { this.cols = new Map(); this.defs = []; this.version = 0; this.running = () => true; }
