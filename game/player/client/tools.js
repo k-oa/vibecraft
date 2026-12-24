@@ -14,6 +14,7 @@ export default {
       use(sx, sy) {
         const h = sel.pick(sx, sy), it = hotbar.current(), a = picker.pick(sel.ray.ray, h ? h.t : 10);
         if (h && !a && it.kind !== 'tap' && registry.def(h.id)?.rotor === 'crank') return events.emit('crank', h);   // a hand crank is turned, whatever one holds (tools do what they do; game/rotation)
+        if (h && !a && it.kind !== 'tap' && it.kind !== 'block' && registry.def(h.id)?.rotor === 'windmill') return events.emit('windmill', h);   // it is started and stopped (game/windmill)
         if (it.kind === 'sword') return events.emit('attack', 'tap');
         if (it.action === 'shock') {   // a bolt at whatever is under the finger: somebody, water, a block
           const r = a && rposOf(a), lh = sel.pickLiquid(sx, sy), wet = lh && (!h || lh.t < h.t); if (h && h.onUse && !r) return h.onUse(it); if (!r && !h && !wet) return;

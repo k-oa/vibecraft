@@ -38,6 +38,14 @@
   {
    "id": "freckles",
    "label": "Freckles"
+  },
+  {
+   "id": "mime",
+   "label": "White paint"
+  },
+  {
+   "id": "tear",
+   "label": "Painted tear"
   }
  ],
  "hair": [
@@ -232,6 +240,10 @@
   {
    "id": "bone",
    "label": "Bone"
+  },
+  {
+   "id": "bowler",
+   "label": "Bowler"
   }
  ],
  "outfits": [
@@ -459,6 +471,15 @@
     11565128,
     15219515
    ]
+  },
+  {
+   "id": "mime",
+   "label": "Mime",
+   "colors": [
+    3023407,
+    15219515
+   ],
+   "headwear": "beret"
   }
  ],
  "expressions": [

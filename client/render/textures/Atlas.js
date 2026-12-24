@@ -1,7 +1,7 @@
 // Block textures. One 2D canvas strip (Project 2's atlas: tiles side by side, used for held blocks and icons) and the
 // same pixels as a texture array (Project 1's terrain shader: one 16x16 layer per tile, mipmapped).
 // Tile order = blocks.json "tiles". All tiles are painted by painters.js (original art, no texture pack).
-import { gearboxModel, crankModel, rotorGeometry, rotorMaterial, ROTOR_R } from '../models/rotors.js';
+import { gearboxModel, crankModel, windmillModel, rotorGeometry, rotorMaterial, ROTOR_R } from '../models/rotors.js';
 import { THREE } from '../../lib/three.js';
 import { paintTiles, oreOverlay } from './painters.js';
 import { SHAPE, RENDER } from '../../../shared/registry/BlockRegistry.js';
@@ -81,6 +81,7 @@ export class Atlas {
     if (reg.shape[id] === SHAPE.TORCH) { const t = buildTorch(reg.def(id), size * 1.2); t.position.y = -size * .4; g.add(t); return g; }
     const rotor = reg.def(id).render === 'model' && reg.def(id).rotor;
     if (rotor === 'crank') { const m = crankModel(this, state); m.scale.setScalar(size); g.add(m); return g; }
+    if (rotor === 'windmill') { const m = windmillModel(this); m.scale.setScalar(size); g.add(m); return g; }
     if (rotor === 'belt') { g.add(this.tileCube(this.reg.tile(id, 0), size * .8)); return g; }
     if (rotor === 'gearbox') { const m = gearboxModel(this, state); m.scale.setScalar(size); g.add(m); return g; }
     if (rotor) { const m = new THREE.Mesh(rotorGeometry(rotor, this), rotorMaterial(this)), flat = rotor !== 'shaft'; m.scale.setScalar(flat ? size * .6 / ROTOR_R[rotor] : size); m.rotation.x = flat ? Math.PI / 2 : 0; g.add(m); return g; }

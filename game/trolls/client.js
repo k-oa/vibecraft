@@ -4,11 +4,13 @@ import { THREE } from '../../client/lib/three.js';
 import { buildTroll, boulder, U } from './client/model.js';
 import { bubble } from '../../client/render/models/bubble.js';
 import { Feel, Mark, faceCode } from '../../client/render/models/face.js';
+import { to as armTo } from '../../client/render/models/arms.js';
 import ride from './client/ride.js';
+const HV = new THREE.Vector3();
 import { ACT, DUR, HIT, MOOD, TEMPER, TSAY, ROCK } from './shared.js';
 const S = Math.sin, C = Math.cos, mix = (a, b, k) => a + (b - a) * k, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, up = (t, a, b) => sm((t - a) / (b - a)), hump = (t, a, b, c, d) => up(t, a, b) * (1 - up(t, c, d)), wrap = a => Math.atan2(S(a), C(a)), R = (a, b) => a + Math.random() * (b - a);
-const REST = { x: 0, y: 0, z: 0, hx: 0, hy: 0, hz: 0, tx: .3, ty: 0, tz: 0, nx: -.24, ny: 0, nz: 0, jaw: .04, lid: .18, rx: -.12, rz: -.13, re: -.3, lx: -.12, lz: .13, le: -.3, ax: 0, ak: 0, bx: 0, bk: 0, lift: 0, tail: 0, wx: -.45, wy: 0 };
-const RATE = { x: 9, y: 11, z: 9, hx: 9, hy: 8, hz: 8, tx: 8, ty: 8, tz: 8, nx: 7, ny: 6, nz: 6, jaw: 14, lid: 16, rx: 12, rz: 11, re: 12, lx: 12, lz: 11, le: 12, ax: 14, ak: 14, bx: 14, bk: 14, tail: 6, wx: 12, wy: 12 };
+const REST = { x: 0, y: 0, z: 0, hx: 0, hy: 0, hz: 0, tx: .3, ty: 0, tz: 0, nx: -.24, ny: 0, nz: 0, jaw: .04, lid: .18, rx: -.12, rz: -.13, re: -.3, lx: -.12, lz: .13, le: -.3, ax: 0, ak: 0, bx: 0, bk: 0, lift: 0, tail: 0, wx: -.45, wy: 0, hk: 0, hand: null };   // hk, hand: the left hand is at a place on the head [x, y, z] (its own units), hk = how much
+const RATE = { hk: 9,  x: 9, y: 11, z: 9, hx: 9, hy: 8, hz: 8, tx: 8, ty: 8, tz: 8, nx: 7, ny: 6, nz: 6, jaw: 14, lid: 16, rx: 12, rz: 11, re: 12, lx: 12, lz: 11, le: 12, ax: 14, ak: 14, bx: 14, bk: 14, tail: 6, wx: 12, wy: 12 };
 
 /** what it does -> joints. o: pose to write into, t: seconds, T: its clock, v: its view */
 const DO = {
@@ -19,8 +21,8 @@ const DO = {
   scratch(o, t, T) { const k = hump(t, 0, .5, 2.2, 2.8), s = S(T * 17); o.lx = mix(o.lx, -.5 + s * .1, k); o.lz = mix(o.lz, -.5, k); o.le = mix(o.le, -1.7 + s * .25, k); o.tz = -.1 * k; o.nx = mix(o.nx, -.45, k); o.nz = .22 * k; o.lid = mix(o.lid, .7, k); o.jaw = .2 * k; },
   sniff(o, t, T) { const k = hump(t, 0, .4, 1.7, 2.2), s = Math.max(0, S(t * 12)); o.tx = mix(o.tx, .5, k); o.nx = mix(o.nx, -.45 - s * .1, k); o.nz = S(t * 3) * .16 * k; o.z = .12 * k; },
   yawn(o, t) { const k = hump(t, 0, .9, 1.7, 2.6); o.tx = mix(o.tx, -.02, k); o.nx = mix(o.nx, -.75, k); o.jaw = mix(o.jaw, .95, k); o.lid = mix(o.lid, 1, k); o.rz = mix(o.rz, -.75, k); o.lz = mix(o.lz, .75, k); o.rx = mix(o.rx, .2, k); o.lx = mix(o.lx, .2, k); o.re = mix(o.re, -1.2, k); o.le = mix(o.le, -1.2, k); },
-  pick(o, t, T) { const k = hump(t, 0, .5, 2.4, 3), s = S(T * 9); o.lx = mix(o.lx, -1.75, k); o.lz = mix(o.lz, -.42, k); o.le = mix(o.le, -1.45 + s * .06, k); o.nx = mix(o.nx, -.3 + s * .04, k); o.nz = .14 * k; o.lid = mix(o.lid, .5, k); },
-  puzzled(o, t, T) { const k = hump(t, 0, .35, 1.7, 2.2); o.nz = S(t * 4.2) * .38 * k; o.ny += S(t * 2.1) * .7 * k; o.nx = mix(o.nx, -.42, k); o.lx = mix(o.lx, -2.5, k); o.lz = mix(o.lz, -.12, k); o.le = mix(o.le, -1.75 + S(T * 14) * .16, k); o.jaw = .16 * k; o.lid = .05; },
+  pick(o, t, T) { const k = hump(t, 0, .5, 2.4, 3), s = S(T * 9); o.hk = k; o.hand = [1.5 + s * .25, -.9 + s * .35, 10.6]; o.nx = mix(o.nx, -.3 + s * .04, k); o.nz = .14 * k; o.lid = mix(o.lid, .5, k); },
+  puzzled(o, t, T) { const k = hump(t, 0, .35, 1.7, 2.2); o.nz = S(t * 4.2) * .38 * k; o.ny += S(t * 2.1) * .7 * k; o.nx = mix(o.nx, -.42, k); o.hk = k; o.hand = [4.2 + S(T * 14) * .7, 7.4, -.2]; o.jaw = .16 * k; o.lid = .05; },
   happy(o, t, T) { const k = hump(t, 0, .3, 2, 2.4), s = Math.abs(S(t * 6)); o.y = -.08 * s * k; o.nz = S(t * 6) * .2 * k; o.rx = mix(o.rx, -1.1 - .3 * s, k); o.lx = mix(o.lx, -1.1 - .3 * s, k); o.re = o.le = -1.3; o.jaw = .42 * k; o.lid = .6 * k; o.tail = S(t * 9) * .5; },
   roar(o, t) { const a = hump(t, 0, .45, .45, .6), k = hump(t, .5, .65, 1.6, 2.2), j = S(t * 46) * .03 * k; o.tx = mix(o.tx, .75, a); o.tx = mix(o.tx, -.02 + j, k); o.nx = mix(o.nx, -.65 + j, k); o.jaw = mix(o.jaw, 1.05 + j * 3, k); o.rx = mix(o.rx, .35, k); o.lx = mix(o.lx, .35, k); o.rz = mix(o.rz, -.95, k); o.lz = mix(o.lz, .95, k); o.re = mix(o.re, -.9, k); o.le = mix(o.le, -.9, k); o.lid = 0; o.y = -.1 * k; o.ax = .2 * k; o.bx = -.2 * k; },
   stomp(o, t) { const a = hump(t, .1, .7, .86, 1.04), h = hump(t, .98, 1.06, 1.3, 1.8); o.bx = mix(o.bx, -1.35, a); o.bk = mix(o.bk, 1.25, a); o.hz = -.16 * a; o.tx = mix(o.tx, .02, a); o.rz = mix(o.rz, -.8, a); o.lz = mix(o.lz, .8, a); o.x = -.16 * a; o.nx = mix(o.nx, .1, a); o.y = -.2 * h; o.tx = mix(o.tx, .62, h); o.jaw = .5 * h; o.lid = 0; o.ak = .3 * h; },
@@ -108,7 +110,7 @@ const trollView = {
         o.y = mix(o.y, -.62, kn); o.ax = mix(o.ax, -.12, kn); o.bx = mix(o.bx, -.02, kn); o.ak = mix(o.ak, 1.52, kn); o.bk = mix(o.bk, 1.46, kn); o.tx = mix(o.tx, .5 - .32 * rc, kn); o.tz += S(t * 2.6) * .07 * kn * (1 - rc); o.nx = mix(o.nx, .2 - 1.05 * rc, kn); o.rx = mix(o.rx, .1, kn); o.rz = mix(o.rz, -.25, kn); o.re = mix(o.re, -.15, kn); o.lx = mix(o.lx, mix(-.7, -2.75, rc), kn); o.lz = mix(o.lz, mix(-.4, .12, rc), kn); o.le = mix(o.le, mix(-1.5, -.18, rc), kn); o.ty = -.18 * rc; o.ny = .28 * rc; o.jaw = mix(o.jaw, .22, kn); o.lid = .35 * kn + .25 * rc; o.wx = mix(-.45, .5, kn); }
       const q = v.q, snap = D.act > ACT.puzzled && D.act !== ACT.belly || cr.state === 8 ? 2.2 : 1; for (const n in RATE) q[n] = dt <= 0 && q[n] !== undefined ? q[n] : q[n] === undefined ? o[n] : q[n] + (o[n] - q[n]) * (1 - Math.exp(-dt * RATE[n] * snap));
       b.root.position.set(v.x, v.y, v.z); b.root.rotation.y = v.yaw; J.hips.position.set(q.x, 10 * U + q.y, q.z); J.hips.rotation.set(q.hx, q.hy, q.hz); J.trunk.rotation.set(q.tx, q.ty, q.tz); const br = 1 + S(T * 1.25) * .012 * o.breath; J.trunk.scale.set(br, 1, br);
-      J.head.rotation.set(q.nx, q.ny, q.nz); J.jaw.rotation.x = q.jaw * .62; J.armR.rotation.set(q.rx - q.tx * .7, 0, q.rz); J.armR2.rotation.x = q.re; J.armL.rotation.set(q.lx - q.tx * .7, 0, q.lz); J.armL2.rotation.x = q.le; J.armR3.rotation.x = J.armL3.rotation.x = .15; J.club.rotation.x = q.wx + 1.35;
+      J.head.rotation.set(q.nx, q.ny, q.nz); J.jaw.rotation.x = q.jaw * .62; J.armR.rotation.set(q.rx - q.tx * .7, 0, q.rz); J.armR2.rotation.x = q.re; J.armL.rotation.set(q.lx - q.tx * .7, 0, q.lz); J.armL2.rotation.x = q.le; J.armR3.rotation.x = J.armL3.rotation.x = .15; if (o.hand) v.hand = o.hand; if (q.hk > .01 && v.hand) { J.armL.lower = J.armL2; HV.set(...v.hand).multiplyScalar(U).applyQuaternion(J.head.quaternion).add(J.head.position); armTo(J.armL, 1, HV, [1, -.35, .1], Math.min(1, q.hk), 7 * U, 10.6 * U); } J.club.rotation.x = q.wx + 1.35;
       // feet stay flat: the ankle is part of the shin, so the knee takes what the thigh gives
       J.legR.rotation.set(q.ax - q.hx, 0, -q.hz - .06); J.legR2.rotation.x = q.ak; J.legL.rotation.set(q.bx - q.hx, 0, -q.hz + .06); J.legL2.rotation.x = q.bk;
       // ears, tail and what grows on it lag behind the movement

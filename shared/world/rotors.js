@@ -6,6 +6,7 @@
 //   - two large cogs at a right angle, one block off along each other's axle: round the corner, the same speed
 //   - a belt: all its axles the same way, the same speed, however far (belts.js)
 //   - a hand crank: an axle on one side only, the one it is fixed to (state = axis + 3 when that is the positive one)
+//   - a windmill: a piece of axle in a box; what turns it is in game/windmill
 //   - a gearbox: four small cogs in a ring, each on an axle that comes out of one side. Neighbours in the ring turn against each other, so what goes in on one side comes
 //     out the other way round opposite, and round the corner on the two other sides. The two sides across the ring (state % 3 = that axis) are closed. Two of the four cogs are to be
 //     seen (boxSides). "upright" (blocks.json): it is put with one of its axles up and one down
@@ -17,7 +18,7 @@ export const AXLE = per([   // axis state -> the axle and the two directions acr
   { a: [0, 0, 1], u: [1, 0, 0], w: [0, 1, 0] },
 ]);
 export const TEETH = { cog: 8, large_cog: 16 }, COORD = per([1, 0, 2]), AXIS_AT = [1, 0, 2];   // axis state <-> which coordinate it runs along
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], angle = (ax, d) => Math.atan2(dot(d, AXLE[ax].w), dot(d, AXLE[ax].u)), turns = k => !!k && k !== 'generator';
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], angle = (ax, d) => Math.atan2(dot(d, AXLE[ax].w), dot(d, AXLE[ax].u)), turns = k => !!k && k !== 'generator' && k !== 'sails';   // sails: the part of a windmill that turns with its blocks (game/windmill); it is not in the line itself
 /** the axle that comes out of side d (a unit vector) of a rotor: {s: its speed around +axis for one of the rotor, f: its angle when the rotor is at 0}; null = none there */
 export function axleAt(kind, axis, d) {
   if (!turns(kind)) return null; const i = d.findIndex(v => v), c = COORD[axis]; if (kind === 'crank' && d[i] !== (axis > 2 ? 1 : -1) || kind === 'belt' && partOf(axis) === PART.MIDDLE) return null; if (kind !== 'gearbox') return i === c ? { s: 1, f: 0 } : null;

@@ -14,6 +14,7 @@ export const MODULES = [
   'fire',          // fire on block faces
   'electricity',   // shock waves through conductors
   'rotation',      // water wheels, shafts, generators
+  'windmill',      // blocks on a windmill are its sails: the wind turns them
   'belts',         // belts over shafts: they turn them, and carry what lies on them
   'glue',          // the slimeball: joins machines to each other and to the world
   'piston',        // pistons: electricity pushes blocks, machines and creatures
@@ -27,6 +28,7 @@ export const MODULES = [
   'ambience',      // what you see and hear around you: particles, footprints, splashes, under water, sounds
   'goblins',       // camps, spears, bows and pebbles: the goblins' minds and looks
   'trolls',        // big ones that can be climbed
+  'mimes',         // silent performers; their invisible glass is solid
   'combat',        // the sword: combos, charged spins, dodges, targeting
   'survival',      // heat, cold, breath, quicksand, sparks: the thermometer
   'avatar',        // character appearance, creator, expressions
