@@ -43,7 +43,7 @@ export class Hud {
   }
   showPicked() { this.picked.textContent = this.hotbar.current().label; this.picked.classList.add('show'); clearTimeout(this.pickT); this.pickT = setTimeout(() => this.picked.classList.remove('show'), 1100); }
   /** inventory filter of an item: its block's cat (blocks.json), tools otherwise */
-  catOf(t) { return t.kind === 'block' ? this.views.reg.def(t.block).cat || 'build' : 'tools'; }
+  catOf(t) { return t.kind === 'block' ? this.views.reg.def(t.block).cat || 'build' : t.cat || 'tools'; }
   render(top = false) {
     const slot = (h, label, n, attr = '', cls = '') => `<div class="slot ${cls}" ${attr}>${h}${n ? `<em>${n}</em>` : ''}<small>${label}</small></div>`, cur = this.hotbar.current();
     const PANES = {

@@ -5,6 +5,8 @@
 //   gridView   (order 61) one mesh per grid built from its cells with the block atlas (culled faces, simple shading),
 //              round wheels turning by their replicated angle, flames on burning cells and lit burners, and a puff of
 //              leaves when a fallen tree sheds them.
+import { beltWay, carries } from '../../shared/world/belts.js';
+import { fromSpin } from '../rotation/shared.js';
 import { THREE } from '../../client/lib/three.js';
 import { tintObject } from '../../client/render/lighting/Lighting.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
@@ -65,7 +67,7 @@ const grids = {
           for (const at of tiny ? piecesOf(maskOf(b.state)).map(pieceMid) : [MID]) {
             v3.set(kx(k) + at.x + D[0] * u, ky(k) + at.y + D[1] * u, kz(k) + at.z + D[2] * u).applyMatrix4(g.m);
             if (v3.x + ax < lo[0] || v3.x - ax > hi[0] || v3.y + ay < lo[1] || v3.y - ay > hi[1] || v3.z + az < lo[2] || v3.z - az > hi[2]) continue;
-            boxes.push([v3.x - ax, v3.y - ay, v3.z - az, v3.x + ax, v3.y + ay, v3.z + az, g, s]);
+            boxes.push([v3.x - ax, v3.y - ay, v3.z - az, v3.x + ax, v3.y + ay, v3.z + az, g, s, k]);
           }
         }
       }
@@ -141,7 +143,7 @@ const grids = {
     return {
       all, state, refreshCells, raycast, hitAt: makeHit, place,
       update(dt) {
-        const sup = support(), on = sup && sup[6];
+        const sup = support(), on = sup && sup[6], deck = sup && sup[8];
         const k = Math.min(1, dt * 14);
         for (const [e] of c.grid) {
           const g = state(e), p = c.pos.get(e), r = c.rot.get(e), v = c.vel.get(e), age = Math.min(.12, c.netAge.get(e)?.t || 0);
@@ -164,6 +166,7 @@ const grids = {
         if (on && all.has(on.e)) {
           const t = c.transform.get(player), fp = v3.set(t.pos.x, t.pos.y, t.pos.z);
           const local = fp.clone().applyMatrix4(m0.copy(on.prev).invert()), moved = local.applyMatrix4(on.m);
+          const under = on.cells.get(deck); if (under && registry.def(under.id).rotor === 'belt' && carries(under.state)) { const S = stateLayer(c.gridState.get(on.e), 'spin'), i = S ? S.cells.indexOf(deck) : -1; if (i >= 0) { const d = beltWay(under.state), w = fromSpin(S.parts[i]) * rules.belts.radius * dt; v4.set(d.x * w, 0, d.z * w).applyQuaternion(on.q); moved.add(v4); } }   // it stands on a belt of the machine
           if (moved.distanceTo(fp) < 2) { t.pos.x = moved.x; t.pos.y = moved.y; t.pos.z = moved.z; }
           // never left inside the deck: stand on its top (the extra boxes are rebuilt from the new transform)
           const top = support(); if (top && top[4] > t.pos.y) { t.pos.y = top[4]; const b = c.body.get(player); if (b.vy < 0) b.vy = 0; b.ground = true; }

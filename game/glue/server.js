@@ -32,7 +32,7 @@ const glue = {
       return null;
     }
 
-    const rotorOf = q => { const kind = q && registry.def(q.id)?.rotor; return kind ? { kind, axis: q.state % 3 } : null; };
+    const rotorOf = q => { const kind = q && registry.def(q.id)?.rotor; return kind && kind !== 'belt' && kind !== 'crank' ? { kind, axis: q.state % 3 } : null; };
     /** the block at a cell of machine e / of the world */
     const blockAt = (e, [x, y, z]) => { if (e) return x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? null : ph.bodies.get(e).cells.get(key(x, y, z)) || null; const v = world.cell(x, y, z); return cellId(v) ? { id: cellId(v), state: cellState(v) } : null; };
     const smart = p => ({ ...p, taken: c => { const q = blockAt(p.e, c); return !!q && !!registry.collision[q.id]; }, rotor: c => rotorOf(blockAt(p.e, c)) });

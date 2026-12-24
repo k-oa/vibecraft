@@ -47,6 +47,7 @@
       "kind": "tap",
       "action": "assemble"
     },
+    {"name": "belt", "label": "Belt", "image": "belt", "pose": -0.6, "material": "cloth", "kind": "tap", "action": "belt", "cat": "machine"},
     {"name": "slimeball", "label": "Slimeball", "image": "slimeball", "pose": -0.6, "material": "slime", "kind": "tap", "action": "glue", "wide": 26},
     {
       "name": "shock",

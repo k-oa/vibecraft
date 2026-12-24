@@ -6,6 +6,8 @@ import { SHAPE } from '../registry/BlockRegistry.js';
 const EMPTY = [], EPS = 1e-4;
 
 export class VoxelPhysics {
+  /** set once something stands in the world that reaches into the cell above its own (sloping belts): from then on the cell below is looked at too */
+  tall = false;
   constructor(registry, shapes, access) { this.reg = registry; this.shapes = shapes; this.access = access; }
 
   /** shape info of a cell (handles "same fluid above = full") */
@@ -23,6 +25,7 @@ export class VoxelPhysics {
   pointSolid(px, py, pz) {
     const x = Math.floor(px), y = Math.floor(py), z = Math.floor(pz), bs = this.collisionBoxes(x, y, z), lx = px - x, ly = py - y, lz = pz - z;
     for (const b of bs) if (lx >= b[0] && lx < b[3] && ly >= b[1] && ly < b[4] && lz >= b[2] && lz < b[5]) return true;
+    if (this.tall && ly < .5) for (const b of this.collisionBoxes(x, y - 1, z)) if (b[4] > ly + 1 && lx >= b[0] && lx < b[3] && lz >= b[2] && lz < b[5]) return true;
     return false;
   }
   /** the same with everything that moves and carries (rafts, wheels, pistons: extraBoxes): what a body or the camera has to reckon with */
@@ -30,7 +33,7 @@ export class VoxelPhysics {
   /** does the world box overlap any colliding block shape? */
   overlaps(x0, y0, z0, x1, y1, z1) {
     for (let x = Math.floor(x0); x <= Math.floor(x1 - EPS); x++)
-      for (let y = Math.floor(y0); y <= Math.floor(y1 - EPS); y++)
+      for (let y = Math.floor(y0) - (this.tall ? 1 : 0); y <= Math.floor(y1 - EPS); y++)
         for (let z = Math.floor(z0); z <= Math.floor(z1 - EPS); z++) {
           const bs = this.collisionBoxes(x, y, z);
           for (const b of bs) if (x0 < x + b[3] - EPS && x1 > x + b[0] + EPS && y0 < y + b[4] - EPS && y1 > y + b[1] + EPS && z0 < z + b[5] - EPS && z1 > z + b[2] + EPS) return true;
@@ -48,7 +51,7 @@ export class VoxelPhysics {
     if (d > 0) hi[axis] += d; else lo[axis] += d;
     let best = d;
     for (let x = Math.floor(lo[0]); x <= Math.floor(hi[0] - EPS); x++)
-      for (let y = Math.floor(lo[1]); y <= Math.floor(hi[1] - EPS); y++)
+      for (let y = Math.floor(lo[1]) - (this.tall ? 1 : 0); y <= Math.floor(hi[1] - EPS); y++)
         for (let z = Math.floor(lo[2]); z <= Math.floor(hi[2] - EPS); z++) {
           const bs = this.collisionBoxes(x, y, z); if (!bs.length) continue;
           const o = [x, y, z];

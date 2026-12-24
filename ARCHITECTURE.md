@@ -275,6 +275,23 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   youngest one in a ring that cannot turn (the server breaks it); `rotorPlace` is where a rotor goes when another one is tapped; `toothed` = cogs that hold each other although their blocks do not
   touch (structure, wrench, machines). The rules are those of the Create mod; code and models are our own (Create's models are not free to use). Speeds above 12.7 rad/s do not fit in the `spin` layer:
   the client takes the speed from a slower rotor of the same network. `client/render/models/rotors.js`: boxes with block textures.
+- **Gearbox** (blocks `gearbox` and `vertical_gearbox`, one rotor): one node in the network, four axles in a ring. `axleAt(kind, axis, side)` = the speed and angle of the axle that comes out of a side, null when
+  closed; `mesh` joins any two axles that meet with it. Opposite sides turn against each other. A solid box; two of its cogs are to be seen, on sides next to each other (they mesh over the edge), the other two
+  axles just come out. State = axis across the ring + 3 x which two sides (`boxSides`, `boxOf`; turned with a machine by `rotState`). The two blocks only differ in how they are put (`boxState`: whatever lets most
+  axles beside it in; else flat, or `"upright"`; the cogs on top and towards the player). Drawn as a box that stands with two `gear` and two `stub` models (`BOXES`). Test: `gearbox.test.mjs`.
+- **Rivers that go downhill** (a trial: only the command `/river` makes one; `shared/physics/Courses.js`, service `courses`): a course says for every column which way the river runs and how high it stands. Their water rests
+  against that height (`river` in fluids.js; a connected stretch shares what is missing), so it costs nothing until it is touched. A waterfall is the liquid `falling_water`: no volume, it stands below an edge while the river
+  arrives there (`current.reach` blocks are looked at; all columns of one edge, `fall.key`, start and stop together), pushes down (`current.fall`) and turns water wheels.
+  Ordinary water that falls is the same liquid on its way (`streams`, `pour` in fluids.js): the volume goes straight on to where it lands, `falling_water` stands in between as long as more comes and counts as air for everything else.
+  Where water streams (more than `RUSH` difference under the surface) the whole layer gives, so depth pushes; only the last bit is levelled exactly.
+  When a river's fall stops, the water left at the edge is let out and runs down (`opens`). Test: `river.test.mjs`.
+- **Belts** (`game/belts`; shape and states `shared/world/belts.js`; `rules.json` "belts"; after the Create mod): the item `belt` (action `belt`) runs from one tapped shaft to another; every cell is a block `belt`,
+  state = axis + 3 x line + 12 x part (start, middle, end, an axle in the middle). In the network its cells drive each other at ratio 1 (`beltLinked`); its ends and axles are axles, its middle is not. A cell that misses one it
+  needs (`beltNeeds`) turns into its shaft or air, and so on along the belt. It hangs between its axles however long it is (`tied` in game/structure).
+  **What it carries** asks the service `carry` (`shared/physics/Carry.js`, the source is `game/belts/shared.js`, the same on both sides, from the layer `spin`): players (movement.js, `b.carried`), animals, entities with `phys`, and
+  Rapier bodies: for those a run of belt cells is one smooth collider without friction, and `carried` pushes them towards the speed of the band. Sloping belts have boxes that reach into the cell above (`VoxelPhysics.tall`).
+  On a machine a belt carries players only. Test: `belts.test.mjs`.
+- **Hand crank** (rotor `crank`, `crankHand` in game/rotation/client.js): message `crank` = this player holds on (until they tap it again, attack or are further away than `crank.reach`). It pulls towards a speed like a motor.
 - **Rotation** (`game/rotation`; `rules.json` "rotation"): blocks with `"rotor"`. What turns together (cogs, above) has one speed: torques count r times, masses and loads r x r. The torque of a wheel is the sum over the 8
   cells around its axle: water there drags the paddle towards its own speed (`current`), and what the automaton moved from such a cell into the one below
   (`system:fluids`.`fell`, counted only for cells that ask) pushes by its weight. Overshot, undershot, stuck or drowned wheels follow from that. Generators call `shock.feed` again
@@ -379,6 +396,12 @@ which phones lack; raw draws are already cheap), GPU-driven culling like Voxy (n
 **Hiding the change of LOD.** A far node (`meshFar` in `mesher.worker.js`) asks the generator for what one would really see (`Terrain.farColumn`, `farRock`): grass, soil and rock bands on its
 sides with their own textures, roofs as a layer of their own, trunks. Corner shading of the near level fades out towards its border (`lodF`), so both look alike where they meet, and nodes
 cross-fade in half a second, pixel by pixel (`TerrainRenderer.swap/fading`, uniform `fade`, a Bayer pattern). `settle()` ends all fades: `vc.step` calls it, since a frozen game has no time for them.
+
+**Water surfaces** of different height are blended in `liquidMesher.js`: neighbours less than `BLEND` apart share the heights of their corners (`quadSlant`), bigger steps keep a side, level water stays
+flat merged pieces. The pattern on a surface comes from the place and the smooth current map only, never from one block's own slope (that is a seam at every block); `ripple` fades from still to running.
+**Foam** of falling water: `game/currents/client.js` finds the feet of all falls near the camera and keeps them in `FoamMap.js` (distance to the nearest foot, water height there, height of the fall);
+`foamAt` in TerrainPass.js draws it from that: lace and rings on the pool, threads and froth on the fall, the white edge at the top. Drops and mist are particles (`spray`). Anything that moves with
+the current must go through `ripple`: velocity times time tears the pattern apart after a few minutes.
 
 **Water** is drawn in the shader (`net`, `ripple` in `TerrainPass.js`): a net of light lines that is a function of the place in the world alone, so it has no seams. A river carries it along
 by a smooth map of the current around the camera (`FlowMap.js`, filled by `game/currents/client.js`); water that runs down a slope has its direction in the 8 corner-shading bits of the quad
@@ -623,6 +646,7 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
 | How far a slimeball reaches, how fast it pulls | `rules.json` "glue" |
 | Which cogs mesh, where a tapped one goes | `shared/world/rotors.js` |
+| Belts: where they can run, their shape | `shared/world/belts.js` (numbers: `rules.json` "belts") |
 | How strong rivers, water wheels and generators are | `rules.json` "current", "rotation" |
 | Whether a piston can move a block, sticky blocks | `blocks.json`: `"push": "never"`, `"glue": true` |
 | A small (1/8) version of a block | `blocks.json`: `"shape": "chunks"`, the same `material` and textures, `fullBlock` |
