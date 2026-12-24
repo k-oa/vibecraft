@@ -33,9 +33,9 @@ export const newSeed = () => (Math.random() * 4294967296 | 0) || 1;
 
 /**
  * resources: loadResources() result. options.game: loadModules('server') result (loaded here when absent),
- * options.seed, options.onError(where, err): where errors go (default: console; tests rethrow).
+ * options.onPerf({ avg, worst }): how long the last hundred ticks took, in ms (problem reports). options.seed, options.onError(where, err): where errors go (default: console; tests rethrow).
  */
-export async function createServer(resources, { seed, game, onError } = {}) {
+export async function createServer(resources, { seed, game, onError, onPerf } = {}) {
   game ||= await loadModules('server');
   const report = onError || ((where, err) => console.error(where + ':', err));
   const k = new Container(), schema = game.schema;
@@ -97,7 +97,7 @@ export async function createServer(resources, { seed, game, onError } = {}) {
   return {
     container: k, scheduler: tickScheduler, addClient, spawn, schema,
     tick: (d = dt) => tickScheduler.update(d),
-    start() { timer = setInterval(() => tickScheduler.update(dt), dt * 1000); },
+    start() { let n = 0, sum = 0, worst = 0; timer = setInterval(() => { if (!onPerf) return tickScheduler.update(dt); const t = performance.now(); tickScheduler.update(dt); const ms = performance.now() - t; sum += ms; worst = Math.max(worst, ms); if (++n === 100) { onPerf({ avg: Math.round(sum) / 100, worst: Math.round(worst * 10) / 10 }); n = sum = worst = 0; } }, dt * 1000); },
     stop() { clearInterval(timer); },
   };
 }

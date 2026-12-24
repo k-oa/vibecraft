@@ -6,9 +6,10 @@
 // RENDER.CUTOUT: drawn with the opaque terrain, but texels with alpha < .5 are holes (leaves, grass): neighbours' faces
 // behind it stay visible. SHAPE.CROSS: two crossed diagonal planes (plants), no collision box. SHAPE.CHUNKS: 2 x 2 x 2 small pieces (shared/world/pieces.js).
 // SHAPE.PISTON, PISTON_HEAD: boxes made of parts with a tile each (blocks.json "parts", boxTile), so that they can look any way.
-export const SHAPE = { NONE: 0, CUBE: 1, SLAB: 2, STAIRS: 3, LAYER: 4, FLUID: 5, TORCH: 6, POST: 7, CROSS: 8, CHUNKS: 9, PISTON: 10, PISTON_HEAD: 11, COG: 12, BELT: 13, CRANK: 14, SWITCH: 15 };
+// The shapes: shared/world/shapes/, one file each. SHAPE.SLAB... = their numbers.
+import { BY_ID, SHAPE, SHAPES } from '../world/shapes/index.js';
+export { SHAPE };
 export const RENDER = { NONE: 0, OPAQUE: 1, TRANSPARENT: 2, MODEL: 3, CUTOUT: 4 };
-const SHAPE_NAMES = { none: 0, cube: 1, slab: 2, stairs: 3, layer: 4, fluid: 5, torch: 6, post: 7, cross: 8, chunks: 9, piston: 10, piston_head: 11, cog: 12, belt: 13, crank: 14, switch: 15 };
 const RENDER_NAMES = { none: 0, opaque: 1, transparent: 2, model: 3, cutout: 4 };
 /** per-tile flags (blocks.json "tileFlags"): rotate = random 90 degree turn + mirror per block, mirror = random left/right
  * flip per block (side tiles with an up direction), cutout = alpha holes */
@@ -58,7 +59,7 @@ export class BlockRegistry {
       if (d.shape === 'fluid' && !json.layeredSand) d = { ...d, shape: 'cube', flows: false };
       if (d.id < 0 || d.id >= MAX_BLOCKS || this.defs[d.id]) throw new Error('Bad or duplicate block id ' + d.id);
       const def = { ...d };
-      def.shapeId = SHAPE_NAMES[d.shape || 'cube'];
+      def.shapeId = SHAPES[d.shape || 'cube']?.id;
       def.renderId = RENDER_NAMES[d.render || 'opaque'];
       if (def.shapeId === undefined || def.renderId === undefined) throw new Error('Unknown shape/render in block ' + d.name);
       def.props = materials ? materials.props(d) : {};   // chemistry properties (materials.json + block props)
@@ -106,7 +107,9 @@ export class BlockRegistry {
   /** tile of face f of one box of a shape: boxes of pistons know which part they are (shapes.js: [..6 numbers, part, the way it looks, sticky]) */
   boxTile(id, b, f) { const P = b.length > 6 && this.defs[id].partTiles; return !P ? this.faceTile[id * 6 + f] : b[6] === 1 && b[7] === f ? P[b[8] ? 4 : 2] : P[b[6] === 2 ? 3 : b[6]]; }
   /** the state in which a block is shown in the hand and in icons */
-  shownState(id) { const s = this.shape[id], d = this.defs[id]; return d.rotor === 'gearbox' ? d.upright ? 1 : 3 /* both cogs to be seen */ : s === SHAPE.LAYER ? 4 : s === SHAPE.CHUNKS ? 1 : s === SHAPE.PISTON ? 2 : 0; }
+  shownState(id) { const s = this.shape[id], d = this.defs[id]; return d.rotor === 'gearbox' ? d.upright ? 1 : 3 /* both cogs to be seen */ : BY_ID[s].shown || 0; }
+  /** the rules of its shape (shared/world/shapes/index.js) */
+  shapeOf(id) { return BY_ID[this.shape[id]]; }
   tile(id, face) { return this.faceTile[id * 6 + face]; }
   /** blocks that take part in collision (player, apples, arrows, camera) */
   hasCollision(id) { return this.collision[id] === 1; }

@@ -1,8 +1,8 @@
 // Movement tests (node tools/tests/movement.test.mjs): the shared player movement (shared/physics/movement.js) on a
 // staircase built on the real server world. Walking up and down stairs must keep the feet on the steps (no falling,
 // no bouncing), and every vertical snap is reported in body.stepped so the client can ease the camera over it.
-import { testServer, fakeClient } from './load.mjs';
-let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
+import { check, testServer, fakeClient } from './kit.mjs';
+const { ok, end } = check('movement');
 const { server } = await testServer();
 const cl = fakeClient(server), w = cl.of('welcome')[0];
 const k = server.container, world = k.get('world'), registry = k.get('registry'), movement = k.get('movement'), rules = k.get('rules');
@@ -87,4 +87,4 @@ ok(ledge.airborne > 5, `walking off a ledge still falls (${ledge.airborne} frame
   const physics = k.get('physics'), old = physics.extraBoxes; physics.extraBoxes = () => [[X, 190, Z, X + 1, 191, Z + 1]]; ok(physics.solidAt(X + .5, 190.5, Z + .5) && !physics.solidAt(X + 1.5, 190.5, Z + .5) && !physics.pointSolid(X + .5, 190.5, Z + .5), 'what floats counts as ground'); physics.extraBoxes = old;
 }
 
-console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
+end();

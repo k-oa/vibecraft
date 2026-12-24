@@ -1,6 +1,6 @@
 // Commands: things (places, mobs, players) as arguments, sums, pipes (node tools/tests/commands.test.mjs).
-import { testServer, fakeClient } from './load.mjs';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+import { testServer, fakeClient, check, pace } from './kit.mjs';
+const { ok, end } = check('command'), SLOW = 9000 * pace();
 const { server } = await testServer({ biomes: true }), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, T = get('terrain'), reg = get('registry'), C = get('commands'), crit = get('system:critters'), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
 ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), home = { x: p.x, y: p.y, z: p.z }, run = l => C.run(s, l), back = () => Object.assign(p, home); s.op = true; get('system:survival').on = false;
 const at = t => { const m = / at (-?\d+) (-?\d+) (-?\d+), (\d+) blocks/.exec(t); return m && m.slice(1).map(Number); }, here = () => [p.x, p.y, p.z].map(Math.floor), same = (a, b) => a && b && a.every((v, i) => Math.abs(v - b[i]) <= 1);
@@ -9,8 +9,8 @@ const free = () => !get('physics').overlaps(p.x - .3, p.y + .01, p.z - .3, p.x +
 // ---- places
 { const r = run('/river'), q = at(r.text); ok(r.ok && q && T.height(q[0], q[2]) >= T.SEA && same(here(), here()) && Math.abs(p.x - home.x) < 1, `a place says where it is and moves nobody (${r.text})`);
   for (const l of ['/tp river', '/go river', '/tp river.position', '/go (river)']) { back(); const g = run(l); ok(g.ok && same(here(), q), l); } }
-for (const n of ['desert', 'goblin_camp', 'entrance', 'dark forest', 'dark_forest', 'cave', 'volcano', 'oasis', 'snowy_peaks']) { back(); const t = performance.now(), r = run('/go ' + n), ms = performance.now() - t; ok(r.ok && free() && ms < 6000, `/go ${n}: ${r.text}, ${ms.toFixed(0)} ms`); }
-{ let slow = 0, late = 0, what = '', none = []; const names = C.names('place'); for (const n of names) { back(); const t = performance.now(), r = run('/' + n); { const ms = performance.now() - t; if (ms > slow) { slow = ms; what = n; } if (ms > 3000) late++; } if (!at(r.text)) none.push(n + ': ' + r.text); } console.log(`     ${names.length} places, the slowest took ${slow.toFixed(0)} ms (${what}), ${late} over 3 s, not found: ${none.join('; ') || 'none'}`); ok(none.length < names.length * .15, 'nearly all places are found'); }
+for (const n of ['desert', 'goblin_camp', 'entrance', 'dark forest', 'dark_forest', 'cave', 'volcano', 'oasis', 'snowy_peaks']) { back(); const t = performance.now(), r = run('/go ' + n), ms = performance.now() - t; ok(r.ok && free() && ms < SLOW, `/go ${n}: ${r.text}, ${ms.toFixed(0)} ms`); }
+{ let slow = 0, late = 0, what = '', none = []; const names = C.names('place').filter((_, i) => i % 9 === 4);   /* some of them; all biomes: worldgen.test.mjs */ for (const n of names) { back(); const t = performance.now(), r = run('/' + n); { const ms = performance.now() - t; if (ms > slow) { slow = ms; what = n; } if (ms > 3000) late++; } if (!at(r.text)) none.push(n + ': ' + r.text); } console.log(`     ${names.length} places, the slowest took ${slow.toFixed(0)} ms (${what}), ${late} over 3 s, not found: ${none.join('; ') || 'none'}`); ok(none.length < names.length * .15, 'nearly all places are found'); }
 { back(); ok(run('/go dese').ok && !run('/dese').ok, 'part of a name will do after /go, not alone'); ok(!run('/go nowhere').ok && /nowhere/.test(run('/go nowhere').text), 'an unknown one is named'); back(); ok(/plains/.test(run('/go').text) && /goblin_camp/.test(run('/tp').text), 'alone: the list'); }
 // ---- numbers
 { back(); ok(run('/tp ~ ~10 ~').ok && Math.abs(p.y - home.y - 10) < .01, 'relative'); back(); ok(run('/tp 5 120 -7.5').ok && p.x === 5 && p.y === 120 && p.z === -7.5, 'x y z'); ok(!run('/tp 1 2').ok && !run('/tp nan nan nan').ok && !run('/tp 1 9999 1').ok && !run('/tp 1 100 1 7').ok && !run('/tp').text.includes('undefined'), 'wrong ones are refused'); back(); }
@@ -45,4 +45,4 @@ run('/clear'); const n = name => [...crit.all.values()].filter(m => m.k.name ===
   for (const l of ['/sheep.nearest /go river', '/river /go me', '/sheep /time 12:00', '/me /river', '/me /go /go']) console.log('     ' + l + ' -> ' + run(l).text.slice(0, 100)); back(); }
 { const b = fakeClient(server); ticks(2); const o = [...get('sessions')][1]; if (o) { Object.assign(c.pos.get(o.e), { x: home.x + 9, y: home.y + 20, z: home.z }); ok(run('/tp ' + o.name).ok && Math.abs(p.x - home.x - 9) < .1, 'to a player: ' + o.name); o.op = false; ok(!C.run(o, '/river').ok && !C.run(o, '/goblin').ok && C.run(o, '/help').ok, 'operators only'); } void b; }
 ok(/goblin/.test(run('/help').text) && !run('/').ok && !run('...').ok && !run('((,').ok, 'help, nonsense');
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all command tests passed'); process.exit(0);
+end();

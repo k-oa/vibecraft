@@ -1,10 +1,10 @@
 // The sword, animals that get hurt, fire on them, sky whales, new worlds (node tools/tests/combat.test.mjs).
-import { testServer, fakeClient, shared } from './load.mjs';
+import { arena, check, shared } from './kit.mjs';
 import { MOVES, M, touches } from '../../game/combat/shared.js';
 import { newSeed } from '../../server/ServerApp.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), a = c.avatar.get(s.e), crit = get('system:critters'), sv = get('system:survival'), X = Math.round(p.x), Z = Math.round(p.z), Y = 150; get('system:structure').enabled = false; get('system:weather').set('clear', true);
+const { ok, end } = check('combat');
+const { server, get, cl, c, world, id, ticks, s, p, a, X, Y, Z } = await arena({ bare: true });
+const crit = get('system:critters'), sv = get('system:survival'); get('system:structure').enabled = false; get('system:weather').set('clear', true);
 for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { world.set(X + i, Y - 1, Z + j, id('stone')); for (let y = 0; y < 5; y++) world.set(X + i, Y + y, Z + j, 0); }
 const stand = () => Object.assign(p, { x: X + .5, y: Y, z: Z + .5 }); stand(); a.held = 'sword'; a.ground = true; sv.on = false; ticks(10);
 for (const [e] of [...c.critter]) get('entities').remove(e);
@@ -24,4 +24,4 @@ sv.on = true; s.v.grace = 0; s.v.hp = 10;
 ok(new Set(Array.from({ length: 50 }, newSeed)).size === 50, 'every start gets its own seed');
 const S = await shared(), T = S.terrain; { let roof = 0, hi = 0, cliff = 0; for (let x = -4000; x < 4000; x += 40) for (let z = -4000; z < 4000; z += 40) { const h = T.height(x, z); hi = Math.max(hi, h); if (T.roofAt(x, z)) roof++; if (Math.abs(h - T.height(x + 6, z)) > 14) cliff++; } ok(hi > 195 && cliff > 40 && roof === 0, `the land is tall (${hi}) and steep (${cliff} cliffs), and nothing floats (worldgen.json relief.sky is off: ${roof} of 40000)`); }
 ok(S.registry.tileFlags[S.registry.faceTile[S.registry.id('crystal_violet') * 6]] & 8 && !(S.registry.tileFlags[S.registry.faceTile[S.registry.id('dirt') * 6]] & 8), 'crystals shine, dirt does not'); ok(!S.registry.flows[S.registry.id('sand')] && S.registry.isOpaqueCube(S.registry.id('sand')), 'sand is an ordinary cube for now');
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all combat tests passed'); process.exit(0);
+end();

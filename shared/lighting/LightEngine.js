@@ -30,7 +30,7 @@ export function createLightEngine(reg, liquids, shapes) {
     const k = (id * 256 + st) * 2 + (aboveSame ? 1 : 0); let m = maskLUT[k];
     if (m < 0) {
       if (reg.lightOpacity[id] >= 15) m = OPAQUE | 63;
-      else if (reg.shape[id] === SHAPE.CUBE || reg.shape[id] === SHAPE.NONE || reg.shape[id] === SHAPE.TORCH || reg.shape[id] === SHAPE.SWITCH || reg.shape[id] === SHAPE.CROSS) m = 0;
+      else if (reg.shapeOf(id).light === 'through') m = 0;
       else { const f = shapes.info(id, st, aboveSame).full; m = 0; for (let i = 0; i < 6; i++) if (f[i]) m |= 1 << i; if (m === 63) m |= OPAQUE; }   // full sand, 8 snow layers: a cube
       maskLUT[k] = m;
     }

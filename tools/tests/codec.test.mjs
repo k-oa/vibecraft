@@ -1,8 +1,9 @@
 // Codec and schema tests (node tools/tests/codec.test.mjs): round trips, sanitising, module declarations.
+import { check } from './kit.mjs';
 import { compile, Writer, Reader, list, opt } from '../../shared/net/codec.js';
 import { GameSchema } from '../../shared/net/Schema.js';
 import { loadModules } from '../../shared/modules.js';
-let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
+const { ok, end } = check('codec');
 const rt = (schema, v) => { const c = compile(schema), w = new Writer(4); c.write(w, v); return c.read(new Reader(w.finish())); };
 const v = rt({ a: 'u8', b: 'i32', c: 'f64', s: 'str', l: list({ x: 'u16' }), o: opt('str'), n: opt('u8'), t: 'f32[]', i: 'i32[]', ok: 'bool' },
   { a: 300, b: -5, c: 1.25, s: 'héllo 🔥', l: [{ x: 1 }, { x: 2 }], o: 'yes', n: null, t: new Float32Array([1, NaN, 3]), i: [1, -2, 3], ok: 1 });
@@ -25,4 +26,4 @@ const s = g1.schema, buf = s.encode('blocks', { xyz: new Int32Array([1, 2, 3]), 
 ok(m.$type === 'blocks' && m.xyz[2] === 3 && m.cells[0] === 7, 'messages round trip by name');
 threw = false; try { s.decode(buf, 'c2s'); } catch (e) { threw = true; }
 ok(threw, 'a server refuses server-to-client messages');
-console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
+end();

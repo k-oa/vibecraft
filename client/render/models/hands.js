@@ -23,7 +23,7 @@ export class Hands {
     const g = this.item, V = this.itemViews, sh = this.registry.shape; g.clear(); this.bucket = this.apple = null; this.what = t; this.kind = t && t.viewmodel === 'bow' ? 'bow' : 'hand'; this.root.scale.x = this.kind === 'bow' ? -1 : 1; if (!t || this.kind === 'bow') return;
     const put = (m, s, x, y, z) => { m.position.copy(FRONT); if (s) m.scale.setScalar(s); m.rotation.set(x, y, z); g.add(m); return m; };
     if (t.kind === 'liquid' || t.kind === 'bucket') { const m = put(V.held(t), .75, .35, .75, .12); if (t.kind === 'bucket') this.bucket = m; }
-    else if (t.kind === 'block') { const stalk = V.stalk(t), s = sh[t.block]; if (stalk) put(this.atlas.blockModel(t.block, .27), 0, .12, .5, .1).position.set(-.012, s === SHAPE.TORCH ? .1 : .125, -.03); else { const m = put(this.atlas.blockModel(t.block, .17, this.registry.shownState(t.block)), 0, .35, .75, .12); if (s === SHAPE.SLAB || s === SHAPE.LAYER) m.position.y += .045; } }
+    else if (t.kind === 'block') { const stalk = V.stalk(t), s = sh[t.block]; if (stalk) put(this.atlas.blockModel(t.block, .27), 0, .12, .5, .1).position.set(-.012, s === SHAPE.TORCH ? .1 : .125, -.03); else { const m = put(this.atlas.blockModel(t.block, .17, this.registry.shownState(t.block)), 0, .35, .75, .12); if (this.registry.shapeOf(t.block).low) m.position.y += .045; } }
     else if (t.kind === 'food' || t.viewmodel === 'throw') { this.apple = put(buildApple(t.name === 'baked_apple'), .42, 0, .6, 0); }
     else if (t.kind === 'sword' || t.model) { const m = V.held(t); if (m) put(m, 0, 2.5, .15, .3).position.set(0, 0, -.03); }
     else { const m = V.pixels(t); if (m) put(m, 0, -.15, .45, .12).position.set(-.012, .05, -.03); }

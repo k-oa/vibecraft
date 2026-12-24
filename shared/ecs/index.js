@@ -69,18 +69,18 @@ export class EventBus {
  */
 export class Scheduler {
   constructor({ onError } = {}) {
-    this.systems = []; this.timing = new Map(); this.profile = false;
+    this.systems = []; this.timing = new Map(); this.profile = false; this.peak = null;   // peak: [name, ms] of the slowest system of this frame (while profiling)
     this.onError = onError || ((sys, err) => console.error('system ' + sys.name + ':', err));
   }
   add(sys) { this.systems.push(sys); this.systems.sort((a, b) => a.order - b.order); return sys; }
   get(name) { return this.systems.find(s => s.name === name); }
   update(dt) {
-    const list = this.systems, prof = this.profile;
+    const list = this.systems, prof = this.profile; if (prof) this.peak = ['', 0];
     for (let i = 0; i < list.length; i++) {
       const s = list[i]; if (!s.update) continue;
       const t0 = prof ? performance.now() : 0;
       try { s.update(dt); } catch (err) { this.onError(s, err); }
-      if (prof) this.timing.set(s.name, (this.timing.get(s.name) || 0) * .95 + (performance.now() - t0) * .05);
+      if (prof) { const ms = performance.now() - t0; this.timing.set(s.name, (this.timing.get(s.name) || 0) * .95 + ms * .05); if (ms > this.peak[1]) this.peak = [s.name, ms]; }
     }
   }
 }

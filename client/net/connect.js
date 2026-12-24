@@ -37,7 +37,7 @@ export async function connect(schema, { url = new URLSearchParams(location.searc
   const ep = new Endpoint(transport, schema, 's2c', { onError: (err, m) => showError('Network' + (m ? ' (' + m.$type + ')' : '') + ': ' + (err && err.stack || err)) });
   // the worker reports a crash while starting as a plain object, not an encoded message
   const onMsg = transport.port ? transport.port.onmessage : null;
-  if (transport.port) transport.port.onmessage = e => { if (e.data && e.data.error) showError('Server: ' + e.data.error); else onMsg(e); };
+  if (transport.port) transport.port.onmessage = e => { if (e.data && e.data.error) showError('Server: ' + e.data.error); else if (e.data && e.data.perf) ep.serverMs = e.data.perf; else onMsg(e); };
   ep.on('kick', m => showError('Refused by the server: ' + m.reason));
   ep.mode = mode; ep.host = host;
   return ep;

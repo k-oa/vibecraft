@@ -89,6 +89,6 @@ protocol includes its messages, components and layer, and the fingerprint change
 
 ## 5. Test it
 
-`tools/tests/load.mjs` gives `testServer()` (a real server whose errors fail the test) and `fakeClient(server)`;
+`tools/tests/kit.mjs` gives `check('mud')` (`ok`, `end`) and `await arena()`: a real server whose errors fail the test, a fake client, and an empty stone floor to build on;
 `tools/tests/multiplayer.test.mjs` shows clients built from the real client mirrors. A module is done when it works
-with two clients and a late joiner, not just one: add a case there. Run `tools/check.sh`.
+with two clients and a late joiner, not just one: add a case there. Run `node tools/test.mjs`.

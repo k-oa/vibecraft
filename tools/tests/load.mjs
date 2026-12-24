@@ -1,4 +1,5 @@
 // Test helpers: load resources and modules from disk (Node), build the shared services, start a server, fake clients.
+import './seed.mjs';
 import fs from 'node:fs';
 import { loadResources } from '../../shared/resources/index.js';
 import { loadModules } from '../../shared/modules.js';

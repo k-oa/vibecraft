@@ -53,18 +53,10 @@ export class Atlas {
   tileURL(i) { const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(this.canvas, i * 16, 0, 16, 16, 0, 0, 16, 16); return c.toDataURL(); }
   /** hotbar/inventory icon for a block: top texture for cubes, silhouettes for slabs, stairs and layers */
   blockIcon(id) {
-    const shape = this.reg.shape[id], top = this.reg.tile(id, 2), side = this.reg.tile(id, 0);
-    if (shape === SHAPE.TORCH) return torchIcon(this.reg.def(id));
-    if (shape === SHAPE.CROSS || shape === SHAPE.SWITCH || shape !== SHAPE.CUBE && this.reg.def(id).rotor && this.reg.def(id).rotor !== 'shaft') return this.tileURL(side);
-    if (shape === SHAPE.CUBE || shape === SHAPE.FLUID) return this.tileURL(top);
-    const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
-    const part = (t, sx, sy, w, h) => g.drawImage(this.canvas, t * 16 + sx, sy, w, h, sx, sy, w, h);
-    if (shape === SHAPE.SLAB) part(side, 0, 8, 16, 8);
-    else if (shape === SHAPE.STAIRS) { part(side, 0, 8, 16, 8); part(side, 8, 0, 8, 8); }
-    else if (shape === SHAPE.POST) { g.drawImage(this.canvas, side * 16 + 4, 0, 8, 16, 4, 0, 8, 16); g.fillStyle = '#9e5a42'; g.fillRect(4, 0, 1, 16); g.fillRect(11, 0, 1, 16); }
-    else if (shape === SHAPE.PISTON) { const P = this.reg.def(id).partTiles; part(P[0], 0, 4, 16, 12); part(P[1], 0, 0, 16, 4); if (this.reg.def(id).sticky_head) { g.fillStyle = '#7ad667'; g.fillRect(0, 0, 16, 2); } }
-    else if (shape === SHAPE.LAYER) part(top, 0, 12, 16, 4);
-    else if (shape === SHAPE.CHUNKS) g.drawImage(this.canvas, side * 16, 0, 16, 16, 4, 4, 8, 8);
+    const shape = this.reg.shape[id], def = this.reg.def(id), top = this.reg.tile(id, 2), side = this.reg.tile(id, 0);
+    if (shape === SHAPE.TORCH) return torchIcon(def); if (shape !== SHAPE.CUBE && def.rotor && def.rotor !== 'shaft') return this.tileURL(side);
+    const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), cut = (t, sx, sy, sw, sh, x, y, w, h) => g.drawImage(this.canvas, t * 16 + sx, sy, sw, sh, x, y, w, h);
+    this.reg.shapeOf(id).icon?.({ def, top, side, cut, part: (t, x, y, w, h) => cut(t, x, y, w, h, x, y, w, h), all: t => cut(t, 0, 0, 16, 16, 0, 0, 16, 16), fill: (colour, x, y, w, h) => { g.fillStyle = colour; g.fillRect(x, y, w, h); } });
     return c.toDataURL();
   }
   /** u in the strip of a place 0..1 in a tile; a hair inside, or the edge shows the tile beside it */

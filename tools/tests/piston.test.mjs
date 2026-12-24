@@ -1,13 +1,12 @@
 // Pistons (node tools/tests/piston.test.mjs): out while they are live, back when the current ends; what they push, what they cannot, slime, and everything
 // that stands in the way: animals, dropped things, machines, the player.
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check } from './kit.mjs';
 import { faceBack } from '../../shared/world/placement.js';
 import { DIR, boxesOf, shove } from '../../game/piston/shared.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), items = get('items').byName, id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, shock = get('system:shock'), st = get('system:structure'), ph = get('system:physicsWorld'), ents = get('entities'), L = get('cellStates').layer('charge'), IC = id('iron_chunk');
-get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); st.enabled = false; { const nat = world.isNatural.bind(world); world.isNatural = (x, y, z) => y === Y - 1 || nat(x, y, z); }
-const floor = () => { for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) for (let y = 0; y < 8; y++) L.set(X + i, Y + y, Z + j, 0); for (const [e] of [...c.prefab]) if (c.pos.get(e) && !c.anchor.has(e)) ents.remove(e); for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { world.setCell(X + i, Y - 1, Z + j, id('stone'), 0, 0); for (let y = 0; y < 8; y++) world.setCell(X + i, Y + y, Z + j, 0, 0, 0); } Object.assign(p, { x: X - 12, y: Y, z: Z - 12 }); ticks(60); };
+const { ok, end } = check('piston');
+const { server, k, get, cl, c, world, reg, items, id, ticks, s, p, a, X, Y, Z, st, ph, ents, floor: lay } = await arena();
+const shock = get('system:shock'), L = get('cellStates').layer('charge'), IC = id('iron_chunk');
+const floor = () => lay({ layers: [L] });
 const bit = (x, y, z) => 1 << ((x & 1) | (y & 1) << 1 | (z & 1) << 2), F = Math.floor, put = (x, y, z) => { const q = [X + F(x / 2), Y + F(y / 2), Z + F(z / 2)]; world.set(...q, IC, (world.id(...q) === IC ? world.state(...q) : 0) | bit(x, y, z)); };
 const P = id('piston'), S = id('sticky_piston'), H = id('piston_head'), M = id('moving_block'), pis = get('system:piston'), at = (x, y = 0, z = 0) => world.id(X + x, Y + y, Z + z), stt = (x, y = 0, z = 0) => world.state(X + x, Y + y, Z + z);
 const b = (x, y, z, n, s = 0) => world.set(X + x, Y + y, Z + z, typeof n === 'string' ? id(n) : n, s), power = (x = 0, y = 0, z = 0, on = true) => L.set(X + x, Y + y, Z + z, on ? 1 : 0), row = (n, a = 1) => Array.from({ length: n }, (_, i) => at(a + i));
@@ -73,4 +72,4 @@ const pos = (e, n) => { const B = ph.bodies.get(e), w = ph.cellWorld(B, kOf(e, n
 { const bx = boxesOf([[0, 0, 0, H, 0], [1, 0, 0, id('slime'), 0]], reg, get('shapes')), r = shove(bx, DIR[0], .5, [2.2, 0, .2], [2.8, 1.8, .8]); ok(Math.abs(r.by - .3) < 1e-6 && r.fling, 'the player is pushed out of the block, slime flings'); ok(shove(bx, DIR[0], .5, [2.6, 0, .2], [3.2, 1.8, .8]).by === 0, 'not when it does not reach him'); }
 ok(faceBack({ x: 1, y: 0, z: 0 }) === 1 && faceBack({ x: 0, y: -1, z: 0 }) === 2 && faceBack({ x: 0, y: .1, z: -1 }) === 4, 'placed looking at whoever places it');
 { floor(); Object.assign(p, { x: X - 1.5, y: Y, z: Z + .5 }); cl.send('place', { item: items.get('piston').id, hit: { x: X, y: Y - 1, z: Z, face: 2, py: Y, prev: [X, Y, Z] }, look: { x: 1, y: -.2, z: 0 } }); ticks(2); ok(at(0) === P && stt(0) === 1, 'over the network as well'); ok(!items.get('piston_head') && !items.get('moving_block'), 'the head is not an item'); }
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all piston tests passed'); process.exit(0);
+end();

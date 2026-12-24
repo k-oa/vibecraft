@@ -1,7 +1,7 @@
 // Water stands level: holes at a large lake fill to the brim, pits joined by a tunnel fill to the level of the lake, nothing is lost, and then it is quiet (node tools/tests/water.test.mjs)
-import { testServer, fakeClient } from './load.mjs';
+import { check, testServer, fakeClient } from './kit.mjs';
 import { cellId, cellLiquid, liqAmount, liqType, makeLiq, LIQ_FULL } from '../../shared/world/coords.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const { ok, end } = check('water');
 const { server } = await testServer(), k = server.container, get = n => k.get(n); fakeClient(server);
 const w = get('world'), fl = get('system:fluids'), W = get('liquids').WATER, id = n => get('registry').id(n), p = () => get('ecs').c.pos.get([...get('sessions')][0].e); get('system:survival').on = false; get('system:structure').enabled = false; get('system:weather').set('clear', true);
 for (let i = 0; i < 60; i++) server.tick(); const X = Math.round(p().x), Z = Math.round(p().z), Y = 150, R = 34;
@@ -27,4 +27,4 @@ const until = (f, s) => { for (let i = 0; i < s * 20; i += 5) { if (f()) return 
 { lake(0); const L = get('liquids'); for (let x = -8; x < 0; x++) for (let z = -4; z <= 4; z++) for (let y = -4; y < 4; y++) put(x, y, z, ''); for (let x = 0; x < 6; x++) for (let z = -4; z <= 4; z++) for (let y = 0; y < 8; y++) put(x, y, z, y < 4 || x === 0 && z || Math.abs(z) === 4 || x === 5 ? 'stone' : '', 0);
   for (let z = -4; z <= 4; z++) for (let y = -4; y < 0; y++) put(0, y, z, 'stone'); for (let x = 1; x < 5; x++) for (let z = -3; z < 4; z++) for (let y = 4; y < 7; y++) put(x, y, z, '', LIQ_FULL); const vol = () => { let s = 0; for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) for (let y = -6; y <= 9; y++) s += amt(x, y, z); return s; }, all = vol(); T(30);
   const col = []; for (let y = 3; y > -3; y--) col.push(liqType(cellLiquid(at(-1, y, 0)))); ok(col.every(t => t === L.FALLING), `water that runs over an edge is a waterfall down to the water (${col})`); ok(vol() === all, 'nothing is lost on the way'); const q = until(() => !fl.near.size && !fl.streams.size, 90); let left = 0; for (let y = -4; y < 8; y++) for (let x = -8; x < 1; x++) for (let z = -4; z <= 4; z++) if (liqType(cellLiquid(at(x, y, z))) === L.FALLING) left++; ok(q >= 0 && !left && vol() === all, `then it stops and leaves nothing hanging in the air (${q} s, ${left})`); }
-console.log(bad ? bad + ' FAILED' : 'all water tests passed'); process.exit(bad ? 1 : 0);
+end();

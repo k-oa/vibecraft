@@ -103,12 +103,9 @@ cannot be shared.
 
 ## Check before committing
 
-`tools/check.sh`: syntax of every module, the "comment swallowed code" check from Project 2, codec tests, server tests
-(oceans draining, sand collapsing, water against slabs and stairs, slopes draining, slabs/stairs/layers placement,
-shape collision, fire, melting, shock, torches), multiplayer tests (three clients: replication, privacy, late joiners,
-permissions, garbage input, falling blocks), structure tests (terrain stays, trees fall, bridge spans), movement tests
-(stairs up and down without leaving the ground, paraglider, updrafts over fire), physics tests (falling trees, logs
-you mine and build on, apples and arrows, floating, a cart, a balloon, cost), mesher, light, shadow, atmosphere (sun path, cloud cover, sky colours, weather, shared heat), ambience (biomes, wetness, lightning, TNT, animals, ice and slime) and stress tests.
+`node tools/test.mjs` runs whatever a change can concern: syntax, code swallowed by a comment, lists that have to agree, and those tests that ran a changed function.
+`sh tools/check.sh` runs everything (some 36 tests: water, sand, falling trees, machines, electricity, multiplayer with three clients, creatures, weather, light, ...) and the Android network layer.
+`node tools/release.mjs 0.49.0` does that, sets the version, builds the APK and packs the source.
 
 ## Where things are
 
@@ -119,12 +116,13 @@ you mine and build on, apples and arrows, floating, a cart, a balloon, cost), me
 | `server/` | authoritative world, cell-state layers, entity persistence, sessions, replication, commands, anticheat hooks, Node dedicated server |
 | `client/` | rendering (terrain, models, lighting), world / entity / cell-state mirrors, UI state + HUD, console |
 | `platform/android/` | WebView host (Java) and manifest |
-| `tools/` | checks and tests |
+| `tools/` | checks, tests, pictures, release (CLAUDE.md lists the commands) |
 
 Read **ARCHITECTURE.md** before adding features: it explains how the pieces talk and has a "where to change what" table.
 **docs/MODULES.md** walks through writing a module; **docs/CHEMISTRY.md** explains materials, elements and reactions.
 
-**Found a bug?** Settings, Help, *Report a problem* (or type `/report` in the console): the last two minutes of play go into one file that you can send.
+**Found a bug?** Settings, Help, *Report a problem* (or type `/report` in the console): the last minutes of play, what you built and how fast it ran go into one file that you can send.
+**Slow?** Settings, Help, *Measure speed*: half a minute of always the same scenes, and a file with the numbers.
 `node tools/dev/vc.mjs info file.json` shows what is in it, `node tools/dev/vc.mjs replay file.json` plays it again. `/debug` in the console
 shows a Debug button: flying, noclip, invincible, hitboxes, time and weather, performance switches.
 

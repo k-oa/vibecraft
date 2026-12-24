@@ -1,11 +1,11 @@
 // Structural integrity tests (node tools/tests/structure.test.mjs): game/structure on the real server.
 // Natural terrain never collapses; trees fall when their trunk is cut; built blocks reach out only as far as their
 // material's span; blocks that lose support fall and land as blocks (leaves break).
-import { testServer, fakeClient } from './load.mjs';
+import { check, testServer, fakeClient, pace } from './kit.mjs';
 import { cellId } from '../../shared/world/coords.js';
-let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
+const { ok, fail, end } = check('structure');
 
-const { server } = await testServer({ onError: (where, err) => { console.log('ERROR ' + where + ': ' + err.stack); fails++; } });
+const { server } = await testServer({ onError: (where, err) => { fail('ERROR ' + where + ': ' + err.stack); } });
 const cl = fakeClient(server), w = cl.of('welcome')[0];
 const k = server.container, world = k.get('world'), registry = k.get('registry'), ecs = k.get('ecs'), st = k.get('system:structure');
 const id = n => registry.id(n), blk = (x, y, z) => cellId(world.cell(x, y, z));
@@ -127,9 +127,9 @@ const count = (x0, x1, y0, y1, z0, z1, b) => { let n = 0; for (let x = x0; x <= 
   st.enabled = false; for (let a = 0; a < 40; a++) for (let b = 0; b < 40; b++) world.set(fx + a, fy, fz + b, id('stone')); st.enabled = true;
   world.set(fx + 1, fy, fz, 0);
   const t0 = performance.now(), lost = st.check(fx + 20, fy, fz + 20), ms = performance.now() - t0;
-  ok(ms < 50 && lost.length > 1000, `the 1600-block floor is checked in ${ms.toFixed(1)} ms: ${lost.length} blocks out of reach of the pillar`);
+  ok(ms < 50 * pace() && lost.length > 1000, `the 1600-block floor is checked in ${ms.toFixed(1)} ms: ${lost.length} blocks out of reach of the pillar`);
   settle();
   ok(blk(fx + 3, fy, fz + 3) === id('stone') && blk(fx + 30, fy, fz + 30) === 0, 'near the pillar the floor stays, far corners fell');
 }
 
-console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
+end();

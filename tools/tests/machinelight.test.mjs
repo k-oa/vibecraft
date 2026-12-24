@@ -1,8 +1,8 @@
 // Torches on machines: where they hold, what takes them off, that they come along with the wrench and back, and the light they bake into the machine.
-import { testServer, fakeClient } from './load.mjs';
+import { check, testServer, fakeClient, pace } from './kit.mjs';
 import { createGridLight } from '../../game/physics/gridLight.js';
 import { key, kx, ky, kz, unpack } from '../../game/physics/cells.js';
-let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const { ok, end } = check('machine light');
 const { server } = await testServer(), cl = fakeClient(server), k = server.container, get = n => k.get(n), world = get('world'), reg = get('registry'), c = get('ecs').c, items = get('items'), id = n => reg.id(n);
 const ticks = n => { for (let i = 0; i < n; i++) server.tick(); }; ticks(60);
 const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 200;
@@ -38,5 +38,5 @@ ok(r(B.level(8, 6, 9)) === 14 && r(B.level(9, 6, 9)) === 13 && r(B.level(10, 6, 
 ok(r(B.level(12, 6, 9)) < 6, `behind the wall it is dark (${r(B.level(12, 6, 9))} instead of 10)`);
 const near = GL.corner(B, [8, 6, 9], 1, 1, [0, 0, 0])[0], far = GL.corner(B, [5, 6, 5], 1, 1, o)[0]; ok(near > .85 && far < near && far > .3, `the floor is bright by the torch and darker away from it (${near.toFixed(2)}, ${far.toFixed(2)})`);
 ok(GL.sources(M).length === 1 && String(GL.sources(M)[0].emit) === '14,9,3', 'it shines on the world once, in its own colour');
-const big = new Map(); for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) big.set(key(x, y, z), { id: W, state: 0 }); big.set(key(8, 16, 8), { id: T, state: 0 }); const t1 = performance.now(); GL.bake(big); ok(performance.now() - t1 < 60, `the largest machine takes ${(performance.now() - t1).toFixed(1)} ms`);
-console.log(fails ? fails + ' FAILED' : 'all machine light tests passed'); process.exit(fails ? 1 : 0);
+const big = new Map(); for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) big.set(key(x, y, z), { id: W, state: 0 }); big.set(key(8, 16, 8), { id: T, state: 0 }); const t1 = performance.now(); GL.bake(big); const bake = performance.now() - t1; ok(bake < 60 * pace(), `the largest machine takes ${bake.toFixed(1)} ms`);
+end();

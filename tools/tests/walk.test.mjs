@@ -1,6 +1,6 @@
 // Goblins and trolls get about: out of pits, round walls, up ledges, under trees (node tools/tests/walk.test.mjs)
-import { testServer, fakeClient, shared } from './load.mjs';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+import { check, testServer, fakeClient, shared } from './kit.mjs';
+const { ok, end } = check('walking');
 const { registry: reg } = await shared(), { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), id = n => reg.id(n); void cl;
 for (let i = 0; i < 40; i++) server.tick(); const s = [...get('sessions')][0], p = c.pos.get(s.e), crit = get('system:critters'), G = get('system:goblins'), T = get('system:trolls'), X = Math.round(p.x), Z = Math.round(p.z), Y = 150; get('system:structure').enabled = false; get('commands').run(s, '/time 12:00');
 const box = (x0, y0, z0, x1, y1, z1, n) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) world.set(X + x, Y + y, Z + z, n ? id(n) : 0); };
@@ -19,4 +19,4 @@ const troll = a => { const e = crit.add('troll', X + a[0] + .5, Y + a[1] + .02, 
 flat(); box(4, 0, -20, 20, 2, 20, 'stone'); t = chase([-6, 0, 0], [12, 3, 0], 16, troll); ok(t !== null, 'a troll heaves itself up three blocks: ' + say(t));
 flat(); box(5, 0, 0, 5, 5, 0, 'jungle_log'); box(-20, 4, -8, 9, 7, 8, 'leaves'); box(4, 0, -20, 20, 0, 20, 'stone'); t = chase([-6, 0, 0], [13, 1, 0], 18, troll); ok(t !== null, 'and gets up a step under a tree whose leaves hang low: ' + say(t));
 flat(); { const e = troll([0, 0, 0]), t = T.all.get(e); t.prey = null; t.friend = s; t.riders.set(s, true); box(5, 0, -4, 6, 5, 4, 'stone'); let best = 0; for (let i = 0; i < 20 * 14; i++) { const q = at(e); stay(q[0], q[1] + 4, q[2]); t.steer = { a: Math.PI / 2, l: 1, run: false, t: 1 }; server.tick(); best = Math.max(best, at(e)[0]); } ok(best > 9, `steered at a wall it goes round it (${best.toFixed(1)} blocks)`); }
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all walking tests passed'); process.exit(0);
+end();

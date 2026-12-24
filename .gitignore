@@ -7,3 +7,5 @@ platform/android/debug.jks
 # old local test textures (Actions & Stuff pack): never commit or ship them. The game no longer reads this file.
 client/render/textures/placeholder_ans.js
 node_modules/
+# what the test runner remembers
+.cache/

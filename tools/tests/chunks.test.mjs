@@ -1,14 +1,12 @@
 // Small blocks (node tools/tests/chunks.test.mjs): 2 x 2 x 2 pieces to a cell, placed and mined one by one, and electricity that runs through exactly the
 // pieces that touch: thin wires, two of them in one cell, bends, gaps, onto machines and into whoever touches them.
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check } from './kit.mjs';
 import { makeLiq } from '../../shared/world/coords.js';
 import { partsOf, piecesMeet, turnPieces, pieceAt, pieceAhead } from '../../shared/world/pieces.js';
 import { unpack, stateLayer } from '../../game/physics/cells.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), items = get('items').byName, id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, shock = get('system:shock'), st = get('system:structure'), ph = get('system:physicsWorld'), ents = get('entities'), L = get('cellStates').layer('charge'), IC = id('iron_chunk');
-get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); st.enabled = false; { const nat = world.isNatural.bind(world); world.isNatural = (x, y, z) => y === Y - 1 || nat(x, y, z); }
-const floor = () => { for (const [e] of [...c.prefab]) if (c.pos.get(e) && !c.anchor.has(e)) ents.remove(e); for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { world.setCell(X + i, Y - 1, Z + j, id('stone'), 0, 0); for (let y = 0; y < 8; y++) world.setCell(X + i, Y + y, Z + j, 0, 0, 0); } Object.assign(p, { x: X - 12, y: Y, z: Z - 12 }); ticks(60); };
+const { ok, end } = check('small block');
+const { server, get, cl, c, world, items, id, ticks, s, p, a, X, Y, Z, st, ph, floor } = await arena();
+const shock = get('system:shock'), L = get('cellStates').layer('charge'), IC = id('iron_chunk');
 /** a piece at half-block coordinates (a wire is a line of them) */
 const bit = (x, y, z) => 1 << ((x & 1) | (y & 1) << 1 | (z & 1) << 2), F = Math.floor, put = (x, y, z) => { const q = [X + F(x / 2), Y + F(y / 2), Z + F(z / 2)]; world.set(...q, IC, (world.id(...q) === IC ? world.state(...q) : 0) | bit(x, y, z)); };
 const live = (x, y, z) => { const v = L.get(X + F(x / 2), Y + F(y / 2), Z + F(z / 2)); return !!v && (!(v >> 8) || !!(v >> 8 & bit(x, y, z))); }, wire = (n, z = 0, y = 0, from = 0) => { for (let x = from; x < from + n; x++) put(x, y, z); }, start = (x, y, z) => shock.shock(X + F(x / 2), Y + F(y / 2), Z + F(z / 2), null, (x & 1) | (y & 1) << 1 | (z & 1) << 2);
@@ -43,4 +41,4 @@ ok([1, 2, 77, 255].every(m => turnPieces(m, 4) === m && turnPieces(turnPieces(m,
   const L = await import('../../client/render/workers/lib/lighting.js'), { CUR } = await import('../../client/render/workers/lib/buffers.js'), N = 3, i0 = 1 + N + N * N, n = N ** 3, d = { sky: new Uint8Array(n).fill(15), blk: new Uint16Array(n), kd: new Uint8Array(n), M: new Uint8Array(n), H: N, sX: N, sZ: N * N }; for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) { d.kd[N * x + N * N * z] = 1; d.M[N * x + N * N * z] = 127; }
   L.setLightData(d); const ao = () => [0, 1, 2, 3].map(c => CUR[5] >> 5 + 2 * c & 3), half = (a, b) => { L.faceLight(i0, 1, 2); L.partLight(2, [0, a, 0, 1, b, 1]); return ao(); }, whole = half(0, 1), low = half(0, .5), up = half(.5, 1);
   ok(whole[0] < whole[2] && low[0] === whole[0] && up[2] === whole[2] && low[2] === up[0] && low[3] === up[1] && up[0] > low[0], `half faces continue each other's shading (${whole} = ${low} + ${up})`); }
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all small block tests passed'); process.exit(0);
+end();

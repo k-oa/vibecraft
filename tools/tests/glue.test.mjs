@@ -1,17 +1,16 @@
 // The slimeball: two machines, or a machine and the world, become one (node tools/tests/glue.test.mjs)
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check } from './kit.mjs';
 import { join, turnQ } from '../../game/glue/join.js';
 import { key, kx, ky, kz, N6, qrot } from '../../game/physics/cells.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const { ok, end } = check('glue');
 // ---- the geometry: for every pair of sides that can meet, the cells end up side by side, on whole cells
 { let n = 0, wrong = 0, none = 0; for (let f = 0; f < 6; f++) for (let g = 0; g < 6; g++) for (let t = 0; t < 4; t++) { const j = join([3, 1, 2], f, [10, 20, 30], g, turnQ(t)); if (!j) { none++; continue; } n++; const w = qrot(turnQ(j.turns), { x: 3.5, y: 1.5, z: 2.5 }), at = [w.x + j.at.x, w.y + j.at.y, w.z + j.at.z], d = qrot(turnQ(j.turns), { x: N6[f][0], y: N6[f][1], z: N6[f][2] }); if (at.some((v, i) => Math.abs(v - .5 - [10, 20, 30][i] - N6[g][i]) > 1e-6) || Math.abs(d.x + N6[g][0]) + Math.abs(d.y + N6[g][1]) + Math.abs(d.z + N6[g][2]) > 1e-6 || f >> 1 === 1 && j.turns !== t) wrong++; }
   ok(n === 72 && !wrong && none === 72, `sides meet face to face (${n} ways), tops keep the turn they had`); }
 
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), item = get('items').byName.get('slimeball'), id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, st = get('system:structure'), ph = get('system:physicsWorld'), ents = get('entities'), G = get('system:glue');
-get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); { const nat = world.isNatural.bind(world); world.isNatural = (x, y, z) => y < Y || nat(x, y, z); }
+const { get, cl, c, world, id, ticks, p, a, X, Y, Z, st, ph, floor } = await arena({ structure: true });
+const item = get('items').byName.get('slimeball'), G = get('system:glue');
 const b = (x, y, z, n, q = 0) => world.set(X + x, Y + y, Z + z, n ? id(n) : 0, q), at = (x, y, z) => world.id(X + x, Y + y, Z + z);
-const clear = () => { st.enabled = false; for (const [e] of [...c.prefab]) if (c.pos.get(e) && !c.anchor.has(e)) ents.remove(e); for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { world.setCell(X + i, Y - 1, Z + j, id('stone'), 0, 0); for (let y = 0; y < 14; y++) world.setCell(X + i, Y + y, Z + j, 0, 0, 0); } Object.assign(p, { x: X - 8, y: Y, z: Z - 8 }); G.picks.clear(); st.enabled = true; ticks(20); };
+const clear = () => { G.picks.clear(); floor({ h: 14, at: [-8, -8], wait: 20 }); };
 const machine = l => { st.enabled = false; for (const q of l) b(...q); const e = ph.gridFromWorld(l.map(q => [X + q[0], Y + q[1], Z + q[2]])); st.enabled = true; ticks(2); return e; };
 const near = (x, y, z) => Object.assign(p, { x, y, z }), said = () => cl.of('say').concat(cl.of('chat')).pop();
 /** tap a side of a block of the world / of a machine */
@@ -53,4 +52,4 @@ for (const [name, q] of [['upright', { x: 0, y: 0, z: 0, w: 1 }], ['floating on 
 { wall(); for (let y = 0; y < 5; y++) b(3, y, 1, 'stone'); const e = machine([[5, 1, 0, 'water_wheel', 1]]); G.picks.clear(); tapG(e, key(0, 0, 0), 0); tapS(2, 4, 0, 2); ticks(25); ok(ph.bodies.has(e), 'and where it could not turn'); }
 { wall(); const e = machine([[5, 1, 0, 'shaft', 2], [5, 1, 1, 'shaft', 2], [5, 1, 2, 'water_wheel', 2]]); tapG(e, find(e, 'water_wheel')[0], 0); tapS(2, 4, 0, 2); ticks(25); ok([3, 4, 5].filter(x => whole('water_wheel', x, 4, 0) === 1).length === 1 && [3, 4, 5].filter(x => whole('shaft', x, 4, 0) === 1).length === 2, 'a wheel with its own shafts joins the line'); }
 { clear(); const big = machine([[0, 0, 0, 'iron'], [1, 0, 0, 'iron'], [2, 0, 0, 'iron'], [2, 1, 0, 'iron'], [2, 2, 0, 'iron'], [3, 2, 0, 'shaft', 1]]), e = machine([[7, 1, 0, 'water_wheel', 0]]); tapG(big, find(big, 'shaft')[0], 2); tapG(e, key(0, 0, 0), 2); near(X - 9, Y, Z - 9); ticks(25); const w = ph.bodies.has(big) && find(big, 'water_wheel')[0], sh = find(big, 'shaft')[0]; ok(w && kx(w) === kx(sh) + 1 && ky(w) === ky(sh) && ph.bodies.get(big).cells.get(w).state % 3 === 1, 'on a machine too'); }
-console.log(bad ? bad + ' FAILED' : 'all glue tests passed'); process.exit(bad ? 1 : 0);
+end();

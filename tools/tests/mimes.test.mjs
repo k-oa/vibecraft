@@ -1,10 +1,9 @@
 // Mimes: glass that is really there, numbers, the copycat, the trickster, what happens when you hit one, friends (node tools/tests/mimes.test.mjs).
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check } from './kit.mjs';
 import { ACTS, A, NAMES, GEST, WALL, BOX, kindOf, panes, through } from '../../game/mimes/shared.js';
-let seed = +(process.env.SEED || 2) >>> 0; Math.random = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };   // the same rolls every time; SEED=7 for others
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), id = n => get('registry').id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), crit = get('system:critters'), sv = get('system:survival'), M = get('system:mimes'), phys = get('physics'), X = Math.round(p.x), Z = Math.round(p.z), Y = 150; get('system:structure').enabled = false; get('system:weather').set('clear', true);
+const { ok, end } = check('mimes');
+const { server, k, get, cl, c, world, id, ticks, s, p, a, X, Y, Z } = await arena({ bare: true });
+const crit = get('system:critters'), sv = get('system:survival'), M = get('system:mimes'), phys = get('physics'); get('system:structure').enabled = false; get('system:weather').set('clear', true);
 for (let i = -34; i <= 34; i++) for (let j = -34; j <= 34; j++) { world.set(X + i, Y - 1, Z + j, id('stone')); for (let y = 0; y < 6; y++) world.set(X + i, Y + y, Z + j, 0); }
 const av = () => c.avatar.get(s.e), stand = (dx = 0, dz = 0, yaw = 0) => { Object.assign(p, { x: X + .5 + dx, y: Y, z: Z + .5 + dz }); av().yaw = yaw; };
 const clear = () => { for (const [e] of [...c.critter]) get('entities').remove(e); for (const [e] of [...c.glass]) get('entities').remove(e); for (const [e, f] of [...c.prefab]) if (['arrow', 'apple', 'pebble'].includes(f.name)) get('entities').remove(e); };
@@ -77,4 +76,4 @@ const { MOVES, M: MV } = await import('../../game/combat/shared.js'), slash = (i
   sv.on = false; stand(0, 0, 0); const e = put(0, 0, 3), W = get('wind'), off = W.addSource((x, y, z, o) => { o.x += 9; }); let top = 0, far = 0; for (let i = 0; i < 20 * 14 && at(e); i++) { server.tick(); if (at(e)) { top = Math.max(top, at(e).y - Y); far = Math.max(far, at(e).x - X); } } ok(top > 12 && far > 20, `in a strong wind it flies away on its balloon (${top.toFixed(0)} up, ${far.toFixed(0)} away)`); for (let i = 0; i < 20 * 25 && at(e); i++) server.tick(); ok(!at(e), 'and is gone'); off(); clear(); }
 { // weather, night, the end
   sv.on = false; stand(8, 8); const e = put(0, 0, 0); crit.hurt(e, 99); ticks(3); ok(name(e) === 'die' && c.critter.has(e), 'a mime dies on stage'); ticks(80); ok(!c.critter.has(e) && !c.mime.has(e), 'and leaves'); }
-void cl; void panes; void A; console.log(bad ? bad + ' FAILED' : 'all passed'); process.exit(bad ? 1 : 0);
+void cl; void panes; void A; end();

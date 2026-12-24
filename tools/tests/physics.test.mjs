@@ -1,10 +1,10 @@
 // Physics tests (node tools/tests/physics.test.mjs): game/physics on the real server with Rapier.
 // Falling trees, working on the blocks of a moving log, apples and arrows, floating and sinking, a cart on wheels,
 // a hot-air balloon, the wrench, and how long a tick takes.
-import { testServer, fakeClient } from './load.mjs';
+import { check, testServer, fakeClient, pace } from './kit.mjs';
 import RAPIER from '../../shared/lib/rapier/rapier.mjs';
 import { unpack, stateCells, kx, ky, kz } from '../../game/physics/cells.js';
-let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
+const { ok, fail, end } = check('physics');
 
 // ---- Rapier itself: a ball against voxels panics in 0.21; the game uses a tiny capsule for balls. If this starts
 // passing after an update, balls can come back (game/physics/server.js addRigid).
@@ -19,7 +19,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   ok(fine, 'Rapier: a small capsule (our "ball") rolls down a voxel slope without trouble');
 }
 
-const { server } = await testServer({ onError: (where, err) => { console.log('ERROR ' + where + ': ' + err.stack); fails++; } });
+const { server } = await testServer({ onError: (where, err) => { fail('ERROR ' + where + ': ' + err.stack); } });
 const cl = fakeClient(server), w = cl.of('welcome')[0];
 const k = server.container, world = k.get('world'), registry = k.get('registry'), ecs = k.get('ecs'), c = ecs.c, items = k.get('items');
 const ph = k.get('system:physicsWorld'), commands = k.get('commands'), sessions = k.get('sessions'), entities = k.get('entities');
@@ -221,7 +221,7 @@ let log = 0;
   }
   const t0 = performance.now(); ticks(20 * 3); const ms = (performance.now() - t0) / 60;
   const s = ph.stats();
-  ok(ms - base < 6, `20 tumbling logs cost ${(ms - base).toFixed(2)} ms per server tick on this machine (tick ${ms.toFixed(1)} ms, ${base.toFixed(1)} without them; ${s.bodies} bodies, ${s.sections} terrain sections, ${s.colliders} colliders)`);
+  ok(ms - base < 6 * pace(), `20 tumbling logs cost ${(ms - base).toFixed(2)} ms per server tick on this machine (tick ${ms.toFixed(1)} ms, ${base.toFixed(1)} without them; ${s.bodies} bodies, ${s.sections} terrain sections, ${s.colliders} colliders)`);
 }
 
-console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
+end();

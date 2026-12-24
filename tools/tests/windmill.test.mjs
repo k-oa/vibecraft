@@ -1,9 +1,9 @@
 // The windmill: any blocks on it are its sails (node tools/tests/windmill.test.mjs)
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check } from './kit.mjs';
 import { key } from '../../game/physics/cells.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, wm = get('system:windmill'), rot = get('system:rotation'), ph = get('system:physicsWorld'), st = get('system:structure'), R = get('rules').rotation.windmill, wind = get('wind'), L = get('cellStates').layer('charge');
+const { ok, end } = check('windmill');
+const { k, get, cl, c, world, reg, id, ticks, s, p, a, X, Y, Z, st, ph } = await arena({ bare: true });
+const wm = get('system:windmill'), rot = get('system:rotation'), R = get('rules').rotation.windmill, wind = get('wind'), L = get('cellStates').layer('charge');
 get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); st.enabled = false; let air = 3.5, hot = 0; wind.sources.length = 0; wind.addSource((x, y, z, o) => { o.x += air; o.y += hot; });
 const said = []; s.say = t => said.push(t); const last = () => said[said.length - 1] || '';
 const b = (x, y, z, n, state = 0) => world.set(X + x, Y + y, Z + z, n ? id(n) : 0, state), at = (x, y, z) => world.id(X + x, Y + y, Z + z), sp = () => rot.speed(X, Y, Z), M = () => wm.at(X, Y, Z);
@@ -46,4 +46,4 @@ function registryCollides(d) { return reg.collision[d.id]; }
   const e = ph.gridFromWorld(list); ticks(20); let g = ph.bodies.get(e), hk = [...g.cells].find(([, v]) => v.id === id('windmill'))[0]; const n = g.cells.size; wm.start(s, e, hk & 255, hk >> 8 & 255, hk >> 16 & 255, 1); ticks(5); g = ph.bodies.get(e); const m = wm.onMachine(e, hk & 255, hk >> 8 & 255, hk >> 16 & 255); ok(m && g.cells.size === n - 12, 'it works on a machine: the sails are a machine on it'); ticks(500);
   const w = rot.speedOn(e, hk), a = ph.cellWorld(ph.bodies.get(m.e), m.k), o = ph.cellWorld(g, hk); ok(w > .08, `the wind turns it there (${w.toFixed(2)})`); ok(Math.hypot(a.x - o.x, a.y - o.y, a.z - o.z) < .05, 'and they stay on the axle'); const a0 = m.a; ticks(20); ok(Math.abs(m.a - a0 - w) < .05, `as fast as the axle (${(m.a - a0).toFixed(2)})`); ok(/Stop the windmill/.test(ph.locks[0]({ e })), 'the wrench waits until it stands');
   m.stop = true; ticks(600); ok(!wm.onMachine(e, hk & 255, hk >> 8 & 255, hk >> 16 & 255) && ph.bodies.get(e)?.cells.size === n && grids() === 1, `stopped: one machine again (${ph.bodies.get(e)?.cells.size} of ${n} blocks)`); }
-console.log(bad ? bad + ' FAILED' : 'all windmill tests passed'); process.exit(bad ? 1 : 0);
+end();
