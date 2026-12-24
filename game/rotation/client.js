@@ -2,7 +2,7 @@
 // What turns together is worked out here as on the server (shared/world/rotors.js) and has one angle: so teeth stay in their gaps, whatever the speeds that are sent are rounded to.
 import { THREE } from '../../client/lib/three.js';
 import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
-import { rotorGeometry, rotorMaterial, BOXES, BELTS, CRANKS, RIBS, WHEEL_R, ROTOR_R } from '../../client/render/models/rotors.js';
+import { rotorGeometry, rotorMaterial, BOXES, BELTS, CRANKS, RIBS, WHEEL_R, ROTOR_R, TILT } from '../../client/render/models/rotors.js';
 import { key, kx, ky, kz, stateLayer } from '../physics/cells.js';
 import { network } from '../../shared/world/rotors.js';
 import { fromSpin } from './shared.js';
@@ -11,11 +11,11 @@ import { PART } from '../../shared/world/belts.js';
 const rotorView = {
   name: 'rotorView', order: 61.5, deps: ['world', 'registry', 'atlas', 'renderer', 'lighting', 'cellStates', 'ecs', 'movement', 'splashes', 'sound', 'system:grids', 'system:outline', 'rules'],
   create({ world, registry, atlas, renderer, lighting, cellStates, ecs, movement, splashes, sound, 'system:grids': grids, 'system:outline': outline, rules }) {
-    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256, gearbox: 256, gear: 512, stub: 512, strip: 1024, strip_end: 256, slope: 512, slope_end: 128, ribs4: 2048, ribs2: 512, ribs6: 1024, ribs3: 256, ribs_round: 384, drum: 512, foot: 64, crank: 64 }, OURS = new Set(['wheel', 'shaft', 'cog', 'large_cog', 'gearbox', 'belt', 'crank']), spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => OURS.has(kind(id)) ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
+    const MAX = { wheel: 128, shaft: 512, cog: 512, large_cog: 256, gearbox: 256, gear: 512, stub: 512, strip: 1024, strip_end: 256, slope: 512, slope_end: 128, ribs4: 2048, ribs2: 512, ribs6: 1024, ribs3: 256, ribs_round: 384, drum: 512, foot: 64, crank: 64, windmill: 64, sails: 64 }, OURS = new Set(['wheel', 'shaft', 'cog', 'large_cog', 'gearbox', 'belt', 'crank', 'windmill', 'sails']), spin = cellStates.layer('spin'), kind = id => registry.def(id)?.rotor, drawn = id => OURS.has(kind(id)) ? kind(id) : null, list = new Map(), onGrids = new Map(), mesh = {};
     for (const n in MAX) {
       const m = mesh[n] = new THREE.InstancedMesh(rotorGeometry(n, atlas), rotorMaterial(atlas), MAX[n]); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX[n] * 3).fill(1), 3); m.count = 0; m.frustumCulled = false; m.userData.noTint = true; renderer.scene.add(m);
     }
-    let dirty = true, regroup = true; const onCell = (x, y, z, v) => { const k = cellKey(x, y, z), t = drawn(cellId(v)); if (t) { const o = list.get(k); list.set(k, { x, y, z, t, kind: t, axis: cellState(v), state: cellState(v), a: o ? o.a : 0, w: o ? o.w : 0 }); dirty = regroup = true; } else if (list.delete(k)) dirty = regroup = true; };
+    let dirty = true, regroup = true; const onCell = (x, y, z, v) => { const k = cellKey(x, y, z), t = drawn(cellId(v)); if (t) { const o = list.get(k); list.set(k, { x, y, z, t, kind: t, axis: cellState(v), state: cellState(v), a: o ? o.a : 0, w: o ? o.w : 0, tilt: o?.tilt }); dirty = regroup = true; } else if (list.delete(k)) dirty = regroup = true; };
     /** what turns together: [{list, th: the angle of its first, w: its speed}]; those that were turning go on where they are */
     function groups(all, at) { const out = [], done = new Set(); for (const o of all) { if (done.has(o)) continue; const g = network(o, at), was = g.list.find(q => q.w) || o; for (const q of g.list) done.add(q); out.push({ list: g.list, th: (was.a - was.f) / was.r, w: was.w / was.r }); } return out; }
     let nets = [];
@@ -29,9 +29,17 @@ const rotorView = {
       const one = (t, q, along = 0) => { const s = mesh[t], i = n[t]; if (i >= MAX[t]) return; n[t]++; P.set(along, 0, 0).applyQuaternion(q); M.compose(P.set(o.x + .5 + P.x, o.y + .5 + P.y, o.z + .5 + P.z), q, ONE); if (m) M.premultiply(m); s.setMatrixAt(i, M); s.setColorAt(i, LC); };
       if (o.t === 'belt') return strap(o, one);
       if (o.t === 'crank') { const C = CRANKS[o.state % 6]; one('foot', C.q); return one('crank', q.setFromAxisAngle(UP, C.s * o.a).premultiply(C.q)); }
+      if (o.t === 'windmill') { one('windmill', LIE[o.axis % 3]); one('shaft', q.setFromAxisAngle(UP, o.a).premultiply(LIE[o.axis % 3])); if (!running(wx, wy, wz)) one('sails', q.setFromAxisAngle(UP, o.tilt ?? TILT).premultiply(LIE[o.axis % 3])); return; }
+      if (o.t === 'sails') return one('sails', LIE[o.axis % 3]);   // the machine they belong to turns
       if (o.t !== 'gearbox') return one(o.t, q.setFromAxisAngle(UP, o.a).premultiply(LIE[o.axis % 3]));
       const B = BOXES[o.state]; one(o.t, B.q); for (const g of B.parts) one(g.kind, q.setFromAxisAngle(UP, g.s * o.a + g.f).premultiply(g.q));   // the box stands, its cogs and axles turn
     }
+    // windmills: where sails turn (the middle of their hub); the four sides of one without blocks stand askew, and turn straight as soon as one is attached
+    const hubs = [], running = (x, y, z) => hubs.some(h => Math.abs(h.x - x) + Math.abs(h.y - y) + Math.abs(h.z - z) < .7), holdsOn = (id, me) => !!id && registry.collision[id] && id !== me;
+    function straighten(o, at, dt) { if (o.t !== 'windmill') return; let any = false; for (const d of SIX) if (!d[[1, 0, 2][o.axis % 3]] && holdsOn(at(o.x + d[0], o.y + d[1], o.z + d[2]))) any = true; const to = any ? 0 : TILT, was = o.tilt ?? to; o.tilt = was + Math.max(-dt * 1.6, Math.min(dt * 1.6, to - was)); if (o.tilt !== was) dirty = true; }
+    const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    /** wood creaks once every half turn */
+    function creak(o, x, y, z, dt) { if (o.t !== 'windmill' || Math.abs(o.w) < .1 || Math.hypot(x - cam.x, y - cam.y, z - cam.z) > 30) return; if ((o.creak = (o.creak ?? 2) - dt * Math.abs(o.w)) < 0) { o.creak = Math.PI; sound.play('waterwheel', { x, y, z, vol: .3, pitch: .6 + Math.random() * .15, gap: 200 }); } }
     const HALF = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
     /** a cell of a belt: its strips stand, its ribs run (on the lower side the other way: the same model turned round), the axles with their drums turn */
     function strap(o, one) {
@@ -74,14 +82,14 @@ const rotorView = {
           g.w += (to - g.w) * ease; if (Math.abs(g.w) < .01 && !v) g.w = 0; if (g.w) { g.th = (g.th + g.w * dt) % 6433.98; moving = true; for (const o of g.list) { o.w = g.w * o.r; o.a = g.th * o.r + o.f; } } else for (const o of g.list) { o.w = 0; o.a = g.th * o.r + o.f; }
         };
         if (regroup) { regroup = false; nets = groups(list.values(), (n, d) => list.get(cellKey(n.x + d[0], n.y + d[1], n.z + d[2]))); }
-        for (const g of nets) turn(g, o => spin.get(o.x, o.y, o.z)); for (const o of list.values()) wet(o, o.x + .5, o.y + .5, o.z + .5, dt);
+        for (const g of nets) turn(g, o => spin.get(o.x, o.y, o.z)); for (const o of list.values()) { wet(o, o.x + .5, o.y + .5, o.z + .5, dt); creak(o, o.x + .5, o.y + .5, o.z + .5, dt); straighten(o, (x, y, z) => world.id(x, y, z), dt); } hubs.length = 0;
         for (const [e, g] of grids.all) {
           let v = onGrids.get(e); if (!v || v.rev !== g.rev) {
-            const old = v && v.shift === g.shift ? v.at : new Map(), at = new Map(); for (const [k, b] of g.cells || []) { const t = drawn(b.id); if (t) { const o = old.get(k); at.set(k, { k, x: kx(k), y: ky(k), z: kz(k), t, kind: t, axis: b.state, state: b.state, a: o ? o.a : 0, w: o ? o.w : 0 }); } }
+            const old = v && v.shift === g.shift ? v.at : new Map(), at = new Map(); for (const [k, b] of g.cells || []) { const t = drawn(b.id); if (t) { const o = old.get(k); at.set(k, { k, x: kx(k), y: ky(k), z: kz(k), t, kind: t, axis: b.state, state: b.state, a: o ? o.a : 0, w: o ? o.w : 0, tilt: o?.tilt }); } }
             onGrids.set(e, v = { rev: g.rev, shift: g.shift, at, nets: groups(at.values(), (n, d) => { const x = n.x + d[0], y = n.y + d[1], z = n.z + d[2]; return x < 0 || y < 0 || z < 0 ? null : at.get(key(x, y, z)); }) }); dirty = true;
           }
           if (!v.at.size) continue; moving = true; const S = stateLayer(ecs.c.gridState.get(e), 'spin'), sent = new Map(); if (S) S.cells.forEach((k, i) => sent.set(k, S.parts[i])); for (const q of v.nets) turn(q, o => sent.get(o.k) || 0);
-          for (const o of v.at.values()) { P.set(o.x + .5, o.y + .5, o.z + .5).applyMatrix4(g.m); wet(o, P.x, P.y, P.z, dt); }
+          for (const o of v.at.values()) { P.set(o.x + .5, o.y + .5, o.z + .5).applyMatrix4(g.m); wet(o, P.x, P.y, P.z, dt); creak(o, P.x, P.y, P.z, dt); straighten(o, (x, y, z) => x < 0 || y < 0 || z < 0 ? 0 : g.cells.get(key(x, y, z))?.id, dt); if (o.t === 'sails') hubs.push(P.clone()); }
         }
         if (!moving && !dirty && (!list.size || (relight += dt) < .5)) return; relight = 0; dirty = false; for (const t in mesh) n[t] = 0;
         for (const o of list.values()) draw(o, null, o.x + .5, o.y + .5, o.z + .5);

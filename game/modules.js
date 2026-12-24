@@ -14,6 +14,7 @@ export const MODULES = [
   'fire',          // fire on block faces
   'electricity',   // shock waves through conductors
   'rotation',      // water wheels, shafts, generators
+  'windmill',      // blocks on a windmill are its sails: the wind turns them
   'belts',         // belts over shafts: they turn them, and carry what lies on them
   'glue',          // the slimeball: joins machines to each other and to the world
   'piston',        // pistons: electricity pushes blocks, machines and creatures
