@@ -9,6 +9,7 @@ const MAX = 80, FAR = 30, PX = 1 / 16;
 const currents = {
   name: 'currents', order: 17, deps: ['world', 'terrain', 'registry', 'liquids', 'rules', 'current', 'movement', 'courses', 'net', 'particles', 'renderer', 'lighting', 'decals', 'options', 'terrainRenderer'],
   create(d) {
+    if (d.terrain.course) { d.courses.gen = d.terrain.course; d.courses.genFalls = d.terrain.courseFalls; }   // the generator's rivers
     const { courses, net, particles: PT, world, terrain, current, movement, renderer, lighting, decals, options, rules, liquids } = d, river = riverSource(d), cam = renderer.cam, SEA = terrain.SEA; current.addSource(river.at);
     // the same current for the pattern on the water
     const sp = rules.current.speed, map = new FlowMap((x, z) => { const r = courses.at(x, z) || terrain.river && terrain.river(x, z); return r && { x: r.x * r.k * sp, z: r.z * r.k * sp }; }); d.terrainRenderer.pass.flow = map; const falls = []; net.on('river_course', m => { const r = courses.add({ x: m.x, y: m.y, z: m.z, dir: m.dir }); for (const c of r.cells) if (c.fall) falls.push(c); map.X.fill(0x7fffffff); });

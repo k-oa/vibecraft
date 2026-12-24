@@ -28,6 +28,21 @@ const STYLES = {
     const arms = k.ri(6, 8); for (let i = 0; i < arms; i++) { const a = a0 + i * 2.4 + r() * .4, y0 = RD(h * (.45 + .5 * i / arms)), [x0, z0] = at(y0), q = 5.2 - 1.9 * i / arms + r() * .6, x = Math.max(-5, Math.min(5, RD(x0 * .6 + C(a) * q))), z = Math.max(-5, Math.min(5, RD(z0 * .6 + S(a) * q))), y = y0 + k.ri(2, 3); k.line(x0, y0, z0, x, y, z, log); const s = 3.2 - .5 * i / arms; k.blob(x, y + 1, z, s, 1.35, s, leaf, .16); k.blob(x, y + 2, z, s * .6, 1.1, s * .6, leaf, .16); }
     const [tx, tz] = at(h); k.blob(tx, h + 2, tz, 3.7, 1.7, 3.7, leaf, .14); k.blob(tx, h + 4, tz, 2.2, 1.2, 2.2, leaf, .16);
   },
+  // shapes of the realistic biomes' trees
+  /** a narrow column of leaves (cypress, fir, sugi) */
+  column: (log, leaf) => (set, over, r, k) => { const h = k.ri(9, 14), q = 1.1 + r() * .5; k.column(0, 0, 1, h, log); for (let y = 2; y <= h + 2; y++) { const t = (y - 2) / (h + 1); k.disc(0, y, 0, q * (1 - t * t * .85) + .25, leaf, .15); } },
+  /** a tall bare trunk with a small crown at the top (pines) */
+  pinetop: (log, leaf) => (set, over, r, k) => { const h = k.ri(11, 15), a = r() * 6.3; k.column(0, 0, 1, h, log); for (let i = 0; i < 3; i++) { const b = a + i * 2.1, y = h - 3 + i, x = RD(C(b) * 1.6), z = RD(S(b) * 1.6); k.line(0, y - 1, 0, x, y, z, log); k.blob(x, y + 1, z, 1.9, 1, 1.9, leaf, .25); } k.blob(0, h + 1, 0, 2.2, 1.3, 2.2, leaf, .2); },
+  /** a flat, wide crown on a short trunk (acacia, jacaranda, kapok) */
+  umbrella: (log, leaf) => (set, over, r, k) => { const h = k.ri(6, 9), a0 = r() * 6.3; k.column(0, 0, 1, h - 2, log); for (let i = 0; i < 4; i++) { const a = a0 + i * 1.57 + r() * .4, x = RD(C(a) * 2.6), z = RD(S(a) * 2.6); k.line(0, h - 3, 0, x, h, z, log); } k.disc(0, h + 1, 0, 4.3, leaf, .25); k.disc(0, h + 2, 0, 3, leaf, .3); },
+  /** a fat trunk with short arms and tufts (baobab) */
+  baobab: (log, leaf) => (set, over, r, k) => { const h = k.ri(7, 10); for (let y = 1; y <= h; y++) k.disc(0, y, 0, y < h - 1 ? 1.7 : 1.2, log, .05); for (let i = 0; i < 5; i++) { const a = i * 1.26 + r(), x = RD(C(a) * 3.2), z = RD(S(a) * 3.2), y = h + k.ri(1, 2); k.line(0, h, 0, x, y, z, log); k.blob(x, y + 1, z, 1.6, .9, 1.6, leaf, .3); } },
+  /** on stilt roots over mud and water (mangrove) */
+  stilt: (log, leaf) => (set, over, r, k) => { const h = k.ri(6, 8); for (let i = 0; i < 5; i++) { const a = i * 1.26 + r() * .5, x = RD(C(a) * 2.4), z = RD(S(a) * 2.4); k.line(x, 0, z, 0, 3, 0, log); } k.column(0, 0, 3, h, log); k.blob(0, h + 1, 0, 3.2, 1.8, 3.2, leaf, .2); },
+  /** branching arms, each ending in a tuft (joshua tree) */
+  joshua: (log, leaf) => (set, over, r, k) => { const h = k.ri(3, 5); k.column(0, 0, 1, h, log); const n = k.ri(2, 4); for (let i = 0; i < n; i++) { const a = r() * 6.3, x = RD(C(a) * 2), z = RD(S(a) * 2), y = h + k.ri(1, 3); k.line(0, h, 0, x, y, z, log); k.blob(x, y + 1, z, 1, 1, 1, leaf, 0); } },
+  /** a giant cone on a thick trunk (old spruce, larch) */
+  megacone: (log, leaf) => (set, over, r, k) => { const h = k.ri(15, 20); for (let y = 1; y <= h; y++) k.disc(0, y, 0, y < 4 ? 1.3 : .8, log, .05); for (let y = 5; y <= h + 2; y++) k.disc(0, y, 0, 4.2 * (1 - (y - 5) / (h - 1)) + .4, leaf, .3); },
   arch: (log, leaf) => (set, over, r, k) => { const q = k.ri(4, 6), d = r() < .5; for (let t = 0; t <= 24; t++) { const a = t / 24 * PI, u = RD(C(a) * q), y = 1 + RD(S(a) * (q + 1)); set(d ? u : 0, y, d ? 0 : u, log); if (t % 3 === 1 && y > 3) k.blob(d ? u : 0, y + 1, d ? 0 : u, 1.6, 1.1, 1.6, leaf, .3); } },
 };
 // species: [wood, leaves, styles...]
@@ -55,11 +70,32 @@ const SPECIES = {
   storm: ['darkoak_log', 'acacia_leaves', 'windswept', 'dead', 'twin'],
   burnt: ['basalt', 'ash', 'dead', 'stump', 'fallen'],
   shroomwood: ['mushroom_stem', 'glowcap', 'twin', 'arch', 'spiral'],
+  // the realistic biomes' trees
+  pine: ['spruce_log', 'pine_leaves', 'pinetop', 'tall', 'windswept', 'dead', 'fallen'],
+  fir: ['spruce_log', 'spruce_leaves', 'column', 'cone', 'megacone'],
+  larch: ['spruce_log', 'larch_leaves', 'cone', 'layered', 'megacone'],
+  old_spruce: ['spruce_log', 'spruce_leaves', 'megacone', 'cone'],
+  sugi: ['redwood_log', 'pine_leaves', 'column', 'pinetop', 'megacone'],
+  cypress: ['darkoak_log', 'pine_leaves', 'column'],
+  bald_cypress: ['redwood_log', 'olive_leaves', 'weeping', 'stilt', 'tall'],
+  olive: ['acacia_log', 'olive_leaves', 'round', 'twin', 'lean', 'wide'],
+  eucalyptus: ['birch_log', 'eucalyptus_leaves', 'tall', 'lean', 'twin'],
+  aspen: ['birch_log', 'maple_yellow', 'tall', 'cone', 'column'],
+  beech: ['acacia_log', 'maple_orange', 'wide', 'round', 'tall'],
+  beech_gold: ['acacia_log', 'maple_yellow', 'wide', 'round'],
+  wisteria: ['darkoak_log', 'wisteria_leaves', 'weeping', 'wide', 'arch'],
+  jacaranda: ['acacia_log', 'wisteria_leaves', 'umbrella', 'wide'],
+  magnolia: ['darkoak_log', 'magnolia_leaves', 'round', 'wide', 'twin'],
+  baobab: ['acacia_log', 'acacia_leaves', 'baobab'],
+  kapok: ['jungle_log', 'jungle_leaves', 'giant', 'umbrella'],
+  mangrove: ['jungle_log', 'jungle_leaves', 'stilt'],
+  joshua: ['acacia_log', 'olive_leaves', 'joshua'],
+  savanna_acacia: ['acacia_log', 'acacia_leaves', 'umbrella', 'layered', 'twin'],
 };
-const KEEP = { oak: ['oak', 'oak', 'big_oak'], maple_gold: [], maple_fire: [], lush: [], storm: [], burnt: [], shroomwood: [] };   // the hand-made shapes that stay in the mix
+const KEEP = { oak: ['oak', 'oak', 'big_oak'], pine: [], fir: [], larch: [], old_spruce: [], sugi: [], cypress: [], bald_cypress: [], olive: [], eucalyptus: [], aspen: [], beech: [], beech_gold: [], wisteria: [], jacaranda: [], magnolia: [], baobab: [], kapok: [], mangrove: [], joshua: [], savanna_acacia: [], cotton_pink: [], maple_gold: [], maple_fire: [], lush: [], storm: [], burnt: [], shroomwood: [] };   // the hand-made shapes that stay in the mix
 
 /** shapes for looking at from far away; under the open sky a biome uses only these (no stumps, fallen logs, dead or half-grown trees) */
-const FAIR = ['wide', 'tall', 'lean', 'twin', 'layered', 'weeping', 'windswept', 'round', 'giant', 'cone'];
+const FAIR = ['wide', 'tall', 'lean', 'twin', 'layered', 'weeping', 'windswept', 'round', 'giant', 'cone', 'column', 'pinetop', 'umbrella', 'baobab', 'stilt', 'joshua', 'megacone'];
 export const FLORA = {}, FAMILY = {}, OPEN = {};
 for (const [name, [log, leaf, ...styles]] of Object.entries(SPECIES)) {
   FAMILY[name] = [...(KEEP[name] || [name, name])];
@@ -92,6 +128,15 @@ Object.assign(FLORA, {
   snow_fort: { variants: 3, build(set, over, r, k) { for (let x = -3; x <= 3; x++) for (const z of [-3, 3]) { k.column(x, z, 1, 2 + (x & 1), 'snow'); if (Math.abs(x) > 1 || z < 0) k.column(z, x, 1, 2 + (x & 1), 'snow'); } } },
   // hot
   cactus_garden: { variants: 5, build(set, over, r, k) { for (let i = 0; i < 4; i++) { const x = k.ri(-3, 3), z = k.ri(-3, 3); if ((x + z) & 1) continue; k.column(x, z, 1, k.ri(1, 4), 'cactus'); } } }, cactus_barrel: { variants: 4, build(set, over, r, k) { k.blob(0, .8, 0, 1.4 + r(), 1.4, 1.4 + r(), 'cactus', 0); } },
+  // landforms of the realistic biomes, small enough to stand on the tree grid
+  stone_spire: { variants: 6, build(set, over, r, k) { const h = k.ri(9, 18), q = 1.6 + r() * .8; for (let y = 1; y <= h; y++) k.disc(RD(S(y * .3) * .6), y, 0, q * (1 - y / (h + 3)) + .3, y % 7 === 3 ? 'cobblestone' : 'stone', .15); } },
+  tsingy: { variants: 5, build(set, over, r, k) { for (let i = 0; i < 9; i++) { const x = k.ri(-3, 3), z = k.ri(-3, 3), h = k.ri(4, 11); for (let y = 0; y <= h; y++) k.disc(x, y, z, y > h - 2 ? .4 : .9, 'limestone', .1); } } },
+  karst_tower: { variants: 5, build(set, over, r, k) { const h = k.ri(12, 22), q = 3 + r() * 1.2; for (let y = 0; y <= h; y++) { const t = y / h; k.disc(0, y, 0, q * (1 - Math.pow(t, 6) * .7) + S(y * .7) * .3, 'limestone', .1); } k.blob(0, h + 1, 0, q * .8, 1.2, q * .8, 'jungle_leaves', .3); for (let i = 0; i < 5; i++) { const a = r() * 6.3; k.column(RD(C(a) * q), RD(S(a) * q), k.ri(4, h - 3), h, 'vine'); } } },
+  granite_dome: { variants: 4, build(set, over, r, k) { const q = 3.5 + r() * 1.5; k.blob(0, .5, 0, q, q * .7, q, 'granite', .05); } },
+  hot_pool: { variants: 5, build(set, over, r, k, v) { const R = ['terracotta_orange', 'terracotta_yellow', 'sulfur', 'terracotta_white', 'marble'][v % 5]; k.disc(0, 0, 0, 2.6, R, .2); k.disc(0, 0, 0, 1.6, 'terracotta_white', .1); set(0, 0, 0, '#water'); over(0, 0, 0, '#water'); set(1, 0, 0, '#water'); over(1, 0, 0, '#water'); set(0, 0, 1, '#water'); over(0, 0, 1, '#water'); } },
+  salt_pillar: { variants: 4, build(set, over, r, k) { const h = k.ri(2, 5); for (let y = 1; y <= h; y++) k.disc(0, y, 0, 1.2 - y * .15, 'salt', .2); } },
+  sulfur_vent: { variants: 4, build(set, over, r, k) { k.disc(0, 0, 0, 1.8, 'sulfur', .3); set(0, 1, 0, 'sulfur'); set(0, 2, 0, 'sulfur'); set(1, 1, 0, 'terracotta_yellow'); } },
+  iceberg: { variants: 5, build(set, over, r, k) { const q = 2.4 + r() * 1.5; k.blob(0, 1, 0, q, q * 1.4, q, 'blue_ice', .2); } },
   sand_spire: { variants: 6, build(set, over, r, k) { const h = k.ri(4, 10); for (let y = 1; y <= h; y++) k.disc(0, y, 0, 1.7 * (1 - y / (h + 2)) + S(y * 1.3) * .35, 'sandstone', .2); } },
   cow_bones: { variants: 4, build(set, over, r, k) { set(0, 1, 0, 'bone'); set(1, 1, 0, 'bone'); set(-1, 2, 0, 'bone', 0); set(2, 2, 0, 'bone'); for (let i = 1; i < 4; i++) set(k.ri(-2, 2), 1, i, 'bone_pile'); } },
   // bones and battles

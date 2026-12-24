@@ -14,6 +14,8 @@ import { DynamicLight } from '../lighting/DynamicLight.js';
 const MG = 15;   // light border around a full-detail chunk (= mesher.worker.js MG)
 
 const UPLOAD_BUDGET = 768 * 1024;
+import { FieldView } from './FieldView.js';
+import { TintView, tintKinds } from './TintView.js';
 const MESHER_URL = new URL('../workers/mesher.worker.js', import.meta.url), OCC_URL = new URL('../workers/occlusion.worker.js', import.meta.url);
 
 export class TerrainRenderer {
@@ -32,6 +34,8 @@ export class TerrainRenderer {
     this.spawnWorkers();
     // occlusion worker: only when the eye moves or the candidate list changes
     this.occ = new Worker(OCC_URL, { type: 'module' }); this.occ.postMessage(this.init);
+    this.fieldView = new FieldView(this.pass, this.init, () => this.r.bump());   // debug: colour the land by a generator number
+    this.tintView = new TintView(this.pass, this.init, () => this.r.bump()); this.atlas = atlas; this.tintsFor = -1;   // grass and leaves take the colours of the biomes
     this.occBusy = false; this.occMs = 0; this.occSig = ''; this.hiddenSet = new Set();
     this.occ.onmessage = ({ data }) => { this.occBusy = false; this.occMs = data.ms; this.hiddenSet.clear(); for (const id of data.hidden) this.hiddenSet.add(id); this.r.bump(); };
     this.lightField = new LightField(this.O.chunk);
@@ -207,7 +211,7 @@ export class TerrainRenderer {
     this.integrate();
     const p = eye.position, O = this.O, mv = Math.abs(p.x - this.last[0]) + Math.abs(p.y - this.last[1]) + Math.abs(p.z - this.last[2]);
     if (this.lodDirty || mv > O.chunk * .25 || (this.tick % 30 === 0 && this.queue.length)) this.lod(p);
-    this.tick++; this.fading();
+    this.tick++; this.fading(); this.fieldView.update(O.showField | 0, p); { const has = !!this.world?.terrain?.fieldsAt; if (has && this.tintsFor !== this.atlas.version) { this.tintsFor = this.atlas.version; this.pass.setTintKinds(tintKinds(this.reg, this.atlas)); } this.tintView.update(has, p); }
   }
   /** right before rendering: choose visible meshes (opaque front to back, transparent back to front) */
   cull(eye) {

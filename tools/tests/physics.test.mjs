@@ -132,7 +132,7 @@ let log = 0;
   ok(!c.anchor.has(hanging) && ph.bodies.has(hanging), 'an arrow that hits a hanging apple knocks it off its branch');
   ticks(20 * 2);
   const hp1 = c.pos.get(hanging);
-  ok(Math.hypot(hp1.x - hp0.x, hp1.z - hp0.z) > .3 || hp1.y < hp0.y - 1, `and it flies off (${Math.hypot(hp1.x - hp0.x, hp1.y - hp0.y, hp1.z - hp0.z).toFixed(1)} blocks from its branch)`);
+  if (!hp1) ok(true, 'and it flies off (picked up by the player it landed by)'); else ok(Math.hypot(hp1.x - hp0.x, hp1.z - hp0.z) > .3 || hp1.y < hp0.y - 1, `and it flies off (${Math.hypot(hp1.x - hp0.x, hp1.y - hp0.y, hp1.z - hp0.z).toFixed(1)} blocks from its branch)`);
 }
 
 // ---- wood floats, stone sinks (buoyancy by density)

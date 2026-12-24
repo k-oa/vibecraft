@@ -1,5 +1,5 @@
 // Sums as they are typed in commands (server/services/Commands.js): `me+20`, `river.y*2`, `(me+river)/2`, `sheep+goblin-sheep.nearest`, `me+0,20,0`. This only reads them; what a name stands for is up to
-// whoever asks: parse(text, name => thing or undefined) -> a tree, or null if the text is no sum (or knows a name that nobody knows)
+// whoever asks: parse(text, look) with look(name) giving a thing or undefined. It returns a tree, or null if the text is no sum (or knows a name that nobody knows)
 //   {k: 'num', v}  {k: '~'}  {k: 'name', t: thing}  {k: '.', a, p: 'x'}  {k: '.', a, p: 'nearest', n: 3} (sheep.3)  {k: 'made', t: thing, n} (sheep:3, new ones)  {k: 'vec', v: [a, b, c]}  {k: 'op', o: '+', a, b}
 const PROPS = ['x', 'y', 'z', 'position', 'nearest', 'count'], TOKEN = /\d*\.?\d+|[a-z_][a-z0-9_]*|[-+*/().,~:]/iy;
 /** takes the spaces out of a line that belong into a sum: around a sign with one on both sides or behind it, after commas, inside brackets */

@@ -6,12 +6,12 @@
 // they behave the same in single player and multiplayer, and permissions are checked in one place.
 //
 // THINGS are what commands are about: places (biomes, caves, structures), kinds of mobs, players.
-//   commands.thing('river', { kind: 'place', find: session => ({x, y, z, label}) })
-//   commands.thing('goblin', { kind: 'mob', list: session => [{e, x, y, z, d, label}] (nearest first), spawn: (session, words) => list })
+//   commands.thing('river', { kind: 'place', find(session) gives {x, y, z, label} })
+//   commands.thing('goblin', { kind: 'mob', list(session) gives [{e, x, y, z, d, label}] (nearest first), spawn(session, words) a list })
 // A line is always `/verb thing...`. A thing on its own does what one mostly wants of it: a place says where it is, a mob appears, a sum shows its result.
 // `args` says what a command takes, and every command reads it the same way ('?' at the end = may be left out):
 //   position   x y z (~ = from where one stands), or one word: river  me  goblin (the nearest)  me+20 (20 further on every axis)  me+0,20,0  ~+20 -> {x, y, z, label?, beside?}
-//   mobs       all of a kind, or `mobs` (all kinds); goblin.nearest or goblin.1; goblin.3 (the nearest three); a sum of them: sheep+goblin  mobs-goblin.1  sheep+me -> a list
+//   mobs       all of a kind, or `mobs` (all kinds); goblin.nearest or goblin.1, goblin.3 (the nearest three); or a sum: sheep+goblin  mobs-goblin.1  sheep+me -> a list
 //   number     20  me.y  river.x/2  sheep.count     word -> a word     thing -> a thing     rest -> the words that are left
 // So everything can be calculated with (shared/expression.js): + - * / and brackets, .x .y .z .position .nearest .count. Spaces around a sign are fine; `~ -5` with a space only before it are two numbers.
 // At the beginning of a line the name of a mob makes a new one: `/sheep + me` one, `/sheep 3 + me` three. Those that are there: `/sheep.1 + me`, `/sheep.3 + me`, all of them: `/list sheep + me`.
@@ -87,7 +87,7 @@ export class Commands {
   /** one command of a line, with what the one before it left: {text, list} */
   step(line, s, given, last) {
     const one = n => { const t = this.things.get(n.toLowerCase()); return t?.spawn && !t.many; };   // sheep 3+me -> sheep:3+me
-    const text = tidy(line.trim().replace(/^\//, '')), words = (this.map.has(text.split(/\s/)[0].toLowerCase()) ? text : text.replace(/([a-z_]+) (\d+)(?=[-+]\D)|([-+])([a-z_]+) (\d+)(?=[-+]|$)/gi, (all, a, n, sign, b, m) => one(a || b) ? sign ? `${sign}${b}:${m}` : `${a}:${n}` : all)).split(/\s+/).filter(Boolean); let cmd = this.map.get((words[0] || '').toLowerCase()), rest = words.slice(1);
+    const text = tidy(line.trim().replace(/^[/]/, '')), words = (this.map.has(text.split(/\s/)[0].toLowerCase()) ? text : text.replace(/([a-z_]+) (\d+)(?=[-+]\D)|([-+])([a-z_]+) (\d+)(?=[-+]|$)/gi, (all, a, n, sign, b, m) => one(a || b) ? sign ? `${sign}${b}:${m}` : `${a}:${n}` : all)).split(/\s+/).filter(Boolean); let cmd = this.map.get((words[0] || '').toLowerCase()), rest = words.slice(1);
     if (!cmd) {
       const r = words.length ? this.read(words, 0, s) : null; if (!r) bad('Unknown command. /help lists them.'); const type = typeOf(r.t), all = r.i === words.length, name = r.t.k === 'name' ? r.t.t : null; if (!s.op) bad('You are not allowed to do that');
       if (given) bad('After a list there must be a command, like /go'); if (all && !last) { if (type !== 'who') bad('Only mobs and players can be sent on to another command'); const list = this.mobs(r.t, s, true); return list.length ? { text: '', list } : bad(`There is no ${name ? name.label : 'such mob'} around here`); }

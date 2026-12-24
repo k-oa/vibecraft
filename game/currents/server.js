@@ -4,7 +4,7 @@ import { testRiver } from '../../shared/physics/Courses.js';
 const currents = {
   name: 'currents', order: 4.5, deps: ['world', 'terrain', 'registry', 'liquids', 'rules', 'current', 'courses', 'sessions', 'events', 'commands', 'system:structure'],
   create(d) {
-    const { world, terrain, registry, liquids, courses, sessions, events, commands, 'system:structure': structure } = d, river = riverSource(d); d.current.addSource(river.at); courses.running = river.arrives;
+    const { world, terrain, registry, liquids, courses, sessions, events, commands, 'system:structure': structure } = d, river = riverSource(d); if (terrain.course) { courses.gen = terrain.course; courses.genFalls = terrain.courseFalls; }   /* the generator's rivers */ d.current.addSource(river.at); courses.running = river.arrives;
     const tell = (s, c) => s.send('river_course', c); events.on('join', s => { for (const c of courses.defs) tell(s, c); });
     /** a river to try things out (shared/physics/Courses.js testRiver), on a hill of its own */
     function make(def) {

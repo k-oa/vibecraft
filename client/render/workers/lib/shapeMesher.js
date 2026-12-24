@@ -22,10 +22,10 @@ function boxFace(x, y, z, b, f, t, tr) {
 
 export { boxFace };
 // plants (shape cross): two diagonal planes, each emitted facing both ways (the opaque pass culls back faces). Each
-// plant is moved by up to 1/8 block and is 3/4 to 1 block tall, from a hash of its world position (fixed per block).
+// plant is moved by up to 1/4 block (as in Minecraft: seen from above, plants do not line up in a grid) and is 3/4 to 1 block tall, from a hash of its world position (fixed per block).
 function cross(x, y, z, t, lit, i) {
   let h = Math.imul(JOB.x0 + x, 73856093) ^ Math.imul(JOB.z0 + z, 19349663) ^ Math.imul(y, 83492791); h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0;
-  const ox = x + ((h & 3) - 1.5) / 12, oz = z + (((h >> 2) & 3) - 1.5) / 12, ht = .75 + ((h >> 4) & 3) / 12, e = .0625;
+  const ox = x + ((h & 3) - 1.5) / 6, oz = z + (((h >> 2) & 3) - 1.5) / 6, ht = .75 + ((h >> 4) & 3) / 12, e = .0625;
   if (lit) cellLight(i, y);
   for (const s of [1, -1]) {
     quad(ox + e, y, oz + e, 1, 0, 1, 0, 1, 0, 1 - 2 * e, ht, t, 3, s, false);

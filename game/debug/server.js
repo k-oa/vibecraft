@@ -20,11 +20,11 @@ const debugCommands = {
     commands.register('god', ability('god', null, 'Invincible (nothing hurts, no heat, cold or drowning, stamina never ends)'));
     // ---- where things are, and going there (server/services/Commands.js: how things and arguments work)
     commands.where = s => sessions.pos(s); const P = places(terrain, registry), away = (s, q) => { const p = sessions.pos(s); return Math.round(Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z)); }, whole = q => `${Math.floor(q.x)} ${Math.floor(q.y)} ${Math.floor(q.z)}`;
-    if (P) { for (const name of Object.values(P.names).flat()) commands.thing(name, { kind: 'place', find(s) { const q = P.find(name, sessions.pos(s)); if (!q) throw new Error(`No ${name.replace(/_/g, ' ')} anywhere near`); return q; } }); for (const [a, b] of [['camp', 'goblin_camp'], ['goblins', 'goblin_camp'], ['cave', 'entrance']]) commands.thing(a, { ...commands.things.get(b), hidden: true }); }
+    if (P) { for (const name of Object.values(P.names).flat()) commands.thing(name, { kind: 'place', find(s) { const q = P.find(name, sessions.pos(s)); if (!q) throw new Error(`No ${name.replace(/_/g, ' ')} anywhere near`); return q; } }); for (const [a, b] of [['camp', 'goblin_camp'], ['goblins', 'goblin_camp']]) commands.thing(a, { ...commands.things.get(b), hidden: true }); }
     const who = (o, s) => { const p = sessions.pos(o), q = sessions.pos(s); return { e: o.e, player: o, x: p.x, y: p.y, z: p.z, d: Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), label: o === s ? 'You' : o.name, w: .3, h: 1.8 }; };
     for (const n of ['me', 'here']) commands.thing(n, { kind: 'player', find: s => who(s, s) });
     commands.finder((name, s) => { const o = [...sessions].find(o => o !== s && o.name.toLowerCase() === name) || (s.name.toLowerCase() === name ? s : null); return o && { kind: 'player', name, label: o.name, find: s => who(o, s) }; });
-    const where = () => P ? `Above: ${P.names.above.join(', ')}\nBelow: ${P.names.below.join(', ')}\nStructures: ${P.names.structures.join(', ')}\nAlso: river, entrance (a way down), any mob, any player` : 'This world has no biomes: x y z, any mob, any player';
+    const where = () => P ? `Above: ${P.names.above.join(', ')}\nBelow: ${P.names.below.join(', ')}\nStructures: ${P.names.structures.join(', ')}\nAlso: entrance (a way down), any mob, any player` : 'This world has no biomes: x y z, any mob, any player';
     /** beside a mob, not inside it */
     function beside(q) { if (q.beside) for (const dy of [0, 1, -1, 2]) for (let i = 0; i < 8; i++) { const x = q.x + Math.sin(i * .7854) * q.beside, z = q.z + Math.cos(i * .7854) * q.beside, y = Math.floor(q.y + dy + .01); if (!physics.overlaps(x - .3, y, z - .3, x + .3, y + 1.8, z + .3)) return { x, y, z }; } return q; }
     /** everybody of a list to one place: each gets a spot of its own around it, on the ground where there is some, fish in water */
@@ -41,13 +41,20 @@ const debugCommands = {
       };
       for (const q of list) { const p = spot(q); taken.push({ ...p, w: q.w, h: q.h }); if (q.player) players.teleport(q.player, p.x, p.y, p.z); else crit.place(q.e, p.x, p.y, p.z); }
     }
-    const go = name => ({ usage: `/${name} position`, help: name === 'go' ? 'the same as /tp. Alone: the names of all places' : 'go there: /tp river   /tp goblin (the nearest)   /tp me+0,20,0   /tp ~ ~10 ~. Others too: /sheep.1 + me /tp river   /list goblin /tp me', op: true, subject: true, args: ['position?'], run(s, [to], list) {
+    const go = name => ({ usage: `/${name} position`, help: name === 'go' ? 'the same as /tp. Alone: the names of all places' : 'go there: /tp river   /tp goblin (the nearest)   /tp me+0,20,0   /tp ~ ~10 ~. Others too: /troll.1 + me /tp river   /list goblin /tp me', op: true, subject: true, args: ['position?'], run(s, [to], list) {
       if (!to) return where(); if (!inWorld(to.x, to.y, to.z)) throw new Error('that is outside the world'); const name = to.label ? `${to.label} at ${whole(to)}` : whole(to);
       if (list) { flock(s, to, list); return { text: `${commands.count(list)}: now ${to.player ? 'with ' + to.label.toLowerCase() : 'at ' + name}`, list }; }
       const q = beside(to), d = away(s, q); players.teleport(s, q.x, q.y, q.z); return `${to.label ? '' : 'Teleported to '}${name}, ${d} blocks from where you were`;
     } });
     commands.register('tp', go('tp')); commands.register('go', go('go'));
     commands.register('position', { usage: '/position thing', help: 'where the nearest one is. For places the name is enough: /river', op: true, args: ['position'], run: (s, [q]) => `${q.label ? q.label + ' at ' : ''}${whole(q)}, ${away(s, q)} blocks away` });
+    commands.register('biome', {
+      usage: '/biome', help: 'the biome you stand in, what kind of land it is and the numbers that chose it',
+      run(s) {
+        if (!terrain.fieldsAt) throw new Error('this world has no biomes'); const p = sessions.pos(s), x = Math.floor(p.x), z = Math.floor(p.z), q = terrain.fieldsAt(x, z), b = terrain.biomes[q.biome], cave = terrain.under?.(p.x, p.y, p.z);
+        return `${b.label} (${b.name})${cave ? ', under it: ' + cave.label : ''}\nLand: ${q.cls}, ${q.h - terrain.SEA} blocks above the sea${q.water ? ', water at ' + q.water : ''}\nTemperature ${q.t.toFixed(2)}, humidity ${q.m.toFixed(2)}, continentalness ${q.c.toFixed(2)}, erosion ${q.e.toFixed(2)}, weirdness ${q.w.toFixed(2)}`;
+      },
+    });
     commands.register('seed', { usage: '/seed', help: 'the number this world was made from (open the page with ?seed=N to get it again)', run: () => `Seed: ${worldSeed}` });
     // building test scenes
     const cell = q => [Math.floor(q.x), Math.floor(q.y), Math.floor(q.z)];

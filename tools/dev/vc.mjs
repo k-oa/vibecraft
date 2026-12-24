@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Plays the game from the terminal: starts a web server and a headless Chrome, loads the game with ?dev and runs a script.
-//   node tools/dev/vc.mjs run 'await vc.go("plains"); await shot("a")'      or a file: run my.mjs.txt
-//   node tools/dev/vc.mjs shot plains [side] [pitch] [dist]                 one picture of the player somewhere
+//   node tools/dev/vc.mjs run 'await vc.go("lowland"); await shot("a")'      or a file: run my.mjs.txt
+//   node tools/dev/vc.mjs shot lowland [side] [pitch] [dist]                 one picture of the player somewhere
 //   node tools/dev/vc.mjs wardrobe headwear [ids...] [--head] [--female]    a sheet of outfits / headwear / hair / ears / tail
 //   node tools/dev/vc.mjs faces                                             every feeling on every eye shape
 //   node tools/dev/vc.mjs mimes [wall rope ...]                            what mimes play, a row for each act
@@ -55,7 +55,7 @@ const page = (f, a) => pg.evaluate(f, a), print = (...a) => console.log(...a.map
 const FNS = { vc, shot, film, page, print, save, pg }, exec = src => new (Object.getPrototypeOf(async () => {}).constructor)(...Object.keys(FNS), src)(...Object.values(FNS));
 try {
   if (cmd === 'run') await exec(fs.existsSync(rest[0]) ? fs.readFileSync(rest[0], 'utf8') : rest[0]);
-  else if (cmd === 'shot') { await vc.cmd('/time 10:30'); await vc.go(rest[0] || 'plains'); await vc.freeze(); await vc.hud(false); await vc.step(.5); await vc.cam({ side: +(rest[1] || 180), pitch: +(rest[2] || -.2), dist: +(rest[3] || 4) }); await vc.step(); await shot('shot'); print(await vc.state()); }
+  else if (cmd === 'shot') { await vc.cmd('/time 10:30'); await vc.go(rest[0] || null); await vc.freeze(); await vc.hud(false); await vc.step(.5); await vc.cam({ side: +(rest[1] || 180), pitch: +(rest[2] || -.2), dist: +(rest[3] || 4) }); await vc.step(); await shot('shot'); print(await vc.state()); }
   else if (cmd === 'wardrobe') { const key = rest[0] || 'outfit', list = rest.length > 1 ? rest.slice(1) : await page(k => { const o = vibecraft.container.get('resources').appearance, L = { outfit: 'outfits', headwear: 'headwear', hair: 'hair', ears: 'ears', tail: 'tails' }[k]; return o[L].map(x => x.id); }, key); save('wardrobe_' + key, await vc.wardrobe(list.map(id => ({ gender: O.female ? 'female' : 'male', [key]: id })), { head: !!O.head, views: O.head ? [30, 90, 200] : [25, 205], cell: O.head ? 170 : 160 })); }
   else if (cmd === 'mimes') save('mimes', await vc.acts(rest));
   else if (cmd === 'gestures') save('gestures', await vc.acts(rest.filter(x => !/^(player|goblin|mime)$/.test(x)), { who: rest.find(x => /^(player|goblin|mime)$/.test(x)) || 'player' }));
@@ -64,11 +64,11 @@ try {
   else if (cmd === 'anims') {
     const { GROUPS } = await import('./anims.mjs'); await vc.cmd('/survival off'); await vc.cmd('/time 11:00'); await vc.cmd('/weather clear now'); await vc.hud(false);
     for (const n of rest.length ? rest : Object.keys(GROUPS)) { const G = GROUPS[n]; if (!G) { print('no group ' + n); continue; }
-      if (G.place === 'lake') { const q = await page(() => { const T = vibecraft.container.get('terrain'); for (let r = 60; r < 9000; r += 40) for (let a = 0; a < 40; a++) { const x = Math.round(Math.cos(a / 6.366) * r), z = Math.round(Math.sin(a / 6.366) * r); if ([[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]].every(([i, j]) => T.height(x + i, z + j) < T.SEA - 9)) return [x, T.SEA + 1, z]; } }); await vc.go(q); } else { await vc.go('plains'); await vc.set(-22, 0, -22, 22, 9, 22, 'air'); await vc.set(-22, -1, -22, 22, -1, 22, 'grass'); await vc.wait(1.5); }
+      if (G.place === 'lake') { const q = await page(() => { const T = vibecraft.container.get('terrain'); for (let r = 60; r < 9000; r += 40) for (let a = 0; a < 40; a++) { const x = Math.round(Math.cos(a / 6.366) * r), z = Math.round(Math.sin(a / 6.366) * r); if ([[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]].every(([i, j]) => T.height(x + i, z + j) < T.SEA - 9)) return [x, T.SEA + 1, z]; } }); await vc.go(q); } else { await vc.go(); await vc.set(-22, 0, -22, 22, 9, 22, 'air'); await vc.set(-22, -1, -22, 22, -1, 22, 'grass'); await vc.wait(1.5); }
       await vc.freeze(); if (G.before) await G.before(vc, page); await page(() => { delete globalThis.home; }); if (O.fps) await page(() => { const v = vibecraft.container.get('ecs').c.view.get(vibecraft.container.get('player')); v.first = true; v.cur = 0; v.pitch = -.12; }); await film((O.fps ? 'fps_' : 'an_') + n, 9, G.secs, { side: G.side, dist: G.dist || 2.7, pitch: -.1, first: !!O.fps, w: O.fps ? 260 : 190, h: 190, rows: G.rows.map(r => async () => { await vc.hold(null); await page(() => { const K = vibecraft.container, t = K.get('ecs').c.transform.get(K.get('player')), b = K.get('ecs').c.body.get(K.get('player')); globalThis.home ??= [t.pos.clone(), t.yaw, K.get('ecs').c.view.get(K.get('player')).yaw]; t.pos.copy(home[0]); t.yaw = home[1]; K.get('ecs').c.view.get(K.get('player')).yaw = home[1] + Math.PI; b.vx = b.vy = b.vz = 0; }); await r[1](vc, page); }) }); if (G.after) await G.after(page); await vc.hold(null); print(n + ': ' + G.rows.map(r => r[0]).join(', ')); await vc.thaw(); }
     print(await vc.errors());
   }
-  else if (cmd === 'deaths') { await vc.cmd('/survival off'); await vc.go('plains'); await vc.hud(false); await film('deaths', 9, 2.8, { rows: ['cold', 'heat', 'drown', 'quicksand', 'blow', 'lightning', 'fire'].map(d => async () => { await vc.die(null); await vc.step(.6); await vc.die(d, 1); }) }); }
+  else if (cmd === 'deaths') { await vc.cmd('/survival off'); await vc.go(); await vc.hud(false); await film('deaths', 9, 2.8, { rows: ['cold', 'heat', 'drown', 'quicksand', 'blow', 'lightning', 'fire'].map(d => async () => { await vc.die(null); await vc.step(.6); await vc.die(d, 1); }) }); }
   else if (cmd === 'replay') { const seg = +(rest[1] || 0), r = await page(([rep, o]) => vc.replay(rep, o), [rep, { from: seg, drawEvery: O.film ? 6 : 20 }]); print(r); await shot('replay_end'); if (rep.picture) { fs.writeFileSync(path.join(O.out, 'recorded_end.jpg'), Buffer.from(rep.picture.split(',')[1], 'base64')); print(path.join(O.out, 'recorded_end.jpg')); } }
   else { console.error('unknown: ' + cmd); process.exitCode = 2; }
 } catch (e) { console.error(e.stack || e); process.exitCode = 1; }
