@@ -1,10 +1,10 @@
 // Sky, clouds, wind and shared heat: the parts every player must agree on.
 import fs from 'fs';
-import { testServer } from './load.mjs';
+import { check, testServer } from './kit.mjs';
 import { sunAngle, cloudMap, cloudLevels, CLOUD } from '../../shared/atmosphere/atmosphere.js';
 import { SkyPalette } from '../../client/render/sky/SkyPalette.js';
 import { defaults, sanitize } from '../../game/avatar/appearance.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const { ok, end } = check('atmosphere');
 const json = n => JSON.parse(fs.readFileSync(new URL(`../../shared/resources/${n}.json`, import.meta.url)));
 
 // the sun's path: noon, sunset, midnight and sunrise stay where the clock says; the horizon takes longer
@@ -35,4 +35,4 @@ const o = json('appearance'), paint = fs.readFileSync(new URL('../../game/avatar
 ok(o.outfits.every(x => new RegExp(`\\n  ${x.id}\\(P, d`).test(paint)), `all ${o.outfits.length} outfits have a painter`);
 ok(o.outfits.every(x => (!x.headwear || o.headwear.some(h => h.id === x.headwear)) && (!x.tail || o.tails.some(h => h.id === x.tail))), 'their hats and tails exist');
 ok(o.outfits.every((x, i) => !x.tall || sanitize({ ...defaults(o), size: 0, outfit: i }, o).size === o.sizes.length - 1), 'outfits cut for the tallest body set that height');
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all atmosphere tests passed'); process.exit(0);
+end();

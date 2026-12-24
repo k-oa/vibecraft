@@ -1,10 +1,9 @@
 // Trolls: the command, blows and how to avoid them, being climbed on, friends, stone by day (node tools/tests/trolls.test.mjs).
-import { testServer, fakeClient, shared } from './load.mjs';
+import { arena, check } from './kit.mjs';
 import { ACT, KINDS, MOOD, TEMPER, SPOTS, WRIGGLE } from '../../game/trolls/shared.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { registry: reg } = await shared();
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), a = c.avatar.get(s.e), crit = get('system:critters'), sv = get('system:survival'), T = get('system:trolls'), X = Math.round(p.x), Z = Math.round(p.z), Y = 150; get('system:structure').enabled = false; get('system:weather').set('clear', true);
+const { ok, end } = check('troll');
+const { server, k, get, cl, c, world, reg, id, ticks, s, p, a, X, Y, Z } = await arena({ bare: true });
+const crit = get('system:critters'), sv = get('system:survival'), T = get('system:trolls'); get('system:structure').enabled = false; get('system:weather').set('clear', true);
 for (let i = -26; i <= 26; i++) for (let j = -26; j <= 26; j++) { world.set(X + i, Y - 1, Z + j, id('stone')); for (let y = 0; y < 7; y++) world.set(X + i, Y + y, Z + j, 0); }
 const stand = (dx = 0, dz = 0, dy = 0, ground = true) => { Object.assign(p, { x: X + .5 + dx, y: Y + dy, z: Z + .5 + dz }); a.ground = ground; Object.assign(s.v, { grace: 0, out: 0, hp: 10, exp: 0, calm: 0, burn: 0 }); }, clear = () => { for (const [e] of [...c.critter]) get('entities').remove(e); };
 const cmd = line => get('commands').run(s, line), one = () => [...T.all.values()][0], at = u => { const h = (u * 24 + 12) % 24; cmd(`/time ${Math.floor(h)}:${Math.floor(h % 1 * 60)}`); };
@@ -55,4 +54,4 @@ clear(); crit.add('troll', X + 4, Y + .1, Z + 4); ticks(2); ok(T.all.size === 1,
   r = go(() => { const l = []; for (let x = -20; x <= 20; x++) for (let i = 0; i < 4; i++) for (let y = 0; y <= i; y++) { l.push([x, y, -4 + i * 2, 'stone'], [x, y, -3 + i * 2, 'stone']); } return l; }, 40); ok(r.sec > 0, `up steps and down on the other side (${r.sec} s)`);
   const tm = performance.now(); for (let i = 0; i < 20; i++) T.walker.find({ x: X + .5, y: Y, z: Z + .5 }, { x: X + 300, y: Y, z: Z }, 2); console.log('     a hopeless search takes', ((performance.now() - tm) / 20).toFixed(1), 'ms');
 }
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all troll tests passed'); process.exit(0);
+end();

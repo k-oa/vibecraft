@@ -1,12 +1,11 @@
 // Torches, plants and vines stay on what they hang on, whatever way it becomes a machine and back (node tools/tests/hanging.test.mjs)
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check } from './kit.mjs';
 import { key, kx, ky, kz, N6 } from '../../game/physics/cells.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), byName = get('items').byName, id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, st = get('system:structure'), ph = get('system:physicsWorld'), ents = get('entities');
-get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); { const nat = world.isNatural.bind(world); world.isNatural = (x, y, z) => y < Y || nat(x, y, z); }
+const { ok, end } = check('hanging');
+const { get, cl, c, world, reg, id, ticks, s, p, a, X, Y, Z, st, ph, floor } = await arena({ structure: true });
+const byName = get('items').byName;
 const b = (x, y, z, n, q = 0) => world.set(X + x, Y + y, Z + z, n ? id(n) : 0, q), grids = () => [...ph.bodies.keys()].filter(e => ph.bodies.get(e).kind === 'grid');
-const clear = () => { st.enabled = false; for (const [e] of [...c.prefab]) if (c.pos.get(e) && !c.anchor.has(e)) ents.remove(e); for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { world.setCell(X + i, Y - 1, Z + j, id('stone'), 0, 0); for (let y = 0; y < 14; y++) world.setCell(X + i, Y + y, Z + j, 0, 0, 0); } Object.assign(p, { x: X - 6, y: Y, z: Z - 6 }); ticks(20); st.enabled = true; };
+const clear = () => floor({ h: 14, at: [-6, -6], wait: 20 });
 const inWorld = () => { const o = {}; for (let x = -12; x < 13; x++) for (let y = 0; y < 14; y++) for (let z = -12; z < 13; z++) { const v = world.id(X + x, Y + y, Z + z); if (v) { const n = reg.def(v).name; o[n] = (o[n] || 0) + 1; } } return o; }, on = e => { const o = {}; for (const q of ph.bodies.get(e).cells.values()) { const n = reg.def(q.id).name; o[n] = (o[n] || 0) + 1; } return o; };
 const has = o => o.torch_orange === 5 && o.poppy === 1 && o.tall_grass === 1 && o.vine === 2 && o.cobweb === 1, wrench = (x, y, z) => { get('actions').get('assemble')(s, { hit: { x: X + x, y: Y + y, z: Z + z } }); ticks(3); };
 /** a house on a post: a deck with torches on all sides and on top, flowers, vines under it, a cobweb */
@@ -18,4 +17,4 @@ const house = () => { b(0, 0, 0, 'stone'); b(0, 1, 0, 'stone'); b(0, 2, 0, 'ston
 { clear(); st.enabled = false; for (let x = 0; x < 3; x++) b(x, 0, 0, 'oak_planks'); wrench(0, 0, 0); const e = grids()[0], put = (n, x, y, z, face) => { cl.send('grid_place', { e, item: byName.get(n).id, x, y, z, face, sub: 0, at: [0, 0, 0] }); ticks(2); }; Object.assign(p, { x: X, y: Y, z: Z - 2.5 });
   put('poppy', 1, 0, 0, 2); ok(on(e).poppy === 1, 'flowers can be planted on a machine'); put('poppy', 1, 0, 0, 4); ok(on(e).poppy === 1, 'not on its sides'); put('stone', 1, 1, 0, 2); ok(!on(e).poppy && on(e).stone === 1, 'a block takes the place of one'); put('poppy', 0, 0, 0, 2); const q = [...ph.bodies.get(e).cells].find(([, v]) => v.id === id('poppy'))[0]; cl.send('grid_break', { e, x: kx(q), y: ky(q) - 1, z: kz(q), sub: 0 }); ticks(3); ok(grids().every(g => !on(g).poppy), 'and it goes with what it stands on'); }
 { clear(); st.enabled = false; for (let x = 0; x < 2; x++) b(x, 1, 0, 'oak_planks'); b(0, 0, 0, 'vine'); for (let x = -1; x < 2; x++) b(x, 0, 1, 'stone'); wrench(0, 1, 0); ok(!on(grids()[0]).stone && on(grids()[0]).vine === 1, 'a vine does not drag the wall beside it along'); }
-console.log(bad ? bad + ' FAILED' : 'all tests of what hangs passed'); process.exit(bad ? 1 : 0);
+end();

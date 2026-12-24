@@ -3,6 +3,7 @@
 // vc.die('cold'), vc.state(). From the terminal: tools/dev/vc.mjs (starts the game, runs a script, saves pictures). List: vc.help().
 import { THREE } from '../lib/three.js';
 import { addLights } from '../render/Renderer.js';
+import { flatPlace, measure } from './Measure.js';
 const CAUSES = ['', 'cold', 'heat', 'drown', 'quicksand', 'blow', 'lightning', 'fire'];
 const sleep = ms => new Promise(f => (globalThis.realTimeout || setTimeout)(f, ms));
 
@@ -15,6 +16,8 @@ export function installTestKit(V) {
   const look = o => { const a = {}; for (const [key, v] of Object.entries(o)) a[key] = index(key, v); if (a.outfit !== undefined) { const f = opts.outfits[a.outfit]; a.outfitColor ??= f.colors[0]; a.outfitAccent ??= f.colors[1]; } return a; };
   const vc = {
     help: () => Object.keys(vc).join(' '),
+    /** any part of the game by name: vc.get('terrain'), vc.get('system:weather'), vc.get('ecs').c */
+    get: g,
     errors: () => errors.concat([...document.querySelectorAll('#err')].map(e => e.textContent)),
     /** a console command (server or client); resolves to its answer */
     async cmd(line) { const con = g('console'), n = con.log.children.length; con.run(line); for (let i = 0; i < 40; i++) { if (con.log.children.length > n + 1 || i > 3 && con.log.lastChild.className !== 'cmd') break; await sleep(50); } const l = con.log.lastChild; return l && l.className !== 'cmd' ? l.textContent : ''; },
@@ -37,13 +40,35 @@ export function installTestKit(V) {
     cam({ side, yaw, pitch = -.2, dist = 4, first = false } = {}) { const v = view(); v.yaw = side !== undefined ? c.transform.get(P).yaw + Math.PI + side * Math.PI / 180 : yaw ?? v.yaw; v.pitch = pitch; v.dist = dist; v.first = first; v.cur = first ? 0 : dist; },
     /** one picture of the newest animal of a kind near you (critters.json), from `side` degrees around it (0 = its face): await vc.watch('troll', {side: 30, dist: 7, h: 2}) */
     watch(kind, { side = 30, dist = 6, h = 1.5, up = 1.2 } = {}) { let e = null, near = 1e9; for (const [i, cr] of c.critter) if (g('resources').critters.kinds[cr.kind].name === kind && c.rpos.get(i)) { const q = c.rpos.get(i), d = Math.floor(Math.hypot(q.x - pos().x, q.z - pos().z) / 12); if (d <= near) { near = d; e = i; } } if (e === null) throw new Error('no ' + kind + ' here'); const r = c.rpos.get(e), a = c.critter.get(e).yaw + side * Math.PI / 180, cam = g('renderer').cam; V.paused = true; cam.position.set(r.x + Math.sin(a) * dist, r.y + h + up, r.z + Math.cos(a) * dist); cam.lookAt(r.x, r.y + h, r.z); cam.updateMatrixWorld(); g('renderer').bump(); g('system:render').update(0); },
+    /** the camera anywhere: from and at are places in the world [x, y, z]; one frame is drawn (frozen) */
+    aim(from, at) { const cam = g('renderer').cam; V.paused = true; cam.position.set(...from); cam.lookAt(...at); cam.updateMatrixWorld(); g('renderer').bump(); g('terrainRenderer').settle?.(); g('system:render').update(0); },
+    /** the same around a place: side = degrees around it (0 = from +z), up = degrees above the ground */
+    orbit(at, { side = 35, up = 25, dist = 9 } = {}) { const a = side * Math.PI / 180, b = up * Math.PI / 180; vc.aim([at[0] + Math.sin(a) * Math.cos(b) * dist, at[1] + Math.sin(b) * dist, at[2] + Math.cos(a) * Math.cos(b) * dist], at); },
+    /** what the camera sees now, cut to w x h, as a data URL (drawn again: a browser forgets a frame as soon as it was shown) */
+    picture(w = 400, h = 300) { g('renderer').bump(); g('system:render').update(0); const s = g('renderer').R.domElement, q = document.createElement('canvas'), f = Math.max(w / s.width, h / s.height); q.width = w; q.height = h; q.getContext('2d').drawImage(s, (w - s.width * f) / 2, (h - s.height * f) / 2, s.width * f, s.height * f); return q.toDataURL('image/png'); },
+    /** pictures [[label, data URL], ...] in one, `cols` beside each other */
+    async sheet(pics, { cols = Math.ceil(Math.sqrt(pics.length)) } = {}) {
+      const L = await Promise.all(pics.map(async ([, u]) => { const m = new Image(); m.src = u; await m.decode(); return m; })), w = Math.max(...L.map(m => m.width)), h = Math.max(...L.map(m => m.height)), q = document.createElement('canvas'), x = q.getContext('2d'); q.width = Math.min(cols, L.length) * w; q.height = Math.ceil(L.length / cols) * h; x.font = 'bold 13px sans-serif';
+      L.forEach((m, i) => { const X = i % cols * w, Y = Math.floor(i / cols) * h, t = pics[i][0] || ''; x.drawImage(m, X, Y); if (!t) return; x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(X, Y, x.measureText(t).width + 12, 19); x.fillStyle = '#fff'; x.fillText(t, X + 6, Y + 14); }); return q.toDataURL('image/png');
+    },
+    /**
+     * Blocks from a drawing (tools/dev/scenes.mjs has examples). `S = stone`, `L = lever:2` say what a letter means, `y 0` begins a layer, its lines go from
+     * north (-z) to south, letters from west (-x) to east; '.' and space leave a cell alone, '_' is air. The place around is emptied first (`bare`: not).
+     * Returns { at: the corner in the world, size, mid }
+     */
+    async build(text, { at = null, margin = 3, bare = false } = {}) {
+      const key = {}, cells = []; let y = 0, z = 0; for (const raw of text.split('\n')) { const l = raw.replace(/\s+$/, ''), d = l.match(/^\s*(\S)\s*=\s*([\w]+)(?::(\d+))?/), n = l.match(/^\s*y\s+(-?\d+)\s*$/); if (!l || l.trim()[0] === '#') continue; if (d) { key[d[1]] = [d[2], +(d[3] || 0)]; continue; } if (n) { y = +n[1]; z = 0; continue; } [...l].forEach((ch, x) => { if (ch === '.' || ch === ' ') return; const b = ch === '_' ? ['air', 0] : key[ch]; if (!b) throw new Error(`the drawing does not say what '${ch}' is`); cells.push([x, y, z, ...b]); }); z++; }
+      const max = i => Math.max(...cells.map(q => q[i])), size = [max(0) + 1, max(1) + 1, max(2) + 1], p = pos(), o = at || [Math.floor(p.x) + 4, Math.floor(p.y + .01), Math.floor(p.z) - (size[2] >> 1)], net = g('net'), fill = (a, b, n, s = 0) => net.send('command', { line: `fill ${a.join(' ')} ${b.join(' ')} ${n} ${s}` });
+      if (!bare) { const a = [o[0] - margin, o[1], o[2] - margin], b = [o[0] + size[0] + margin - 1, o[1] + size[1] + 4, o[2] + size[2] + margin - 1]; fill(a, b, 'air'); fill([a[0], o[1] - 1, a[2]], [b[0], o[1] - 1, b[2]], 'grass'); }
+      cells.sort((a, b) => a[1] - b[1]); for (const [x, y, z, n, s] of cells) fill([o[0] + x, o[1] + y, o[2] + z], [o[0] + x, o[1] + y, o[2] + z], n, s);
+      return { at: o, size, mid: [o[0] + size[0] / 2, o[1] + size[1] / 2, o[2] + size[2] / 2] };
+    },
     select(name) { const it = g('items').byName.get(name); if (!it) throw new Error('no item ' + name); g('hotbar').choose(it.id); },
     /** a biome by name (as /go finds it: the nearest place of it), a flat dry spot (no name), or coordinates; waits until the ground is there */
     async go(where = null, up = 0) {
-      const T = g('terrain'); let q = Array.isArray(where) ? where : null;
-      if (typeof where === 'string') { const was = V.paused; V.paused = false; const r = await vc.cmd('/go ' + where); if (!/ at -?\d/.test(r)) throw new Error('no place ' + where + ': ' + r); await sleep(300); const p = pos(); q = [Math.floor(p.x), Math.floor(p.y) + up, Math.floor(p.z)]; if (up) await vc.cmd(`/tp ${q.join(' ')}`); for (let i = 0; i < 120; i++) { await sleep(250); if (g('terrainRenderer').readyAt(q[0], q[2]) && i > 8) break; } V.paused = was; return q; }
-      if (!q) for (let r = 60; r < 14000 && !q; r += 70) for (let a = 0; a < 40; a++) { const x = Math.round(Math.cos(a / 6.366) * r), z = Math.round(Math.sin(a / 6.366) * r), h = T.height(x, z); if (h < T.SEA + 2 || (where && T.biome(x, z).name !== where)) continue; if ([[5, 0], [-5, 0], [0, 5], [0, -5]].every(([i, j]) => Math.abs(T.height(x + i, z + j) - h) < 2 && (!where || T.biome(x + i * 9, z + j * 9).name === where))) { q = [x, h + 1 + up, z]; break; } }
-      if (!q) throw new Error('no place ' + where); const was = V.paused; V.paused = false; await vc.cmd(`/tp ${q.join(' ')}`); for (let i = 0; i < 120; i++) { await sleep(250); if (g('terrainRenderer').readyAt(q[0], q[2]) && i > 8) break; } V.paused = was; return q;
+      const was = V.paused, there = async q => { for (let i = 0; i < 120; i++) { await sleep(250); if (g('terrainRenderer').readyAt(q[0], q[2]) && i > 8) break; } V.paused = was; return q; }; V.paused = false;
+      if (typeof where === 'string') { const r = await vc.cmd('/go ' + where); if (!/ at -?\d/.test(r)) throw new Error('no place ' + where + ': ' + r); await sleep(300); const p = pos(), q = [Math.floor(p.x), Math.floor(p.y) + up, Math.floor(p.z)]; if (up) await vc.cmd(`/tp ${q.join(' ')}`); return there(q); }
+      const q = where || flatPlace(g('terrain')); if (!q) throw new Error('no flat place'); if (!where) q[1] += up; await vc.cmd(`/tp ${q.join(' ')}`); return there(q);
     },
     /** blocks relative to the player: set(2, 0, 0, 'iron'), or a box set(1,0,1, 3,2,3, 'glass') */
     set(...a) { const p = pos(), n = a.pop(), q = [p.x, p.y + .01, p.z].map(Math.floor), A = a.slice(0, 3).map((v, i) => v + q[i]), B = (a.length > 3 ? a.slice(3, 6) : a.slice(0, 3)).map((v, i) => v + q[i]); return vc.cmd(`/fill ${A.join(' ')} ${B.join(' ')} ${n}`); },
@@ -51,8 +76,6 @@ export function installTestKit(V) {
     wear(o) { g('net').send('set_appearance', { ...c.appearance.get(P), ...look(o) }); },
     /** play a way to go down (cold heat drown quicksand blow lightning fire), n picks the variant; null ends it */
     die(cause, n = 1) { const p = c.plight.get(P); p.d = cause ? CAUSES.indexOf(cause) + 16 * n : 0; p.k = !cause ? 0 : cause === 'cold' ? 3 : 5; },
-    /** a service of the game by name, for looking inside: vc.get('lighting').shadows */
-    get(n) { return g(n); },
     state() { const p = pos(), b = body(), v = view(), T = g('terrain'), q = c.vitals.get(P) || {}; return { pos: [p.x, p.y, p.z].map(x => +x.toFixed(2)), speed: +Math.hypot(b.vx, b.vz).toFixed(2), vy: +b.vy.toFixed(2), ground: b.ground, wet: b.wet, stamina: +(b.stamina ?? 1).toFixed(2), tired: !!b.tired, sprinting: !!b.sprinting, crouch: !!b.crouch, glide: !!b.glide, flying: g('flight').isFlying, first: v.first, item: g('hotbar').current().label, biome: T.biome?.(Math.floor(p.x), Math.floor(p.z))?.name, hp: q.hp, air: q.air, felt: q.felt, plight: { ...c.plight.get(P) }, entities: [...c.prefab].length, open: ['inv', 'menu', 'debugMenu', 'console', 'creator', 'report'].filter(i => { const e = document.getElementById(i); return e && getComputedStyle(e).display !== 'none'; }), errors: vc.errors().length }; },
     /** a sheet of characters on a plain ground. Every entry is a look; views = degrees. Returns a data URL (vc.mjs saves it) */
     async wardrobe(looks, { views = [25, 205], cell = 200, zoom = 1, head = false, bg = 0x484a77 } = {}) {
@@ -93,13 +116,19 @@ export function installTestKit(V) {
     async flicker(looks, gap = .012) {
       const { makeModel } = await import('../../game/avatar/client/models.js'), { sanitize } = await import('../../game/avatar/appearance.js'), scene = new THREE.Scene(), out = []; for (const o of looks) { const m = makeModel(sanitize({ ...opts.defaults, size: 2, ...look(o) }, opts), opts, scene); m.root.updateMatrixWorld(true); const found = coplanar(m.root, gap * 1.8 / 32); scene.remove(m.root); for (const f of found.slice(0, 8)) out.push(`${Object.values(o).join(' ')}: ${f}`); } return out;
     },
+    /** the 30 seconds of /measure as numbers; short: .3 = a third of the time */
+    measure: (o = {}) => measure(k, o),
     report: note => g('recorder').report(note || 'from vc'),
-    /** plays a report from its segment `from` (default: as early as there is one). onFrame(second) may draw. Returns the end state next to the recorded one */
-    async replay(rep, { from = 0, speed = 1, drawEvery = 12 } = {}) {
-      const segs = rep.segs.filter(s => s.dt.length), s0 = segs[from], K = s0.key, R = g('renderer').R, rec = g('recorder'), realR = R.render, el = new Map(); rec.replaying = true; V.paused = true; vc.closeAll();
+    /** the world as it was at the start of a report's segment: weather, clock, the blocks the player changed, place, view, things in hand. Frozen */
+    async place(rep, from = 0) {
+      const K = rep.segs[from].key; V.paused = true; vc.closeAll();
       if (rep.appearance) g('net').send('set_appearance', rep.appearance); await vc.cmd('/weather ' + (K.weather || 'clear') + ' now'); if (K.clock[1]) { const h = (K.clock[0] / K.clock[1] * 24 + 12) % 24; await vc.cmd(`/time ${Math.floor(h)}:${Math.floor(h % 1 * 60)}`); }
       for (const a of ['fly', 'noclip', 'god']) if (K.abilities[a]) await vc.cmd(`/${a} on`); await vc.go(K.pos); for (const [x, y, z, n, st, lq] of K.edits) g('net').send('command', { line: `fill ${x} ${y} ${z} ${x} ${y} ${z} ${n} ${st}` }), lq && g('net').send('command', { line: `water ${x} ${y} ${z}` }); await sleep(1200); V.paused = false; await sleep(300); await vc.cmd(`/tp ${K.pos.join(' ')}`); await sleep(400); V.paused = true;
-      const H = g('hotbar'), b = body(), t = c.transform.get(P), v = view(); K.items.forEach((id, i) => { H.slots[i] = id; }); H.select(K.sel); [t.pos.x, t.pos.y, t.pos.z] = K.pos; t.yaw = K.yaw; [b.vx, b.vy, b.vz] = K.vel; b.stamina = K.stamina; [v.yaw, v.pitch, v.first, v.dist] = K.view; g('flight').setFlying(K.flying);
+      const H = g('hotbar'), b = body(), t = c.transform.get(P), v = view(); K.items.forEach((id, i) => { H.slots[i] = id; }); H.select(K.sel); [t.pos.x, t.pos.y, t.pos.z] = K.pos; t.yaw = K.yaw; [b.vx, b.vy, b.vz] = K.vel; b.stamina = K.stamina; [v.yaw, v.pitch, v.first, v.dist] = K.view; v.cur = v.first ? 0 : v.dist; g('flight').setFlying(K.flying); return K;
+    },
+    /** plays a report from its segment `from` (default: as early as there is one). onFrame(second) may draw. Returns the end state next to the recorded one */
+    async replay(rep, { from = 0, speed = 1, drawEvery = 12 } = {}) {
+      const segs = rep.segs.filter(s => s.dt.length), s0 = segs[from], R = g('renderer').R, rec = g('recorder'), realR = R.render, el = new Map(); rec.replaying = true; await vc.place({ ...rep, segs }, from); const t = c.transform.get(P);
       // the clock the game sees is the recorded one
       const now0 = performance.now(), realNow = performance.now.bind(performance), realST = globalThis.setTimeout, realCT = globalThis.clearTimeout; let virt = now0, tid = 1e9; const timers = new Map(); globalThis.realTimeout = realST.bind(globalThis); performance.now = () => virt; globalThis.setTimeout = (f, ms = 0, ...a) => { timers.set(++tid, [virt + ms, f, a]); return tid; }; globalThis.clearTimeout = id => { if (!timers.delete(id)) realCT(id); };
       let frames = 0; const drift = [];

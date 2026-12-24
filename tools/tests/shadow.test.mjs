@@ -1,9 +1,9 @@
 // Sun shadow horizon map (client/render/workers/shadow.worker.js). node tools/tests/shadow.test.mjs
-import { shared } from './load.mjs';
+import { check, shared } from './kit.mjs';
 const { res, terrain: T } = await shared();
 let out; globalThis.self = globalThis; globalThis.postMessage = m => { out = m; };
 await import('../../client/render/workers/shadow.worker.js');
-let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
+const { ok, end } = check('shadow');
 self.onmessage({ data: { type: 'init', blocks: res.blocks, liquids: res.liquids, worldgen: res.worldgen, seed: 0 } });
 // a 30-high tower on the terrain; the sun at 45 degrees from +x: the shadow is ~30 blocks long towards -x
 const x0 = 1000, z0 = -800, N = 512, tx = x0 + 300, tz = z0 + 256, gh = T.height(tx, tz) + 1;
@@ -17,4 +17,4 @@ const ground = x => T.height(x, tz + 1) + 1;
 ok(S(tx - 10, tz + 1) > ground(tx - 10) + 15, 'ground 10 blocks behind the tower is in shadow (S well above it)');
 ok(S(tx - 45, tz + 1) <= ground(tx - 45) + 1, 'ground 45 blocks behind is lit again (shadow ~30 long + hills)');
 ok(S(tx + 6, tz + 1) <= ground(tx + 6) + 1, 'the sunny side of the tower is lit');
-console.log(fails ? fails + ' FAILED' : 'all shadow tests passed'); if (fails) process.exit(1);
+end();

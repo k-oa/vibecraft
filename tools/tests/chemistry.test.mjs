@@ -1,11 +1,11 @@
 // Chemistry is one system (node tools/tests/chemistry.test.mjs): fire, water, electricity and weight act on blocks of the world, on blocks of machines
 // and logs, on things and on creatures by what they are made of. The second half adds things the game does not have (a door, an electric eel,
 // a rubber suit) as data only, and expects them to behave.
-import { testServer, fakeClient } from './load.mjs';
+import { check, testServer, fakeClient } from './kit.mjs';
 import { makeLiq, cellLiquid } from '../../shared/world/coords.js';
 import { CLUB, PAN, BARE, LIT, kind } from '../../game/goblins/shared.js';
 import { stateCells, unpack } from '../../game/physics/cells.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const { ok, end } = check('chemistry');
 // ---- what does not exist yet: only JSON
 const patch = res => {
   res.blocks = { ...res.blocks, blocks: [...res.blocks.blocks, { id: 250, name: 'door', material: 'wood', shape: 'slab', textures: { all: 'wood_side' } }, { id: 251, name: 'rubber_block', material: 'rubber', textures: { all: 'iron' } }] };
@@ -63,4 +63,4 @@ stand();
 { floor(); sv.on = true; const a = c.appearance.get(s.e), O = res.appearance.outfits.findIndex(o => o.id === 'rubber'), K = res.appearance.outfits.findIndex(o => o.id === 'knight'); set(0, 0, 0, 'iron'); const go = (outfit, wet) => { a.outfit = outfit; M.setWet(s.e, wet); s.joltT = 0; ticks(40); let hit = false; const n = cl.of('jolt').length; shock.shock(X, Y, Z); for (let i = 0; i < 20; i++) { stand(0, 0); p.y = Y + 1; s.v.grace = 0; s.v.hp = 10; server.tick(); } hit = cl.of('jolt').length > n; ticks(60); return hit; };
   ok(go(0, 0), 'a player on live metal is shocked'); ok(!go(O, 0), 'not in a rubber suit'); ok(!go(O, 100), 'not even a wet one'); a.outfit = O; stand(6, 6); s.v.grace = 0; s.v.hp = 10; get('events').emit('lightning', X + 6, Y - 1, Z + 6); ok(s.v.hp === 10, 'lightning does not hurt it'); a.outfit = K; ok(M.metal(s.e), 'a knight wears metal'); a.outfit = O; c.avatar.get(s.e).held = 'sword'; ok(M.metal(s.e) && !M.conducts(s.e), 'rubber beats the sword in the hand'); c.avatar.get(s.e).held = ''; a.outfit = 0; ok(!M.metal(s.e), 'cloth is no metal'); sv.on = false; stand(); }
 { floor(); set(0, 0, 0, 'iron'); set(1, 0, 0, 'rubber_block'); set(2, 0, 0, 'iron'); shock.shock(X, Y, Z); ticks(10); ok(shock.isCharged(X, Y, Z) && !shock.isCharged(X + 2, Y, Z), 'a block of rubber stops a current'); }
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all chemistry tests passed'); process.exit(0);
+end();

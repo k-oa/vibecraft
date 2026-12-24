@@ -1,12 +1,11 @@
 // Levers, buttons, electric lamps and the weak red current (node tools/tests/switches.test.mjs): on as long as the lever is down, through metal that touches, harmless, on machines too.
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check, pace } from './kit.mjs';
 import { key } from '../../game/physics/cells.js';
 import { DIR } from '../../game/piston/shared.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), items = get('items').byName, id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, st = get('system:structure'), ph = get('system:physicsWorld'), ents = get('entities'), G = get('system:matter').grids, W = get('cellStates').layer('weak'), C = get('cellStates').layer('charge'), sw = get('system:switches'), IC = id('iron_chunk');
-get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); st.enabled = false; { const nat = world.isNatural.bind(world); world.isNatural = (x, y, z) => y === Y - 1 || nat(x, y, z); }
-const floor = () => { for (const [e] of [...c.prefab]) if (c.pos.get(e) && !c.anchor.has(e)) ents.remove(e); for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) for (let y = -1; y < 8; y++) { if (y >= 0) world.setCell(X + i, Y + y, Z + j, 0, 0, 0); else world.setCell(X + i, Y - 1, Z + j, id('stone'), 0, 0); C.set(X + i, Y + y, Z + j, 0); } Object.assign(p, { x: X - 3, y: Y, z: Z - 3 }); ticks(45); };
+const { ok, end } = check('switch');
+const { server, get, cl, c, world, items, id, ticks, s, p, a, X, Y, Z, st, ph, floor: lay } = await arena();
+const G = get('system:matter').grids, W = get('cellStates').layer('weak'), C = get('cellStates').layer('charge'), sw = get('system:switches'), IC = id('iron_chunk');
+const floor = () => lay({ at: [-3, -3], wait: 45, layers: [C] });
 const at = (x, y = 0, z = 0) => world.id(X + x, Y + y, Z + z), stt = (x, y = 0, z = 0) => world.state(X + x, Y + y, Z + z), b = (x, y, z, n, q = 0) => world.set(X + x, Y + y, Z + z, typeof n === 'string' ? id(n) : n, q), weak = (x, y = 0, z = 0) => W.has(X + x, Y + y, Z + z);
 const tap = (x, y = 0, z = 0, e = 0) => cl.send('switch', e ? { e, x, y, z } : { e: 0, x: X + x, y: Y + y, z: Z + z }), wire = (a, n, z = 0) => { for (let i = 0; i < n; i++) b(a + i, 0, z, IC, 3); };   // pieces 0 and 1: a thin line along x at the bottom
 const L = id('lever'), B = id('button'), P = id('piston'), LAMP = id('electric_lamp'), LIT = id('electric_lamp_on'), UP = 2, primed = () => c.primed.size;
@@ -37,11 +36,11 @@ const mach = (...l) => { for (const q of l) b(...q); const e = ph.gridFromWorld(
 { floor(); const e = mach([0, 0, 0, 'iron'], [1, 0, 0, 'lever', 0], [0, 0, 1, 'lever', 4 | 8]); get('actions').get('assemble')(s, { grid: { e } }); ticks(3); let n = 0; for (let i = -3; i < 4; i++) for (let j = -3; j < 4; j++) for (let y = -1; y < 3; y++) if (at(i, y, j) === L) { const f = stt(i, y, j) & 7, d = DIR[f]; if (at(i - d[0], y - d[1], j - d[2]) === id('iron')) n++; } ok(n === 2, 'taken apart, its levers still sit on it'); }
 // ---- far away
 { floor(); tap(0); b(0, 0, 0, L, UP); Object.assign(p, { x: X - 14, y: Y, z: Z }); tap(0); ticks(2); ok(stt(0) === UP, 'out of reach'); }
-{ floor(); for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) for (let y = 0; y < 4; y++) b(i, y, j, 'iron'); b(0, 4, 0, L, UP); ticks(2); Object.assign(p, { x: X, y: Y + 4, z: Z }); const t = performance.now(); tap(0, 4); ticks(1); const ms = performance.now() - t; ok(W.size > 1000 && W.size <= 2100 && ms < 150, `the largest network: ${W.size} cells in ${ms.toFixed(0)} ms`); }
+{ floor(); for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) for (let y = 0; y < 4; y++) b(i, y, j, 'iron'); b(0, 4, 0, L, UP); ticks(2); Object.assign(p, { x: X, y: Y + 4, z: Z }); const t = performance.now(); tap(0, 4); ticks(1); const ms = performance.now() - t; ok(W.size > 1000 && W.size <= 2100 && ms < 150 * pace(), `the largest network: ${W.size} cells in ${ms.toFixed(0)} ms`); }
 // ---- small pieces and what lies on them come to rest (they used to fall for ever above a thin wire)
 { let n = 0; get('events').on('landed', () => n++); const col = (name, want, falls, set) => { floor(); st.enabled = true; n = 0; set(); ticks(120); const got = [0, 1].map(y => at(0, y) + ':' + stt(0, y)).join(' '); ok(n === falls && got === want.map(q => id(q[0]) + ':' + q[1]).join(' '), name + (n === falls ? '' : ` (landed ${n} times)`)); st.enabled = false; }, A = ['air', 0], I = m => ['iron_chunk', m];
   col('a piece whose prop is taken falls onto the wire', [I(162), A], 1, () => { b(0, 0, 0, IC, 162); b(0, 1, 0, IC, 32); b(0, 0, 0, IC, 34); }); col('from the upper half of a cell to its lower half', [I(32), A], 1, () => b(0, 0, 0, IC, 128));
   col('planks lie on a wire', [I(34), ['oak_planks', 0]], 0, () => { b(0, 0, 0, IC, 34); b(0, 1, 0, 'oak_planks'); }); col('and fall on it', [I(17), ['oak_planks', 0]], 1, () => { b(0, 0, 0, IC, 17); b(0, 3, 0, 'oak_planks'); });
   col('a piece lands on another', [I(21), A], 1, () => { b(0, 0, 0, IC, 17); b(0, 3, 0, IC, 1); }); col('the last one makes a whole block', [['iron', 0], A], 1, () => { b(0, 0, 0, IC, 251); b(0, 3, 0, IC, 4); }); }
 { floor(); b(0, 0, 0, IC, 34); Object.assign(p, { x: X + .85, y: Y + .499, z: Z + .5 }); cl.send('place', { item: items.get('iron_chunk').id, hit: { x: X, y: Y - 1, z: Z, face: 2, sub: 2, py: Y, prev: [X, Y, Z] }, look: { x: 1, y: -1, z: 0 } }); ticks(2); ok(stt(0) === 35, 'a piece can be added while one stands on the others'); }
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all switch tests passed'); process.exit(0);
+end();

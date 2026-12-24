@@ -10,6 +10,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } });
 await ctx.addInitScript(fake);
+await ctx.addInitScript(() => { localStorage.vibecraftOptions = JSON.stringify({ radius: 64, res: .5, antialias: false, workers: 1, volume: 0, clouds: false, shadows: false }); });   // two games at once on a machine without a graphics card
 const errs = [];
 async function open(tag) {
   const page = await ctx.newPage();
@@ -46,13 +47,13 @@ await guest.waitForTimeout(2500);
 const seen = await guest.evaluate(s => vibecraft.container.get('world').id(s.x, s.y, s.z), spot);
 ok(seen > 0, 'a block the host places appears in the guest\'s world (id ' + seen + ')');
 await guest.close({ runBeforeUnload: true });
-await host.waitForTimeout(1500);
+for (let i = 0; i < 100 && (await players(host)).length > 1; i++) await host.waitForTimeout(200);
 ok((await players(host)).length === 1, 'when the guest closes the game, the host sees them leave');
 const guest2 = await open('guest2');
 ok(await mode(guest2) === 'lan-guest', 'another player joins the same host');
 await host.close({ runBeforeUnload: true });
 let msg = ''; const t0 = Date.now();   // a slow machine without a graphics card may need a few seconds for its next frame
-while (!msg && Date.now() - t0 < 15000) { await guest2.waitForTimeout(250); msg = await guest2.evaluate(() => [...document.querySelectorAll('#err')].map(e => e.textContent).join(' ')); }
+while (!msg && Date.now() - t0 < 40000) { await guest2.waitForTimeout(250); msg = await guest2.evaluate(() => [...document.querySelectorAll('#err')].map(e => e.textContent).join(' ')); }
 console.log(`     (told after ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 ok(/closed the game/.test(msg), 'when the host closes the game, the guest is told: "' + msg.slice(0, 60) + '…"');
 errs.splice(0, errs.length, ...errs.filter(e => !/closed the game/.test(e)));

@@ -1,9 +1,9 @@
 // Biomes, weather, wetness, lightning, TNT, animals and the feel of the ground (node tools/tests/ambience.test.mjs).
-import { testServer, fakeClient, shared } from './load.mjs';
+import { check, testServer, fakeClient, shared } from './kit.mjs';
 import { cellId } from '../../shared/world/coords.js';
 import { createMovement } from '../../shared/physics/movement.js';
 import { VoxelPhysics } from '../../shared/physics/VoxelPhysics.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const { ok, end } = check('ambience');
 
 // ---- biomes: the two ways of asking for a block agree, everything named exists, variety
 const S = await shared(), T = S.terrain, names = new Set(S.res.critters.kinds.map(k => k.name));
@@ -45,4 +45,4 @@ const still = { mx: 0, mz: 0, jump: false }, go = { mx: 1, mz: 0, jump: false };
 const ice = run('ice', 1, still, { y: 0, vx: 5, vy: 0 }).x, stone = run('stone', 1, still, { y: 0, vx: 5, vy: 0 }).x; ok(ice > stone * 3, `you slide on ice (${ice.toFixed(1)} against ${stone.toFixed(1)} blocks)`);
 const slime = S.registry.defs.find(d => d && d.bounce > .5); ok(run(slime.name, 3, still, { y: 6, vx: 0, vy: 0 }).top > 1.5, `${slime.name} throws you back up`);
 const slow = S.registry.defs.find(d => d && d.slow < 1 && S.registry.collision[d.id]); ok(run(slow.name, 1, go).x < run('stone', 1, go).x * .9, `${slow.name} slows you down`);
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all ambience tests passed'); process.exit(0);
+end();

@@ -1,7 +1,7 @@
 // A river that goes downhill (/river): it rests on its slope, the waterfall is there while the river arrives, dams, buckets, broken banks, water wheels (node tools/tests/river.test.mjs)
-import { testServer, fakeClient } from './load.mjs';
+import { check, testServer, fakeClient } from './kit.mjs';
 import { liqAmount, liqType } from '../../shared/world/coords.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const { ok, end } = check('river');
 const { server } = await testServer(), k = server.container, get = n => k.get(n); fakeClient(server);
 const w = get('world'), fl = get('system:fluids'), L = get('liquids'), id = n => get('registry').id(n), courses = get('courses'), p = () => get('ecs').c.pos.get([...get('sessions')][0].e), current = get('current'), V = {};
 get('system:survival').on = false; get('system:weather').set('clear', true);
@@ -23,4 +23,4 @@ const push = (q, y = q.top - .3) => current.at(q.X + .5, y, q.Z + .5, V); push(a
 { get('system:structure').enabled = false; const x = f0.X + 1, y = Math.ceil(f0.top) + 2, z = f0.Z; w.setCell(x, y, z, id('water_wheel'), 2, 0); T(200); const s = get('system:rotation').speedAt?.(x, y, z) ?? get('cellStates').layer('spin').get(x, y, z) - 128; ok(s !== -128 && Math.abs(s) > 3, `a water wheel in the fall (speed ${s})`); const q = at(30), y2 = Math.ceil(q.top) - 1; w.setCell(q.X, y2 + 1, q.Z, id('water_wheel'), 2, 0); T(200); const s2 = get('system:rotation').speedAt?.(q.X, y2 + 1, q.Z) ?? get('cellStates').layer('spin').get(q.X, y2 + 1, q.Z) - 128; ok(Math.abs(s2) > .3, `and one in the river (speed ${typeof s2 === 'number' ? s2.toFixed(2) : s2})`); }
 { const q = at(75); let zb = q.Z; while (courses.at(q.X, zb)) zb++; const y = Math.ceil(q.top) - 1; for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) w.setCell(q.X + j, y - 1 + 0, zb + i, 0, 0, 0), w.setCell(q.X + j, y, zb + i, 0, 0, 0); T(300); const h = y - 1 + (amt(q.X + 1, y - 1, zb + 5) + amt(q.X + 1, y, zb + 5)) / 240; ok(Math.abs(h + 0 - height(q)) < .2, `a basin dug beside it fills to the river's height there (${h.toFixed(2)}, river ${height(q).toFixed(2)})`); T(300); ok(fl.near.size + fl.far.size < 60, `then it is quiet (${fl.near.size + fl.far.size} busy)`); }
 { const t = []; for (let i = 0; i < 100; i++) { const a = performance.now(); T(1); t.push(performance.now() - a); } console.log('ms per tick', (t.reduce((a, b) => a + b) / 100).toFixed(2), 'worst', Math.max(...t).toFixed(1)); }
-console.log(bad ? bad + ' FAILED' : 'all river tests passed'); process.exit(bad ? 1 : 0);
+end();

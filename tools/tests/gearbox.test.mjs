@@ -1,11 +1,11 @@
 // Gearboxes: which way each side turns, teeth in gaps, on a mill, where they go when they are built, on machines (node tools/tests/gearbox.test.mjs)
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check } from './kit.mjs';
 import { makeLiq, LIQ_FULL } from '../../shared/world/coords.js';
 import { mesh, network, axleAt, boxSides, boxOf, AXLE, TEETH, TOUCH, COORD } from '../../shared/world/rotors.js';
 import { ways } from '../../game/glue/smart.js';
 import { resolvePlacement } from '../../shared/world/placement.js';
 import { key, kx, ky, kz } from '../../game/physics/cells.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const { ok, end } = check('gearbox');
 // ---- the rules
 ok([...Array(12).keys()].every(q => { const [d, e] = boxSides(q); return boxOf(d, e) === q && boxOf(e, d) === q && axleAt('gearbox', q % 3, d) && axleAt('gearbox', q % 3, e) && !d.some((v, i) => v && e[i]); }) && new Set([...Array(12).keys()].map(q => boxSides(q).join('|'))).size === 12, 'twelve ways to stand, the two cogs always on open sides next to each other');
 const kinds = ['shaft', 'cog', 'large_cog', 'wheel', 'gearbox'], all = []; for (const a of kinds) for (const b of kinds) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (const d of TOUCH) { const m = mesh(a, i, b, j, d); if (m) all.push({ a, b, i, j, d, m, back: mesh(b, j, a, i, d.map(v => -v)) }); }
@@ -28,11 +28,10 @@ ok(boxes.length > 100 && all.every(q => q.back && Math.abs(q.back.s * q.m.s - 1)
   ok(ways(side({ kind: 'gearbox', axis: 0 }), side(null), now, true) === null, 'and a gearbox on a plain block like any block'); }
 
 // ---- on the server
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), items = get('items').byName, id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, st = get('system:structure'), ph = get('system:physicsWorld'), ents = get('entities'), rot = get('system:rotation'), R = get('rules').rotation, L = get('cellStates').layer('charge'), W = get('liquids').WATER;
-get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); st.enabled = false; { const nat = world.isNatural.bind(world); world.isNatural = (x, y, z) => y === Y - 1 || nat(x, y, z); }
+const { server, k, get, cl, c, world, reg, items, id, ticks, s, p, a, X, Y, Z, st, ph, floor } = await arena();
+const rot = get('system:rotation'), R = get('rules').rotation, L = get('cellStates').layer('charge'), W = get('liquids').WATER;
 const b = (x, y, z, n, q = 0) => world.set(X + x, Y + y, Z + z, n ? id(n) : 0, q), sp = (x, y, z) => rot.speed(X + x, Y + y, Z + z), at = (x, y, z) => world.id(X + x, Y + y, Z + z), near = (a, q, e = .02) => Math.abs(a - q) <= e * Math.max(1, Math.abs(q));
-const clear = () => { for (const [e] of [...c.prefab]) if (c.pos.get(e) && !c.anchor.has(e)) ents.remove(e); for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { world.setCell(X + i, Y - 1, Z + j, id('stone'), 0, 0); for (let y = 0; y < 12; y++) world.setCell(X + i, Y + y, Z + j, 0, 0, 0); } Object.assign(p, { x: X - 12, y: Y, z: Z - 12 }); ticks(60); };
+const clear = () => floor({ h: 12 });
 let flow = 0; get('current').addSource((x, y, z, o) => { if (y >= Y && y < Y + 3) o.x += flow; });
 /** a river with a wheel in it whose shaft comes out at z = 4 */
 const mill = () => { clear(); for (let i = -10; i <= 10; i++) for (let j = -3; j <= 3; j++) if (Math.abs(j) === 3 || Math.abs(i) === 10) b(i, 0, j, 'stone'); else world.setLiquid(X + i, Y, Z + j, makeLiq(W, LIQ_FULL)); flow = 1.6; b(0, 1, 0, 'water_wheel', 2); for (let z = 1; z < 4; z++) b(0, 1, z, 'shaft', 2); };
@@ -63,4 +62,4 @@ const X1 = { x: 1, y: 0, z: 0 }, lies = r => r?.split(',').map((v, i) => i === 3
     const B = ph.bodies.get(e), t = B.body.translation(); B.body.setRotation({ x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 }, true); B.body.setTranslation({ x: t.x, y: Y + .02, z: t.z }, true); B.body.setLinvel({ x: 0, y: 0, z: 0 }, true); B.body.setAngvel({ x: 0, y: 0, z: 0 }, true); ticks(60); reach(); Object.assign(p, { x: p.x + 1.5, z: p.z + 1.5 });
     get('actions').get('assemble')(s, { grid: { e, k: q } }); ticks(3); let st1 = -1; for (let i = -8; i < 9; i++) for (let j = 0; j < 8; j++) for (let l = -8; l < 9; l++) if (at(i, j, l) === id('vertical_gearbox')) st1 = world.state(X + i, Y + j, Z + l);
     ok(st1 >= 0 && boxSides(was.state).every(d => boxSides(st1).some(h => h.join() === [d[2], d[1], -d[0] || 0].join())), `turned a quarter, its cogs turned with it (${was.state} -> ${st1})`); } }
-console.log(bad ? bad + ' FAILED' : 'all gearbox tests passed'); process.exit(bad ? 1 : 0);
+end();

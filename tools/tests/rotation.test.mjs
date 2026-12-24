@@ -1,12 +1,10 @@
 // Rivers, water wheels, shafts and generators (node tools/tests/rotation.test.mjs)
-import { testServer, fakeClient } from './load.mjs';
+import { arena, check, testServer } from './kit.mjs';
 import { cellLiquid, liqAmount, makeLiq, LIQ_FULL } from '../../shared/world/coords.js';
 import { AXLE, RING } from '../../game/rotation/shared.js';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), reg = get('registry'), items = get('items').byName, id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
-ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), X = Math.round(p.x), Z = Math.round(p.z), Y = 150, shock = get('system:shock'), st = get('system:structure'), ph = get('system:physicsWorld'), ents = get('entities'), L = get('cellStates').layer('charge'), IC = id('iron_chunk');
-get('system:survival').on = false; get('system:weather').set('clear', true); get('commands').run(s, 'weather hold'); st.enabled = false; { const nat = world.isNatural.bind(world); world.isNatural = (x, y, z) => y === Y - 1 || nat(x, y, z); }
-const floor = () => { for (const [e] of [...c.prefab]) if (c.pos.get(e) && !c.anchor.has(e)) ents.remove(e); for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { world.setCell(X + i, Y - 1, Z + j, id('stone'), 0, 0); for (let y = 0; y < 8; y++) world.setCell(X + i, Y + y, Z + j, 0, 0, 0); } Object.assign(p, { x: X - 12, y: Y, z: Z - 12 }); ticks(60); };
+const { ok, end } = check('rotation');
+const { server, k, get, c, world, id, ticks, s, a, X, Y, Z, st, ph, ents, floor } = await arena();
+const shock = get('system:shock'), L = get('cellStates').layer('charge'), IC = id('iron_chunk');
 const bit = (x, y, z) => 1 << ((x & 1) | (y & 1) << 1 | (z & 1) << 2), F = Math.floor, put = (x, y, z) => { const q = [X + F(x / 2), Y + F(y / 2), Z + F(z / 2)]; world.set(...q, IC, (world.id(...q) === IC ? world.state(...q) : 0) | bit(x, y, z)); };
 const live = (x, y, z) => { const v = L.get(X + F(x / 2), Y + F(y / 2), Z + F(z / 2)); return !!v && (!(v >> 8) || !!(v >> 8 & bit(x, y, z))); }, wire = (n, z = 0, y = 0, from = 0) => { for (let x = from; x < from + n; x++) put(x, y, z); }, start = (x, y, z) => shock.shock(X + F(x / 2), Y + F(y / 2), Z + F(z / 2), null, (x & 1) | (y & 1) << 1 | (z & 1) << 2);
 const rot = get('system:rotation'), W = get('liquids').WATER, cur = get('current'), R = get('rules').rotation, b = (x, y, z, n, st = 0) => world.set(X + x, Y + y, Z + z, typeof n === 'string' ? id(n) : n, st), at = (x, y, z) => world.id(X + x, Y + y, Z + z), sp = (x, y, z) => rot.speed(X + x, Y + y, Z + z);
@@ -49,4 +47,4 @@ const tower = (blocks, side = 1) => { clear(); flow = 0; b(0, 2, 0, 'water_wheel
   let X2 = x, Z2 = z, n = 0; while (n < 400) { const o = T.course(Math.floor(X2), Math.floor(Z2)); if (!o || o.pool) break; X2 += o.x; Z2 += o.z; n++; } ok(n > 60, `what floats on it goes a long way (${n} blocks)`);
   const s = [...g('sessions')][0]; g('system:chunkLoader').loadAround(x, z, 3); const top = Math.ceil(q.top), px = x + q.x * 5, pz = z + q.z * 5, cells = []; for (let u = -24; u <= 24; u += .5) for (const f of [0, .5]) { const i = Math.floor(px - q.z * u + q.x * f), j = Math.floor(pz + q.x * u + q.z * f); for (let y = top; y > top - 10; y--) if (cellLiquid(w.cell(i, y, j))) { cells.push([i, y, j]); w.setCell(i, y, j, g('registry').id('stone'), 0, 0); } }
   riv.forget(); const d = cu.at(x + .5, Y, z + .5, {}); ok(!d.x && !d.z, `a dam of ${cells.length} blocks stops it`); for (const [i, y, j] of cells) if (y > top - 6) w.setCell(i, y, j, 0, 0, makeLiq(W, LIQ_FULL)); riv.forget(); ok(Math.hypot(cu.at(x + .5, Y, z + .5, d).x, d.z) > .5, 'and it runs again when that is open'); }
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all rotation tests passed'); process.exit(0);
+end();

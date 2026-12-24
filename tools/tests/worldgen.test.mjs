@@ -1,8 +1,8 @@
 // The land (worldgen v2, shared/worldgen/relief.js): water lies level in each body, continents are big, relief picks the biome,
 // rivers run downhill to the sea (rivers.js) (node tools/tests/worldgen.test.mjs). That fill() and genPacked() agree is in caves.test.mjs.
 // Rivers are worked out in tiles of 2 km, so what looks at the whole map does it on a world without them (T); the rivers are looked at near the start (TR).
-import { shared } from './load.mjs';
-let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+import { check, quick, shared } from './kit.mjs';
+const { ok, end } = check('worldgen');
 const S = await shared(null, { rivers: false }), T = S.terrain, SEA = T.SEA, TR = (await shared()).terrain;
 
 // ---- the numbers the land is made from are all there, 0..1
@@ -27,7 +27,7 @@ const find = (name, n) => { const out = []; for (let r = 300; r < 30000 && out.l
 { const B = S.res.blocks, flags = n => [].concat(B.tileFlags[n] || []), bad = B.blocks.filter(b => b.render === 'cutout').flatMap(b => [...new Set(Object.values(b.textures || {}))].filter(t => !flags(t).includes('cutout')).map(t => b.name + ':' + t));
   ok(!bad.length, `see-through blocks have see-through textures (${bad.join(' ') || 'all'})`); }
 
-const near = []; for (let r = 0; r < 2600 && near.length < 40; r += 9) for (let a = 0; a < 40 && near.length < 40; a++) { const x = Math.round(Math.cos(a * .157) * r), z = Math.round(Math.sin(a * .157) * r), c = TR.course(x, z); if (c && near.every(q => Math.hypot(q[0] - x, q[1] - z) > 60)) near.push([x, z]); }
+const near = []; for (let r = 0; r < 2600 && near.length < (quick ? 15 : 40); r += 9) for (let a = 0; a < 40 && near.length < (quick ? 15 : 40); a++) { const x = Math.round(Math.cos(a * .157) * r), z = Math.round(Math.sin(a * .157) * r), c = TR.course(x, z); if (c && near.every(q => Math.hypot(q[0] - x, q[1] - z) > 60)) near.push([x, z]); }
 ok(near.length >= 15, `rivers near the start (${near.length} stretches)`);
 { let rises = 0, ends = { sea: 0, lake: 0, pool: 0, land: 0 }, steps = 0;
   for (const [x0, z0] of near) {
@@ -44,7 +44,7 @@ ok(near.length >= 15, `rivers near the start (${near.length} stretches)`);
 { let cols = 0, low = 0; for (const [x0, z0] of near) for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) { const x = x0 + i, z = z0 + j, c = TR.course(x, z); if (!c) continue; cols++;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (TR.course(x + a, z + b)) continue; const w = TR.waterAt(x + a, z + b), h = TR.height(x + a, z + b); if (!w && h < Math.ceil(c.top) - 1) low++; } }
   ok(low <= cols * .01, `river banks hold the water (${cols} river columns, ${low} dry neighbours lower than its surface)`); }
-{ let seam = 0, cont = 0; for (const X of [0, 2048, -2048]) for (let z = -3000; z < 3000; z++) { const c = TR.course(X - 1, z); if (!c || Math.abs(c.x) < .5) continue; seam++; if ([0, 1, -1, 2, -2].some(d => TR.course(X, z + d))) cont++; }
+if (!quick) { let seam = 0, cont = 0; for (const X of [0, 2048, -2048]) for (let z = -3000; z < 3000; z++) { const c = TR.course(X - 1, z); if (!c || Math.abs(c.x) < .5) continue; seam++; if ([0, 1, -1, 2, -2].some(d => TR.course(X, z + d))) cont++; }
   ok(seam === 0 || cont >= seam * .9, `rivers go on across the edges of the tiles they are worked out in (${cont} of ${seam})`); }
 { let falls = 0; for (const [x, z] of [[0, 0], [-1000, -900], [1500, 1500], [-2000, 2000]]) falls += TR.courseFalls(x, z, 2500).length; ok(falls > 0, `there are waterfalls (${falls} columns under edges within 2.5 km of four places)`); }
 
@@ -56,7 +56,7 @@ ok(near.length >= 15, `rivers near the start (${near.length} stretches)`);
   ok(n > 0 && hi / n > .95, `the highest land is snow, or bare rock in a hot desert (${hi} of ${n})`); }
 
 // ---- every biome of biomes.json is somewhere, and /go and /biome find it (river biomes need rivers, which the world T has not: /go finds those)
-{ const seen = new Set(); for (let i = 0; i < 160000; i++) { const x = Math.round(Math.cos(i * 2.39996) * Math.sqrt(i) * 225), z = Math.round(Math.sin(i * 2.39996) * Math.sqrt(i) * 225); seen.add(T.biome(x, z).name); }
+if (!quick) { const seen = new Set(); for (let i = 0; i < 160000; i++) { const x = Math.round(Math.cos(i * 2.39996) * Math.sqrt(i) * 225), z = Math.round(Math.sin(i * 2.39996) * Math.sqrt(i) * 225); seen.add(T.biome(x, z).name); }
   for (const S of T.spots(0, 0, 60000)) for (const d of [0, .1, .5, 1.2, 1.6]) for (let a = 0; a < 8; a++) seen.add(T.biome(Math.round(S.x + Math.cos(a) * d * S.r), Math.round(S.z + Math.sin(a) * d * S.r)).name);   // the rare landforms are small: look at them too
   const miss = T.biomes.filter(b => !seen.has(b.name) && !b.at?.class?.includes('river')).map(b => b.name); ok(miss.length === 0, `all ${T.biomes.length} biomes turn up within 90 km (and on the rare landforms within 60 km)${miss.length ? ': missing ' + miss.join(' ') : ''}`); }
 { const { testServer, fakeClient } = await import('./load.mjs'), { server } = await testServer({ biomes: true }), k = server.container; fakeClient(server); for (let i = 0; i < 10; i++) server.tick();
@@ -65,4 +65,4 @@ ok(near.length >= 15, `rivers near the start (${near.length} stretches)`);
   ok(found === names.length, `/go finds rare and common biomes (${found} of ${names.length}, slowest ${slow.toFixed(0)} ms)`);
   const r = cmd.run(s, '/biome'); ok(r.ok && /Land: [a-z]+/.test(r.text) && /Temperature/.test(r.text), '/biome says where you stand: ' + r.text.split('\n')[0]); }
 
-if (bad) { console.log(bad + ' FAILED'); process.exit(1); } console.log('all worldgen tests passed'); process.exit(0);
+end();

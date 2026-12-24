@@ -6,7 +6,12 @@ everything and has a table "to change X, look in Y": read the part you need, not
 ## Where things are
 `shared/` rules both sides use, numbers in `shared/resources/*.json` · `server/` engine · `client/` engine, drawing, HUD · `game/<name>/` one feature
 each: `module.js` (what is sent), `server.js`, `client.js`. Systems are `{name, order, deps, create}`; ask for services by name in `deps`.
-Look in the JSON first: most tuning needs no code.
+Look in the JSON first: most tuning needs no code. Lines are long: search with the index, not with grep:
+```
+node tools/index.mjs glassBroke         who sends it, who hears it, with what (events messages components layers commands systems clips; also a whole kind: index.mjs events)
+node tools/index.mjs find 'cover\(' --in game/mimes     where it stands, with a little of the line around it
+```
+A block shape is one file in `shared/world/shapes/` (boxes, placing, turning, light, icon).
 **Animation**: read `docs/ANIMATION.md` before you touch one. A movement is a clip in `client/anim/clips/`; nothing else turns joints. In the game: `/zoo`.
 Everything has a material (`materials.json`): burning, conducting, wetness, floating follow from it for blocks, machine blocks, things and creatures alike
 (`docs/CHEMISTRY.md`). Never test a block, item or prefab name for that; give it a material or `props`, or ask `system:matter`.
@@ -15,6 +20,10 @@ Everything has a material (`materials.json`): burning, conducting, wetness, floa
 `node tools/dev/vc.mjs` starts a server and a headless Chrome by itself (about 10 s) and quits. Pictures go to /tmp/vc.
 ```
 node tools/dev/vc.mjs shot lowland 180           the player from the front in a biome
+node tools/dev/vc.mjs scene lever cogs           places to look at again and again, one labelled picture. Write your own as text (tools/dev/scenes.mjs explains it): scene my.txt
+node tools/dev/vc.mjs compare shapes lever       the same scenes on main and here side by side, what differs marked: after every change of drawing
+node tools/dev/vc.mjs sheet plains 10,80,-20 --times 8:00,18:00 --cam 180,-.1,6     places at times of day
+node tools/dev/vc.mjs at report.json 2 'script'  the camera exactly where a player's report was
 node tools/dev/vc.mjs wardrobe headwear --head   sheet of hats (outfit, hair, ears, tail; --female; ids)
 node tools/dev/vc.mjs faces                      every feeling (columns) on every eye shape
 node tools/dev/vc.mjs clips wave wall:0-9 move+cry --who player,goblin,mime,troll   any animation on any body (--bones --side 90 --group dances)
@@ -23,26 +32,34 @@ node tools/dev/vc.mjs flicker                    faces of outfits that share a p
 node tools/dev/vc.mjs anims idle sword --fps     films of how a player moves (idle wake ground change emotes use sword water air)
 node /path/script.mjs importing tools/dev/walkers.mjs   do goblins and trolls get stuck? (world(seed, at), meter)
 node tools/dev/vc.mjs deaths                     film of every way to go down
-node tools/dev/vc.mjs info report.json           a player's problem report as text: start here for a bug
+node tools/dev/vc.mjs info report.json           a player's problem report as text: what they did, which blocks fell, how fast it ran. Start here for a bug
 node tools/dev/vc.mjs replay report.json 0       and played again
 node tools/dev/vc.mjs run 'await vc.go("lowland"); await vc.select("sword"); await vc.freeze(); await film("a", 8, 1.2)'
 ```
 `vc` = `client/debug/TestKit.js` (also in any browser with `?dev`): `cmd(line) go(biome|[x,y,z]) set(dx,dy,dz,block) select(item) wear({outfit,...})
 hold({mz:-1,sprint:true}) step(seconds) freeze thaw wait(s) cam({side,pitch,dist}) hud(false) open(name) closeAll() tap(css|[x,y]) die(cause,n) state()
-errors() report() replay() get(service) watch('troll',{side,dist,h})`. In `run`: also `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
+errors() report() replay() place(report,segment) measure() watch('troll',{side,dist,h}) orbit([x,y,z],{side,up,dist}) aim(from,at) build(text) get('any service')`. In `run`: also `snap(label)` and `sheet(name, cols)`, `shot(name) film(name,n,seconds,{side,dist,pitch,rows,watch:'troll',look:{...}}) page(fn,arg) print()`. Names for `open`: items craft
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
 Console commands: `/help`; useful `/fly /god /tp /fill /time 12:00 /weather storm now /critter goblin /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /clear /chem fire|wet|dry|shock /goblins /go biome /biome /hitbox /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
 
+## Test
+```
+node tools/test.mjs                  only what the changes since the last good run can concern (it knows which functions each test ran)
+node tools/test.mjs belts gob        by name    --all everything (6 to 7 minutes)    --quick smaller worlds    --list what would run and why    -v all output
+node tools/test.mjs belts --seeds 5  with other dice: does it only pass by luck? The dice are the same every time otherwise, also with node tools/tests/belts.test.mjs
+```
+A new test: `import { check, arena } from './kit.mjs'` (server, player and an empty floor in one line); it is found by its name `*.test.mjs`. Limits on time: times `pace()`.
+
 ## Before finishing
-- `sh tools/check.sh` (syntax and all Node tests, 2 to 3 minutes); one test: `node tools/tests/<name>.test.mjs`. Network play:
-  `python3 -m http.server 8123 &` then `node tools/tests/browser/lan.mjs`.
-- Version in `shared/version.js` and AndroidManifest.xml (also versionCode). `./build.sh` makes VibeCraft.apk.
+- `node tools/release.mjs 0.49.0`: version in both files, versionCode, all checks, network test, APK, source zip. Longer than 10 minutes in one go here: run `node tools/test.mjs --all` and
+  then `release.mjs 0.49.0 --quick`.
+- `node tools/release.mjs merge 'Title' text.md` after committing, and only when asked to merge.
 - Update README.md / ARCHITECTURE.md when behaviour changes.
 
 ## Things that have bitten before
 - No graphics card: a drawn frame is slow. Freeze, `vc.step` (draws only the last frame), small pictures. Thousands of drawn frames lose the GPU context.
 - `Math.sin(x) ** .7` is NaN for negative sines and makes characters vanish: wrap it in `Math.max(0, ...)`.
-- A `//` comment inside a shader or a long line eats the rest of the line: use `/* */` there. `node --check` does not see it.
+- A `//` comment inside a shader or a long line eats the rest of the line: use `/* */` there. `tools/test.mjs` finds it and fails.
 - Whole numbers in shaders: `precision highp int`, phones have 16 bits otherwise.
 - Two faces in one plane flicker: use `tbox`/`pbox`/`vox` from parts.js, or give every box its own size.
 - Dashed lines around cut-out textures: at the very edge of a face the texture wraps or shows its neighbour in the atlas, and antialiasing samples past the edge. Keep

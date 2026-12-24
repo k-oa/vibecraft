@@ -1,7 +1,7 @@
 // Server tests (node tools/tests/server.test.mjs): the real server with a fake client connection.
-import { testServer, fakeClient } from './load.mjs';
+import { check, testServer, fakeClient } from './kit.mjs';
 import { cellId, cellState, cellLiquid, liqAmount, makeLiq, LIQ_FULL, LIQ_EIGHTH } from '../../shared/world/coords.js';
-let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
+const { ok, end } = check('server');
 const { server } = await testServer({ layeredSand: true });
 const cl = fakeClient(server);
 const w = cl.of('welcome')[0]; ok(!!w, 'welcome, spawn ' + [w.spawn.x, w.spawn.y, w.spawn.z].map(v => v.toFixed(1)));
@@ -224,4 +224,4 @@ ticks(20 * 4); ok(!k.get('system:shock').isCharged(...wc), 'and discharged after
   place('torch_orange', { x: tx + 3, y: gy - 1, z: tz + 1, face: 2, py: gy, prev: [tx + 3, gy, tz + 1] });
   ok(blk(tx + 3, gy, tz + 1) !== T, 'no torch placed into water');
 }
-console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
+end();

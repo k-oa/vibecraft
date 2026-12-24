@@ -1,87 +1,19 @@
-// Block shapes: the boxes a block is made of, for rendering, collision, raycasts and face culling.
-// Coordinates are block-local, 0..1. Shapes depend only on (id, state) except fluids, whose height also depends on
-// whether the same fluid is directly above (then the cell is full).
-//
-// Block state byte per shape:
-//   slab   bit0: 1 = top half
-//   stairs bits0-1: facing = side of the tall back half (STAIR_FACING), bit2: upside-down
-//   chunks the pieces that are there, one bit each (pieces.js)
-//   piston bits0-2: the face it looks at (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), bit3: extended. Its head: the same, bit3 = sticky
-//   layer  1..8 = height in eighths (snow layers)
-//   switch bits0-2: the face of the block it sits on (0 +x, 1 -x, 2 +y...: the way it looks), bit3: on, bit4: on a floor or ceiling it lies along x (else z)
-//   fluid  1..8 = level (eighths); full height when the same fluid is above
-//   torch  0 = standing on the block below, 1..4 = on a wall: the supporting block is at TORCH_WALL[state - 1]
-//          (boxes = the selection box; torches have no collision)
-import { beltBoxes } from './belts.js';
-import { SHAPE } from '../registry/BlockRegistry.js';
+// What follows from the boxes a block is made of: which faces are drawn and which are hidden, what a neighbour sees, how much liquid fits beside it.
+// The shapes themselves (boxes, states, placing, turning, icons) are in shapes/, one file each.
+// Coordinates are block-local, 0..1. A shape depends only on (id, state), except flowing blocks, which are full under more of the same.
+import { SHAPE, shapeBoxes } from './shapes/index.js';
+import { LEVELS } from './shapes/common.js';
 import { LIQ_FULL } from './coords.js';
-import { maskOf, pieceBox, piecesOf } from './pieces.js';
+export { LEVELS };
+export { hangsOn, hangFace, shapeBoxes } from './shapes/index.js';
+export { STAIR_FACING } from './shapes/stairs.js';
+export { TORCH_WALL, torchSupport, torchSupportFace, turnTorch } from './shapes/torch.js';
 
-export const STAIR_FACING = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // (dx,dz) of the tall half: +z, +x, -z, -x
-export const LEVELS = 8;
-export const TORCH_WALL = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];   // support offset of a wall torch (state 1..4)
-/** offset to the block a torch (state) hangs on */
-export const torchSupport = st => st ? TORCH_WALL[st - 1] : [0, -1, 0];
-/** the same for whatever hangs on one block (torches, switches, plants): offset to that block, and its face */
-const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-export const hangsOn = (shape, st) => shape === SHAPE.SWITCH ? DIRS[((st & 7) % 6) ^ 1] : torchSupport(shape === SHAPE.TORCH ? st : 0);
-export const hangFace = (shape, st) => shape === SHAPE.SWITCH ? (st & 7) % 6 : torchSupportFace(shape === SHAPE.TORCH ? st : 0);
-/** face of the supporting block the torch touches (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z) */
-/** a wall torch after quarter turns around y (a machine that becomes part of the world again) */
-export const turnTorch = (st, turns) => { for (let t = (turns % 4 + 4) % 4; st && t > 0; t--) st = [0, 4, 3, 1, 2][st]; return st; };
-export const torchSupportFace = st => st ? [1, 0, 5, 4][st - 1] : 2;
 const OPP = [1, 0, 3, 2, 5, 4];
 // per face: axis, sign, the two in-plane axes (u, v)
 const FACE_AXIS = [0, 0, 1, 1, 2, 2], FACE_POS = [1, 0, 1, 0, 1, 0], FACE_UV = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]];
 const EPS = 1e-6;
 
-function rotBox(b, f) {   // rotate a box authored for facing +z (f=0) around the cell's vertical centre line
-  const tr = (x, z) => f === 0 ? [x, z] : f === 1 ? [z, 1 - x] : f === 2 ? [1 - x, 1 - z] : [1 - z, x];
-  const a = tr(b[0], b[2]), c = tr(b[3], b[5]);
-  return [Math.min(a[0], c[0]), b[1], Math.min(a[1], c[1]), Math.max(a[0], c[0]), b[4], Math.max(a[1], c[1])];
-}
-const flipY = b => [b[0], 1 - b[4], b[2], b[3], 1 - b[1], b[5]];
-
-/** a box that reaches from a0 to a1 along face f's direction and from c0 to c1 across it, with its part (BlockRegistry.boxTile) */
-function along(f, a0, a1, c0, c1, part, sticky = 0) { const b = [c0, c0, c0, c1, c1, c1, part, f, sticky], a = f >> 1; b[a] = f & 1 ? 1 - a1 : a0; b[a + 3] = f & 1 ? 1 - a0 : a1; return b; }
-
-/** boxes of a shape (not fluids) */
-export function shapeBoxes(shape, state) {
-  switch (shape) {
-    case SHAPE.NONE: return [];
-    case SHAPE.CUBE: return [[0, 0, 0, 1, 1, 1]];
-    case SHAPE.SLAB: return [(state & 1) ? [0, .5, 0, 1, 1, 1] : [0, 0, 0, 1, .5, 1]];
-    case SHAPE.STAIRS: {
-      // three boxes so every internal face is matched exactly by its opposite (see internal-face culling below)
-      let bs = [[0, 0, 0, 1, .5, .5], [0, 0, .5, 1, .5, 1], [0, .5, .5, 1, 1, 1]].map(b => rotBox(b, state & 3));
-      if (state & 4) bs = bs.map(flipY);
-      return bs;
-    }
-    case SHAPE.LAYER: { const n = Math.max(1, Math.min(LEVELS, state || 1)); return [[0, 0, 0, 1, n / LEVELS, 1]]; }
-    case SHAPE.TORCH: {   // Minecraft's torch hit boxes: 4/16 wide, 10/16 tall standing; on a wall raised and leaning out
-      if (!state) return [[6 / 16, 0, 6 / 16, 10 / 16, 10 / 16, 10 / 16]];
-      const [dx, , dz] = TORCH_WALL[(state - 1) & 3], b = [5.5 / 16, 3 / 16, 5.5 / 16, 10.5 / 16, 13 / 16, 10.5 / 16];
-      if (dx) { b[0] = dx > 0 ? 11 / 16 : 0; b[3] = dx > 0 ? 1 : 5 / 16; } else { b[2] = dz > 0 ? 11 / 16 : 0; b[5] = dz > 0 ? 1 : 5 / 16; }
-      return [b];
-    }
-    case SHAPE.POST: {   // a beam 6/16 thick along its axis (state: 0 y, 1 x, 2 z)
-      const lo = 5 / 16, hi = 11 / 16, ax = [1, 0, 2][state % 3] ?? 1, b = [lo, lo, lo, hi, hi, hi]; b[ax] = 0; b[ax + 3] = 1;
-      return [b];
-    }
-    case SHAPE.COG: {   // a disc 6/16 thick across its axis (state as a post), and the axle through it
-      const ax = [1, 0, 2][state % 3] ?? 1, disc = [0, 0, 0, 1, 1, 1], end = s => { const b = [5 / 16, 5 / 16, 5 / 16, 11 / 16, 11 / 16, 11 / 16]; b[ax] = s ? 11 / 16 : 0; b[ax + 3] = s ? 1 : 5 / 16; return b; }; disc[ax] = 5 / 16; disc[ax + 3] = 11 / 16;
-      return [disc, end(0), end(1)];
-    }
-    case SHAPE.BELT: return beltBoxes(state);
-    case SHAPE.CRANK: { const ax = [1, 0, 2][state % 3], lo = state > 2, b = [3 / 16, 3 / 16, 3 / 16, 13 / 16, 13 / 16, 13 / 16]; b[ax] = lo ? 6 / 16 : 0; b[ax + 3] = lo ? 1 : 10 / 16; return [b]; }   // its axle goes into the block it is fixed to; the handle reaches further
-    case SHAPE.CHUNKS: return piecesOf(maskOf(state)).map(pieceBox);
-    case SHAPE.PISTON: { const f = (state & 7) % 6; return [along(f, 0, .75, 0, 1, 0), state & 8 ? along(f, .75, 1, .375, .625, 2) : along(f, .75, 1, 0, 1, 1)]; }
-    case SHAPE.PISTON_HEAD: { const f = (state & 7) % 6; return [along(f, .75, 1, 0, 1, 1, state & 8 ? 1 : 0), along(f, 0, .75, .375, .625, 2)]; }
-    case SHAPE.SWITCH: return [along((state & 7) % 6, 0, .5, .2, .8, 0).slice(0, 6)];   // hit box only
-    case SHAPE.CROSS: return [[.15, 0, .15, .85, .8, .85]];   // plants: hit box only (no collision, hides nothing)
-    default: throw new Error('shapeBoxes: fluids use fluidBoxes');
-  }
-}
 export const fluidHeightOf = (level, aboveSame) => aboveSame ? 1 : Math.max(0, Math.min(LEVELS, level)) / LEVELS;
 
 function faceRect(b, f) { const [u, v] = FACE_UV[f]; return [b[u], b[v], b[u + 3], b[v + 3]]; }
