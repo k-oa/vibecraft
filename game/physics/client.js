@@ -61,7 +61,7 @@ const grids = {
         if (ctr.x + pad < lo[0] || ctr.x - pad > hi[0] || ctr.y + pad < lo[1] || ctr.y - pad > hi[1] || ctr.z + pad < lo[2] || ctr.z - pad > hi[2]) continue;
         const e = g.m.elements, ex = HALF * (Math.abs(e[0]) + Math.abs(e[4]) + Math.abs(e[8])) * .85, ey = HALF * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])) * .85, ez = HALF * (Math.abs(e[2]) + Math.abs(e[6]) + Math.abs(e[10])) * .85;
         for (const [k, b] of g.cells) {
-          if (!registry.collision[b.id] || registry.props(b.id).brittle) continue;   // leaves: soft (like on the server)
+          if (!registry.collision[b.id] || registry.props(b.id).brittle || registry.def(b.id).ghost) continue;   // leaves: soft (like on the server)
           const tiny = registry.shape[b.id] === SHAPE.CHUNKS, h = tiny ? .5 : 1, ax = ex * h, ay = ey * h, az = ez * h;
           const s = g.slides.length ? g.slides.find(o => o.keys.has(k)) : null, u = s ? s.u - 1 : 0, D = s ? N6[s.dir] : N6[0];
           for (const at of tiny ? piecesOf(maskOf(b.state)).map(pieceMid) : [MID]) {
@@ -104,7 +104,7 @@ const grids = {
       for (let n = 0; n < 256; n++) {
         if (x >= 0 && y >= 0 && z >= 0 && x < 256 && y < 256 && z < 256) {
           const k = key(x, y, z), b = g.cells.get(k);
-          if (b) {
+          if (b && !registry.def(b.id).ghost) {   // (the hub of a windmill: one touches the block it is in)
             const info = shapes.info(b.id, b.state), hit = physics._rayBoxes(info.boxes.length ? info.boxes : [[0, 0, 0, 1, 1, 1]], o.x - x, o.y - y, o.z - z, d.x, d.y, d.z);
             if (hit && hit.t <= maxT) return makeHit(g, x, y, z, b, hit.face, hit.t, o, d);
           }

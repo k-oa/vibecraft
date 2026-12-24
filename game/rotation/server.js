@@ -17,6 +17,8 @@ const rotation = {
     const seenCells = new WeakMap();   // a machine's cell map -> its rotors
     const onMachine = cells => { let l = seenCells.get(cells); if (!l) { l = []; for (const [k, b] of cells) if (kind[b.id]) l.push(k); seenCells.set(cells, l); } return l; };
 
+    /** what else turns things (game/windmill): kind -> fn(node) -> {push: torque, hold: what it takes back for every rad/s, mass, limit: rad/s, stuck} or null; before(all) is called first */
+    const drives = new Map(); let before = null;
     const speeds = new Map(); let acc = 0, now = 0;   // node id -> rad/s
     /** all rotors: id -> {id, kind, axis, x, y, z (own lattice), e, k, at (middle in the world), body} */
     function nodes() {
@@ -76,14 +78,15 @@ const rotation = {
 
     function step(dt) {
       if (!placed.size && !matter.grids.size) { if (speeds.size) speeds.clear(); return; }
-      const all = nodes(), wheels = [...all.values()].filter(n => n.kind === 'wheel'), done = new Set(), gens = new Map(), next = new Map(), near = (n, d) => beside(all, n, d); let watch = null; if (hands.size) letGo(all);
+      const all = nodes(), wheels = [...all.values()].filter(n => n.kind === 'wheel'), done = new Set(), gens = new Map(), next = new Map(), near = (n, d) => beside(all, n, d); let watch = null; if (hands.size) letGo(all); before?.(all);
       for (const n0 of all.values()) {
         if (n0.kind === 'generator' || done.has(n0)) continue;
         // everything that turns together (shared/world/rotors.js), each with its own gear ratio r. The sums are seen from the first: a torque there counts r times, a mass or a brake r x r
         const { list, clash } = network(n0, near), ends = new Map(); let stuck = false, mass = 0, push = 0, hold = R.friction, p0 = 0, top = 0, limit = R.topSpeed; for (const n of list) done.add(n);
         for (const n of list) {
-          const m = R.mass[n.kind] || .1, r = Math.abs(n.r); mass += m * r * r; p0 += m * n.r * (speeds.get(n.id) || 0); top = Math.max(top, r);
+          const by = drives.get(n.kind)?.(n), m = (R.mass[n.kind] || .1) + (by?.mass || 0), r = Math.abs(n.r); mass += m * r * r; p0 += m * n.r * (speeds.get(n.id) || 0); top = Math.max(top, r);
           for (const d of TOUCH) { const a = axleAt(n.kind, n.axis, d), g = a && near(n, d); if (g?.kind === 'generator') ends.set(g.id, Math.abs(ends.get(g.id) || 0) > r ? ends.get(g.id) : n.r * a.s); }
+          if (by) { push += by.push * n.r; hold += by.hold * r * r; limit = Math.min(limit, by.limit / r); if (by.stuck) stuck = true; continue; }
           if (n.kind === 'crank') { const h = hands.get(n.id); if (h) { push += R.crank.speed * R.crank.strength * h.way * (n.axis > 2 ? 1 : -1) * n.r; hold += R.crank.strength * r * r; } continue; }   // clockwise for whoever stands in front of it
           if (n.kind !== 'wheel') continue;
           const cells = ring(n); if (!cells) { stuck = true; continue; } watch ||= new Map(); for (const q of cells) watch.set(cellKey(q.x, q.y, q.z), 0);
@@ -105,7 +108,7 @@ const rotation = {
     }
     const fed = new Map(), shown = new Map(), reach = w => Math.min(R.maxReach, Math.round(Math.abs(w) * R.reach));
     return {
-      placed, reach, /** rad/s of a rotor in the world / on a machine */ speed: (x, y, z) => speeds.get('w' + [x, y, z]) || 0,
+      placed, reach, drives, set before(f) { before = f; }, turned, /** rad/s of a rotor in the world / on a machine */ speed: (x, y, z) => speeds.get('w' + [x, y, z]) || 0,
       speedOn: (e, k) => { const s = matter.grids.shift(e); return speeds.get('g' + e + ':' + [kx(k) - (s & 255), ky(k) - (s >> 8 & 255), kz(k) - (s >> 16 & 255)]) || 0; },
       update(dt) { now += dt; if ((acc += dt) < R.step - 1e-6) return; const t = acc; acc = 0; step(t); },
     };

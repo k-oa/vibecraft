@@ -185,7 +185,7 @@ const physicsWorld = {
         if (m && m.lift) b.lift.push(k);
         if (m && m.burner) b.burners.push(k);
         if (registry.breaksInLiquid[blk.id]) b.torches.push(k);
-        if (!registry.collision[blk.id]) continue;
+        if (!registry.collision[blk.id] || registry.def(blk.id).ghost) continue;
         const bxs = shapes.info(blk.id, blk.state).boxes;
         if (!(bxs.length === 1 && isFull(bxs[0]))) {   // beams, slabs, stairs: their real boxes (a beam deck is thin)
           for (const q of bxs) add(feel(RAPIER.ColliderDesc.cuboid((q[3] - q[0]) / 2 - (host ? LOOSE : SKIN), (q[4] - q[1]) / 2 - (host ? LOOSE : SKIN), (q[5] - q[2]) / 2 - (host ? LOOSE : SKIN))
@@ -309,11 +309,12 @@ const physicsWorld = {
       if (!list.length) return 0;
       list = [...hanging(list), ...list];   // first, so that nothing finds its support gone
       let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-      for (const [x, y, z] of list) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z); x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z); }
+      const also = opts.also || [];   // [x, y, z, id, state]: cells that are only in the grid
+      for (const [x, y, z] of [...list, ...also]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z); x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z); }
       if (x1 - x0 > 250 || y1 - y0 > 250 || z1 - z0 > 250) return 0;
       const map = new Map();
       for (const [x, y, z] of list) { const v = world.cell(x, y, z), id = cellId(v); if (id) map.set(key(x - x0, y - y0, z - z0), { id, state: cellState(v) }); }
-      if (!map.size) return 0;
+      if (!map.size) return 0; for (const [x, y, z, id, state] of also) map.set(key(x - x0, y - y0, z - z0), { id, state });
       const seed = {}; for (const [x, y, z] of list) for (const n of cellStates.at(x, y, z)) if (matter.stays(n)) (seed[n] ||= []).push(key(x - x0, y - y0, z - z0));   // what burns goes on burning
       for (const [x, y, z] of list) world.set(x, y, z, 0);
       const comps = opts.spin ? { gridSpin: opts.spin } : {};
@@ -352,7 +353,7 @@ const physicsWorld = {
     function setCells(e, map, anchor = -1) {
       const b = bodies.get(e), g = c.grid.get(e); if (!b || !g) return;
       for (const [k, t] of [...map]) if (hung(t.id)) { const d = torchSupport(stateOf(t)), x = kx(k) + d[0], y = ky(k) + d[1], z = kz(k) + d[2], s = x >= 0 && y >= 0 && z >= 0 && x < 256 && y < 256 && z < 256 && map.get(key(x, y, z)); if (!s || !holds(s, t, torchSupportFace(stateOf(t)))) map.delete(k); }   // what it hung on is gone
-      if (!map.size) { entities.remove(e); return; }
+      if (!map.size) { entities.remove(e); return; } if (anchor < 0 && b.anchor >= 0) anchor = b.anchor;   // sails stay with their hub
       const parts = components(map, linked, teeth).filter(l => l.some(k => registry.collision[map.get(k).id])); if (!parts.length) { entities.remove(e); return; }   // vines alone are no machine
       if (anchor >= 0 && parts.length > 1) { const i = parts.findIndex(l => l.includes(anchor)); if (i > 0) parts.unshift(...parts.splice(i, 1)); }
       const keep = new Map(parts[0].map(k => [k, map.get(k)]));
@@ -369,6 +370,21 @@ const physicsWorld = {
       for (const s of [...b.slides]) { for (const k of s.keys) if (!keep.has(k)) s.keys.delete(k); if (!s.keys.size) endSlide(b, s); }
       gridColliders(b, keep); b.body.wakeUp();
     }
+    /** some of a machine's blocks become a machine of their own, where they are. also: [[cell key, id, state], ...] that come with them. -> {e, off: how far its cells were moved} */
+    function takeOff(e, keys, also = []) {
+      const b = bodies.get(e), all = [...keys, ...also.map(q => q[0])], [x0, y0, z0] = [kx, ky, kz].map(f => Math.min(...all.map(f))), off = key(x0, y0, z0), m = new Map(keys.map(k => [k - off, b.cells.get(k)])); for (const [k, id, state] of also) m.set(k - off, { id, state });
+      const t = b.body.translation(), q = b.body.rotation(), o = qrot(q, { x: x0, y: y0, z: z0 }), v = b.body.linvel(), rest = new Map(b.cells); for (const k of keys) rest.delete(k);
+      const ne = entities.spawn('grid', { x: t.x + o.x, y: t.y + o.y, z: t.z + o.z }, { vel: { x: v.x, y: v.y, z: v.z }, components: { grid: { rev: 1, cells: pack(m) }, rot: { x: q.x, y: q.y, z: q.z, w: q.w }, gridSpin: b.body.angvel(), gridSeed: moveStates(b, new Set(keys), k => k - off, true) } });
+      setCells(e, rest, also[0]?.[0] ?? -1); return { e: ne, off };
+    }
+    // ---- hinges (game/windmill): a machine that turns about an axle of the world (it is moved, nothing stops it: whoever turns it looks where it goes) or of another machine (a joint with a motor)
+    function hinge(b, on, at, onAt, ax) {
+      if (!on) { b.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); b.fixed = true; return null; }
+      const j = rw.createImpulseJoint(RAPIER.JointData.revolute(onAt, at, ax), on.body, b.body, true); j.setContactsEnabled(false); j.configureMotorModel(RAPIER.MotorModel.ForceBased); return j;
+    }
+    function unhinge(b, joint) { if (b.fixed) { b.fixed = false; b.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true); } if (joint?.isValid()) rw.removeImpulseJoint(joint, true); }
+    const locks = [];   // fn({list} cells of the world | {e} a machine) -> why the wrench cannot take it now, or nothing
+    const locked = q => { for (const f of locks) { const why = f(q); if (why) return why; } return null; };
     /** make room below the local origin: every cell moves up by s = [x, y, z] and the origin down (the blocks stay where they are). false = it would get too big */
     function grow(e, s) {
       const b = bodies.get(e), [sx, sy, sz] = s, map = new Map(), up = k => key(kx(k) + sx, ky(k) + sy, kz(k) + sz); for (const [k, v] of b.cells) { if (kx(k) + sx > 255 || ky(k) + sy > 255 || kz(k) + sz > 255) return false; map.set(up(k), v); }
@@ -448,11 +464,12 @@ const physicsWorld = {
         list.push(q);
         if (list.length > P.maxGridCells) return s.say(`Too big for a machine (more than ${P.maxGridCells} blocks)`);
       } }
-      if (gridCount() >= P.maxGrids) return s.say('Too many machines in the world');
+      if (gridCount() >= P.maxGrids) return s.say('Too many machines in the world'); const why = locked({ list }); if (why) return s.say(why);
       const e = gridFromWorld(list);
       s.say(e ? `Assembled a machine of ${list.length} blocks` : 'Could not assemble that');
     });
     function disassemble(s, b) {
+      const why = locked({ e: b.e }); if (why) return s.say(why);
       const q = b.body.rotation(), v = b.body.linvel();
       if (Math.hypot(v.x, v.y, v.z) > .5 || b.slides.length) return s.say('Stop the machine first');
       // snap to the nearest quarter turn around y; anything else is not level
@@ -607,7 +624,7 @@ const physicsWorld = {
       }
     }
     function forces(b, dt) {
-      const rb = b.body; rb.resetForces(false); rb.resetTorques(false);
+      const rb = b.body; if (b.fixed) return; rb.resetForces(false); rb.resetTorques(false);
       if (rb.isSleeping()) {   // a parked balloon wakes when hot air reaches its cloth
         if (!b.lift?.length || (b.napT = (b.napT || 0) + dt) < .5) return;
         b.napT = 0; const ctr = liftCenter(b); if (wind.at(ctr.x, ctr.y, ctr.z, wv).y < 1) return; rb.wakeUp();
@@ -714,7 +731,7 @@ const physicsWorld = {
 
     // ---- the tick ------------------------------------------------------------------------------------------------------
     return {
-      gridFromWorld, tips, moved, intoWorld, intoGrid, ghost, put, setCells, slideCells, drive, railed, endSlide, release, grow, pusher, bodies, cellWorld, cellAt, grids, world: rw,
+      gridFromWorld, takeOff, hinge, unhinge, locks, linked, density, tips, moved, intoWorld, intoGrid, ghost, put, setCells, slideCells, drive, railed, endSlide, release, grow, pusher, bodies, cellWorld, cellAt, grids, world: rw,
       /** debug: counts for /physics */
       stats: () => ({ bodies: bodies.size, sections: sections.size, colliders: rw.colliders.len(), awake: [...bodies.values()].filter(b => !b.body.isSleeping()).length }),
       update(dt) {

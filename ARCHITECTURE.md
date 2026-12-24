@@ -291,6 +291,10 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
   **What it carries** asks the service `carry` (`shared/physics/Carry.js`, the source is `game/belts/shared.js`, the same on both sides, from the layer `spin`): players (movement.js, `b.carried`), animals, entities with `phys`, and
   Rapier bodies: for those a run of belt cells is one smooth collider without friction, and `carried` pushes them towards the speed of the band. Sloping belts have boxes that reach into the cell above (`VoxelPhysics.tall`).
   On a machine a belt carries players only. Test: `belts.test.mjs`.
+- **Windmill** (`game/windmill`, rotor `windmill`): whatever blocks hang on its four turning sides, up to 6 out in its plane (168 at most), are its sails; the shape is not checked. Tapped (with anything but a
+  block or the wrench) they become a grid with one block more, `windmill_hub`, which keeps them together and is drawn as the four sides. In the world that grid is kinematic and turned by the server (`hinge`; it
+  looks where the edge of the sails goes and stops before it hits something); on a machine it hangs on a joint with a motor. `rotation.drives` asks it for its torque: speed = wind (`perWind`, at most 16 turns a
+  minute; nothing under a wide roof), strength = blocks, up to 128 (Create's number). Tapped again it turns upright and its blocks go back (`finish`). `ghost` in blocks.json: no collider, cannot be tapped. Test: `windmill.test.mjs`.
 - **Hand crank** (rotor `crank`, `crankHand` in game/rotation/client.js): message `crank` = this player holds on (until they tap it again, attack or are further away than `crank.reach`). It pulls towards a speed like a motor.
 - **Rotation** (`game/rotation`; `rules.json` "rotation"): blocks with `"rotor"`. What turns together (cogs, above) has one speed: torques count r times, masses and loads r x r. The torque of a wheel is the sum over the 8
   cells around its axle: water there drags the paddle towards its own speed (`current`), and what the automaton moved from such a cell into the one below
@@ -647,7 +651,7 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 | How far a slimeball reaches, how fast it pulls | `rules.json` "glue" |
 | Which cogs mesh, where a tapped one goes | `shared/world/rotors.js` |
 | Belts: where they can run, their shape | `shared/world/belts.js` (numbers: `rules.json` "belts") |
-| How strong rivers, water wheels and generators are | `rules.json` "current", "rotation" |
+| How strong rivers, water wheels, windmills and generators are | `rules.json` "current", "rotation" |
 | Whether a piston can move a block, sticky blocks | `blocks.json`: `"push": "never"`, `"glue": true` |
 | A small (1/8) version of a block | `blocks.json`: `"shape": "chunks"`, the same `material` and textures, `fullBlock` |
 | Make something burn, conduct, melt, cook | its material in `materials.json` (or a block's `props` override) |
