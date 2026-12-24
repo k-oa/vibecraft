@@ -60,7 +60,7 @@ ok(Math.abs(levels.reduce((a, b) => a + b, 0) - 24) < 1e-9, 'trough water conser
 box(base + 14, gy, bz0 + 30, 15, 2); world.setLiquid(base + 21, gy, bz0 + 37, makeLiq(W, LIQ_FULL));
 let wet = 0, thinnest = 9;
 const puddle = () => { wet = 0; thinnest = 9; for (let a = 0; a < 15; a++) for (let b = 0; b < 15; b++) { const v = wl(base + 14 + a, gy, bz0 + 30 + b); if (v) { wet++; thinnest = Math.min(thinnest, v); } } return wet > 3 && thinnest >= .5; };
-until(puddle);
+until(puddle, 60);   // (the sea floor of layered sand slumps all this time and takes most of the budget)
 ok(wet > 3 && wet <= 12 && thinnest >= .5, 'a full cell spilled on flat ground stops as a puddle: ' + wet + ' cells, thinnest ' + thinnest.toFixed(2) + '/8');
 // --- placing a block into water pushes the water out (up / sideways), else deletes it
 box(base + 6, gy, bz0, 3);

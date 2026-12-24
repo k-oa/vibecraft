@@ -101,18 +101,18 @@ export default {
     }
     // ---- liquids: liquid layer, through the room blocks leave
     const MIN = LIQ_EIGHTH, POND = 200, REGIONS = [1024, 4096], leveled = new Set(), regions = new Map();   // regions: cellKey -> the part of a large body it was levelled with: {x, y, z, size (index), until (step)}
-    let levelWork = 0, stepNo = 0, nextBig = 0, parts = 0;   // parts: how many parts of large bodies were levelled in this step (three at most, far from everybody one: then only what is no larger than POND)
+    let levelWork = 0, rushWork = 0 /* its own: streaming water must not keep puddles from settling */, stepNo = 0, nextBig = 0, parts = 0;   // parts: how many parts of large bodies were levelled in this step (three at most, far from everybody one: then only what is no larger than POND)
     /** is there more of the same liquid on top? Then this cell fills from above, and what is level or not is seen there */
     const under = (x, y, z, T, me) => { if (y + 1 >= world.H || me.full[2]) return false; const v = world.cell(x, y + 1, z), l = still(v); return !!l && liqType(l) === T && !info(v).full[3]; };
     // level the water connected to (x,y,z) in this layer (only where that is its surface): all of it, or of a large body the part around the place where it began. false = not now (local rule instead)
     // rush: water streams through this layer: what lies under deeper water takes part too (that is what pushes), and is filled up again from above
     function level(x, y, z, T, rush = false) {
-      const close = isNear(x, z); if (levelWork > LEVEL_BUDGET) return false; const full = !rush && parts > (close ? 2 : 0), was = !rush && regions.get(cellKey(x, y, z)); let size = 0;
+      const close = isNear(x, z); if ((rush ? rushWork : levelWork) > LEVEL_BUDGET) return false; const full = !rush && parts > (close ? 2 : 0), was = !rush && regions.get(cellKey(x, y, z)); let size = 0;
       if (was) { if (was.until > stepNo) return false; if (!full && close && was.size + 1 < REGIONS.length && nextBig <= stepNo && still(world.cell(was.x, y, was.z))) { size = was.size + 1; x = was.x; z = was.z; } }
       if (size) nextBig = stepNo + 3;   // one large part at a time
       const seen = new Set([cellKey(x, y, z)]), cells = [cellAt(x, y, z)], LIMIT = rush ? REGIONS[0] : full ? POND : REGIONS[size]; let whole = true;
       for (let i = 0; i < cells.length; i++) {
-        if (full || rush) levelWork++; const me = cells[i];
+        if (rush) rushWork++; else if (full) levelWork++; const me = cells[i];
         for (let q = 0; q < 4; q++) {
           const d = SIDE_DIRS[q], f = SIDE_FACE[q], na = me.a + d[0], nb = me.b + d[2], nk = cellKey(na, y, nb);
           if (seen.has(nk) || !me.info.open[f]) continue; if (courses.size && courses.at(na, nb)) { me.edge = true; continue; } if (!world.isLoaded(na, nb)) { me.edge = true; continue; }
@@ -144,10 +144,16 @@ export default {
       if (y > 0 && !me.full[3]) {
         const uv = world.cell(x, y - 1, z), ui = info(uv), ul = still(uv);
         if (!ui.full[2] && (!ul || liqType(ul) === T)) {
-          if (!ul && through(v) && through(uv)) {   // free fall
+          if (!ul && fit.cap === 240 && ui.liquid.cap === 240) {   // free fall
             const top = !(y + 1 < world.H && cellLiquid(world.cell(x, y + 1, z))), rest = pour(x, y - 1, z, T, L, 240); if (rest === L) return; world.setLiquid(x, y, z, rest ? makeLiq(T, rest) : 0); if (!rest) pass(x, y, z, L, top ? tall(L) : 240); return;
           }
           const room = ui.liquid.cap - liqAmount(ul);
+          if (room > 0 && room <= 120 && under(x, y, z, T, me)) {   // deep water: what is missing down there comes from the surface above it at once, not cell by cell
+            let Y = y, need = room; while (Y + 1 < world.H && under(x, Y, z, T, info(world.cell(x, Y, z)))) Y++;
+            for (; Y >= y && need > 0; Y--) { const n = liqAmount(still(world.cell(x, Y, z))), m = Math.min(n, need); if (m > 0) { need -= m; world.setLiquid(x, Y, z, makeLiq(T, n - m)); } }
+            if (self.fell.size) { const f = self.fell.get(k); if (f !== undefined) self.fell.set(k, f + room - need); }
+            const had = liqAmount(ul); world.setLiquid(x, y - 1, z, makeLiq(T, had + room - need)); filled(had, had + room - need, ui.liquid.cap); L = liqAmount(world.liquid(x, y, z)); if (!L) return;
+          } else
           if (room > 0) { const m = Math.min(L, room); L -= m; if (self.fell.size) { const f = self.fell.get(k); if (f !== undefined) self.fell.set(k, f + m); } world.setLiquid(x, y, z, makeLiq(T, L)); world.setLiquid(x, y - 1, z, makeLiq(T, liqAmount(ul) + m)); if (!L) return; }
         }
       }
@@ -172,6 +178,7 @@ export default {
         if (levelled && nl && gate === 255) continue;   // already level with this neighbour; only spread onto dry cells
         const nf = ni.liquid, n = liqAmount(nl), hs = fit.height(L), hd = nf.height(n), sill = sillOf(gate);
         if (nl && gate === 255 && (hs - hd) * 240 <= SLACK && (regions.has(k) || courses.size && courses.at(a, b))) continue;   // so small a step in large water rests, or it would wander over the whole sea
+        if (deep && nl && L - n <= AS_FULL) continue;   // far down so little is made up for from above
         if (hs <= hd || n >= nf.cap || hs <= sill + 1e-6) continue;   // water only passes above the lowest opening
         // half the surface difference, weighted by the free area at each surface; never leave less than a thin film
         const as = fit.areaAt(hs), ad = nf.areaAt(hd);
@@ -338,7 +345,7 @@ export default {
     }
     const c = [0, 0, 0];
     function step() {
-      leveled.clear(); rested.clear(); if (courses.size && stepNo % 4 === 0) lookAtFalls(); levelWork = riseWork = parts = 0; stepNo++;
+      leveled.clear(); rested.clear(); if (courses.size && stepNo % 4 === 0) lookAtFalls(); levelWork = rushWork = riseWork = parts = 0; stepNo++;
       for (const [k, until] of streams) if (until <= stepNo) { streams.delete(k); cellFromKey(k, c); activate(c[0], c[1], c[2]); }
       if (stepNo % 40 === 0) { for (const [k, g] of regions) if (g.until + 20 <= stepNo) regions.delete(k); for (const [k, until] of calm) if (Math.abs(until) <= stepNo) calm.delete(k); }
       for (const [k, at] of again) if (at <= stepNo) { again.delete(k); cellFromKey(k, c); activate(c[0], c[1], c[2]); }
