@@ -64,6 +64,7 @@ const goblins = {
     /** change what it holds */
     function hold(g, w) { const G = G_(g); if (G.weapon !== w) G.weapon = w; const W = WEAPONS[kind(w)]; g.m.deflect = kind(w) === PAN; if (w & LIT && !(g.was & LIT)) g.litT = W.burns * rnd(.8, 1.2); g.was = w; }
     matter.wears(e => { const G = c.goblin.get(e); return G && kind(G.weapon) ? [MADE[kind(G.weapon)]] : null; });
+    events.on('mobPlaced', (e, p) => { const g = mind.get(e); if (!g) return; const k = g.camp; if (k && Math.hypot(p.x - k.x, p.z - k.z) > 40) { k.people.delete(e); k.pop = Math.max(0, k.pop - 1); g.camp = g.m.camp = null; } g.home = { x: p.x, z: p.z }; g.nav = g.job = g.do = g.want = null; if (g.mode === 'idle') act(g, 0); });   // taken far from its camp it lives there now
     ecs.onRemove('goblin', e => { const g = mind.get(e); if (g && g.camp) g.camp.people.delete(e); mind.delete(e); });
     events.on('critterDied', (e, k, p, by) => {
       const g = mind.get(e), G = c.goblin.get(e); if (!G) return; if (kind(G.weapon)) { drop(c.pos.get(e), G.weapon); G.weapon = 0; } G.act = 0; G.say = 0; if (g && g.camp) { g.camp.pop = Math.max(0, g.camp.pop - 1); g.camp.people.delete(e); }

@@ -21,6 +21,7 @@ const entityMotion = {
           if (b && b.sticks && v && !c.stuck.has(e)) {
             const a = age ? age.t : 0, g = b.gravity || 0;
             r.x = p.x + v.x * a; r.y = p.y + v.y * a - g * a * a / 2; r.z = p.z + v.z * a; r.vx = v.x; r.vy = v.y - g * a; r.vz = v.z;
+          } else if (Math.abs(p.x - r.x) + Math.abs(p.y - r.y) + Math.abs(p.z - r.z) > 24) { r.x = p.x; r.y = p.y; r.z = p.z;   // put somewhere else: it does not fly there
           } else { r.x += (p.x - r.x) * k; r.y += (p.y - r.y) * k; r.z += (p.z - r.z) * k; if (v) { r.vx = v.x; r.vy = v.y; r.vz = v.z; } }
         }
       },

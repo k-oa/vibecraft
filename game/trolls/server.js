@@ -24,6 +24,7 @@ const trolls = {
       // the hide: from the ground a blade only scratches it, but the legs feel every blow
       m.guard = (n, opt) => { if (opt.kind === 'stab' || opt.kind === 'fire' || opt.kind === 'fall') return n; if (T.act === ACT.topple) return n * 1.15; if (!T.riders.has(opt.by)) T.leg += opt.kind === 'sword' ? n : opt.kind === 'blast' ? 45 : n * .4; return n * (opt.kind === 'sword' ? .45 : .7); }; return T;
     }
+    events.on('mobPlaced', (e, p) => { const T = mind.get(e); if (T) { T.home = { x: p.x, z: p.z }; T.way = null; T.round = 0; } });
     ecs.onRemove('troll', e => { const T = mind.get(e); if (T) { drop(T, 0, 3, 0); mind.delete(e); } });
     const D = T => c.troll.get(T.e), P = T => c.pos.get(T.e), still = T => { T.m.sp = 0; const cr = c.critter.get(T.e); if (cr.state !== ST.dead) cr.state = T.angry > 0 || T.prey ? ST.hunt : ST.idle; };
     const say = (T, what, secs = 3) => { T.sayT = secs; const d = D(T); if (d && d.say !== what) d.say = what; }, temper = (T, t) => { if (t !== undefined) D(T).temper = t; return D(T).temper; }, hungry = T => temper(T) === TEMPER.hungry, playful = T => temper(T) === TEMPER.playful;

@@ -49,6 +49,7 @@ const mimes = {
       const m = crit.all.get(e), p = c.pos.get(e); m.own = m.sure = true; c.mime.set(e, { look: look >>> 0, act: 0, n: 0, who: 0 });
       const g = { e, m, kind: kindOf(look), female: isFemale(look), mode: 'idle', t: 0, d: 0, act: 0, home: { x: p.x, z: p.z }, idle: rnd(.5, 2), cool: 0, claps: 0, hits: 0, trick: rnd(3, 8), gift: rnd(20, 70), fan: null, pal: null, glass: null, side: chance(.5) ? 1 : -1, flee: 0, fled: 0, doorT: 0, windy: 0, door: null }; mind.set(e, g); return g;
     }
+    events.on('mobPlaced', (e, p) => { const g = mind.get(e); if (g) { g.home = { x: p.x, z: p.z }; g.nav = null; g.last = null; } });
     ecs.onRemove('mime', e => { const g = mind.get(e); if (g) g.gone = true; if (g && g.glass !== null && c.glass.has(g.glass)) entities.remove(g.glass); if (g && g.pal) part(g.pal); mind.delete(e); });
     const M_ = g => c.mime.get(g.e);
     /** begins an act (a name from ACTS, or a gesture), for d seconds */
