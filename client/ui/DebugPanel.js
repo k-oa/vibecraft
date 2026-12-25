@@ -60,7 +60,7 @@ export class DebugPanel {
     const itf = page('interface', 'layout', 'Interface'), looks = document.createElement('div'); itf.append(looks);
     const LOOKS = { buttonIcons: ['Buttons while playing', ['colour', 'pixel'], ['jump', 'sneak', 'dash', 'glide', 'up', 'run', 'bag']], iconStyle: ['Icons in menus', Object.keys(STYLES), ['bag', 'gear', 'person', 'search', 'fire', 'bolt', 'float']] };
     const showLooks = () => { setIconStyle(O.iconStyle, O.buttonIcons); looks.innerHTML = Object.entries(LOOKS).map(([key, [title, list, signs]]) => `<h4>${title}</h4><div class="choice two">${list.map(k => `<button class="${O[key] === k ? 'on' : ''}" data-key="${key}" data-look="${k}">${STYLES[k]}<span class="six">${signs.map(n => sample(n, k)).join('')}</span></button>`).join('')}</div>`).join(''); };
-    looks.onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; O[b.dataset.key] = b.dataset.look; options.save(); showLooks(); }; showLooks(); refresh.push(showLooks);
+    looks.onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; O[b.dataset.key] = b.dataset.look; options.save(); showLooks(); }; showLooks(); refresh.push(showLooks); row(itf, 'pixelFont', ['Pixel font', 'Fits the icons, harder to read']);
     const so = page('sound', 'sound', 'Sound'); row(so, 'volume', ['Master volume', 'Everything'], 0, 1, .1, pc); row(so, 'music', 'Music'); row(so, 'voice', ['Voices', 'You and everybody else']);
     const hp = page('help', 'help', 'Help'), act = (text, fn) => { const b = document.createElement('button'); b.className = 'btn2'; b.textContent = text; b.onclick = () => { this.close(); fn(); }; hp.append(b); };
     act('Show hints again', () => this.hintsAgain?.()); act('Report a problem', () => this.openReport?.()); act('Speed test (about a minute)', () => this.measure?.()); act('Console', () => this.openConsole?.());
@@ -100,6 +100,7 @@ export class DebugPanel {
   refresh() { for (const f of this.fresh) f(); }
   setDebug(on) { this.options.values.debug = on; this.options.save(); this.apply(); if (!on) this.debugMenu.classList.remove('open'); }
   apply() {
+    document.documentElement.dataset.font = this.options.values.pixelFont ? 'pixel' : 'smooth';
     this.debugBtn.style.display = this.options.values.debug ? 'flex' : 'none';
     document.getElementById('stats').style.display = this.options.values.stats ? 'block' : 'none';
     document.body.classList.toggle('lockbtn', !!this.options.values.targetButton); document.body.classList.toggle('handbtn', !!this.options.values.handButton); this.onApply?.();
