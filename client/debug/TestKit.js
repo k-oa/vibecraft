@@ -116,7 +116,7 @@ export function installTestKit(V) {
     },
     /** faces of a model that lie in one plane, look the same way, overlap and differ in colour: they flicker. Returns lines of text; empty = fine */
     async flicker(looks, gap = .012) {
-      const { makeModel } = await import('../../game/avatar/client/models.js'), { sanitize } = await import('../../game/avatar/appearance.js'), scene = new THREE.Scene(), out = []; for (const o of looks) { const m = makeModel(sanitize({ ...opts.defaults, size: 2, ...look(o) }, opts), opts, scene); m.root.updateMatrixWorld(true); const found = coplanar(m.root, gap * 1.8 / 32); scene.remove(m.root); for (const f of found.slice(0, 8)) out.push(`${Object.values(o).join(' ')}: ${f}`); } return out;
+      const { makeModel } = await import('../../game/avatar/client/models.js'), { sanitize } = await import('../../game/avatar/appearance.js'), scene = new THREE.Scene(), out = []; const { buildTroll } = await import('../../game/trolls/client/model.js'); for (const o of looks) { const m = o.troll !== undefined ? buildTroll(o.troll, scene) : makeModel(sanitize({ ...opts.defaults, size: 2, ...look(o) }, opts), opts, scene); m.root.updateMatrixWorld(true); const found = coplanar(m.root, gap * 1.8 / 32); scene.remove(m.root); for (const f of found.slice(0, 8)) out.push(`${Object.values(o).join(' ')}: ${f}`); } return out;
     },
     /** the 30 seconds of /measure as numbers; short: .3 = a third of the time */
     measure: (o = {}) => measure(k, o),

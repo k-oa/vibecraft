@@ -31,7 +31,7 @@ node tools/dev/vc.mjs wardrobe headwear --head   sheet of hats (outfit, hair, ea
 node tools/dev/vc.mjs faces                      every feeling (columns) on every eye shape
 node tools/dev/vc.mjs clips wave wall:0-9 move+cry --who player,goblin,mime,troll   any animation on any body (--bones --side 90 --group dances)
 node tools/dev/vc.mjs eye use slash --items sword,stone   the same before one's own eyes (first-person clips)
-node tools/dev/vc.mjs flicker                    faces of outfits that share a plane (must be 0)
+node tools/dev/vc.mjs flicker                    faces of outfits and trolls that share a plane (must be 0)
 node tools/dev/vc.mjs anims idle sword --fps     films of how a player moves (idle wake ground change emotes use sword water air)
 node /path/script.mjs importing tools/dev/walkers.mjs   do goblins and trolls get stuck? (world(seed, at), meter)
 node tools/dev/vc.mjs deaths                     film of every way to go down

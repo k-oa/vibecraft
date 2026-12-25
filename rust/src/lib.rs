@@ -83,7 +83,7 @@ fn thing(t: Option<feature::Thing>) -> i32 { t.map_or(0, |t| out(&[t.x as f64, t
 // ---- meshes and light
 #[no_mangle] pub unsafe extern "C" fn blocks(p: *const f64, n: usize) { app().b = Some(blocks::Blocks::read(slice(p, n))); }
 /// what each block is for the mesher (256 bytes) and the flags of each tile (512 bytes): other ones when leaves are solid
-#[no_mangle] pub unsafe extern "C" fn kinds(p: *const u8) { let a = app(); a.b.as_mut().unwrap().kind.copy_from_slice(slice(p, 256)); a.m.get_or_insert_with(mesh::Mesher::new).out.flags.copy_from_slice(slice(p.add(256), 512)); }
+#[no_mangle] pub unsafe extern "C" fn kinds(p: *const u8) { let a = app(); a.b.as_mut().unwrap().kind.copy_from_slice(slice(p, 256)); a.b.as_mut().unwrap().find_thin(); a.m.get_or_insert_with(mesh::Mesher::new).out.flags.copy_from_slice(slice(p.add(256), 512)); }
 /// one chunk (sc 1) or one far node. bits: 1 merge, 2 trees, 4 smooth light, 16 x leaf depth. -> meshes; each has 32 numbers in io: where, how many shorts, see-through, lit, cave, section, box (6), groups (18); after the last: y0, y1, where, how many (the light of the chunk's cells), where, how many (how the sections hang together, Mesher::link)
 #[no_mangle] pub unsafe extern "C" fn mesh(x0: i32, z0: i32, sc: i32, n: i32, bits: i32, edits: *const i32, ne: usize) -> usize {
     let App { g, b, m, .. } = app(); let (b, m) = (b.as_mut().unwrap(), m.as_mut().unwrap()); m.out.out.clear(); m.probe.clear(); m.links.clear(); m.leaf_depth = (bits >> 4 & 7) as usize; if sc == 1 { m.chunk(g, b, x0, z0, n as usize, bits & 1 != 0, bits & 4 != 0, slice(edits, ne)); } else { WOODED = far::mesh(g, b, &mut m.out, x0, z0, sc, n, bits & 2 != 0, slice(edits, ne)); }

@@ -408,6 +408,9 @@ in block by block and a cell is there when enough of it is filled, just so many 
 scale 4. From scale 16 on a crown is part of the ground. Cells of 8 blocks and more stand in steps of a quarter cell, so neighbours merge. What players build and dig is there up to scale 16 (`TerrainRenderer.stale`: made again 2.5 s after a change).
 Coordinates are whole blocks, so the three lowest bits of each number of a quad are free: they tell the shader which edges get corner shade, how thick plants stand (it paints them on) and how dark it is under trees (`Marks`).
 Every face reaches under a pixel past its edges, or the sky shines through where a long one lies against several short ones.
+**Walls**: for every height of the side of a cell `far.rs` asks which of the real columns one would see there from outside, and shows what that column has there: its top block at its top, then soil or rock, then the beds in the rock
+(`Gen::below`). Grass from the rim of a cliff to its foot was what came of looking only at the two columns on the border of a cell. Posts (bamboo: less than half a block wide, `Blocks::thin`) are drawn as every other one of them a block wide,
+which covers as much; and something flat on a solid cell (the leaves on a karst tower) is never dropped (`Crowns::choose`).
 
 **What a hill hides** (`Sight` in far.rs, `occlusion.worker.js`): 720 directions around the eye, each walked outwards over ground and crowns; what no line meets is not drawn, and not made finer either. Asked again every 4 blocks
 (20–40 ms in its worker on the build machine), but never for more than a sixth of one core; when the eye is 24 blocks away from the last answer everything is drawn. What it knows of the land is kept in cells as wide as a step of the line (3 % of the distance), seven levels of

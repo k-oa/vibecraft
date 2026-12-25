@@ -12,14 +12,19 @@ impl Shape {
 #[link(wasm_import_module = "env")]
 extern "C" { fn shape(id: i32, st: i32, above: i32) -> *mut f64; }
 
-pub struct Blocks { pub tile: Vec<u16>, pub render: [u8; 256], pub fluid: [bool; 256], pub cross: [bool; 256], pub opacity: [u8; 256], pub emit: [u16; 256], pub liquid_opacity: [u8; 8], pub liquid_tile: [u16; 8], pub water: u16, pub falling: u16, pub kind: [u8; 256], shapes: Vec<Option<&'static Shape>> }
+pub struct Blocks { pub tile: Vec<u16>, pub render: [u8; 256], pub fluid: [bool; 256], pub cross: [bool; 256], pub opacity: [u8; 256], pub emit: [u16; 256], pub liquid_opacity: [u8; 8], pub liquid_tile: [u16; 8], pub water: u16, pub falling: u16, pub kind: [u8; 256], pub thin: [bool; 256], shapes: Vec<Option<&'static Shape>> }
 impl Blocks {
     /// a: the tables one after the other (client/render/workers/native.js `tables`)
     pub fn read(a: &[f64]) -> Blocks {
         let t = |k: usize| -> [f64; 256] { std::array::from_fn(|i| a[1536 + k * 256 + i]) }; let r = &a[1536 + 5 * 256..];
-        Blocks { tile: a[..1536].iter().map(|&x| x as u16).collect(), render: t(0).map(|x| x as u8), fluid: t(1).map(|x| x == 1.0), cross: t(1).map(|x| x == 2.0), opacity: t(2).map(|x| x as u8), emit: t(3).map(|x| x as u16), kind: [0; 256], liquid_opacity: std::array::from_fn(|i| r[i] as u8), liquid_tile: std::array::from_fn(|i| r[8 + i] as u16), water: r[16] as u16, falling: r[17] as u16, shapes: vec![None; 1 << 17] }
+        Blocks { tile: a[..1536].iter().map(|&x| x as u16).collect(), render: t(0).map(|x| x as u8), fluid: t(1).map(|x| x == 1.0), cross: t(1).map(|x| x == 2.0), opacity: t(2).map(|x| x as u8), emit: t(3).map(|x| x as u16), kind: [0; 256], thin: [false; 256], liquid_opacity: std::array::from_fn(|i| r[i] as u8), liquid_tile: std::array::from_fn(|i| r[8 + i] as u16), water: r[16] as u16, falling: r[17] as u16, shapes: vec![None; 1 << 17] }
     }
     #[inline] pub fn shape(&mut self, id: u8, st: u8, above: bool) -> &'static Shape { let k = (id as usize) << 9 | (st as usize) << 1 | (above && self.fluid[id as usize]) as usize; if let Some(s) = self.shapes[k] { return s; } let s = load(id, st, above); self.shapes[k] = Some(s); s }
+    /// which blocks are posts, less than half a block wide both ways (bamboo): asked for once, when `kind` is there
+    pub fn find_thin(&mut self) {
+        for id in 1..256usize { if self.kind[id] == 0 || self.cross[id] || self.fluid[id] || self.opacity[id] >= 15 { continue; } let s = self.shape(id as u8, 0, false); if s.faces.is_empty() { continue; }
+            self.thin[id] = [0, 2].iter().all(|&k| { let lo = s.faces.iter().fold(1.0f64, |a, f| a.min(f.b[k])); let hi = s.faces.iter().fold(0.0f64, |a, f| a.max(f.b[k + 3])); hi - lo < 0.5 }); }
+    }
     #[inline] pub fn mask(&mut self, id: u8, st: u8, above: bool) -> u8 { if self.opacity[id as usize] >= 15 { return OPAQUE | 63; } self.shape(id, st, above).light }
 }
 fn load(id: u8, st: u8, above: bool) -> &'static Shape {

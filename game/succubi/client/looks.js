@@ -4,7 +4,7 @@ import { defaults, sanitize } from '../../avatar/appearance.js';
 import { makeModel } from '../../avatar/client/models.js';
 import { bake } from '../../goblins/client/looks.js';
 import { dice } from '../../goblins/shared.js';
-const SKIN = [0xf6c2c6, 0xf0b0bd, 0xeebdd6, 0xd9abdd, 0xc79fd4, 0xe29c9f, 0xb783a8], HAIR = [0x7a1f3a, 0x241a2b, 0xf2e9f5, 0x5a2a6e, 0xc9507a, 0x3a1a1a], EYES = [0xe0409a, 0xb050ff, 0xff4a5a, 0xf9a22b], 
+const SKIN = [0xf6c2c6, 0xf0b0bd, 0xeebdd6, 0xd9abdd, 0xc79fd4, 0xe29c9f, 0xb783a8], HAIR = [0x7a1f3a, 0x241a2b, 0xf2e9f5, 0x5a2a6e, 0xc9507a, 0x3a1a1a], EYES = [0xe0409a, 0xb050ff, 0xff4a5a, 0xc81e3c], 
   // cloth and trimming; the wings take after them
   CLOTH = [[0x2e222f, 0xc7285a], [0x2e222f, 0x9b3ad0], [0x241c44, 0xe0408a], [0x5a1030, 0xff6aa0]];
 import { OUTFITS } from '../outfits.js';

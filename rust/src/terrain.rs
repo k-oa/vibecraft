@@ -151,6 +151,10 @@ impl Gen {
         let Some(m) = &self.modern else { return self.b.stone }; let (h, b) = (c.h as i32, &m.biomes[c.biome as usize]); if b.body != 0 && y > h - 4 - m.body_depth { let v = if b.body < 0 { m.bands[(y >> 1) as usize % m.bands.len()] } else { b.body as u8 }; if v != self.b.stone { return v; } }
         if let Some(s) = &m.strata { if y >= h - 3 - s.depth { let k = (y + c.tilt as i32).rem_euclid(s.period); for &(id, at, th) in &s.beds { if k >= at && k < at + th { return id; } } } } self.b.stone
     }
+    /// what a column shows at y below its top block h where the land falls away beside it. wall: it surely does (the caller only knows columns further apart)
+    pub fn below(&mut self, y: i32, h: i32, x: i32, z: i32, wall: bool) -> u8 {
+        if y > h - 4 { if wall && self.modern.is_some() && h > self.sea + 4 { let l = self.looks(x, z); return self.m().biomes[l].cliff; } return self.under(h, x, z); } let c = self.col(x, z); self.deep(y, &c)
+    }
     // ---- water
     /// the water of cell y of a column (below its level): full, or in the top cell of a river as full as its surface is high
     #[inline] pub fn wet_cell(&self, c: &Col, y: i32) -> u16 { let t = c.top as f64; if t != 0.0 && y as f64 >= t - 1.0 { self.water | round((t - y as f64) * FULL as f64).min(FULL as f64).max(1.0) as u16 } else { self.sea_liq } }
