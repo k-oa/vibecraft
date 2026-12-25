@@ -2,13 +2,13 @@
 //   x: -HALF..HALF across, z: 0..LENGTH along; y 0 = on the floor. Everything of one kind has one colour: the floor band where its section begins, the stands, the signs.
 import { CLIPS } from '../../client/anim/clip.js';
 export const HALF = 10, AISLE = 3, TOP = 7;
-/** groups: groups of clips (client/anim/clips), or [title, clip, clip...] for a stand with a choice of its own */
+/** groups: groups of clips (client/anim/clips), or [title, clip, clip...] for a stand with a choice of its own, or { who, group, block, color } for somebody else between them. The hall must fit into the land that is
+ *  loaded around a player (about 135 blocks long: tools/tests/zoo.test.mjs), so two who need one stand each share a section */
 export const SECTIONS = [
   { who: 'player', label: 'Player', block: 'terracotta_orange', color: '#f5a15a', gap: 5, groups: ['moving', 'air', 'states', 'water', 'climbing', 'items', 'sword', 'with a thing', 'greetings', 'dances', 'sitting', 'moods', 'passing time', 'tricks', 'jolts', 'under a spell', 'going down'] },
   { who: 'goblin', label: 'Goblins', block: 'moss', color: '#8fcf5a', gap: 5, groups: ['camp', 'busy', 'throwing', 'fighting', 'dances', 'moods'] },
   { who: 'mime', label: 'Mimes', block: 'coral_pink', color: '#ff8fb8', gap: 6, groups: [['walls', 'wall', 'box', 'boxin', 'shield', 'bump', 'door'], ['ropes and ladders', 'rope', 'tug', 'lasso', 'ladder', 'brace', 'stairs'], ['furniture', 'chair', 'bed', 'lean', 'umbrella', 'lift', 'dog'], ['up in the air', 'air.walk', 'balloon', 'float', 'plop', 'fly', 'wind'], ['heart and soul', 'flower', 'heart', 'gift', 'sob', 'bow', 'applaud', 'freeze', 'die'], ['all pantomime', '*pantomime']] },
-  { who: 'succubus', label: 'Succubus', block: 'black_marble', color: '#e0408a', gap: 6, groups: ['succubus'] },
-  { who: 'mermaid', label: 'Mermaids', block: 'coral_blue', color: '#5ad0c8', gap: 6, groups: ['mermaid', 'dances'] },
+  { who: 'succubus', label: 'Succubus and mermaid', block: 'black_marble', color: '#e0408a', gap: 6, groups: ['succubus', { who: 'mermaid', group: 'mermaid', block: 'coral_blue', color: '#5ad0c8' }] },
   { who: 'troll', label: 'Trolls', block: 'terracotta_red', color: '#e0634f', gap: 8, groups: ['troll', 'dances'] },
 ];
 /** '*water' = every clip of the group */
@@ -17,7 +17,7 @@ export const expand = list => list.flatMap(n => n[0] === '*' ? [...CLIPS.values(
 export const GYM = 17, STEPS = [[-9, 2, 2, 2, 1, '1 m'], [-6, 2, 2, 2, 2, '2 m'], [-3, 2, 2, 2, 3, '3 m'], [-9, 7, 7, 1, 1, 'a ledge'], [-9, 11, 3, 3, 5, 'to climb: 5 m']], POOL = { x: 3, z: 3, w: 6, d: 6, deep: 3 };
 export function plan() {
   const stands = [], bands = []; let z = GYM + 4;
-  for (const s of SECTIONS) { bands.push({ ...s, z }); z += 3; s.groups.forEach((g, i) => { const own = Array.isArray(g); stands.push({ who: s.who, color: s.color, block: s.block, title: own ? g[0] : g, clips: own ? g.slice(1) : ['*' + g], x: i % 2 ? AISLE + 3.5 : -AISLE - 2.5, z: Math.floor(z + s.gap / 2 + Math.floor(i / 2) * s.gap) + .5, yaw: i % 2 ? -Math.PI / 2 : Math.PI / 2 }); }); z += Math.ceil(s.groups.length / 2) * s.gap + 1; }
+  for (const s of SECTIONS) { bands.push({ ...s, z }); z += 3; s.groups.forEach((g, i) => { const own = Array.isArray(g), o = g.who ? g : { who: s.who, color: s.color, block: s.block, group: g }; stands.push({ who: o.who, color: o.color, block: o.block, title: own ? g[0] : o.group, clips: own ? g.slice(1) : ['*' + o.group], x: i % 2 ? AISLE + 3.5 : -AISLE - 2.5, z: Math.floor(z + s.gap / 2 + Math.floor(i / 2) * s.gap) + .5, yaw: i % 2 ? -Math.PI / 2 : Math.PI / 2 }); }); z += Math.ceil(s.groups.length / 2) * s.gap + 1; }
   return { stands, bands, length: z + 1 };
 }
 /** calls set(x, y, z, block name) for every block of the hall; y -1 = the floor, above it is air */
