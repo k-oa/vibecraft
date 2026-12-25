@@ -102,7 +102,7 @@ async function start() {
   k.value('recorder', new Recorder(k)); k.get('debugPanel').openReport = () => reportDialog(k.get('recorder'), t => k.get('ui').say(t));
   k.get('console').register('report', { usage: '/report', help: 'report a problem: the last two minutes as a file', run() { k.get('console').toggle(false); k.get('debugPanel').openReport(); } });
   k.get('debugPanel').measure = opts => measureSpeed(k, opts).catch(e => k.get('ui').say('Could not measure: ' + e.message));
-  k.get('console').register('measure', { usage: '/measure [here]', help: 'half a minute of always the same (or where you stand), then a file with how fast it ran', run(a) { k.get('console').toggle(false); k.get('debugPanel').measure({ here: a[0] === 'here' }); } });
+  k.get('console').register('measure', { usage: '/measure [here]', help: 'about a minute of always the same (or where you stand), then a file with how fast it ran', run(a) { k.get('console').toggle(false); k.get('debugPanel').measure({ here: a[0] === 'here' }); } });
   k.get('events').emit('tool');   // equip the first item
   net.release();
 

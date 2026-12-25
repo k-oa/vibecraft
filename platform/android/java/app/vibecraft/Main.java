@@ -44,6 +44,8 @@ public class Main extends Activity implements SensorEventListener {
         return "Device RAM " + (m.totalMem - m.availMem) / 1048576 + " / " + m.totalMem / 1048576
             + " MB\nApp process " + android.os.Debug.getPss() / 1024 + " MB (without WebView renderer)";
       }
+      /** the screen stays on while the speed is measured */
+      @JavascriptInterface public void awake(final boolean on) { runOnUiThread(new Runnable() { public void run() { w.setKeepScreenOn(on); } }); }
       @JavascriptInterface public void share(String name, String text, String title) {
         try {
           final android.net.Uri uri = Reports.save(Main.this, name, text);
