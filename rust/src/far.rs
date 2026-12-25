@@ -29,9 +29,11 @@ impl Crowns {
     #[inline] fn i(&self, x: i32, y: i32, z: i32) -> usize { (y + (x + z * self.w) * self.ny) as usize }
     #[inline] fn add(&mut self, x: i32, y: i32, z: i32, id: u8, hard: bool) { let i = self.i(x, y, z); self.n[i] += 1; if hard { self.hard[i] += 1; } self.ids[i][hard as usize] = id; }
     /// which cells are there. cap: blocks in a cell
-    fn choose(&mut self, cap: i32) {
+    fn choose(&mut self, cap: i32, floor: i32) {
         let mut hist = [0i64; 65]; let mut all = 0i64; let weight = |n: u16, hard: u16| ((n as i32 + hard as i32 / 2) * 64 / cap).clamp(1, 64) as usize; for i in 0..self.n.len() { if self.n[i] > 0 { all += self.n[i] as i64; hist[weight(self.n[i], self.hard[i])] += 1; } } if all == 0 { return; }
         let mut t = 65; let mut have = 0i64; while t > 1 && have * (cap as i64) < all { t -= 1; have += hist[t]; } for i in 0..self.n.len() { if self.n[i] > 0 && (self.axis[i] || weight(self.n[i], self.hard[i]) >= t) { self.on[i] = self.ids[i][(self.hard[i] * 2 > self.n[i] && !(self.axis[i] && self.ids[i][0] != 0)) as usize].max(1); } }
+        // a lid thinner than a cell (leaves on a tower of rock) that lies on solid cells: a third of the floor is enough, or the tower stands there bare
+        for i in (0..self.n.len()).rev() { if i % self.ny as usize != 0 && self.on[i] == 0 && self.n[i] as i32 * 3 >= floor && self.on[i - 1] != 0 && self.hard[i - 1] * 2 > self.n[i - 1] { self.on[i] = self.ids[i][(self.ids[i][0] == 0) as usize]; } }
     }
 }
 
@@ -79,15 +81,18 @@ pub fn mesh(g: &mut Gen, b: &Blocks, o: &mut Quads, x0: i32, z0: i32, sc: i32, n
         let (xa, za, xb, zb) = (x0 - sc, z0 - sc, x0 + (n + 1) * sc - 1, z0 + (n + 1) * sc - 1); let fine = sc <= 4;
         let mut stand = |t: &Thing, camp: bool| { if t.x + t.v.radius < xa || t.x - t.v.radius > xb || t.z + t.v.radius < za || t.z - t.v.radius > zb { return; }
             // a trunk is thinner than a cell: close enough to be seen it is drawn as thin as it is
-            let trunk = if !camp { t.v.trunk(|id| b.opacity[id as usize] >= 15 && !b.cross[id as usize]) } else { None }; if let Some((r, y1, id)) = trunk.filter(|_| fine) { let (a, d) = (t.x - x0, t.z - z0); if a >= 0 && d >= 0 && a < n * sc && d < n * sc { stems.push(([a + r[0], t.h + 1, d + r[1]], [r[2] - r[0] + 1, y1, r[3] - r[1] + 1], id)); } }
+            let trunk = if !camp { t.v.trunk(|id| b.opacity[id as usize] >= 15 && !b.cross[id as usize]) } else { None }; let stalks = if !camp { t.v.stalks(|id| b.thin[id as usize]) } else { &[] };
+            if fine { for &(qx, qz, y1, id) in stalks { let (a, d) = (t.x - x0 + qx, t.z - z0 + qz); if a >= 0 && d >= 0 && a < n * sc && d < n * sc { stems.push(([a, t.h + 1, d], [1, y1, 1], id)); }
+                let (cx, cz) = ((t.x + qx - xa).div_euclid(sc), (t.z + qz - za).div_euclid(sc)); if cx >= 0 && cz >= 0 && cx < w && cz < w { for y in [y1 - 1, y1, y1 + 1] { if (t.h + y) / tall < cr.ny { let k = cr.i(cx, (t.h + y) / tall, cz); cr.axis[k] = true; } } } } }
+            if let Some((r, y1, id)) = trunk.filter(|_| fine) { let (a, d) = (t.x - x0, t.z - z0); if a >= 0 && d >= 0 && a < n * sc && d < n * sc { stems.push(([a + r[0], t.h + 1, d + r[1]], [r[2] - r[0] + 1, y1, r[3] - r[1] + 1], id)); } }
             if let Some((r, y1, _)) = trunk { let (cx, cz) = ((t.x + (r[0] + r[2]).div_euclid(2) - xa).div_euclid(sc), (t.z + (r[1] + r[3]).div_euclid(2) - za).div_euclid(sc)); if cx >= 0 && cz >= 0 && cx < w && cz < w { for y in y1 + 1..=t.v.top { if (t.h + y) / tall < cr.ny { let k = cr.i(cx, (t.h + y) / tall, cz); cr.axis[k] = true; } } } }
-            for q in &t.v.list { let id = q[3] as u8; if q[1] < 1 || id == 0 || b.cross[id as usize] || b.kind[id as usize] == 0 { continue; } if let Some((r, y1, _)) = trunk { if fine && q[1] <= y1 && q[0] >= r[0] && q[0] <= r[2] && q[2] >= r[1] && q[2] <= r[3] { continue; } }
+            for q in &t.v.list { let id = q[3] as u8; if q[1] < 1 || id == 0 || b.cross[id as usize] || b.kind[id as usize] == 0 { continue; } if let Some((r, y1, _)) = trunk { if fine && q[1] <= y1 && q[0] >= r[0] && q[0] <= r[2] && q[2] >= r[1] && q[2] <= r[3] { continue; } } if !camp && b.thin[id as usize] && (fine || q[1] & 1 == 1) { continue; }
                 let (x, y, z) = (t.x + q[0] - xa, t.h + q[1], t.z + q[2] - za); if x < 0 || z < 0 || y < 0 || y > 255 || x >= w * sc || z >= w * sc { continue; } cr.add(x / sc, y / tall, z / sc, id, b.opacity[id as usize] >= 15); } };
         let lc = g.m().land_cell; for cz in za.div_euclid(lc)..=zb.div_euclid(lc) { for cx in xa.div_euclid(lc)..=xb.div_euclid(lc) { if let Some(l) = g.landmark(cx, cz) { stand(&l, true); } } }
         const RT: i32 = 9; let tc = g.tree_cell; for cz in (za - RT - 4).div_euclid(tc)..=(zb + RT).div_euclid(tc) { for cx in (xa - RT - 4).div_euclid(tc)..=(xb + RT).div_euclid(tc) { if let Some(t) = g.tree(cx, cz) { stand(&t, false); } } }
         for q in &felled { let (x, z) = (q[0] - xa, q[2] - za); if x < 0 || z < 0 || x >= w * sc || z >= w * sc || q[1] > 255 { continue; } let k = cr.i(x / sc, q[1] / tall, z / sc); if cr.n[k] > 0 && b.kind[g.cell(q[0], q[1], q[2]) as u8 as usize] != 0 { cr.n[k] -= 1; cr.hard[k] = cr.hard[k].min(cr.n[k]); } }
     }
-    if crowns { for q in &built { let (x, z) = (q[0] - x0 + sc, q[2] - z0 + sc); if x < 0 || z < 0 || x >= w * sc || z >= w * sc || q[1] > 255 { continue; } let (x, y, z) = (x / sc, q[1] / tall, z / sc); cr.add(x, y, z, q[3] as u8, b.opacity[q[3] as usize] >= 15); let k = cr.i(x, y, z); cr.axis[k] = true; } cr.choose(sc * sc * tall); }   // a wall is thinner than a cell: whatever players built is always there, as in Voxy
+    if crowns { for q in &built { let (x, z) = (q[0] - x0 + sc, q[2] - z0 + sc); if x < 0 || z < 0 || x >= w * sc || z >= w * sc || q[1] > 255 { continue; } let (x, y, z) = (x / sc, q[1] / tall, z / sc); cr.add(x, y, z, q[3] as u8, b.opacity[q[3] as usize] >= 15); let k = cr.i(x, y, z); cr.axis[k] = true; } cr.choose(sc * sc * tall, sc * sc); }   // a wall is thinner than a cell: whatever players built is always there, as in Voxy
     // how dark the ground under crowns is: a step for the first cell under them, more where the neighbours are under them too
     let mut shade = vec![0u8; (w * w) as usize]; let mut under = 0; if crowns { let mut over = vec![false; (w * w) as usize]; for z in 0..w { for x in 0..w { let k = (x + z * w) as usize; let y0 = c[k].top / tall; over[k] = (y0.max(0)..cr.ny).any(|y| cr.on[cr.i(x, y, z)] != 0); } }
         // light comes in from the side and loses a level per block, or through the leaves above, about four of them
@@ -103,18 +108,29 @@ pub fn mesh(g: &mut Gen, b: &Blocks, o: &mut Quads, x0: i32, z0: i32, sc: i32, n
         let k = if q.block == WATER_FAR { PLAIN } else { Marks { u0: row(&|d| higher(x + d, z - 1), mw), u1: row(&|d| higher(x + d, z + mh), mw), v0: row(&|a| higher(x - 1, z + a), mh), v1: row(&|a| higher(x + mw, z + a), mh), plants: dn, shade: sh } };
         put(o, [x * sc, q.top + 1, z * sc], mh * sc, mw * sc, tile(q.block, 2), 1, true, k);
     } }
-    // ---- sides. A gentle slope shows the sides of its top blocks one above the other; where the land really falls at once (some pair of columns along the edge tells), bare soil or rock below the top block
-    for (d, s, dx, dz) in SIDES { for line in 0..n { let mut run: Option<(i32, i32, i32, i32, i32, u16, u16, bool)> = None; for t in 0..=n {
-        let (x, z) = if d == 0 { (line, t) } else { (t, line) }; let mut now = None;
-        if t < n { let q = c[i(x, z)]; let pool = q.top > q.h; if !pool || q.top != g.sea { let y = q.top + 1; let real = c[i(x + dx, z + dz)].top + 1; let mut low = real; let edge = !inside(x + dx, z + dz); if edge { low = low.min(y) - if pool { 2 } else { sc }; } if low < y {
-            let f = if d == 0 { !s as usize } else { 4 + !s as usize }; let ts = tile(q.block, f); let drop = y - real; let (mut mid, mut tr) = (low, ts);
-            if drop >= 3 && !pool && q.leaf == 0 { let mut best = 0; let mut from = (0, 0, 0); let (bx, bz) = ((x + 1) * m, (z + 1) * m); for e in 0..m { let (ax, az, ox, oz) = if d == 0 { (if s { bx + m - 1 } else { bx }, bz + e, if s { bx + m } else { bx - 1 }, bz + e) } else { (bx + e, if s { bz + m - 1 } else { bz }, bx + e, if s { bz + m } else { bz - 1 }) }; let k = |x: i32, z: i32| (x + z * fw) as usize; let (ha, hb) = (hs[k(ax, az)] as i32, hs[k(ox, oz)].max(wet[k(ox, oz)]) as i32); if ha - hb > best { best = ha - hb; from = (ha, at(ax, x0), at(az, z0)); } }
-                // between columns more than a block apart a steady slope looks the same as a wall: a wall is steeper than the land between them can be
-                if best * 2 > step * 3 && best >= 3 { let r = g.under(from.0, from.1, from.2); mid = (y - 1).min(real + best - 1).max(real); if drop - best < 2 { mid = y - 1; } tr = tile(r, f); } }
-            now = Some((x, z, low, mid.max(low), y, ts, tr, !edge || real <= low + sc)); } } }
-        if let Some(r) = run { if now.is_some_and(|q| (q.2, q.3, q.4, q.5, q.6) == (r.2, r.3, r.4, r.5, r.6)) { continue; }
-            let len = if d == 0 { z - r.1 } else { x - r.0 }; let a = [(r.0 + (dx > 0) as i32) * sc, 0, (r.1 + (dz > 0) as i32) * sc]; let mut draw = |lo: i32, hi: i32, t: u16, foot: bool| if hi > lo { let p = [a[0], lo, a[2]]; if d == 0 { put(o, p, hi - lo, len * sc, t, 0, s, Marks { u0: foot, ..PLAIN }); } else { put(o, p, len * sc, hi - lo, t, 2, s, Marks { v0: foot, ..PLAIN }); } }; draw(r.3, r.4, r.5, r.3 == r.2); draw(r.2, r.3, r.6, true); }
-        run = now;
+    // ---- sides. For every height: which of the real columns, from the inside of this cell to the outside of the next, would one see there from outside? On a slope it is each time the top block of
+    // another one; where the land falls at once it is what a column has below its top: soil, rock, the beds in the rock. Every stretch of one tile merges with the same stretch of the next cell
+    let st = (sc / 4).max(1); let mut segs: Vec<(i32, i32, u16)> = vec![]; let mut open: Vec<(i32, i32, u16, bool, i32)> = vec![];
+    for (d, s, dx, dz) in SIDES { let f = if d == 0 { !s as usize } else { 4 + !s as usize }; for line in 0..n { open.clear(); for t in 0..=n {
+        let (x, z) = if d == 0 { (line, t) } else { (t, line) }; segs.clear();
+        if t < n { let q = c[i(x, z)]; let pool = q.top > q.h; if !pool || q.top != g.sea { let y = q.top + 1; let real = c[i(x + dx, z + dz)].top + 1; let mut low = real; if !inside(x + dx, z + dz) { low = low.min(y) - if pool { 2 } else { sc }; } if low < y {
+            let ts = tile(q.block, f); if y - real < if step == 1 { 2 } else { 3 } || pool || q.leaf != 0 { segs.push((low, y, ts)); } else {
+                // the columns of each line across the border, from the inside out: how high they stand, water included
+                let k = 2 * m as usize; let mut hw = [[0i32; 4]; 2]; let mut at_f = [[(0i32, 0i32); 4]; 2]; let (bx, bz) = ((x + 1) * m, (z + 1) * m);
+                for e in 0..m as usize { for j in 0..k { let o = if s { j as i32 } else { m - 1 - j as i32 }; let (fx, fz) = if d == 0 { (bx + o, bz + e as i32) } else { (bx + e as i32, bz + o) }; let q = (fx + fz * fw) as usize; hw[e][j] = hs[q].max(wet[q]) as i32; at_f[e][j] = (fx, fz); } }
+                let mut to = y; while to > real {
+                    let from = if to == y { y - 1 } else { ((to - 1).div_euclid(st) * st).max(real) }; let mid = (from + to - 1) / 2; let mut rock = 0; let mut seen = None;
+                    for e in 0..m as usize { let Some(j) = (0..k).rev().find(|&j| hw[e][j] >= mid) else { continue }; let ha = hw[e][j]; let fall = ha - hw[e][j + 1..k].iter().fold(real - 1, |a, &v| a.max(v));
+                        // between columns more than a block apart a steady slope looks the same as a wall: a wall is steeper than the land between them can be. The rim of a high wall is bare too
+                        if if step == 1 { mid < ha || fall >= 3 } else { fall * 2 > step * 3 && fall >= 3 && (mid < ha || fall >= 7) } { rock += 1; if seen.is_none() { seen = Some((e, j, ha)); } } }
+                    let tile = if rock * 2 >= m && (rock == m || y - real > 2) { let (e, j, ha) = seen.unwrap(); let (fx, fz) = at_f[e][j]; let (wx, wz) = (at(fx, x0), at(fz, z0)); tile(if step == 1 && mid == ha { g.surf(ha, wx, wz, -1) } else { g.below(mid.min(ha - 1), ha, wx, wz, step > 1) }, f) } else { ts };
+                    match segs.last_mut() { Some(l) if l.2 == tile => l.0 = from, _ => segs.push((from, to, tile)) } to = from;
+                }
+                segs.last_mut().unwrap().0 = low;
+            } } } }
+        open.retain(|r| { if let Some(q) = segs.iter().position(|q| (q.0, q.1, q.2) == (r.0, r.1, r.2)) { segs.swap_remove(q); return true; }
+            let (r0, r1) = if d == 0 { (line, r.4) } else { (r.4, line) }; let len = t - r.4; let p = [(r0 + (dx > 0) as i32) * sc, r.0, (r1 + (dz > 0) as i32) * sc]; if d == 0 { put(o, p, r.1 - r.0, len * sc, r.2, 0, s, Marks { u0: r.3, ..PLAIN }); } else { put(o, p, len * sc, r.1 - r.0, r.2, 2, s, Marks { v0: r.3, ..PLAIN }); } false });
+        let foot = segs.iter().map(|q| q.0).min().unwrap_or(0); for q in &segs { open.push((q.0, q.1, q.2, q.0 == foot, t)); }
     } } }
     // ---- roofs, and the boxes of trees very far away: top and bottom per cell, sides only where the neighbour's do not cover them. span: (from the top, tile)...
     for crowns in [false, true] { let ends = |k: usize| if crowns { (c[k].tree1, c[k].tree0) } else { (c[k].roof1, c[k].roof0) };
