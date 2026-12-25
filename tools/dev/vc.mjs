@@ -7,7 +7,7 @@
 //   node tools/dev/vc.mjs eye use slash:0-.6 [--items sword,bow,stone] [--n 9]      the first-person clips (all, if none is named)
 //   node tools/dev/vc.mjs clips wave wall:0-9 move+cry [--who player,goblin,mime,troll] [--group dances] [--bones] [--side 35] [--zoom 1] [--n 11]
 //                                                                           any animation on any body, a row each (client/anim); a+b = mixed
-//   node tools/dev/vc.mjs flicker                                           every part of every outfit: faces that share a plane
+//   node tools/dev/vc.mjs flicker                                           every part of every outfit, and trolls: faces that share a plane
 //   node tools/dev/vc.mjs anims [ground change emotes use sword water air] [--fps]   films of how a player moves (tools/dev/anims.mjs)
 //   node tools/dev/vc.mjs scene lever cogs | my.txt | all                   places to look at again and again as one labelled picture (scenes.mjs)
 //   node tools/dev/vc.mjs compare [--ref origin/main] [lever cogs]          the same scenes before and after, side by side, what differs marked
@@ -85,7 +85,7 @@ try {
   else if (cmd === 'eye') save('eye', await vc.eye(rest, { n: +(O.n || 9), items: String(O.items || '').split(',') }));
   else if (cmd === 'clips') save('clips', await vc.clips(rest, { who: String(O.who || 'player').split(','), group: O.group || '', bones: !!O.bones, side: +(O.side || 35), zoom: +(O.zoom || 1), n: +(O.n || 11) }));
   else if (cmd === 'faces') save('faces', await vc.faces());
-  else if (cmd === 'flicker') { const looks = await page(() => { const o = vibecraft.container.get('resources').appearance, L = { headwear: 'headwear', ears: 'ears', tail: 'tails', hair: 'hair' }, r = []; for (const g of ['male', 'female']) { for (const x of o.outfits) r.push({ gender: g, outfit: x.id }); } for (const [k, l] of Object.entries(L)) for (const x of o[l]) r.push({ [k]: x.id }); return r; }), r = await vc.flicker(looks); r.forEach(l => print(l)); print(`${looks.length} looks, ${r.length} places that would flicker`); if (r.length) process.exitCode = 1; }
+  else if (cmd === 'flicker') { const looks = await page(() => { const o = vibecraft.container.get('resources').appearance, L = { headwear: 'headwear', ears: 'ears', tail: 'tails', hair: 'hair' }, r = []; for (const g of ['male', 'female']) { for (const x of o.outfits) r.push({ gender: g, outfit: x.id }); } for (const [k, l] of Object.entries(L)) for (const x of o[l]) r.push({ [k]: x.id }); for (let i = 0; i < 24; i++) r.push({ troll: i }); return r; }), r = await vc.flicker(looks); r.forEach(l => print(l)); print(`${looks.length} looks, ${r.length} places that would flicker`); if (r.length) process.exitCode = 1; }
   else if (cmd === 'anims') {
     const { GROUPS } = await import('./anims.mjs'); await vc.cmd('/survival off'); await vc.cmd('/time 11:00'); await vc.cmd('/weather clear now'); await vc.hud(false);
     for (const n of rest.length ? rest : Object.keys(GROUPS)) { const G = GROUPS[n]; if (!G) { print('no group ' + n); continue; }
