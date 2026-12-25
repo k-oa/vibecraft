@@ -41,7 +41,7 @@ const CSS = `
 #creator .seg b{padding:8px 16px;cursor:pointer;display:flex;align-items:center;gap:6px}
 #creator .cr-foot{display:flex;gap:8px;padding:10px}
 #creator .btn{flex:1;height:48px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:var(--t);cursor:pointer}
-#creator .btn.ok{background:#239063;box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #1ebc73,inset 0 calc(var(--d)*-2) 0 #165a4c}
+#creator .btn.ok{color:#fff;background:#239063;box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #1ebc73,inset 0 calc(var(--d)*-2) 0 #165a4c}
 #creator .cr-tool{position:absolute;left:12px;top:12px;bottom:12px;display:flex;gap:6px}
 #creator .cr-tool .row{flex-direction:column;flex-wrap:wrap;max-height:100%;align-content:flex-start}
 #creator .cr-tool .chip{padding:5px}
