@@ -27,7 +27,7 @@ const trolls = {
     events.on('mobPlaced', (e, p) => { const T = mind.get(e); if (T) { T.home = { x: p.x, z: p.z }; T.way = null; T.round = 0; } });
     ecs.onRemove('troll', e => { const T = mind.get(e); if (T) { drop(T, 0, 3, 0); mind.delete(e); } });
     const D = T => c.troll.get(T.e), P = T => c.pos.get(T.e), still = T => { T.m.sp = 0; const cr = c.critter.get(T.e); if (cr.state !== ST.dead) cr.state = T.angry > 0 || T.prey ? ST.hunt : ST.idle; };
-    const say = (T, what, secs = 3) => { T.sayT = secs; const d = D(T); if (d && d.say !== what) d.say = what; }, temper = (T, t) => { if (t !== undefined) D(T).temper = t; return D(T).temper; }, hungry = T => temper(T) === TEMPER.hungry, playful = T => temper(T) === TEMPER.playful;
+    const say = (T, what, secs = 3) => { T.sayT = secs; const d = D(T); if (d && d.say !== what) d.say = what; }, temper = (T, t) => { if (t !== undefined) D(T).temper = t; return D(T).temper; }, hungry = T => temper(T) === TEMPER.hungry && !(T.lull > 0), playful = T => temper(T) === TEMPER.playful;
     /** begin something; seconds for the ones that go on until told otherwise */
     function act(T, a, secs = DUR[a]) { const d = D(T); d.act = a; d.n = d.n + 1 & 255; T.act = a; T.t = 0; T.dur = secs || 1e9; T.hit = false; if (a) still(T); }
     function petrify(T) { drop(T, 0, 3, 0); act(T, ACT.stone, 1e9); T.m.proof = true; T.angry = 0; T.target = T.prey = null; say(T, 0); D(T).mood = T.friend ? MOOD.friend : MOOD.calm; }
@@ -55,6 +55,8 @@ const trolls = {
     });
     function fed(T) { T.apples = 0; T.belly = rnd(300, 500); T.prey = null; calmDown(T); if (hungry(T)) temper(T, TEMPER.neutral); T.climbs = 0; T.wait = 1; T.full = 20; }
     for (const ev of ['explosion', 'lightning']) events.on(ev, (x, y, z) => { for (const T of mind.values()) { const p = P(T), d = Math.hypot(p.x - x, p.z - z); if ((T.act === ACT.sleep || T.act === ACT.sit) && d < 30) { act(T, ACT.puzzled); say(T, SAY.alert); } } });
+    /* a mermaid sings (game/mermaids): anger and hunger are forgotten while it is heard. Who is held is put down */
+    events.on('soothe', (p, r) => { for (const T of mind.values()) { const q = c.pos.get(T.e); if (!q || T.m.dead || T.act === ACT.stone || dist(p, q) > r) continue; if (T.held && ![ACT.eat, ACT.toss].includes(T.act)) drop(T, 0, 1, 0); if (T.angry > 0) { calmDown(T); say(T, SAY.music, 3); } T.prey = null; T.lull = 3; T.cool = Math.max(T.cool || 0, 1); } });
     const forget = s => { for (const T of mind.values()) { T.riders.delete(s); if (T.held === s) { T.held = null; D(T).held = 0; } if (T.friend === s) { T.friend = null; D(T).mood = MOOD.calm; } if (T.target === s) T.target = null; if (T.prey === s) T.prey = null; } }; events.on('leave', forget);
     events.on('fainted', s => { for (const T of mind.values()) { T.riders.delete(s); if (T.held === s && T.act !== ACT.eat) drop(T, 0, 2, 0); } });
     sessions.on('troll_ride', (s, m) => {
@@ -203,7 +205,7 @@ const trolls = {
         searched = false; if ((spawnT -= dt) <= 0) { spawnT = 9; for (const s of sessions) if (survival.on && terrain.biome && chance(night() ? .3 : .12)) roam(s); }
         for (const [e, m] of crit.all) if (m.k.name === 'troll' && !mind.has(e)) adopt(e); if (rocks.length) flyRocks(dt);
         for (const [e, T] of mind) {
-          const p = c.pos.get(e), cr = c.critter.get(e), m = T.m; if (!p || !cr || m.hp <= 0) continue; T.t += dt; T.left += dt; T.stabT -= dt; T.full = Math.max(0, (T.full || 0) - dt); T.leg = Math.max(0, T.leg - dt * 1.2); if (T.riders.size) T.left = 0; else { T.felt = 0; T.wonder = false; if (T.climbs && (T.climbT += dt) > 90) T.climbs = 0; } if (T.sayT > 0 && (T.sayT -= dt) <= 0) say(T, 0, 0);
+          const p = c.pos.get(e), cr = c.critter.get(e), m = T.m; if (!p || !cr || m.hp <= 0) continue; T.t += dt; T.left += dt; T.stabT -= dt; T.full = Math.max(0, (T.full || 0) - dt); if (T.lull > 0) T.lull -= dt; T.leg = Math.max(0, T.leg - dt * 1.2); if (T.riders.size) T.left = 0; else { T.felt = 0; T.wonder = false; if (T.climbs && (T.climbT += dt) > 90) T.climbs = 0; } if (T.sayT > 0 && (T.sayT -= dt) <= 0) say(T, 0, 0);
           if (T.act === ACT.stone) { still(T); m.stun = 0; m.yaw = cr.yaw; if (T.wild && night()) { T.stoneT += dt; if (T.stoneT > 3) { m.proof = false; act(T, ACT.wake); T.stoneT = 0; } } continue; }
           if (T.wild && !night() && T.act !== ACT.wake && weather.openSky(Math.floor(p.x), Math.floor(p.y + 4), Math.floor(p.z))) { if ((T.stoneT += dt) > 4) { T.stoneT = 0; petrify(T); continue; } }
           if (temper(T) === TEMPER.neutral && T.wild && (T.belly -= dt) <= 0 && !T.riders.size && !T.angry) { temper(T, TEMPER.hungry); say(T, SAY.belly); }

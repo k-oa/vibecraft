@@ -118,6 +118,7 @@ const mimes = {
     events.on('critterShocked', e => { const g = mind.get(e); if (g) { if (g.pal) part(g); stop(g); say(g, 'shock', 1.2); } });
     // applause
     events.on('critterPet', (e, s) => { const g = mind.get(e); if (!g || g.mode === 'cross') return; const p = c.pos.get(e); if (g.pal) part(g); stop(g); still(g); face(g, sessions.pos(s)); sessions.broadcast('critter_fx', { id: e, fx: 1 }); g.fan = s; if (now - (g.clapT ?? -9) < 1.5) return; g.clapT = now; g.claps++; if (g.claps >= 3 && g.mode !== 'friend') { g.mode = 'friend'; g.friendT = 300; g.hits = 0; say(g, 'heart'); s.say('The mime tips an invisible hat: it comes with you now'); } else say(g, g.claps === 2 ? 'heart' : 'bow'); void p; });
+    events.on('soothe', (p, r) => { for (const g of mind.values()) { const q = c.pos.get(g.e); if (!q || g.m.dead || g.mode !== 'cross' || dist(p, q) > r) continue; calm(g); g.hits = 0; say(g, 'bow'); } });   /* a mermaid sings (game/mermaids) */
     for (const ev of ['lightning', 'explosion']) events.on(ev, (x, y, z) => { for (const g of mind.values()) { const p = c.pos.get(g.e); if (p && g.mode !== 'cross' && g.mode !== 'fly' && Math.hypot(p.x - x, p.z - z) < 24) { if (g.pal) part(g); stop(g); still(g); say(g, 'cower', rnd(1.2, 2.4)); } } });
 
     // ---- idle

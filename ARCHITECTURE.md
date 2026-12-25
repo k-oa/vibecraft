@@ -986,6 +986,19 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
 - They are silent: no voice, no speech bubbles. The things that are not there may make a sound.
 - White paint (`cheeks`: mime, tear) is painted by `whiten` (paint.js); lids and brows then take the colour of the paint (`WHITED`, models.js).
 
+## Succubi (`game/succubi`)
+- One mind with modes: `arrive hunt leap perch glide lure drain sated leave` (`server.js`, described at its top). Numbers: `shared.js`. She is an animal of kind `succubus`.
+- **Charm** is the component `charm {by, k, grey}` on the victim: k 1 walks to her, 2 is being drained. Goblins and mimes stop thinking while `m.charmed`; a player's client sets `body.led` (an intent that replaces his own) and then `body.stun`. `grey` takes the colour out of the model (`greyObject` in `Lighting.js`) and, for the player himself, out of the picture. The pink heart over the picture is drawn in `client.js` (`heart`).
+- What frees a victim: `critterHurt` on her (not by the one she holds), fire on either, lightning near by. What she drank from players is given back when she dies.
+- `goblins.bonds.rally(of, foe)`: the goblins near by go at whoever holds one of them.
+
+## Mermaids (`game/mermaids`)
+- **Rocks** are the landmark `mermaid_rock` (`make_rock` in `rust/src/terrain.rs` finds open water 4 to 13 deep, `shared/worldgen/mermaidrock.js` has the blocks, `biomes.json` `landmarks.rocks` how many). Seats are looked for in the world (`edges`), so a rock somebody built works too.
+- A **home** (one rock) holds who lives there and how far they trust each player: below 3 shy, from 3 curious, from 6 friends; `foe` for two minutes after a blow. What a mermaid is doing is her `job`.
+- They swim by their own physics (`drive`, called through `m.drive`), sit on a seat, or fly along a curve (`hop`).
+- What they like and bring: `treasure.js`. Stolen things: component `robbed` on the player (not in his hand just now); counted things really leave the inventory and always come back. `doused`: his torch is out until he is dry.
+- The song is the event `soothe(pos, radius)`: goblins, trolls, mimes, animals and succubi listen to it.
+
 ## Arms and joints (`client/render/models/arms.js`, `character.js`)
 
 - A hand on the head, before the body, on a knee or on a thing is a **point** (`p.rh`, `p.hand`, `p.knee`, `p.grip`: docs/ANIMATION.md), never angles. `to` bends the arm there, `clear` pushes forearms, hands and elbows out of the boxes of head and chest whatever a clip asked for. `tools/tests/clips.test.mjs` measures it for every clip on every body.
