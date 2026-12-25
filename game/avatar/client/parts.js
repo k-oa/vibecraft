@@ -197,11 +197,10 @@ function outfitParts(m, A, S, id, os, app, male, hw) {
   if (os.bowBack) { const g = group(0, -S * .62, -2.9); for (const s of [-1, 1]) { const w = pbox(4, 3, 1.2, b, s * 2.4, 0, 0); w.rotation.z = s * .25; g.add(w); } g.add(pbox(2, 2, 1.6, GOLD)); A.body.add(g); }
   if (os.satchel) A.hips.add(group(4.6, .4, -.4, pbox(2, 4, 4, b), pbox(2.4, 1.6, 4.4, lt(b, .25), 0, 1.3, 0), pbox(.6, 1, 1, GOLD, 1.2, .4, 0)));
   if (os.gear) { const g = group(-3, -2.6, 2.7); for (let i = 0; i < 4; i++) { const t = pbox(4, 1, .6, b); t.rotation.z = i * Math.PI / 4; g.add(t); } g.add(pbox(1.4, 1.4, .9, 0x9e4539)); A.body.add(g); }
-  if (os.wings) batWings(m, A, S, a, b);
-  if (os.slit) {   // a skirt in two lengths of cloth: the left leg is free up to the hip
-    const L = Math.round(S * 1.02), cloth = (w, lace) => (f, x, y, fw, h) => f === 'top' ? dk(a, .3) : y === h - 1 ? b : lace && (y === h - 3 && x % 2) ? b : x % 3 === 2 ? dk(a, .16) : a;
-    const back = tbox(9.4, L, 1, cloth(9, true), 0, 1.4, -2.3), front = tbox(5, L, 1, cloth(5, true), -2.2, 1.4, 2.35), side = tbox(1, L, 4.6, cloth(5), -4.5, 1.4, 0), hip = tbox(1, 3, 4.6, (f, x, y) => y === 2 ? b : a, 4.5, 1.4, 0); back.rotation.x = .07; front.rotation.x = -.05; side.rotation.z = -.06;
-    for (const [o, ph] of [[back, 0], [front, 1.3], [side, 2.1]]) A.hips.add(swing(m, o, { drag: .3, k: 46, c: 6, cloth: .55, phase: ph })); A.hips.add(hip, pbox(9.8, 1, 5.4, b, 0, 1.3, 0));
+  if (os.wings === 'fold') foldWings(m, A, S, a, b); else if (os.wings) batWings(m, A, S, a, b);
+  if (os.belts) {   // on the hips, never straight; a buckle of cloth's colour
+    const buckle = lt(b, .3), belt = (tilt, c, x, k = 1) => { const g = group(0, .3, 0, pbox(10 * k, .9, 5.7 * k, c), pbox(1.5, 1.5, .7, buckle, x, 0, 3 * k)); g.rotation.z = tilt; A.hips.add(g); }, flap = (L, w) => A.hips.add(swing(m, tbox(1, L, w, (f, x, y) => f === 'top' ? dk(a, .3) : y === L - 1 ? b : a, 4.9, .2, -.2), { drag: .3, k: 46, c: 6, cloth: .4 }));
+    if (os.belts === 2) { belt(.06, b, -3); belt(-.07, dk(a, .1), 2.6, 1.02); A.hips.add(pbox(1.4, 2.6, 2.6, a, 5.2, -1.3, .2), pbox(1.6, .6, 2.8, b, 5.2, -.3, .2)); } else { belt(.08, b, 0); flap(7, 4); }
   }
   if (os.kigu) {   // animal onesie: a hood with round ears and sleepy eyes, spines down the back, a stubby tail
     if (hw === 'none') { hood(A.head, a, b); for (const s of [-1, 1]) A.head.add(pbox(3, 3, 1.6, a, s * 3.6, 11, .6), pbox(1.6, 1.6, .4, b, s * 3.6, 10.8, 1.5), pbox(1.4, 1.4, .5, 0x2e222f, s * 2.4, 9.4, 5.3), pbox(.6, .6, .6, WHITE, s * 2.4 + .3, 9.8, 5.4)); for (const [y, z] of [[10.8, -3], [7, -6.3]]) A.head.add(pbox(1.2, 2, 2, b, 0, y, z)); }
@@ -221,10 +220,32 @@ export function batWings(m, A, S, a, b, k = 1) {
   }
   m.extra = p => limbs(m, p); return m.wings;
 }
+/** Bat wings that open like a fan and hang down when they are closed. The skin and its four fingers are drawn anew on the grid of pixels for each of FOLDS + 1 steps (w.frames, one is seen),
+ *  so the edge is made of steps in every position and nothing is ever turned out of the grid. fold: 0 open, the tips up .. 1 closed */
+const FOLDS = 8;
+function wingRows(fold) {   // x 0..17 away from the back, y down; the elbow is at (6, 6)
+  const W = 18, H = 26, G = [...Array(H)].map(() => Array(W).fill('.')), E = [6, 6], END = [0, 13], set = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < W && y < H) G[y][x] = c; }, line = (a, b, c) => { const n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 2) || 1; for (let i = 0; i <= n; i++) set(fmix(a[0], b[0], i / n), fmix(a[1], b[1], i / n), c); };
+  const tips = [[1.98, .95, 8.2, 9.8], [1.42, .62, 8, 11], [.92, .3, 7.4, 10.5], [.34, .02, 7, 9.5]].map(([o, c, l0, l1]) => { const a = fmix(o, c, fold), l = fmix(l0, l1, fold); return [E[0] + Math.sin(a) * l, E[1] + Math.cos(a) * l]; }), dip = fmix(.2, .12, fold), P = [[0, 8], E];
+  tips.forEach((t, i) => { P.push(t); const q = tips[i + 1] || END; for (let k = 1; k < 8; k++) { const u = k / 8, d = dip * Math.sin(Math.PI * u); P.push([fmix(fmix(t[0], q[0], u), E[0], d), fmix(fmix(t[1], q[1], u), E[1], d)]); } }); P.push(END);   // between two fingers the skin hangs in a bow
+  const inside = (x, y) => { let r = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) r = !r; return r; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x + .01, y + .01)) G[y][x] = 'm'; for (const t of tips) line(E, t, 'b'); line([0, 8], E, 'b'); line([0, 9], E, 'b'); set(6, 5, 'c'); set(6, 4, 'c');
+  const cut = rows => { while (rows.length > 1 && !/[^.]/.test(rows[rows.length - 1])) rows.pop(); return rows; }; return [cut(G.map(r => r.slice(0, 7).join(''))), cut(G.map(r => r.slice(7).join('')))];
+}
+function foldWings(m, A, S, a, b) {
+  const pal = { b: dk(a, .05), m: mix(b, a, .28), c: 0xf3e6cc }, last = () => m.secondary[m.secondary.length - 1], art = [...Array(FOLDS + 1)].map((_, i) => wingRows(i / FOLDS)); m.wings = [];
+  for (const s of [-1, 1]) {
+    const arm = group(s * 1.3, -S * .17, -2.5), hand = group(s * 6.6, 3.1, 0), flip = { flip: s < 0 }, frames = art.map(([p, q]) => { const u = vox(p, .7, pal, s * 3.4, 9, 0, flip), v = vox(q, .6, pal, s * 5.8, 5.9, 0, flip); arm.add(u); hand.add(v); u.visible = v.visible = false; return [u, v]; }); arm.add(hand);
+    arm.rotation.set(0, s * .5, 0); hand.rotation.set(0, s * .6, 0); A.body.add(swing(m, arm, { drag: .22, k: 44, c: 7, wag: .1 * s })); const w = { s, arm: last(), frames, fold: 1 }; swing(m, hand, { drag: .3, k: 38, c: 6, wag: .16 * s, phase: .8 }); w.hand = last(); for (const o of frames[FOLDS]) o.visible = true; m.wings.push(w);
+  }
+  m.extra = p => limbs(m, p); return m.wings;
+}
 /** wings and tail as the pose has them (Pen.wings, coil, lash). Who jumps or falls opens them, whatever clip that is */
 function limbs(m, p) {
   const go = clamp(p.wing + (m.dead ? 0 : (m.air || 0) * .8) * (1 - p.wrap), -1, 1), tk = m.tk ?? 9, beat = p.wingUp + (tk < .5 && m.air > .1 ? .6 * Math.cos(tk * 11) * (1 - tk * 2) : 0), to = (rest, open, shut, round) => fmix(go > 0 ? fmix(rest, open, go) : fmix(rest, shut, -go), round, p.wrap);
-  for (const w of m.wings) { const s = w.s, B = w.arm.base, H = w.hand.base; B[1] = s * to(.5, -.06, 1.2, -1.02); B[2] = s * (to(-.06, .2, -.34, -.04) + beat * .8); H[1] = s * to(.62, -.1, .3, -1.35); H[2] = s * (to(-.12, .06, -.4, -.12) + beat * .55); }
+  for (const w of m.wings) if (w.frames) {   // the fan: how far it is open is a drawing, the hinges only turn it round her
+    const s = w.s, B = w.arm.base, H = w.hand.base, f = Math.round(clamp(to(.94 - Math.max(0, beat) * .25, .06 - beat * .3, 1, .5), 0, 1) * FOLDS); B[1] = s * to(.5, -.02, 1.1, -1.02); B[2] = s * (to(0, .06, -.12, 0) + beat * .4); H[1] = s * to(.6, .02, .4, -1.35); H[2] = s * beat * .2;
+    const at = Math.round(w.fold * FOLDS); if (f !== at) { for (const o of w.frames[at]) o.visible = false; for (const o of w.frames[f]) o.visible = true; w.fold = f / FOLDS; }
+  } else { const s = w.s, B = w.arm.base, H = w.hand.base; B[1] = s * to(.5, -.06, 1.2, -1.02); B[2] = s * (to(-.06, .2, -.34, -.04) + beat * .8); H[1] = s * to(.62, -.1, .3, -1.35); H[2] = s * (to(-.12, .06, -.4, -.12) + beat * .55); }
   if (m.tail) m.tail.forEach((o, i) => { const b = o.b0 || (o.b0 = [...o.base]), L = Math.min(1, Math.abs(p.lash)), k = p.coil; o.base[0] = fmix(fmix(b[0], i ? 0 : -1.35, L), i ? .12 : -1.1, k); o.base[1] = p.lash * (i ? .2 : .7) + k * (i ? .95 : 1.1); });
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), fmix = (a, b, k) => a + (b - a) * k;
