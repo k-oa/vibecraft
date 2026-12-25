@@ -25,7 +25,7 @@ const mimes = {
   create({ ecs, entities, events, sessions, world, registry, physics, commands, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:push': push, 'system:use': hands, 'system:minds': minds, 'system:time': time, 'system:weather': weather, 'system:fire': fire, 'system:goblins': goblins, wind }) {
     const c = ecs.c, mind = new Map(), glass = new Map(), props = new Map(), air = { x: 0, y: 0, z: 0 };
     const night = () => time.night(), fall = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z)), gale = p => { wind.at(p.x, p.y + 1, p.z, air); return Math.hypot(air.x, air.z); };
-    const legs = minds.legs(GOBLIN), walker = legs.walker; let now = 0, searches = 0;
+    const legs = minds.legs(GOBLIN, { most: 700 }), walker = legs.walker; let now = 0;
     // ---- glass
     solidGlass(physics, c, e => c.pos.get(e));
     /** k: 0 a wall, 1 a box; q: quarter turns; life: seconds */
@@ -99,13 +99,7 @@ const mimes = {
     }
     function visiting(g, p, dt) { const V = g.visit; if (!c.glass.has(V.e) || (V.t += dt) > 9) { g.visit = null; g.glassOf = null; return; } if (!go(g, p, V, g.m.k.speed * 1.2, dt, .22)) return; p.x = V.x; p.z = V.z; g.m.yaw = V.yaw; still(g); g.visit = null; g.walk = null; say(g, 'wall', Math.min(LAST.wall, Math.max(3, glass.get(V.e).t - .3))); }
     // ---- getting about: straight on, else along a searched way (system:minds legs)
-    function go(g, p, t, sp, dt, near = .5) {
-      const m = g.m, cr = c.critter.get(g.e), d = dist(p, t); if (d < near) { m.sp = 0; cr.state = ST.idle; return true; } let N = g.nav; if (N) N.t -= dt;
-      if (!N || N.t <= 0 && m.was) { const y = t.y ?? p.y; if (d < 24 && walker.straight(p, { x: t.x, y, z: t.z })) N = g.nav = { t: .35, pts: [] }; else if (searches < 1) { searches++; const f = walker.find(p, { x: t.x, y, z: t.z }, Math.max(near, .8), 700); N = g.nav = { t: 1.4, pts: f ? f.pts : [], i: 1, none: !f || !f.pts.length }; } else if (!N) return false; }
-      let q = t; if (N.pts.length) { while (N.i < N.pts.length && dist(p, N.pts[N.i]) < .4) N.i++; q = N.pts[N.i] || t; } if (N.none) { m.sp = 0; cr.state = ST.idle; g.lost = 1.5; return true; }
-      m.yaw = Math.atan2(q.x - p.x, q.z - p.z); m.sp = Math.min(sp, Math.max(.8, d * 4)); cr.state = ST.move;
-      const l = g.last || (g.last = { x: p.x, z: p.z, t: 0 }); if ((l.t += dt) > .9) { if (Math.hypot(p.x - l.x, p.z - l.z) < sp * .2) { g.nav = null; g.jam = (g.jam || 0) + 1; if (g.jam > 2) { g.jam = 0; g.last = null; m.sp = 0; return true; } } else g.jam = 0; g.last = null; } return false;
-    }
+    function go(g, p, t, sp, dt, near = .5) { const r = legs.go(g, p, t, sp, dt, near); if (r === 'on') { c.critter.get(g.e).state = ST.move; return false; } if (r === 'no') g.lost = 1.5; return true; }
     /** the nearest player who is awake and not flying: {s, q, d} */
     const guest = (p, r) => minds.nearest(p, r, s => !c.abilities.get(s.e)?.fly);
     const anim = s => c.avatar.get(s.e)?.anim ?? -1;
@@ -246,7 +240,7 @@ const mimes = {
     return {
       all: mind, glass, props, pets, adopt, put, say, perform, stop,
       update(dt) {
-        now += dt; searches = 0; for (const e of minds.strays('mime')) adopt(e); for (const s of sessions) if (s.boxed > 0) s.boxed -= dt;
+        now += dt; for (const e of minds.strays('mime')) adopt(e); for (const s of sessions) if (s.boxed > 0) s.boxed -= dt;
         for (const [e, w] of glass) if ((w.t -= dt) <= 0) entities.remove(e); for (const [e, w] of [...props]) { if (w.by.some(o => o && !o.gone && mind.has(o.e))) w.t = Math.max(w.t, LINGER); else if ((w.t -= dt) <= 0) { entities.remove(e); continue; } const q = c.mimeprop.get(e), l = Math.min(LINGER, Math.ceil(w.t)); if (q && q.left !== l) q.left = l; } shots(); balloons(); heavy(); pets.update(dt);
         minds.run(mind, dt, {
          before(g) { g.t += dt; g.m.look = undefined; if (g.lost > 0 && g.mode !== 'cross') g.lost -= dt; },

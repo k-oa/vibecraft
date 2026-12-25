@@ -20,7 +20,7 @@ const succubi = {
   create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:minds': minds, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins }) {
     const c = ecs.c, mind = new Map(), kisses = new Map(), legs = minds.legs(GOBLIN, { most: 700 }), walker = legs.walker;
     const night = () => time.night(.3), fx = (n, p, id = 0) => sessions.broadcast('succubus_fx', { fx: n, x: p.x, y: p.y, z: p.z, id }), at = e => c.pos.get(e);
-    let now = 0, searches = 0, dark = false;
+    let now = 0, dark = false;
     // ---- her victims
     const alive = T => !!T && (T.s ? [...sessions].includes(T.s) && survival.on && !survival.busy(T.s) && !c.abilities.get(T.e)?.fly && !c.abilities.get(T.e)?.god : crit.all.has(T.e) && T.m.hp > 0 && !T.m.dead && !T.m.proof && !(T.m.lift !== undefined));
     const chest = T => { const p = at(T.e); return { x: p.x, y: p.y + (T.s ? 1.2 : T.m.k.h * .65), z: p.z }; }, head = p => ({ x: p.x, y: p.y + 1.5, z: p.z });
@@ -45,12 +45,8 @@ const succubi = {
     function go(u, mode) { if (u.mode === 'gone') return; if (['lure', 'drain'].includes(u.mode) && !['lure', 'drain'].includes(mode)) letGo(u); u.mode = mode; u.t = 0; u.m.look = undefined; u.nav = null; if (!['leap', 'glide'].includes(mode)) u.m.lift = undefined; if (['hunt', 'idle'].includes(mode)) act(u, 0); }
     const face = (u, q) => { const p = at(u.e); u.m.yaw = Math.atan2(q.x - p.x, q.z - p.z); u.m.look = undefined; }, still = minds.still;
     function leave(u) { if (u.mode === 'leave' || u.mode === 'gone') return; go(u, 'leave'); u.m.proof = true; still(u); act(u, A.leave); }
-    /** walks to t; true when there (or when there is no way) */
-    function walk(u, p, t, sp, dt, near) {
-      const m = u.m, cr = c.critter.get(u.e), d = dist(p, t); if (d < near) { still(u); return true; } let N = u.nav; if (N) N.t -= dt;
-      if (!N || N.t <= 0 && m.was) { if (walker.straight(p, { x: t.x, y: t.y ?? p.y, z: t.z })) N = u.nav = { t: .3, pts: [] }; else if (searches < 1) { searches++; const f = walker.find(p, { x: t.x, y: t.y ?? p.y, z: t.z }, Math.max(near, 1), 700); N = u.nav = { t: 1.3, pts: f ? f.pts : [], i: 1, none: !f || !f.pts.length }; } else if (!N) return false; }
-      if (N.none) { still(u); u.lost = true; return true; } u.lost = false; let q = t; if (N.pts.length) { while (N.i < N.pts.length && dist(p, N.pts[N.i]) < .45) N.i++; q = N.pts[N.i] || t; } m.yaw = Math.atan2(q.x - p.x, q.z - p.z); m.sp = sp; cr.state = sp > 3 ? ST.hunt : ST.move; return false;
-    }
+    /** walks to t; true when there (or when there is no way: u.lost) */
+    function walk(u, p, t, sp, dt, near) { const r = legs.go(u, p, t, sp, dt, near); u.lost = r === 'no'; if (r !== 'on') return true; c.critter.get(u.e).state = sp > 3 ? ST.hunt : ST.move; return false; }
     // ---- what happens to her
     events.on('critterHurt', (e, by, opt) => {
       const u = mind.get(e); if (!u || u.mode === 'gone') return; const held = u.v; if (held && by && held.s === by) { u.m.stun = 0; return; } if (held || u.mode === 'lure') { u.freed = now; go(u, 'hunt'); u.kissT = rnd(4.5, 7); }
@@ -161,7 +157,7 @@ const succubi = {
     return {
       all: mind, vanish, swipe, spawn, adopt, go, leave, act, blow, charm, alive, people, letGo,
       update(dt) {
-        now += dt; searches = 0; hours(dt); kissing(dt);
+        now += dt; hours(dt); kissing(dt);
         for (const e of minds.strays('succubus')) adopt(e);
         minds.run(mind, dt, { before(u) {
           const e = u.e, m = u.m; u.t += dt; u.at += dt; if (u.mode === 'gone') return true;
