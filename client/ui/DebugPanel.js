@@ -3,7 +3,7 @@
 // Options are saved in localStorage. Other modules add to the Debug menu: toggles(section, [[label, get, set]]), buttons(section, [[label, fn]]).
 import { FIELDS, FIELD_RAMPS, FIELD_ENDS, FIELD_RAMP_OF, biomeColour } from '../render/terrain/fieldColours.js';
 import { icon } from './icons.js';
-import { glyph } from './glyphs.js';
+import { glyph, sample, setIconStyle, STYLES } from './glyphs.js';
 import { PRESETS } from '../config/Options.js';
 
 export class DebugPanel {
@@ -28,7 +28,7 @@ export class DebugPanel {
       const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span'), range = max !== undefined;
       i.type = range ? 'range' : 'checkbox'; if (range) l.className = 'rng';
       if (range) { i.min = min; i.max = max; i.step = step; i.value = O[key]; } else i.checked = key === 'chunk' ? O.chunk === 16 : O[key];
-      const show = () => { t.innerHTML = range ? `${text}<b>${typeof unit === 'function' ? unit(O[key]) : O[key] + unit}</b>` : text; };   /* unit: a suffix, or a function that names the value */ show(); l.append(t, i); box.append(l); refresh.push(() => { if (range) i.value = O[key]; else i.checked = key === 'chunk' ? O.chunk === 16 : O[key]; show(); });
+      const name = Array.isArray(text) ? `<span class="nm">${text[0]}<small>${text[1]}</small></span>` : text, show = () => { t.innerHTML = range ? `${name}<b>${typeof unit === 'function' ? unit(O[key]) : O[key] + unit}</b>` : name; };   /* unit: a suffix, or a function that names the value */ show(); l.append(t, i); box.append(l); refresh.push(() => { if (range) i.value = O[key]; else i.checked = key === 'chunk' ? O.chunk === 16 : O[key]; show(); });
       i.oninput = () => { const to = range ? +i.value : key === 'chunk' ? (i.checked ? 16 : 32) : i.checked; if (O.lodPreset !== 'custom' && (/^d\d+$/.test(key) || key in PRESETS.midrange.set)) { options.choose('custom'); refresh.forEach(f => f()); } O[key] = to; if (range) i.value = to; else i.checked = key === 'chunk' ? to === 16 : to; show(); };
       i.onchange = () => {
         options.save();
@@ -42,20 +42,26 @@ export class DebugPanel {
       return i;
     };
     // LOD quality presets (client/config/Options.js explains the maths); moving a distance slider switches to Custom
-    const q = page('picture', 'picture', 'Picture'), pre = document.createElement('div'), WORDS = { flagship: ['Beautiful', 'For fast phones'], midrange: ['Balanced', 'Looks good, runs smoothly'], budget: ['Light', 'For older phones, saves battery'] }; q.append(pre);
-    const showPresets = () => { pre.innerHTML = '<div class="choice">' + Object.keys(PRESETS).map(k => `<button class="${O.lodPreset === k ? 'on' : ''}" data-p="${k}">${WORDS[k][0]}<small>${WORDS[k][1]}</small></button>`).join('') + '</div>' + (O.lodPreset === 'custom' ? '<p>You have your own mix. Choose one above to go back to it.</p>' : ''); };
+    // Every setting has the name it has in other games, and below it, small, what one sees of it: whoever knows the name finds it, whoever does not reads on
+    const q = page('picture', 'picture', 'Graphics'), pre = document.createElement('div'), WORDS = { budget: ['Low', 'Older phones, saves battery'], midrange: ['Medium', 'Looks good, runs smoothly'], flagship: ['High', 'Fast phones'] }; q.append(pre);
+    const showPresets = () => { pre.innerHTML = '<h4>Quality</h4><div class="choice">' + Object.keys(WORDS).map(k => `<button class="${O.lodPreset === k ? 'on' : ''}" data-p="${k}">${WORDS[k][0]}<small>${WORDS[k][1]}</small></button>`).join('') + '</div>' + (O.lodPreset === 'custom' ? '<p>Custom: you changed something below. Choose one above to go back to it.</p>' : ''); };
     pre.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; options.choose(b.dataset.p); for (const f of refresh) f(); this.terrain.lodDirty = true; this.apply(); net.send('sync_radius', { r: options.syncRadius() }); };
     showPresets(); this.showPresets = showPresets; refresh.push(showPresets);
-    row(q, 'brightness', 'Brightness', 0, 1, .1, v => Math.round(v * 100) + ' %'); row(q, 'shadows', 'Shadows'); row(q, 'clouds', 'Clouds'); row(q, 'shake', 'Camera shake'); row(q, 'speedFx', 'Wider view when you are fast'); row(q, 'cinema', 'Slow motion on the last blow');
-    const qm = more(q, 'Fine tuning'), pc = v => Math.round(v * 100) + ' %';
-    row(qm, 'radius', 'How far you see', 250, 5000, 250, ' m'); row(qm, 'res', 'Sharpness', .5, 3, .25, 'x'); row(qm, 'antialias', 'Smooth edges'); row(qm, 'particles', 'Dust, sparks and splashes', 0, 1, .25, pc);
-    row(qm, 'cloudShadows', 'Shadows of the clouds'); row(qm, 'sunFlare', 'Sun rays'); row(qm, 'airflow', 'Wind you can see'); row(qm, 'fancyLeaves', 'See-through leaves'); row(qm, 'variedTextures', 'Varied ground'); row(qm, 'farTrees', 'Trees in the distance'); row(qm, 'smooth', 'Soft distance');
-    row(qm, 'smoothLight', 'Soft light'); row(qm, 'ao', 'Darker corners', 0, 1, .25, pc); row(qm, 'dynLight', 'Held torches light the world');
-    const ct = page('controls', 'touch', 'Controls'); row(ct, 'lookSpeed', 'How fast you turn', .5, 2, .1, v => Math.round(v * 100) + ' %'); row(ct, 'vibration', 'Vibration');
-    const cm = more(ct); row(cm, 'targetButton', 'Button to lock on an enemy'); row(cm, 'ledgeClimb', 'Second jump climbs two blocks');
-    const so = page('sound', 'sound', 'Sound'); row(so, 'volume', 'Volume', 0, 1, .1, pc); row(so, 'music', 'Music'); row(so, 'voice', 'Voices');
+    const pc = v => Math.round(v * 100) + ' %';
+    row(q, 'radius', ['Render distance', 'How far you see'], 250, 5000, 250, ' m'); row(q, 'brightness', ['Brightness', 'Of caves and nights'], 0, 1, .1, pc); row(q, 'shadows', ['Shadows', 'Cast by the sun']); row(q, 'clouds', ['3D clouds', 'Off: an empty sky']);
+    row(q, 'shake', ['Camera shake', 'At explosions and hard landings']); row(q, 'speedFx', ['Speed effects', 'Wider view and rushing air when you are fast']); row(q, 'cinema', ['Slow motion', 'On the last blow of a fight']);
+    const qm = more(q, 'Advanced');
+    row(qm, 'res', ['Resolution', 'Higher is sharper, lower is faster'], .5, 3, .25, 'x'); row(qm, 'antialias', ['Anti-aliasing', 'No jagged edges']); row(qm, 'smoothLight', ['Smooth lighting', 'Light fades softly from block to block']); row(qm, 'ao', ['Ambient occlusion', 'Darker corners'], 0, 1, .25, pc); row(qm, 'dynLight', ['Dynamic lights', 'A torch in the hand lights the way']);
+    row(qm, 'particles', ['Particles', 'Dust, sparks and splashes'], 0, 1, .25, pc); row(qm, 'fancyLeaves', ['Fancy leaves', 'You can see through them']); row(qm, 'farTrees', ['Distant trees', 'Forests on the horizon']); row(qm, 'smooth', ['Texture filtering', 'Less flicker far away']); row(qm, 'variedTextures', ['Random textures', 'Blocks are turned, so the ground does not repeat']);
+    row(qm, 'cloudShadows', ['Cloud shadows', 'They move over the land']); row(qm, 'sunFlare', ['Lens flare', 'Rays and glow around the sun']); row(qm, 'airflow', ['Wind lines', 'White strings that show where the wind blows']);
+    const ct = page('controls', 'touch', 'Controls'); row(ct, 'lookSpeed', ['Camera sensitivity', 'How fast a swipe turns you'], .5, 2, .1, pc); row(ct, 'handButton', ['Use button', 'For bow, blocks and tools. Off: tap and hold the world']); row(ct, 'targetButton', ['Lock-on button', 'With the sword: the camera stays on one enemy']); row(ct, 'ledgeClimb', ['Ledge climb', 'A second jump pulls you up two blocks']); row(ct, 'vibration', ['Vibration', 'Short buzzes at landings and hits']);
+    const itf = page('interface', 'layout', 'Interface'), looks = document.createElement('div'); itf.append(looks);
+    const LOOKS = { buttonIcons: ['Buttons while playing', ['colour', 'pixel'], ['jump', 'sneak', 'dash', 'glide', 'up', 'run', 'bag']], iconStyle: ['Icons in menus', Object.keys(STYLES), ['bag', 'gear', 'person', 'search', 'fire', 'bolt', 'float']] };
+    const showLooks = () => { setIconStyle(O.iconStyle, O.buttonIcons); looks.innerHTML = Object.entries(LOOKS).map(([key, [title, list, signs]]) => `<h4>${title}</h4><div class="choice two">${list.map(k => `<button class="${O[key] === k ? 'on' : ''}" data-key="${key}" data-look="${k}">${STYLES[k]}<span class="six">${signs.map(n => sample(n, k)).join('')}</span></button>`).join('')}</div>`).join(''); };
+    looks.onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; O[b.dataset.key] = b.dataset.look; options.save(); showLooks(); }; showLooks(); refresh.push(showLooks);
+    const so = page('sound', 'sound', 'Sound'); row(so, 'volume', ['Master volume', 'Everything'], 0, 1, .1, pc); row(so, 'music', 'Music'); row(so, 'voice', ['Voices', 'You and everybody else']);
     const hp = page('help', 'help', 'Help'), act = (text, fn) => { const b = document.createElement('button'); b.className = 'btn2'; b.textContent = text; b.onclick = () => { this.close(); fn(); }; hp.append(b); };
-    act('Show the hints again', () => this.hintsAgain?.()); act('Report a problem', () => this.openReport?.()); act('Measure speed (about a minute)', () => this.measure?.()); act('Console', () => this.openConsole?.());
+    act('Show hints again', () => this.hintsAgain?.()); act('Report a problem', () => this.openReport?.()); act('Speed test (about a minute)', () => this.measure?.()); act('Console', () => this.openConsole?.());
     // ---- the Debug menu
     this.sections = new Map(); this.section = name => { let b = this.sections.get(name); if (!b) this.sections.set(name, b = section({ Player: 'run', Show: 'target', 'Time and weather': 'graphics' }[name] || 'gear', name, true, DM)); return b; };
     for (const n of ['Player', 'Show', 'Time and weather']) this.section(n); row(this.section('Player'), 'flySpeed', 'Flying speed', 4, 80, 2, ' m/s'); const pf = section('gear', 'Performance', false, DM);
@@ -78,7 +84,7 @@ export class DebugPanel {
     const legend = document.createElement('p'); dv.append(legend);
     legend.innerHTML = [['1x', '#33d94d'], ['2x', '#33d9e6'], ['4x', '#4066ff'], ['8x', '#994dff'], ['16x', '#ff4dd9'], ['32x', '#ff991f'], ['64x', '#ff3333']]
       .map(([t, c]) => `<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin:0 3px 0 6px"></span>${t}`).join('');
-    const rs = document.createElement('button'); rs.className = 'btn2'; rs.textContent = 'Set everything back'; rs.onclick = () => { options.reset(); for (const d of refresh) d(); showPresets(); this.terrain.spawnWorkers(); this.terrain.reset(); net.send('sync_radius', { r: options.syncRadius() }); this.terrain.lodDirty = true; this.apply(); }; hp.append(rs);
+    const rs = document.createElement('button'); rs.className = 'btn2'; rs.textContent = 'Reset all settings'; rs.onclick = () => { options.reset(); for (const d of refresh) d(); showPresets(); this.terrain.spawnWorkers(); this.terrain.reset(); net.send('sync_radius', { r: options.syncRadius() }); this.terrain.lodDirty = true; this.apply(); }; hp.append(rs);
     this.toggles = (name, list) => { const box = this.section(name); for (const [text, get, set] of list.slice().reverse()) { const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span'); i.type = 'checkbox'; t.textContent = text; l.append(t, i); box.prepend(l); i.onchange = () => { set(i.checked); setTimeout(() => this.refresh(), 150); }; refresh.push(() => { i.checked = !!get(); }); } };
     this.buttons = (name, list) => { const d = document.createElement('div'); d.className = 'btns'; d.style.marginTop = '6px'; for (const [text, fn] of list) { const b = document.createElement('button'); b.className = 'btn2'; b.textContent = text; b.onclick = fn; d.append(b); } this.section(name).append(d); };
     // profiler: bar = frame interval, green = main thread busy, yellow = GPU, red line = refresh budget
@@ -94,7 +100,7 @@ export class DebugPanel {
   apply() {
     this.debugBtn.style.display = this.options.values.debug ? 'flex' : 'none';
     document.getElementById('stats').style.display = this.options.values.stats ? 'block' : 'none';
-    document.body.classList.toggle('lockbtn', !!this.options.values.targetButton);
+    document.body.classList.toggle('lockbtn', !!this.options.values.targetButton); document.body.classList.toggle('handbtn', !!this.options.values.handButton); this.onApply?.();
     this.terrain.applyOptions(); this.renderer.resize(); this.scheduler.profile = this.options.values.stats || !!this.measuring;
   }
   gpuBegin() {

@@ -23,11 +23,11 @@ export function installWidgets(ui) {
   // hints: the ghost of a thumb. Those about a button make the button itself beat
   const hint = $('hint'), round = '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100"/></svg>', HINT = {
     walk: ['<s></s><u class="walk"></u>', 'Slide to walk', 80, .17, .54], look: ['<u class="look"></u>', 'Slide to look around', 40, .7, .5], dig: [round + '<u class="press"></u>', 'Hold to dig', 58], build: ['<u class="tap"></u>', 'Tap to build', 40],
-    zoom: ['<u class="p1"></u><u class="p2"></u>', 'Two fingers: look closer', 72, .66, .46], glide: ['', 'Open the glider', 0, 0, 0, 'jump'], aim: ['', 'Hold to aim', 0, 0, 0, 'attack'],
-  }; let hinted = null;
+    zoom: ['<u class="p1"></u><u class="p2"></u>', 'Two fingers: look closer', 72, .66, .46], glide: ['', 'Open the glider', 0, 0, 0, 'jump'], aim: ['', 'Hold to aim', 0, 0, 0, 'attack'], aimWorld: [round + '<u class="press"></u>', 'Hold to aim, let go to shoot', 58, .68, .45],
+  }, the = id => HINT[id === 'aim' && !$('attack').classList.contains('on') ? 'aimWorld' : id]; let hinted = null;
   ui.on('hint', h => {
-    if (hinted?.id !== h?.id) { document.querySelectorAll('.look-here').forEach(e => e.classList.remove('look-here')); if (h) { const [pic, text, y, , , btn] = HINT[h.id]; hint.innerHTML = `${pic}<span style="top:${y}px">${text}</span>`; if (btn) $(btn).classList.add('look-here'); } }
-    hinted = h; hint.style.display = h ? 'block' : 'none'; if (!h) return; const [, , , x, y, btn] = HINT[h.id]; if (btn) { const r = $(btn).getBoundingClientRect(); hint.style.left = Math.min(r.left + r.width / 2, innerWidth - 74) + 'px'; hint.style.top = r.top - 40 + 'px'; } else { hint.style.left = (h.x ?? x) * 100 + '%'; hint.style.top = (h.y ?? y) * 100 + '%'; }
+    if (hinted?.id !== h?.id) { document.querySelectorAll('.look-here').forEach(e => e.classList.remove('look-here')); if (h) { const [pic, text, y, , , btn] = the(h.id); hint.innerHTML = `${pic}<span style="top:${y}px">${text}</span>`; if (btn) $(btn).classList.add('look-here'); } }
+    hinted = h; hint.style.display = h ? 'block' : 'none'; if (!h) return; const [, , , x, y, btn] = the(h.id); if (btn) { const r = $(btn).getBoundingClientRect(); hint.style.left = Math.min(r.left + r.width / 2, innerWidth - 74) + 'px'; hint.style.top = r.top - 40 + 'px'; } else { hint.style.left = (h.x ?? x) * 100 + '%'; hint.style.top = (h.y ?? y) * 100 + '%'; }
   });
   // the thermometer (after Zelda), only when the weather is worth a thought: a small dial from blue to red with a needle; it shakes when it gets dangerous. Under water: bubbles
   const vc = $('vitals'), vg = vc.getContext('2d'), bc = $('breath'), bg = bc.getContext('2d'), px = (g, x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };

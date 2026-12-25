@@ -898,10 +898,10 @@ a force at the block in `forces`), steering (a seat that turns wheels), ropes (R
 damage from heavy fast bodies, and meshing big grids in the mesher worker (today: one simple mesh per grid on the main
 thread, rebuilt when its blocks change).
 
-**UI.** Rule: show what is of use now, answer every touch, explain nothing that explains itself. Neutral dark glass, one-colour signs (`client/ui/glyphs.js`), things in their own colours
+**UI.** Rule: show what is of use now, answer every touch, explain nothing that explains itself. Neutral dark glass, signs in four styles that can be changed while playing (`client/ui/glyphs.js`; on the buttons one plays with, class `ctl`, always pixels on smooth round buttons without a border), things in their own colours
 (`icons.js`), one yellow for "chosen" and "here", red for danger; tokens at the top of `client/style.css`, Nunito embedded (OFL). Systems talk to it only through `UiState` keys and events.
-Right thumb: jump keeps its corner whatever is in the hand and shows what a press does now (ui `jumpDoes`: jump, up, glide, fold); the big button (`#attack`) uses what is in the hand (sword, bow, apple)
-and can be dragged to look; the low move (sneak, dodge) is above. Hotbar: seven slots at a time (`PAGE`), swipe or arrows for the rest. Bag and menu: `Hud.js`; settings: `DebugPanel.js` (`page`, `more`).
+Right thumb: jump keeps its corner whatever is in the hand and shows what a press does now (ui `jumpDoes`: jump, up, glide, fold); the big button (`#attack`) is the sword's, and with the option `handButton` (off) everything else's
+and can be dragged to look; the low move (sneak, dodge) is above. Hotbar: seven slots (items.json `hotbar`), everything else in the bag. Bag and menu: `Hud.js`; settings: `DebugPanel.js` (`page`, `more`): every one has the name other games use and a small line that says what one sees of it.
 `game/player/client/coach.js`: signs on what one can use (`tap.verb` in blocks.json) and one-time hints (a ghost thumb; learned ones are kept in localStorage; off with `?dev`, on with `&hints`).
 Camera: only the player's finger turns it (the owner's rule: nothing takes the view or the buttons away, also not while sitting). Third person has one distance; pinching there is kept free for the map.
 Stick: appears where the thumb comes down and stays; the runner (sprint lock) stands outside its ring, only while one pushes straight forward, and wants the thumb to rest on it.

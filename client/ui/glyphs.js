@@ -1,6 +1,8 @@
-// One-colour signs for everything one presses or reads: filled 16x16 pixel shapes that take the colour of the text around them (`currentColor`),
-// so a button can turn light and its sign dark while a finger is on it. Pictures of things (items, hearts, faces) stay in colour: ui/icons.js.
+// Signs for everything one presses or reads, in four styles that can be changed while playing (setIconStyle): white pixels (below), coloured pixels (colouricons.js), smooth solid and
+// smooth outline (iconsets.js). A new sign needs a picture in each. Pictures of things (items, hearts, faces): ui/icons.js.
 //   glyph('jump')  -> '<i class="gl" ...>'      <i class="gl big"> 48 px, <i class="gl s"> 16 px
+import { SOLID, LINE } from './iconsets.js';
+import { COLOUR, PALETTE } from './colouricons.js';
 const G = {
   jump: ['', '.......##.......', '......####......', '.....######.....', '....########....', '...##########...', '..############..', '......####......', '......####......', '......####......', '......####......', '', '...##########...', '...##########...'],
   up: ['', '', '.......##.......', '......####......', '.....######.....', '....########....', '...####..####...', '..####....####..', '..###......###..', '', '.##...##...##...', '####.####.####.#', '...###..###..###', '', ''],
@@ -12,7 +14,6 @@ const G = {
   run: ['.........###....', '........#####...', '........#####...', '.........###....', '##...#####......', '....######.##...', '.##.#..####.##..', '......####......', '##....#####.....', '.....###..##....', '.....##....##...', '.#####.....##...', '.##........##...', '...........###..'],
   menu: ['', '', '', '..############..', '..############..', '', '', '..############..', '..############..', '', '', '..############..', '..############..'],
   bag: ['', '......####......', '.....##..##.....', '....########....', '...##########...', '..############..', '..############..', '..############..', '..##........##..', '..############..', '..####.##.####..', '..####.##.####..', '..############..', '..############..', '...##########...'],
-  flip: ['', '.......##.......', '......####......', '.....######.....', '....########....', '...####..####...', '', '', '', '', '...####..####...', '....########....', '.....######.....', '......####......', '.......##.......'],
   hand: ['', '.....##.........', '....####........', '....####........', '....####........', '....####.##.....', '....#######.##..', '.#..##########..', '###.###########.', '###############.', '.##############.', '..#############.', '...############.', '....##########..', '.....########...', '.....########...'],
   search: ['', '....#####.......', '...#######......', '..##.....##.....', '.##.......##....', '.##.......##....', '.##.......##....', '.##.......##....', '..##.....##.....', '...#########....', '....#####.###...', '...........###..', '............###.', '.............##.'],
   close: ['', '', '..##........##..', '..###......###..', '...###....###...', '....###..###....', '.....######.....', '......####......', '......####......', '.....######.....', '....###..###....', '...###....###...', '..###......###..', '..##........##..'],
@@ -35,13 +36,26 @@ const G = {
   sound: ['', '', '.......##....#..', '......###.....#.', '.....####..#..#.', '.########...#..#', '.########...#..#', '.########...#..#', '.########...#..#', '.....####..#..#.', '......###.....#.', '.......##....#..'],
   touch: ['...######.......', '..#......#......', '.#...##...#.....', '.#..####..#.....', '.#..####..#.....', '..#.####.#......', '....####.##.....', '....#######.##..', '.#..##########..', '###.###########.', '.##############.', '..#############.', '...############.', '....##########..', '.....########...'],
   help: ['', '....#######.....', '...#########....', '..###.....###...', '..##......###...', '.........###....', '........###.....', '.......###......', '......###.......', '......###.......', '', '......###.......', '......###.......'],
+  layout: ['', '..#####..#####..', '..#####..#####..', '..#####..#####..', '..#####..#####..', '..#####..#####..', '', '', '..#####..#####..', '..#####..#####..', '..#####..#####..', '..#####..#####..', '..#####..#####..'],
   wave: ['', '......##.##.....', '......##.##.##..', '..##..##.##.##..', '..##..##.##.##..', '..###.##.##.##..', '...##.########..', '...###########..', '...###########..', '....##########..', '....##########..', '.....########...', '.....########...', '......######....'],
 };
-const urls = new Map();
-export function glyphURL(name) {
-  let u = urls.get(name); if (u) return u; const rows = G[name]; if (!rows) throw new Error('No glyph named ' + name);
-  let d = ''; rows.forEach((r, y) => { for (const m of r.matchAll(/#+/g)) d += `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`; });   // runs as one shape: sharp at any size
-  u = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="${d}"/></svg>`)}`; urls.set(name, u); return u;
+/** the looks to choose from (settings > Interface; option iconStyle). colour: pictures keep their colours, all others take the colour of the text around them */
+export const STYLES = { colour: 'Pixel, colour', pixel: 'Pixel, white', solid: 'Smooth, solid', line: 'Smooth, outline' };
+const urls = new Map(), svg = (box, inner, crisp = '') => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"${crisp && ' shape-rendering="crispEdges"'}>${inner}</svg>`)}`;
+const runs = (rows, ch, dx = 0, dy = 0) => { let d = ''; rows.forEach((r, y) => { for (const m of r.matchAll(new RegExp(ch + '+', 'g'))) d += `M${m.index + dx} ${y + dy}h${m[0].length}v1h-${m[0].length}z`; }); return d; };   // runs as one shape: sharp at any size
+export function glyphURL(name, style = 'pixel') {
+  const key = style + name; let u = urls.get(key); if (u) return u; if (!G[name]) throw new Error('No glyph named ' + name);
+  if (style === 'colour') { const r = COLOUR[name], up = (16 - r.length) >> 1, solid = r.map(q => q.replace(/[^.]/g, '#')); u = svg('0 0 16 16', `<path fill="#2a1820" d="${runs(solid, '#', 0, up) + runs(solid, '#', 2, up) + runs(solid, '#', 1, up - 1) + runs(solid, '#', 1, up + 1)}"/>` + Object.entries(PALETTE).map(([ch, c]) => [c, runs(r, ch, 1, up)]).filter(([, d]) => d).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join(''), 'crisp'); }
+  else if (style === 'pixel') u = svg('0 0 16 16', `<path d="${runs(G[name], '#')}"/>`, 'crisp'); else u = svg('0 0 256 256', (style === 'solid' ? SOLID : LINE)[name]);
+  urls.set(key, u); return u;
 }
-export const glyph = (name, cls = '') => `<i class="gl ${cls}" style="--g:url('${glyphURL(name)}')"></i>`;
+/** a sign: its picture is a variable of the page, so that all of them change at once with the style */
+export const glyph = (name, cls = '') => { if (!G[name]) throw new Error('No glyph named ' + name); return `<i class="gl ${cls}" style="--g:var(--gl-${name})"></i>`; };
+/** one sign in one style, whatever is chosen (the choice in the settings) */
+export const sample = (name, style) => `<i class="gl${style === 'colour' ? ' own' : ' tint'}" style="--g:url('${glyphURL(name, style)}')"></i>`;
+/** style: in the menus. buttons: on what one plays with (class ctl), always pixels, in colour or white (the owner's choice: smooth buttons without a border, pixel icons) */
+let sheet = null; export function setIconStyle(style, buttons) {
+  if (!STYLES[style]) style = 'colour'; if (buttons !== 'pixel') buttons = 'colour'; sheet ||= document.head.appendChild(document.createElement('style')); const vars = s => Object.keys(G).map(n => `--gl-${n}:url("${glyphURL(n, s)}")`).join(';');
+  sheet.textContent = `:root{${vars(style)}}.ctl{${vars(buttons)}}`; Object.assign(document.documentElement.dataset, { icons: style, buttons });
+}
 export const GLYPH_NAMES = Object.keys(G);

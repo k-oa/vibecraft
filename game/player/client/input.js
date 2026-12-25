@@ -61,7 +61,7 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, opti
         if (l.d >= 12) return; if (l.center && !sel.pick(l.n[0], l.n[1])) { l.mode = 'radial'; stopRun(); emotes.open(); return; }   // centre hold: emote menu only when no block is in reach
         if (hotbar.current().kind === 'sword') { l.mode = 'charge'; events.emit('attack', 'down'); return; }
         const draw = hotbar.current().kind === 'charge'; l.mode = draw ? 'draw' : 'mine';
-        stopRun(); if (draw) { aim.begin(); c.drawing.set(player, { t: 0 }); } else { c.mining.set(player, { t: 0, key: null, sx: l.n[0], sy: l.n[1] }); }
+        stopRun(); if (draw) { did('aim'); aim.begin(); c.drawing.set(player, { t: 0 }); } else { c.mining.set(player, { t: 0, key: null, sx: l.n[0], sy: l.n[1] }); }
       }, HOLD);
       const o = Object.values(look).find(m => m !== l && !m.mode && !m.pinch); if (o) pinchStart(o, l);
     }
@@ -105,16 +105,18 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, opti
   const hold = (el, fn) => { el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ } fn(true); }); for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => fn(false)); };
   let lastJump = 0, jumpT = 0, jumping = false;
   const sneak = () => { const b = c.body.get(player); b.crouch = !b.crouch; did('sneak'); };
-  // The big button uses what is in the hand (HUD: its picture): the sword strikes, bow and apple are drawn while it is held. A finger on it still turns the camera.
+  // The big button uses what is in the hand (HUD: its picture): the sword strikes; with the option handButton bow and apple are drawn while it is held, and everything else works on
+  // what is in the middle of the screen. A finger on it still turns the camera.
   const act = $('attack'); let pull = null;
   act.addEventListener('pointerdown', e => {
     try { act.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
-    pull = { id: e.pointerId, x: e.clientX, y: e.clientY, draw: hotbar.current().kind === 'charge' };
-    if (pull.draw) { stopRun(); aim.begin(); c.drawing.set(player, { t: 0 }); did('aim'); } else events.emit('attack', 'press');
+    pull = { id: e.pointerId, x: e.clientX, y: e.clientY, draw: hotbar.current().kind === 'charge', sword: hotbar.current().kind === 'sword' };
+    if (pull.draw) { stopRun(); aim.begin(); c.drawing.set(player, { t: 0 }); did('aim'); }
+    else if (pull.sword) events.emit('attack', 'press'); else pull.timer = setTimeout(() => { pull.dig = true; stopRun(); c.mining.set(player, { t: 0, key: null, sx: 0, sy: 0 }); }, HOLD);   // like a finger on the middle of the screen: a tap uses or builds, holding digs
   });
   act.addEventListener('pointermove', e => { if (!pull || e.pointerId !== pull.id) return; turn(e.clientX - pull.x, e.clientY - pull.y); pull.x = e.clientX; pull.y = e.clientY; });
   for (const t of ['pointerup', 'pointercancel']) act.addEventListener(t, e => {
-    if (!pull || e.pointerId !== pull.id) return; const p = pull; pull = null; if (!p.draw) return events.emit('attack', 'up');
+    if (!pull || e.pointerId !== pull.id) return; const p = pull; pull = null; if (p.sword) return events.emit('attack', 'up'); if (!p.draw) { clearTimeout(p.timer); if (p.dig) c.mining.delete(player); else if (e.type === 'pointerup') tools.use(0, 0); return; }
     const d = c.drawing.get(player); c.drawing.delete(player); if (e.type === 'pointerup' && d) tools.release(Math.min(1, .25 + d.t * .75)); aim.end();
   });
   hold($('dodge'), d => { if (d) events.emit('attack', 'dodge'); }); hold($('target'), d => { if (d) events.emit('attack', 'target'); }); hold($('sneak'), d => { if (d) sneak(); });

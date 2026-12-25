@@ -28,6 +28,7 @@ const run = (args, env = {}) => new Promise(done => { const p = spawn(process.ex
 { const r = await run(['--experimental-vm-modules', '--no-warnings', 'tools/lib/syntax.mjs', ...sources]); if (r.code) bad.push(['syntax', r.out.trim()]);
   const glued = sources.flatMap(f => swallowed(fs.readFileSync(f, 'utf8')).map(([l, t]) => `${f}:${l}  ${t.slice(0, 140)}`)); if (glued.length) bad.push(['code behind a // comment never runs (a real note: write /* */)', glued.join('\n')]);
   if (fs.existsSync('tools/lib/lists.mjs')) { const l = await (await import('./lib/lists.mjs')).check(); if (l.length) bad.push(['lists that do not agree', l.join('\n')]); }
+  for (const f of ['client/style.css']) { let d = 0, at = 0; fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => { for (const c of l) { if (c === '{' && !d++) at = i + 1; if (c === '}') d--; } }); if (d) bad.push(['a brace is missing: every style after it is ignored', `${f}: the rule that begins in line ${at} never ends`]); }
   console.log(`${bad.length ? 'FAIL' : 'ok  '} ${sources.length} files: syntax, swallowed code, lists (${secs(t0)} s)`); }
 
 // ---- 2. which tests

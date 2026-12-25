@@ -4,7 +4,6 @@
 //   body.busy while a window covers the world: the HUD is away and nothing explains itself (game/player/client/coach.js)
 import { LIQ_EIGHTH } from '../../shared/world/coords.js';
 import { count } from '../../game/player/inventory.js';
-import { PAGE } from '../../game/player/client/Hotbar.js';
 import { icon } from './icons.js';
 import { glyph } from './glyphs.js';
 
@@ -13,7 +12,7 @@ const GROUPS = [
   ['all', 'All', '*bag', null], ['tools', 'Tools', 'sword', { tools: '' }], ['land', 'Land', 'grass', { nature: 'Ground', fantasy: 'Strange places' }], ['plants', 'Plants', 'leaves', { plants: '' }],
   ['build', 'Building', 'stairs', { wood: 'Wood', stone: 'Stone', build: 'Other', light: 'Lights' }], ['machine', 'Machines', 'wheel', { machine: '' }],
 ];
-const HOW = { block: 'Tap to build. Hold to dig.', sword: 'Tap to strike. Hold for a strong blow.', charge: 'Hold to aim, let go to shoot.', bucket: 'Tap water to fill it, tap the ground to pour.', liquid: 'Tap to pour.' };
+const HOW = { block: 'Tap to build. Hold to dig.', sword: 'Tap to strike. Hold for a strong blow.', charge: 'Hold to aim, let go to shoot.', bucket: 'Tap water to fill it, tap the ground to pour.', liquid: 'Tap to pour.', food: 'Tap it here to take it in the hand.' };
 /** what a thing does in this world, from what it is made of (materials.json, blocks.json): [sign, words, colour] */
 function traits(t, def) {
   const p = t.props || {}, out = [], say = (g, text, col) => out.push([g, text, col]);
@@ -26,32 +25,29 @@ function traits(t, def) {
 const pips = d => { const n = d < .2 ? 1 : d < .7 ? 2 : d < 1.4 ? 3 : d < 3 ? 4 : 5; return `<li>Weight<span class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span></li>`; };
 
 export class Hud {
-  constructor({ hotbar, items, itemViews, events, ecs, player, ui }) {
-    Object.assign(this, { hotbar, items, views: itemViews, events, ecs, player, ui });
+  constructor({ hotbar, items, itemViews, events, ecs, player, ui, options }) {
+    Object.assign(this, { hotbar, items, views: itemViews, events, ecs, player, ui, options });
     const $ = id => document.getElementById(id);
-    this.bar = $('bar'); this.picked = $('picked'); this.act = $('attack'); this.cat = 'all'; this.find = ''; this.page = 0; this.html = [];
+    this.bar = $('bar'); this.picked = $('picked'); this.act = $('attack'); this.cat = 'all'; this.find = ''; this.html = [];
     for (const [id, name] of [['menuBtn', 'menu'], ['down', 'down'], ['dodge', 'dash'], ['sneak', 'sneak'], ['target', 'eye'], ['runLock', 'run']]) $(id).innerHTML = glyph(name);
     ui.on('jumpDoes', does => { $('jump').innerHTML = glyph(does || 'jump'); document.body.classList.toggle('air', does !== 'jump'); }); /* in the air and in water one cannot sneak */ if (!ui.get('jumpDoes')) $('jump').innerHTML = glyph('jump');
     ui.on('sneaking', on => $('sneak').classList.toggle('on', !!on));
     this.panel = document.createElement('div'); this.panel.id = 'inv'; document.body.append(this.panel);
     $('menuBtn').onclick = () => this.open('menu');
     // windows open when the finger is lifted: opened by the press, they would take the release as a tap on themselves
-    this.bar.onclick = e => { if (e.target.closest('.more')) return this.isOpen ? this.close() : this.open('items'); if (e.target.closest('.flip')) this.flip(1); };
-    // a slot answers to the press; if the finger then goes up or down it wanted the other seven, and the choice is taken back
-    let from = null; this.bar.onpointerdown = e => { const d = e.target.closest('[data-i]'); from = { y: e.clientY, was: hotbar.index, d }; if (d) hotbar.select(+d.dataset.i); };
-    this.bar.onpointermove = e => { if (!from || Math.abs(e.clientY - from.y) < 26) return; const f = from; from = null; if (f.d) hotbar.select(f.was); this.flip(e.clientY < f.y ? 1 : -1); };
-    this.bar.onpointerup = this.bar.onpointercancel = () => { from = null; };
+    this.bar.onclick = e => { if (e.target.closest('.more')) return this.isOpen ? this.close() : this.open('items'); };
+    this.bar.onpointerdown = e => { const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };   // a slot answers to the press
     this.panel.onclick = e => {
       const at = k => e.target.closest(`[data-${k}]`)?.dataset[k], c = at('c'), k = at('k'), go = at('go'), em = at('e');
       if (c) { this.cat = c; this.find = ''; this.render(true); }
-      else if (k !== undefined) { if (+k === this.hotbar.current().id && this.shown === +k) return this.close(); this.shown = +k; if (!this.items.get(+k).hideInInventory) hotbar.choose(+k); else this.render(); }   // the first tap takes it in the hand, a second one closes the bag
+      else if (k !== undefined) { if (+k === this.hotbar.current().id && this.shown === +k) return this.close(); this.shown = +k; const t = this.items.get(+k), use = t.hideInInventory ? this.items.list.find(x => x.consumes === t.name) : t; if (use) hotbar.choose(use.id); else this.render(); }   // the first tap takes it in the hand, a second one closes the bag
       else if (em !== undefined) { this.close(); ui.get('emotes')[+em].run(); }
       else if (go === 'moods') { this.moods = !this.moods; this.render(); }
       else if (go) { this.close(); if (go === 'creator') events.emit('creator:open'); else if (go !== 'play') this.onGo?.(go); }
       else if (e.target.closest('.x') || e.target === this.panel) this.close();
     };
     this.panel.oninput = e => { if (!e.target.closest('.find')) return; this.find = e.target.value; this.pane(); }; this.panel.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
-    events.on('tool', () => { this.page = Math.floor(hotbar.index / PAGE); this.shown = hotbar.current().id; this.renderBar(); if (this.isOpen && this.tab === 'items') this.render(); else this.showPicked(); });
+    events.on('tool', () => { this.shown = hotbar.current().id; this.renderBar(); if (this.isOpen && this.tab === 'items') this.render(); else this.showPicked(); });
     events.on('replica:inventory', () => { this.renderBar(); if (this.isOpen && this.tab === 'items') this.render(); });
     events.on('atlas', () => { this.views.refresh(); this.html = []; this.renderBar(); });
     this.renderBar();
@@ -60,17 +56,12 @@ export class Hud {
   get isOpen() { return this.panel.style.display === 'block'; }
   eighths() { return Math.round((this.inv.bucket || 0) / LIQ_EIGHTH) + '/8'; }
   note(t) { return t.kind === 'bucket' ? this.eighths() : t.consumes ? count(this.inv, t.consumes) : t.kind === 'food' ? count(this.inv, t.name) : ''; }
-  flip(by) { const n = this.hotbar.pages; this.page = (this.page + by + n) % n; this.bar.classList.remove('flip-up', 'flip-down'); void this.bar.offsetWidth; this.bar.classList.add(by > 0 ? 'flip-up' : 'flip-down'); this.renderBar(); }
   renderBar() {
-    const H = this.hotbar, first = this.page * PAGE;
-    if (this.bar.children.length !== PAGE + 2) { this.bar.innerHTML = '<div class="hs"></div>'.repeat(PAGE) + `<div class="hs flip" aria-label="More"></div><div class="hs more" aria-label="Bag">${glyph('bag')}</div>`; this.html = []; }
-    for (let i = 0; i < PAGE; i++) {
-      const id = H.slots[first + i], d = this.bar.children[i], it = id === undefined ? null : this.items.get(id), n = it ? this.note(it) : '', h = it ? this.views.iconHTML(it) + (n !== '' ? `<em>${n}</em>` : '') : '';
-      if (it) d.dataset.i = first + i; else delete d.dataset.i; if (this.html[i] !== h) { this.html[i] = h; d.innerHTML = h; } d.classList.toggle('on', first + i === H.index);
-    }
-    const f = this.bar.children[PAGE], dots = glyph('flip') + `<span>${this.page + 1}</span>`; if (this.dots !== dots) f.innerHTML = this.dots = dots; f.style.display = H.pages > 1 ? '' : 'none';
-    // the big button: only for what is not simply tapped into the world
-    const it = H.current(), use = it.kind === 'sword' || it.kind === 'charge', n = this.note(it), h = use ? this.views.iconHTML(it) + (n !== '' ? `<em>${n}</em>` : '') : ''; this.act.classList.toggle('on', use); this.act.classList.toggle('none', n === 0); if (this.actH !== h) this.act.innerHTML = this.actH = h;
+    const H = this.hotbar, n = H.slots.length;
+    if (this.bar.children.length !== n + 1) { this.bar.innerHTML = H.slots.map((_, i) => `<div class="hs" data-i="${i}"></div>`).join('') + `<div class="hs more" aria-label="Bag">${glyph('bag')}</div>`; this.html = []; }
+    H.slots.forEach((id, i) => { const it = this.items.get(id), c = this.note(it), d = this.bar.children[i], h = this.views.iconHTML(it) + (c !== '' ? `<em>${c}</em>` : ''); if (this.html[i] !== h) { this.html[i] = h; d.innerHTML = h; } d.classList.toggle('on', i === H.index); });
+    // the big button: the sword's, and with the option "Use button" everything else's
+    const it = H.current(), use = it.kind === 'sword' || !!this.options.values.handButton, c = this.note(it), h = use ? this.views.iconHTML(it) + (c !== '' ? `<em>${c}</em>` : '') : ''; this.act.classList.toggle('on', use); this.act.classList.toggle('none', c === 0); if (this.actH !== h) this.act.innerHTML = this.actH = h;
   }
   showPicked() { this.picked.textContent = this.hotbar.current().label; this.picked.classList.add('show'); clearTimeout(this.pickT); this.pickT = setTimeout(() => this.picked.classList.remove('show'), 1100); }
   /** the group an item says it belongs to: its block's cat (blocks.json), tools otherwise */
