@@ -16,8 +16,8 @@ import { OUTFITS } from './outfits.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const succubi = {
-  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:players', 'system:survival', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter'],
-  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins }) {
+  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter'],
+  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins }) {
     const c = ecs.c, mind = new Map(), kisses = new Map(), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)], dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), walker = makeWalker({ world, physics, registry }, GOBLIN);
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .3 && u < .7; }, fx = (n, p, id = 0) => sessions.broadcast('succubus_fx', { fx: n, x: p.x, y: p.y, z: p.z, id }), at = e => c.pos.get(e);
     let now = 0, searches = 0, dark = false;
@@ -72,7 +72,7 @@ const succubi = {
           const o = { x: p.x, y: p.y, z: p.z }; p.x += v.x * dt / n; p.y += v.y * dt / n; p.z += v.z * dt / n; if (physics.pointSolid(p.x, p.y, p.z) || crit.cover?.(o, p)) { end = true; break; }
           for (const T of people()) { if (!free(T)) continue; const q = at(T.e), h = T.s ? 1.8 : T.m.k.h, w = (T.s ? .3 : T.m.k.w) + KISS.r * .6; if (Math.hypot(q.x - p.x, q.z - p.z) < w && p.y > q.y - .2 && p.y < q.y + h + .25) { hit = T; break; } }
         }
-        K.far += KISS.speed * dt; if (hit && hit.s && (hit.s.dodgeT || 0) > 0) { events.emit('perfectDodge', hit.s, K.u.e); K.u.kissT = 5; end = true; hit = null; }
+        K.far += KISS.speed * dt; if (hit && hit.s && harm.evades(K.u.e, hit.s, true)) { K.u.kissT = 5; end = true; hit = null; }
         if (hit) { fx(1, p, hit.e); const u = K.u; if (['hunt', 'idle', 'perch'].includes(u.mode) || u.mode === 'lure' && !u.v) { go(u, 'lure'); u.v = hit; u.prey = hit; charm(u, hit, 1); act(u, A.beckon, hit.e + 1); if (hit.s) hit.s.say('Your feet walk to her by themselves'); } } else if (end) fx(2, p);
         if (hit || end) { kisses.delete(e); entities.remove(e); }
       }
@@ -80,7 +80,7 @@ const succubi = {
     // ---- the claws: before her. pounce = out of the air: that throws him off his feet
     function claw(u, p, pounce) {
       for (const T of [...people()]) { if (!alive(T) || c.charm.has(T.e)) continue; const q = at(T.e), d = dist(p, q); if (d > CLAW || Math.abs(q.y - p.y) > 1.5 || d > .5 && Math.abs(wrap(Math.atan2(q.x - p.x, q.z - p.z) - u.m.yaw)) > 1.2 || !clear(head(p), chest(T))) continue; const k = 1 / (d || 1), f = pounce ? 3.6 : 2.4;
-        if (T.s) { if ((T.s.dodgeT || 0) > 0) { events.emit('perfectDodge', T.s, u.e); continue; } if (T.s.whirl > 0) continue; players.push(T.s, (q.x - p.x) * k * f, pounce ? 3.2 : 1.8, (q.z - p.z) * k * f); survival.hurt(T.s, 2, 10); } else crit.hurt(T.e, 6, p, { kb: 4, up: pounce ? 3 : 2, stun: pounce ? 1.2 : .5, kind: 'claw', src: u.e }); if (pounce) fx(4, q, T.e); }
+        if (T.s) { if (harm.attack(u.e, T.s, { n: 2, kind: 'claw', push: [(q.x - p.x) * k * f, pounce ? 3.2 : 1.8, (q.z - p.z) * k * f], quiet: true }) !== 'hit') continue; } else harm.hurt(T.e, 6, { from: p, kb: 4, up: pounce ? 3 : 2, stun: pounce ? 1.2 : .5, kind: 'claw', src: u.e }); if (pounce) fx(4, q, T.e); }
       fx(3, { x: p.x, y: p.y, z: p.z }, u.e);
     }
     // ---- the rose smoke: gone here, there behind him
@@ -141,9 +141,9 @@ const succubi = {
       // close to him, both on their feet
       const k = Math.min(1, dt * 7), x = q.x + (p.x - q.x) / d * CLOSE, z = q.z + (p.z - q.z) / d * CLOSE; if (!physics.overlaps(x - .28, p.y + .1, z - .28, x + .28, p.y + 1.7, z + .28)) { p.x += (x - p.x) * k; p.z += (z - p.z) * k; } if (T.m) { T.m.sp = 0; T.m.yaw = Math.atan2(p.x - q.x, p.z - q.z) + back; c.critter.get(T.e).state = ST.idle; }
       if (u.t < .45) return; let end = false;
-      if (T.s) { if ((u.pulse += dt) >= DRAIN / 10) { u.pulse = 0; u.took.set(T.s, (u.took.get(T.s) || 0) + 1); u.killing = true; survival.hurt(T.s, 1, 9); u.killing = false; end = T.s.v.out > 0; } } else { const m = T.m, n = (m.k.hp || 10) / DRAIN * dt; m.hp -= n; c.critter.get(T.e).hp = Math.max(1, Math.round(m.hp / (m.k.hp || 10) * 100)); if (m.hp <= 0) { m.hp = .01; m.charmed = false; end = true; } }
+      if (T.s) { if ((u.pulse += dt) >= DRAIN / 10) { u.pulse = 0; u.took.set(T.s, (u.took.get(T.s) || 0) + 1); u.killing = true; harm.hurt(T.e, 1, { kind: 'drain', src: u.e }); u.killing = false; end = T.s.v.out > 0; } } else { const m = T.m, n = (m.k.hp || 10) / DRAIN * dt; harm.hurt(T.e, n, { kind: 'drain', src: u.e, silent: true }); if (m.hp <= .01) { m.charmed = false; end = true; } }
       u.m.hp = Math.min(u.m.k.hp, u.m.hp + dt * 2.5); cr.hp = Math.round(u.m.hp / u.m.k.hp * 100); charm(u, T, 2);
-      if (end) { const e = T.e; u.v = null; if (T.m) { c.charm.get(e).grey = 100; c.charm.get(e).k = 3; crit.hurt(e, 99, null, { kind: 'drain' }); } else c.charm.delete(e); u.mode = 'sated'; u.t = 0; act(u, A.laugh); }
+      if (end) { const e = T.e; u.v = null; if (T.m) { c.charm.get(e).grey = 100; c.charm.get(e).k = 3; harm.hurt(e, 99, { kind: 'drain' }); } else c.charm.delete(e); u.mode = 'sated'; u.t = 0; act(u, A.laugh); }
     }
     // ---- when she comes. Once a night the dice say whether, and at what hour, for each player; never two at once
     const taken = p => { for (const u of mind.values()) if (dist(at(u.e), p) < 140) return true; return false; };

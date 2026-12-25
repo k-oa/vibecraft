@@ -1,0 +1,23 @@
+{
+  "_doc": "Every way to be hurt (game/harm), one line each, for everybody. kind -> cause (the number clients choose a way of falling by, client/survival deaths), says (what a player reads when he wakes up), then what it does to each group: creature (animals, goblins, trolls... health: critters.json hp), player (half hearts, 10 = all), glass (what a mime puts up; blows). At a place (blast, bolt): reach (blast: times the power of the explosion; bolt: blocks), most / least = harm in the middle / at the edge, or steps [[closer than, harm], ...]; kb, up = how hard it throws; to = what the distance is measured to; offset = from which point of the struck block. Staying in it (fire): each = harm per second, every = dealt once in so many seconds. fall: faster than safe (blocks a second) costs (speed - from) x each. A group with 0 or without an entry is spared: a long fall and an explosion cost players nothing today; give player.most / player.each a number and they do. What somebody is made of, wears or holds can keep a part of it off: material property resists {kind: 0..1, all: 0..1} (materials.json, or props of an outfit, item, animal).",
+  "kinds": {
+    "cold":    { "cause": 1, "says": "You froze stiff" },
+    "heat":    { "cause": 2, "says": "The heat was too much" },
+    "drowned": { "cause": 3, "says": "You ran out of air" },
+    "mire":    { "cause": 4, "says": "The quicksand closed over you" },
+    "blow":    { "cause": 5, "says": "You were knocked out" },
+    "eaten":   { "cause": 8, "says": "A troll ate you" },
+    "drain":   { "cause": 9, "says": "A succubus drank your life" },
+    "claw":    { "cause": 10, "says": "A succubus scratched you to death" },
+    "sword":   { "cause": 5, "says": "You were knocked out" },
+    "stab":    { "cause": 5, "says": "You were knocked out" },
+    "arrow":   { "cause": 5, "says": "You were knocked out" },
+    "troll":   { "cause": 5, "says": "You were knocked out" },
+    "command": { "cause": 5, "says": "You were knocked out" },
+    "fire":  { "cause": 7, "says": "You burned", "creature": { "each": 4 }, "player": { "each": 1, "every": 1 } },
+    "shock": { "cause": 6, "says": "Struck by lightning", "creature": { "each": 1, "kb": 1.4, "up": 3, "stun": 1.25 }, "player": { "most": 1 } },
+    "bolt":  { "cause": 6, "says": "Struck by lightning", "to": "feet", "creature": { "steps": [[3.2, 18]], "kb": 6, "ignites": true }, "player": { "steps": [[1.8, 4], [3.2, 2], [5, 1]], "offset": [0.5, 1, 0.5] } },
+    "blast": { "cause": 5, "says": "You were blown up", "to": "middle", "creature": { "reach": 1.7, "most": 36, "least": 2, "kb": 11, "up": 7 }, "player": { "reach": 1.7, "most": 0, "least": 0 }, "glass": { "reach": 1.9, "most": 9, "least": 9 } },
+    "fall":  { "cause": 5, "says": "You fell too far", "creature": { "safe": 13, "from": 11, "each": 1.4 }, "player": { "safe": 13, "from": 11, "each": 0 } }
+  }
+}

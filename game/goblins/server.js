@@ -21,8 +21,8 @@ const SEE = 15, LOSE = 34, NEAR = 3.1, BACK = 5.6, FAR = 9.5, STASH = 28, wrap =
 const COMMON = [[SPEAR, 5], [CLUB, 4], [BOW, 4], [TORCH, 2.5], [STICK, 3], [ROD, 2], [LEG, 2.5], [PAN, 2]];
 
 const goblins = {
-  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:time', 'system:fire', 'system:weather', 'system:matter'],
-  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter }) {
+  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:time', 'system:fire', 'system:weather', 'system:matter'],
+  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter }) {
     const c = ecs.c, mind = new Map(), camps = new Map(), MADE = WEAPONS.map(w => w.material ? materials.props(w) : null), rnd = (a, b) => a + Math.random() * (b - a), pick = l => l[Math.floor(Math.random() * l.length)], chance = p => Math.random() < p;
     const weighted = l => { let r = Math.random() * l.reduce((n, x) => n + x[1], 0); for (const [k, w] of l) if ((r -= w) <= 0) return k; return l[0][0]; };
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; }, raining = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z)), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -84,7 +84,7 @@ const goblins = {
     // thunder and explosions: everybody ducks
     for (const ev of ['lightning', 'explosion']) events.on(ev, (x, y, z) => { for (const g of mind.values()) { const p = c.pos.get(g.e); if (p && g.mode === 'idle' && Math.hypot(p.x - x, p.z - z) < (ev === 'lightning' ? 30 : 22)) { g.job = null; g.do = null; play(g, 'cower', rnd(1.2, 2.6)); say(g, S.alert, 1.2); } } });
     // somebody was knocked out: they celebrate
-    events.on('fainted', (s, k) => { if (k !== 5) return; const q = sessions.pos(s); let n = 0; for (const g of mind.values()) { const p = c.pos.get(g.e); if (!p || g.m.dead || dist(p, q) > 16) continue; calm(g); g.notice = 12; g.job = null; play(g, ['joy', 'flex', 'cartwheel', 'laugh', 'spinaround', 'taunt'][n++ % 6]); g.next = ['laugh', 'joy', 'clap'][n % 3]; say(g, pick([S.star, S.laugh, S.music, S.thumb]), 2.4); } });
+    events.on('fainted', (s, k) => { if (harm.kinds[k].cause !== harm.kinds.blow.cause) return;   /* knocked out, by whomever: they cheer */ const q = sessions.pos(s); let n = 0; for (const g of mind.values()) { const p = c.pos.get(g.e); if (!p || g.m.dead || dist(p, q) > 16) continue; calm(g); g.notice = 12; g.job = null; play(g, ['joy', 'flex', 'cartwheel', 'laugh', 'spinaround', 'taunt'][n++ % 6]); g.next = ['laugh', 'joy', 'clap'][n % 3]; say(g, pick([S.star, S.laugh, S.music, S.thumb]), 2.4); } });
     /** a weapon falls to the ground: made of what it is made of, still burning if it was */
     function drop(p, w) { const e = entities.spawn('goblin_loot', { x: p.x, y: p.y + .8, z: p.z }, { vel: { x: rnd(-2, 2), y: 3.5, z: rnd(-2, 2) }, matter: { props: MADE[kind(w)] }, components: { loot: { k: w & ~(STOWED | LIT) }, transient: {} } }); if (w & LIT) fire.igniteBody(e); return e; }
     function say(g, what, t) { const G = G_(g); G.say = what; g.sayT = t; }
@@ -258,8 +258,7 @@ const goblins = {
       for (const [e, b] of shots) {
         const p = c.pos.get(e), v = c.vel.get(e); if (!p || !v || c.stuck.has(e) || Math.hypot(v.x, v.y, v.z) < 4.5) { shots.delete(e); continue; } let hit = null; const n = Math.max(1, Math.ceil(Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) / .2));
         for (const s of sessions) { const q = sessions.pos(s); if (survival.busy(s) || !survival.on) continue; for (let i = 0; i <= n && !hit; i++) { const x = b.x + (p.x - b.x) * i / n, y = b.y + (p.y - b.y) * i / n, z = b.z + (p.z - b.z) * i / n; if (Math.abs(x - q.x) < .38 && Math.abs(z - q.z) < .38 && y > q.y && y < q.y + 1.75) hit = s; } }
-        b.x = p.x; b.y = p.y; b.z = p.z; if (!hit) continue; if ((hit.dodgeT || 0) > 0 || hit.whirl > 0) continue;
-        const d = Math.hypot(v.x, v.z) || 1; players.push(hit, v.x / d * 3.2, 2.2, v.z / d * 3.2); survival.hurt(hit, b.dmg); if (fire.burns(e)) survival.scorch(hit, 22); shots.delete(e); entities.remove(e);
+        b.x = p.x; b.y = p.y; b.z = p.z; if (!hit) continue; const d = Math.hypot(v.x, v.z) || 1; if (harm.attack(null, hit, { n: b.dmg, kind: 'arrow', push: [v.x / d * 3.2, 2.2, v.z / d * 3.2], heat: fire.burns(e) ? 22 : 0 }) !== 'hit') continue; shots.delete(e); entities.remove(e);
       }
     }
     /** the moment of a blow */
@@ -268,8 +267,7 @@ const goblins = {
       if (lit) { const x = Math.floor(p.x + Math.sin(f) * 2.1), z = Math.floor(p.z + Math.cos(f) * 2.1); for (let y = Math.floor(p.y) + 1; y >= Math.floor(p.y) - 1; y--) if (chance(.2) && fire.ignite(x, y, z, 2)) break; }
       for (const s of sessions) {
         const q = sessions.pos(s), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > reach || Math.abs(q.y - p.y) > 1.9 || (d > .8 && Math.abs(wrap(Math.atan2(dx, dz) - f)) > (W.move === 'swing' ? 1.15 : .8)) || crit.cover?.({ x: p.x, y: p.y + .8, z: p.z }, { x: q.x, y: q.y + 1, z: q.z })) continue;
-        if ((s.dodgeT || 0) > 0) { m.stun = 1.9; g.cool = 2.4; g.do = null; sessions.broadcast('critter_fx', { id: g.e, fx: 6 }); events.emit('perfectDodge', s, g.e); continue; }
-        if (survival.busy(s) || s.whirl > 0) continue; players.push(s, dx / (d || 1) * W.kb, 3.2 + W.kb * .12, dz / (d || 1) * W.kb); survival.hurt(s, dmg); if (lit) survival.scorch(s, 26);
+        if (harm.attack(g.e, s, { n: dmg, push: [dx / (d || 1) * W.kb, 3.2 + W.kb * .12, dz / (d || 1) * W.kb], heat: lit ? 26 : 0 }) === 'dodged') { g.cool = 2.4; g.do = null; }
       }
     }
     /** the nearest weapon lying about (a burning one is left to burn) */
@@ -282,7 +280,7 @@ const goblins = {
       if (a.k === 'loot' && at(.35) && c.loot.has(a.e)) { hold(g, c.loot.get(a.e).k | (fire.burns(a.e) ? LIT : 0)); entities.remove(a.e); }
       if (a.k === 'light' && at(.45) && kind(G.weapon) && WEAPONS[kind(G.weapon)].burns) hold(g, G.weapon | LIT);
       if (a.k === 'throw' && at(.26) && q) throwAt(g, p, s, 'pebble', 13, 14, 1, .4);
-      if (a.k === 'cast' && at(.42) && q) { const d = dist(p, q); if (d < 9.5 && visible(p, q) && !(s.dodgeT > 0) && !survival.busy(s) && !(s.whirl > 0)) { players.push(s, (p.x - q.x) / d * (4 + d * 1.1), 4, (p.z - q.z) / d * (4 + d * 1.1)); survival.hurt(s, 1); a.hooked = true; say(g, S.fish, 1.4); } }
+      if (a.k === 'cast' && at(.42) && q) { const d = dist(p, q); if (d < 9.5 && visible(p, q) && harm.attack(null, s, { n: 1, push: [(p.x - q.x) / d * (4 + d * 1.1), 4, (p.z - q.z) / d * (4 + d * 1.1)] }) === 'hit') { a.hooked = true; say(g, S.fish, 1.4); } }
       if (a.t < a.d) return; g.do = null; act(g, 0);
       if (a.k === 'alert') { g.mode = 'fight'; g.cool = rnd(.1, .7); }
       else if (a.k === 'play' && g.after) { g.job = g.after; g.after = null; }
@@ -349,7 +347,7 @@ const goblins = {
     for (const ev of ['cooked', 'burntOut']) events.on(ev, e => { const l = c.loot.get(e); if (!l || kind(l.k) !== LEG) return; l.k = LEG | DONE; const m = c.matter.get(e); m.props = { ...m.props, flammable: null }; });
     /** players can kick the ball too */
     function balls() { for (const k of camps.values()) { const b = k.ball !== null && c.pos.get(k.ball); if (!b) continue; for (const s of sessions) { const q = sessions.pos(s), v = c.vel.get(s.e), d = dist(b, q); if (d < .75 && Math.abs(b.y - q.y) < 1.2) { const u = c.vel.get(k.ball), sp = Math.hypot(v.x, v.z); if (sp > .8 && Math.hypot(u.x, u.z) < sp + 1) { u.x = (b.x - q.x) / (d || 1) * (2 + sp * 1.25); u.z = (b.z - q.z) / (d || 1) * (2 + sp * 1.25); u.y = 2 + sp * .45; } } } } }
-    const B = bonds({ c, crit, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm, dist, rnd, pick, chance });
+    const B = bonds({ c, crit, harm, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm, dist, rnd, pick, chance });
     return {
       camps, all: mind, bonds: B, adopt, rouse, hold, play,
       update(dt) {

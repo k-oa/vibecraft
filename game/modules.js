@@ -12,6 +12,7 @@ export const MODULES = [
   'fluids',        // water and sand automaton, bucket
   'currents',      // rivers push: swimmers, things, machines, water wheels
   'fire',          // fire on block faces
+  'harm',          // the one way to be hurt: blows, blasts, falls, fire, for animals, players and glass alike
   'electricity',   // shock waves through conductors
   'rotation',      // water wheels, shafts, generators
   'windmill',      // blocks on a windmill are its sails: the wind turns them

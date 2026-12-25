@@ -3,7 +3,7 @@
 // faint. Clients show the thermometer and what the body goes through. Numbers: shared/resources/survival.json; /survival off
 // turns it off. Biomes say how hot or cold they are (biomes.json temp, night, shock).
 export default {
-  name: 'survival', requires: ['core', 'player', 'avatar', 'time', 'chemistry', 'fire', 'weather', 'electricity', 'ambience'], sides: ['server', 'client'], resources: ['survival'],
+  name: 'survival', requires: ['core', 'player', 'harm', 'avatar', 'time', 'chemistry', 'fire', 'weather', 'electricity', 'ambience'], sides: ['server', 'client'], resources: ['survival'],
   components: {
     // felt = degrees, exp = exposure -100 (frozen) .. 100 (overheated), air = breath left 0..100, spark = 0..100 charge on the
     // body, buff = seconds left of an eaten plant (negative: cooling), web = stuck in spider silk (seconds * 10), hp = half hearts (10 = whole)
