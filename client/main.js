@@ -59,6 +59,7 @@ async function start() {
   const welcome = await net.once('welcome');
 
   const reported = new Set();
+  const dot = () => document.documentElement.style.setProperty('--d', Math.max(1, Math.round(2 * devicePixelRatio)) / devicePixelRatio + 'px'); dot(); addEventListener('resize', dot);   // one dot of the pixel art windows (style.css): 2 css px, in whole dots of the screen
   const k = new Container(), scheduler = new Scheduler({ onError: (sys, err) => { console.error(err); if (!reported.has(sys.name)) { reported.add(sys.name); showError(`System ${sys.name} (${sys.module || 'engine'}): ${err && err.stack || err}`); } } });
   registerContent(k, resources);
   k.value('options', options).value('net', net).value('welcome', welcome).value('scheduler', scheduler).value('schema', game.schema).value('game', game)

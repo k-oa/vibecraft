@@ -76,7 +76,7 @@ export class Hud {
   }
   about() {
     const t = this.items.get(this.shown ?? this.hotbar.current().id), def = t.kind === 'block' ? this.views.reg.def(t.block) : null, L = traits(t, def);
-    return `${this.views.iconHTML(t).replace('<img', '<img class="pic"')}<h4>${t.label}</h4><div class="how">${t.how || def?.how || HOW[t.kind] || ''}</div><ul>${L.map(([g, text, col]) => `<li${col ? ` style="--t:${col}"` : ''}>${glyph(g)}${text}</li>`).join('')}${def && t.props.density ? pips(t.props.density) : ''}</ul>`;
+    return `${this.views.iconHTML(t).replace('<img', '<img class="pic"')}<h4>${t.label}</h4><div class="how">${t.how || def?.how || HOW[t.kind] || ''}</div><ul>${L.map(([g, text, col]) => `<li${col ? ` style="--t2:${col}"` : ''}>${glyph(g)}${text}</li>`).join('')}${def && t.props.density ? pips(t.props.density) : ''}</ul>`;
   }
   pane(top = false) { const p = this.panel.querySelector('.pane'), y = p.scrollTop; p.innerHTML = this.things(); p.scrollTop = top ? 0 : y; }
   render(top = false) {
