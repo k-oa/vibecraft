@@ -11,7 +11,7 @@ import { ACT, NAMES, DUR, HIT, MOOD, KINDS, TEMPER, TEMPERS, SAY, SPOTS, STAB, R
 import { ST } from '../critters/states.js';
 import { TROLL } from '../critters/path.js';
 import { rnd, chance, pick, wrap, dist, toward as to, ahead as front } from '../critters/minds.js';
-const LEGS = 62, SIGHT = 26;
+const LEGS = 62;
 
 const trolls = {
   name: 'trolls', order: 57.5, deps: ['ecs', 'events', 'sessions', 'physics', 'entities', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:weather', 'system:status', 'system:relations', 'system:spawner', 'system:senses'],
@@ -34,7 +34,7 @@ const trolls = {
     function petrify(T) { drop(T, 0, 3, 0); act(T, ACT.stone, 1e9); status.apply(T.e, 'safe', { secs: Infinity }); T.angry = 0; T.target = T.prey = null; say(T, 0); D(T).mood = T.friend ? MOOD.friend : MOOD.calm; }
     function befriend(T, s) { rel.like(T.e, s.e); T.friend = s; D(T).mood = MOOD.friend; }
     const calmDown = T => { T.angry = 0; T.target = null; D(T).mood = MOOD.calm; };
-    function anger(T, s) { if (T.act === ACT.stone || T.friend === s || !survival.on) return; const first = T.angry <= 0; if (rel.feels(T.e, s.e) === 'likes') return; T.angry = 26; T.target = s; T.friend = T.prey = null; D(T).mood = MOOD.angry; if (first) { if (playful(T)) temper(T, TEMPER.neutral); say(T, SAY.angry, 3); if (![ACT.wake, ACT.topple, ACT.eat].includes(T.act)) { act(T, ACT.roar); T.cool = .4; } } }
+    function anger(T, s) { if (T.act === ACT.stone || T.friend === s || !survival.on) return; const first = T.angry <= 0; if (rel.feels(T.e, s.e) === 'likes') return; senses.reveal(T.e, s.e); T.angry = 26; T.target = s; T.friend = T.prey = null; D(T).mood = MOOD.angry; if (first) { if (playful(T)) temper(T, TEMPER.neutral); say(T, SAY.angry, 3); if (![ACT.wake, ACT.topple, ACT.eat].includes(T.act)) { act(T, ACT.roar); T.cool = .4; } } }
     function topple(T) { T.leg = 0; drop(T, 0, 4, 0); act(T, ACT.topple); say(T, SAY.star, 5); T.cool = 1; }
     /** opens its hand */
     function drop(T, vx, vy, vz) { const s = T.held; if (!s) return; T.held = null; T.wrig = 0; const d = D(T); if (d) d.held = 0; off(s, .15, vx, vy, vz); }
@@ -149,6 +149,11 @@ const trolls = {
       const mad = T.angry > 0 || hungry(T); if (T.act || (T.cool -= dt) > 0) return true; T.mark = null; if (!mad && T.felt < 5) { if (T.felt > 1.8 && !T.wonder) { T.wonder = true; act(T, ACT.puzzled); say(T, SAY.what); } return false; }
       still(T); const q = sessions.pos(s), swat = T.lastShake || (mad && chance(.4)); T.lastShake = !swat; if (!mad) say(T, SAY.shoo); if (swat) { T.mark = { s, x: q.x - p.x, y: q.y - p.y, z: q.z - p.z }; act(T, ACT.swat); } else act(T, ACT.shake); T.cool = mad ? rnd(1.2, 2.4) : rnd(2.6, 4.2); return true;
     }
+    /** eyes and ears (game/senses): players, and while it is hungry whatever it hunts. Asleep it only hears, as a stone nothing at all */
+    function notice(T, p, dt) {
+      if ((T.whoT = (T.whoT || 0) - dt) < 0) { T.whoT = .5; T.who = []; for (const s of sessions) if (!c.abilities.get(s.e)?.fly) T.who.push(s.e); if (hungry(T) && !T.friend) for (const { e, m } of rel.all(T.e, 'hunts')) if (m && m.hp > 0 && c.pos.has(e) && dist(c.pos.get(e), p) < 26) T.who.push(e); }
+      const stone = T.act === ACT.stone, asleep = T.act === ACT.sleep; senses.sense(T.e, dt, { who: T.who || [], eyes: stone || asleep ? 0 : 1, ears: stone ? 0 : asleep ? .4 : 1 });
+    }
     const gone = (T, s, p) => { const q = s && [...sessions].includes(s) && sessions.pos(s); return !q || !survival.on || survival.busy(s) || dist(p, q) > 44 || c.abilities.get(s.e)?.fly; };
     /** after a player: s. Both the angry and the hungry one */
     function fight(T, p, s, dt) {
@@ -165,23 +170,28 @@ const trolls = {
       else if (r === 'no') { T.m.yaw = a; still(T); if ((T.noT = (T.noT || 0) + dt) > 1.6) { T.noT = 0; const g = front(p, a + pick([-1, 1]) * rnd(.8, 1.7), rnd(5, 9)); T.pace = { ...g, t: 3 }; T.way = null; T.wayT = 0; } }
     }
     function hunt(T, p, dt) {   // hungry: looks for somebody. Players first
-      const s = T.prey; if (s && typeof s !== 'number') { if (gone(T, s, p) || (T.lost = dist(p, sessions.pos(s)) > SIGHT + 4 ? T.lost + dt : 0) > 6) { T.prey = null; still(T); T.way = null; T.lost = 0; act(T, ACT.puzzled); say(T, SAY.belly); return true; } if (T.sayT <= 0 && chance(dt * .35)) say(T, pick([SAY.prey, SAY.meat]), 2.4); fight(T, p, s, dt); return true; }
-      let best = null, bs = SIGHT; if (hungry(T)) for (const { s: o } of rel.all(T.e, 'hunts')) { if (!o || gone(T, o, p) || T.riders.has(o)) continue; const q = sessions.pos(o), d = dist(p, q) * (c.avatar.get(o.e).crouch ? 1.8 : 1); if (d < bs && Math.abs(q.y - p.y) < 14) { bs = d; best = o; } }
+      const s = T.prey; if (s && typeof s !== 'number') { if (gone(T, s, p) || (T.lost = senses.where(T.e, s.e)?.fresh ? 0 : T.lost + dt) > 7) { T.prey = null; still(T); T.way = null; T.lost = 0; act(T, ACT.puzzled); say(T, SAY.belly); return true; } if (T.sayT <= 0 && chance(dt * .35)) say(T, pick([SAY.prey, SAY.meat]), 2.4);
+        if (T.lost > 1) { const q = senses.where(T.e, s.e); if (!q || walk(T, p, q, T.m.k.run * .6, 2, dt) !== 'on') { still(T); if (T.sayT <= 0) say(T, SAY.what, 1.6); T.m.yaw += Math.sin(T.lost * 1.6) * dt * 1.6; T.lost += dt * .5; } return true; }   // where did he go? To the last place it knew, and a look round there
+        fight(T, p, s, dt); return true; }
+      let best = null, bs = 1e9; if (hungry(T)) for (const { s: o } of rel.all(T.e, 'hunts')) { if (!o || gone(T, o, p) || T.riders.has(o) || !senses.aware(T.e, o.e)) continue; const q = sessions.pos(o), d = dist(p, q); if (d < bs && Math.abs(q.y - p.y) < 14) { bs = d; best = o; } }
       if (best) { T.prey = best; T.way = null; T.lost = 0; act(T, ACT.roar); T.cool = .3; T.rockT = 3; say(T, SAY.prey, 5); return true; }
       if (typeof s === 'number') { const q = c.pos.get(s); if (!q || dist(p, q) > 24 || (T.lost += dt) > 14) { T.prey = null; T.lost = 0; return false; } const a = Math.abs(wrap(to(p, q) - c.critter.get(T.e).yaw)); T.cool -= dt; if (dist(p, q) < 4.6 && T.cool <= 0) { let n = 0; for (const [o, m] of crit.all) { const w = c.pos.get(o); if (o !== T.e && m.hp > 0 && (m.k.mass || 1) < 5 && w && dist(p, w) < 4.2 && Math.abs(w.y - p.y) < 2) n++; } if (n > 1) { act(T, chance(.5) ? ACT.stomp : ACT.sweep); T.cool = rnd(1.4, 2.6); return true; } }   // several of them: it lashes out
         if (dist(p, q) < 3.2) { if (a < .5) { act(T, ACT.grab); T.cool = 1; } else { T.m.yaw = to(p, q); still(T); } } else if (walk(T, p, q, T.m.k.run * .8, 2.4, dt) === 'no') T.prey = null; return true; }
-      if (!hungry(T)) return false; if ((T.sniffT = (T.sniffT || 0) - dt) <= 0) { T.sniffT = 1.5; let e = null, bd = 13; for (const { e: o, m } of rel.all(T.e, 'hunts')) { if (!m || m.hp <= 0) continue; const q = c.pos.get(o), d = q ? dist(p, q) : 99; if (d < bd && Math.abs(q.y - p.y) < 3) { bd = d; e = o; } } if (e !== null) { T.prey = e; T.lost = 0; say(T, SAY.meat); return true; } }
+      if (!hungry(T)) return false; if ((T.sniffT = (T.sniffT || 0) - dt) <= 0) { T.sniffT = 1.5; let e = null, bd = 13; for (const { e: o, m } of rel.all(T.e, 'hunts')) { if (!m || m.hp <= 0 || !senses.aware(T.e, o)) continue; const q = c.pos.get(o), d = q ? dist(p, q) : 99; if (d < bd && Math.abs(q.y - p.y) < 3) { bd = d; e = o; } } if (e !== null) { T.prey = e; T.lost = 0; say(T, SAY.meat); return true; } }
       return false;
     }
     /** nothing special: it strolls, sits, sleeps, scratches */
     function calm(T, p, dt) {
       if (T.friend && steered(T, p, dt)) return;
-      const near = sessions.nearest(p.x, p.y, p.z), s = near && near.session, q = s && sessions.pos(s), d = q ? dist(p, q) : 99, play = playful(T), hun = hungry(T);
+      const v = senses.guest(T.e, 44), s = v?.s, q = v?.q, d = v ? v.d : 99, play = playful(T), hun = hungry(T);
       if (T.friend) { const f = sessions.pos(T.friend), on = T.riders.has(T.friend); if (on) { /* carries you where it likes: slowly on */ } else if (f && dist(p, f) > 5) { walk(T, p, f, Math.min(T.m.k.run * .8, 1.2 + (dist(p, f) - 5) * .3), 4.5, dt); return; } }
       else if (play && d < 16 && !T.riders.size && !c.abilities.get(s.e)?.fly) {   // glad to see somebody: waves, comes closer, dances
         if (!T.greeted) { T.greeted = true; T.m.yaw = to(p, q); act(T, ACT.wave); say(T, pick([SAY.music, SAY.laugh])); return; } if ((T.fun = (T.fun ?? 3) - dt) <= 0) { T.fun = rnd(5, 10); T.m.yaw = to(p, q); act(T, pick([ACT.dance, ACT.happy, ACT.wave, ACT.dance])); say(T, pick([SAY.music, SAY.laugh, SAY.apple, SAY.apple])); return; }
         if (d > 5.5 && (T.stroll = (T.stroll || 0) + dt) < 14) { walk(T, p, q, T.m.k.speed * 1.35, 4.8, dt); return; } if (T.stroll > 14) T.stroll = d > 5.5 ? T.stroll : 0; if (d <= 5.5) { T.stroll = 0; T.m.yaw = to(p, q); still(T); return; }
       } else if (!play && d < 7 && survival.on && !c.abilities.get(s.e)?.fly) { T.stare += dt; if (T.stare > .6 && !T.riders.size) { still(T); T.m.yaw = to(p, q); if (!T.greeted) { T.greeted = true; act(T, ACT.sniff); say(T, SAY.what); return; } if (d < 4.2 && c.avatar.get(s.e)?.held === 'sword' && T.stare > 7) { T.stare = 0; anger(T, s); return; } if (T.stare < 14) return; } } else { T.stare = Math.max(0, T.stare - dt * .5); if (d > 18) T.greeted = false; }
+      // something was there: it turns to it and wonders, and if it is hungry it goes and looks
+      T.hintT = (T.hintT || 0) - dt; const h = !v && !T.friend && !T.riders.size && T.hintT < 0 && senses.hint(T.e); if (h) { T.hintT = 5; T.way = null; still(T); T.m.yaw = to(p, h); say(T, SAY.what, 1.8); T.wait = 2; T.stroll2 = null; T.follow = hun ? { x: h.x, y: h.y, z: h.z } : null; return; }
+      if (T.follow && T.wait < .3) { T.stroll2 = T.follow; T.follow = null; T.wait = 9; }
       if ((T.wait -= dt) > 0) { if (T.stroll2) { const r = walk(T, p, T.stroll2, T.m.k.speed * (hun ? 1.4 : 1), 1.6, dt); if (r !== 'on') { T.stroll2 = null; T.wait = Math.min(T.wait, 1); } } return; } T.stroll2 = null; T.way = null; still(T); T.wait = rnd(1, 3);
       const r = Math.random(), dark = night(); if (T.riders.size && !T.friend) return; if (r < (hun ? .7 : .42) && !(T.full > 0)) { T.wait = rnd(7, 14); const a = dist(p, T.home) > 26 ? to(p, T.home) : c.critter.get(T.e).yaw + rnd(-1.5, 1.5), g = front(p, a, rnd(6, 14)); T.stroll2 = g; }
       else if (hun) { act(T, pick([ACT.belly, ACT.sniff, ACT.belly])); say(T, SAY.belly); } else if (r < .58 || T.full > 0) act(T, ACT.sit, rnd(9, 18)); else if (r < (dark ? .62 : .7)) { act(T, ACT.sleep, rnd(16, 34)); say(T, SAY.sleep, 12); } else act(T, pick(play ? [ACT.dance, ACT.sniff, ACT.happy, ACT.pick] : [ACT.scratch, ACT.sniff, ACT.yawn, ACT.pick]));
@@ -196,6 +206,7 @@ const trolls = {
       if (!q) throw new Error('no room for a troll here'); const t = a.map(x => TEMPERS.indexOf(x)).find(i => i >= 0), friend = a.includes('friend'), e = crit.add('troll', q.x, q.y + .02, q.z), T = adopt(e, { kind, wild: a.includes('stone'), stone: a.includes('stone'), temper: friend ? TEMPER.playful : t }); c.critter.get(e).yaw = T.m.yaw = to(q, p); if (a.includes('angry')) anger(T, s); if (friend) befriend(T, s);
       return `A ${TEMPERS[temper(T)]} ${KINDS[D(T).look % 3]} troll${a.includes('stone') ? ', turned to stone' : ''}. ${hungry(T) ? 'Run!' : 'Jump at it, or walk against it, to climb up'}`;
     } });
+    senses.sneak('troll', e => { adopt(e, { temper: TEMPER.hungry }).wait = 12; });
     senses.tells('troll', e => { const T = mind.get(e); if (!T) return null; const s = T.target || T.prey, who = !s ? '' : typeof s === 'number' ? rel.kindOf(s) : s.name; return { state: T.angry > 0 ? 'angry' : T.friend ? 'friend' : hungry(T) ? 'hungry' : playful(T) ? 'playful' : 'calm', doing: T.act ? NAMES[T.act] : T.m.sp > .3 ? who ? 'goes for ' + who : 'walks' : 'stands', why: T.riders.size ? 'somebody is on it' : who && T.act ? 'because of ' + who : '' }; });   // over its head in the debug view (/mind)
     return {
       all: mind, adopt, anger, act, petrify, topple, take, temper, walker, rocks,
@@ -203,7 +214,7 @@ const trolls = {
         searched = false;
         for (const e of minds.strays('troll')) adopt(e); if (rocks.length) flyRocks(dt);
         minds.run(mind, dt, { stunned: false, think(T, p, cr) {
-          const m = T.m; T.t += dt; T.left += dt; T.stabT -= dt; T.full = Math.max(0, (T.full || 0) - dt); T.leg = Math.max(0, T.leg - dt * 1.2); if (T.riders.size) T.left = 0; else { T.felt = 0; T.wonder = false; if (T.climbs && (T.climbT += dt) > 90) T.climbs = 0; } if (T.sayT > 0 && (T.sayT -= dt) <= 0) say(T, 0, 0);
+          notice(T, p, dt); const m = T.m; T.t += dt; T.left += dt; T.stabT -= dt; T.full = Math.max(0, (T.full || 0) - dt); T.leg = Math.max(0, T.leg - dt * 1.2); if (T.riders.size) T.left = 0; else { T.felt = 0; T.wonder = false; if (T.climbs && (T.climbT += dt) > 90) T.climbs = 0; } if (T.sayT > 0 && (T.sayT -= dt) <= 0) say(T, 0, 0);
           if (T.act === ACT.stone) { still(T); status.clear(T.e, 'stunned'); m.yaw = cr.yaw; if (T.wild && night()) { T.stoneT += dt; if (T.stoneT > 3) { status.clear(T.e, 'safe'); act(T, ACT.wake); T.stoneT = 0; } } return; }
           if (T.wild && !night() && T.act !== ACT.wake && weather.openSky(Math.floor(p.x), Math.floor(p.y + 4), Math.floor(p.z))) { if ((T.stoneT += dt) > 4) { T.stoneT = 0; petrify(T); return; } }
           if (temper(T) === TEMPER.neutral && T.wild && (T.belly -= dt) <= 0 && !T.riders.size && !T.angry) { temper(T, TEMPER.hungry); say(T, SAY.belly); }
@@ -214,7 +225,7 @@ const trolls = {
             const hit = HIT[T.act]; if (hit && !T.hit && T.t >= hit) { const a = T.act; T.hit = true; strike(T); if (T.act !== a) return; } still(T); const foe = T.target || (typeof T.prey === 'object' ? T.prey : null);
             if ([ACT.smash, ACT.sweep, ACT.grab, ACT.throw].includes(T.act) && T.t < hit * .6) { const q = foe ? sessions.pos(foe) : typeof T.prey === 'number' ? c.pos.get(T.prey) : null; if (q) m.yaw = to(p, q); }
             if ((T.act === ACT.sit || T.act === ACT.sleep) && T.riders.size && !T.friend && !playful(T) && T.felt > (T.act === ACT.sleep ? 7 : 4)) { act(T, ACT.puzzled); say(T, SAY.what); return; }
-            if (hungry(T) && T.act === ACT.sit) { act(T, 0); return; }
+            if (hungry(T) && T.act === ACT.sit) { act(T, 0); return; } if ((T.act === ACT.sit || T.act === ACT.sleep) && !T.friend && !T.riders.size && senses.hint(T.e)?.n > (T.act === ACT.sleep ? .5 : 0)) { act(T, 0); T.hintT = 0; return; }   // a noise: up, and see what it was
             if (T.t >= T.dur) { const n = T.next; T.next = null; if (T.act === ACT.chew && T.meal) { T.meal = false; fed(T); say(T, SAY.heart, 3); } act(T, n || 0); } return;
           }
           if (!T.friend && !(T.angry > 0) && (T.missT = (T.missT ?? 1) - dt) < 0) { T.missT = 1; const s = rel.friend(T.e); if (s && dist(p, sessions.pos(s)) < 40) { befriend(T, s); say(T, SAY.heart, 3); } }   // a friend is back, or it has got over what made it angry

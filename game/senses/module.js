@@ -5,6 +5,11 @@
 //                                                    wide: degrees more (looks round). -> what it is most sure of: { e (0: it does not know who), n, saw, heard (seconds since), x, y, z (where it
 //                                                    thinks that is), why } or null
 //                           noise({x, y, z}, 'step', { by, k })       somebody makes a noise (senses.json noises); k times as loud
+//                           guest(e, far, {high, ok})        the nearest player it knows of: { s, q: where it thinks he is, d } or null
+//                           aware(e, who), where(e, who)     does it know of him; where it thinks he is, fresh = it sees or hears him now
+//                           hint(e)                          what it wonders about without being sure, or null
+//                           reveal(e, who)                   it knows him now (he struck it)
+//                           finds(e, who, near)              one look, at once: for what is too large to be missed
 //                           forget(e, who?)           as if it had noticed nothing
 //                           sees(e, p)                could it see somebody at p now, as far as walls go?
 //                           tells(kind, fn(e))        what goes on in its head, for the debug view: { state, doing, why }

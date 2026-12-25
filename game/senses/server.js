@@ -28,8 +28,8 @@ const senses = {
     ecs.onRemove('critter', e => { body.delete(e); poses.delete(e); for (const B of body.values()) B.know.delete(e); }); ecs.onRemove('player', e => { poses.delete(e); for (const B of body.values()) B.know.delete(e); });
     const about = (B, e) => { let r = B.know.get(e); if (!r) B.know.set(e, r = { e, n: 0, saw: 99, heard: 99, x: 0, y: 0, z: 0, why: '' }); return r; };
     /** looks for one of them: how much surer a second of this makes it. Writes down what it saw, for the debug view */
-    function look(B, p, yaw, t) {
-      const q = c.pos.get(t); if (!q) return null; const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), flat = dist(p, q), h = tall(t), L = { e: t, x: q.x, y: q.y + h * .7, z: q.z, got: '', d }; B.looks.push(L);
+    function look(B, p, yaw, t, quiet = false) {
+      const q = c.pos.get(t); if (!q) return null; const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), flat = dist(p, q), h = tall(t), L = { e: t, x: q.x, y: q.y + h * .7, z: q.z, got: '', d }; if (!quiet) B.looks.push(L);
       if (d < S.notice.touch) { L.got = 'touches'; return { rate: 9, L }; } if (B.see <= 0) { L.got = 'eyes shut'; return null; }
       const half = (B.eyes.wide + B.wide) / 2 * Math.PI / 180, off = Math.abs(wrap(toward(p, q) - yaw)); if (off > half || Math.abs(q.y - p.y) > flat * 1.2 + 1.5) { L.got = 'behind it'; if (off <= half) L.got = 'above or below'; return null; } if (d > B.eyes.far * B.see) { L.got = 'too far'; return null; }
       const o = pose(t, q), far = B.eyes.far * B.see * (B.eyes.dark + (1 - B.eyes.dark) * o.light) * (o.crouch ? S.hide.crouch : 1) * (o.grass ? S.hide.grass : 1); if (d > far) { L.got = o.grass ? 'hidden in the grass' : o.light < .5 ? 'too dark' : 'too low to see'; return null; }
@@ -41,10 +41,22 @@ const senses = {
       if ((B.t -= dt) <= 0) {
         const step = EVERY - B.t; B.t = EVERY; B.looks = [];
         for (const t of who) { const g = look(B, p, cr.yaw, t); if (!g) continue; const r = about(B, t), q = c.pos.get(t); r.n = Math.min(1, r.n + g.rate * step); r.saw = 0; Object.assign(r, { x: q.x, y: q.y, z: q.z, why: g.L.got === 'touches' ? 'felt somebody' : 'saw somebody' }); }
-        for (const [k, r] of B.know) { r.saw += step; r.heard += step; if (Math.min(r.saw, r.heard) > S.notice.keep) r.n -= S.notice.fade * step; if (r.n <= 0 || k && !c.pos.has(k)) B.know.delete(k); }
+        for (const [k, r] of B.know) { r.saw += step; r.heard += step; if (Math.min(r.saw, r.heard) > S.notice.keep) r.n -= S.notice.fade * step; if (r.n >= 1) r.sure = true; else if (r.n < S.notice.curious) r.sure = false; if (r.n <= 0 || k && !c.pos.has(k)) B.know.delete(k); }
       }
       for (const r of B.know.values()) if (!best || r.n > best.n) best = r; return best;
     }
+    /** does it know that he is there? Once sure it stays so until it has seen and heard nothing of him for some seconds */
+    const aware = (e, who) => !!body.get(e)?.know.get(who)?.sure;
+    /** where it thinks he is: his place while it sees or hears him (fresh), else the last one it knew; null: it has no idea */
+    function where(e, who) { const r = body.get(e)?.know.get(who), q = c.pos.get(who); if (!r || !q) return null; return r.saw < .8 || r.heard < .7 ? { x: q.x, y: q.y, z: q.z, fresh: true } : { x: r.x, y: r.y, z: r.z, fresh: false }; }
+    /** the nearest player it knows of: { s, q (where it thinks he is), d } or null */
+    function guest(e, far, { high = 14, ok = null } = {}) { const p = c.pos.get(e); let b = null; if (p) for (const s of sessions) { if (!aware(e, s.e) || ok && !ok(s)) continue; const q = where(e, s.e), d = q ? dist(p, q) : 1e9; if (d < far && Math.abs(q.y - p.y) < high && (!b || d < b.d)) b = { s, q, d }; } return b; }
+    /** what it wonders about without being sure: { e, n, x, y, z, why } or null */
+    function hint(e) { let b = null; for (const r of body.get(e)?.know.values() || []) if (!r.sure && r.n >= S.notice.curious && (!b || r.n > b.n)) b = r; return b; }
+    /** it knows him from now on, whatever its eyes say: he struck it, somebody pointed at him */
+    function reveal(e, who) { const q = c.pos.get(who); if (!q || !c.critter.has(e)) return; Object.assign(about(of(e), who), { n: 1, sure: true, saw: 0, x: q.x, y: q.y, z: q.z, why: 'was made aware' }); }
+    /** one look, without waiting until it is sure: is this one in its sight, or closer than `near`? (large things like trolls) */
+    function finds(e, who, near = 5) { const p = c.pos.get(e), q = c.pos.get(who); if (!p || !q) return false; return dist(p, q) < near || !!look(of(e), p, c.critter.get(e).yaw, who, true); }
     // ---- noises
     function noise(at, what, { by = 0, self = 0, k = 1 } = {}) {
       const loud = S.noises[what] * k; if (!(loud > 0)) throw new Error(`senses.json has no noise "${what}"`); const N = { what, x: at.x, y: at.y + .3, z: at.z, r: loud, by, ears: [] };
@@ -83,9 +95,15 @@ const senses = {
     }
     for (const [n, text] of [['eyes', 'what creatures see: the cone of their eyes (it ends where a wall is) and a line to everybody they look for'], ['ears', 'what creatures hear: how far off they hear you walk (small circle) and run (large one), and every noise as a ring'], ['mind', 'what creatures have in mind: over every head its state, what it is doing and why, and how sure it is that somebody is there']])
       commands.register(n, { usage: `/${n} [on|off]`, help: text, op: true, run(s, a) { const was = viewers.get(s) || 0, on = a[0] === 'on' ? true : a[0] === 'off' ? false : !(was & BITS[n]), to = on ? was | BITS[n] : was & ~BITS[n]; if (to) viewers.set(s, to); else viewers.delete(s); if (to) show(s, to); else s.send('senses_view', { on: 0, list: [], noises: [] }); return `${{ eyes: 'What they see', ears: 'What they hear', mind: 'What they think' }[n]}: ${on ? 'ON' : 'OFF'}`; } });
+    /* /sneak: one of them with its back to you, standing still for a while. Each kind says how that is done: sneak(kind, fn(e)) */
+    const still = new Map(); commands.register('sneak', { usage: '/sneak [goblin|troll|mime|succubus]', help: 'to try the senses: one of them ten blocks in front of you, its back to you. With /eyes, /ears and /mind you see what it notices', op: true, run(s, a) {
+      const kind = (a[0] || 'goblin').toLowerCase(), k = K.find(q => q.name === kind); if (!still.has(kind)) throw new Error(`I can do that with: ${[...still.keys()].join(', ')}`); const p = sessions.pos(s), yaw = c.avatar.get(s.e).yaw, w = k.w + .05, solid = (x, y, z) => physics.solidCell(F(x), F(y), F(z));
+      for (const d of [10, 9, 11, 8, 12, 14, 7]) for (const o of [0, .3, -.3, .6, -.6]) { const x = p.x + Math.sin(yaw + o) * d, z = p.z + Math.cos(yaw + o) * d; let y = null; for (let h = F(p.y) + 3; h > p.y - 5; h--) if (solid(x, h - 1, z) && !solid(x, h, z)) { y = h; break; } if (y === null || physics.overlaps(x - w, y + .01, z - w, x + w, y + k.h, z + w)) continue;
+        const e = crit.add(kind, x, y + .02, z); if (e === null || e === undefined) break; still.get(kind)(e); c.critter.get(e).yaw = crit.all.get(e).yaw = yaw + o; return `${k.label}, ${d} blocks ahead. It has not noticed you`; }
+      throw new Error('no level ground in front of you'); } });
     events.on('leave', s => viewers.delete(s));
     return {
-      sense, noise, sees: (e, q) => { const p = c.pos.get(e); return !!p && !block(head(e, p), { x: q.x, y: q.y + 1, z: q.z }); }, tells: (kind, fn) => tell.set(kind, fn), knows: e => body.get(e)?.know || new Map(),
+      sense, noise, aware, where, guest, hint, reveal, finds, sees: (e, q) => { const p = c.pos.get(e); return !!p && !block(head(e, p), { x: q.x, y: q.y + 1, z: q.z }); }, tells: (kind, fn) => tell.set(kind, fn), sneak: (kind, fn) => still.set(kind, fn), knows: e => body.get(e)?.know || new Map(),
       forget(e, who) { const B = body.get(e); if (!B) return; if (who === undefined) B.know.clear(); else B.know.delete(who); }, get curious() { return S.notice.curious; },
       update(dt) { now += dt; steps(); if (viewers.size && (showT -= dt) <= 0) { showT = .1; for (const [s, on] of viewers) show(s, on); heard = []; } },
     };

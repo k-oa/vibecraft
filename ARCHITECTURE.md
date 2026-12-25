@@ -767,7 +767,7 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 - **Sword moves**: the clips of group `sword` (`client/anim/clips/hands.js`); `game/combat/poses.js` says which one and which second, and draws the ghosts behind it.
 **Noticing** (`game/senses`, rules in `docs/RULES.md`): a goblin has a cone of sight (16 blocks, 150 degrees; walls, darkness, crouching and high grass shorten it) and ears (every noise has a loudness in `senses.json`). Both fill up how sure it is:
 from 0.3 on it does the job `search` (stops and looks, goes there if there is more of it, two of a camp at most, looks round, shrugs), at 1 it greets a friend or fights. Asleep it only hears. In a fight it still loses you by distance (`fight`).
-The server sends what each creature senses only to players who switched on `/eyes`, `/ears` or `/mind` (`senses_view`, ten times a second); `game/senses/client.js` draws it. Other creatures only tell their state (`senses.tells`).
+The server sends what each creature senses only to players who switched on `/eyes`, `/ears` or `/mind` (`senses_view`, ten times a second); `game/senses/client.js` draws it. Trolls, mimes, succubi and mermaids notice in the same way (`notice` in each server.js); what each makes of it is in `docs/RULES.md`.
 
 **Friendship** (`bonds.js`): gifts and mercy count up trust per player and camp (`game/relations`: the camp is the group `camp:<key>`, one that likes you itself stays out of its camp's fights) (peace while an apple is in the hand, one that follows, a welcome in the camp), a blow ends it. It also holds
 what goblins feel about each other (comfort, joining a dance, waving back) and what they do about a troll (horn, all together or run).

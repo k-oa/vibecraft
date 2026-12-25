@@ -69,8 +69,9 @@ senses.tells('goblin', e => ({ state, doing, why }));                           
 - Nobody is noticed at once: `n` fills up (about a second at nine blocks), from `curious` on it wonders, at 1 it is sure. Hearing alone never makes sure. Never measure a distance to decide who is noticed.
 - x, y, z is where it *thinks* he is: for something it only heard, not quite right. Go there, not to where the player is.
 - Eyes: walls hide, glass and plants do not; crouching, darkness and high grass (while crouching) make the range shorter. A torch in the hand gives one away.
-- So far only goblins use it. Trolls, mimes, succubi and mermaids still notice by distance, but show their state.
-- To look: `/eyes`, `/ears`, `/mind` (also in the Debug menu), and `/sneak` for a goblin with its back to you.
+- All minds use it. `aware(e, who)`: does it know of him; `guest(e, far)`: the nearest player it knows of, with the place where it *thinks* he is; `hint(e)`: what it wonders about; `reveal(e, who)`: it knows him now (he struck it).
+- Trolls turn to a noise, a hungry one goes there; hunting, it goes to where it saw him last and gives up after seven seconds. Mimes have no audience they have not noticed. A succubus sees in the dark as by day. Mermaids on their rock see almost all round, and a loud noise sends the shy ones into the water.
+- To look: `/eyes`, `/ears`, `/mind` (also in the Debug menu), and `/sneak goblin` (troll, mime, succubus) for one with its back to you.
 
 ## Relations
 ```js

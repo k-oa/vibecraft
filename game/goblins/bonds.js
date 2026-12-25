@@ -12,7 +12,7 @@ import { ST } from '../critters/states.js';
 import { rnd, pick, chance, dist } from '../critters/minds.js';
 import { ACT as TROLL } from '../trolls/shared.js';
 
-export function bonds({ c, status, rel, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm }) {
+export function bonds({ c, senses, status, rel, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm }) {
   let now = 0; const held = s => c.avatar.get(s.e)?.held, /** whom it belongs to: its camp, or nobody but itself */ ours = g => rel.group(g.e) || g.e, trust = (g, s) => rel.points(g.e, s.e) > 0 ? 9 : Math.max(0, rel.points(ours(g), s.e)),
     /** he has struck one of them, and it is not forgotten */ foe = (g, s) => { const r = rel.of(g.e, s.e); return r.from !== 'kind' && r.feel === 'hates'; }, alive = g => g && !g.m.dead && g.m.hp > 0, near = (g, r) => { const p = c.pos.get(g.e); return [...mind.values()].filter(o => o !== g && alive(o) && dist(c.pos.get(o.e), p) < r); };
   const enemy = (g, e) => ['hates', 'fears', 'hunts'].includes(rel.feels(g.e, e));
@@ -43,7 +43,7 @@ export function bonds({ c, status, rel, crit, harm, use, effects, mind, sessions
     // ---- trolls, and whoever else they fear or hate
     /** looks round for one now and then; true when it now has other things on its mind */
     watch(g, p, dt) {
-      if (g.mode === 'troll' || g.mode === 'yield' || (g.trollT = (g.trollT ?? rnd(0, .8)) - dt) > 0) return false; g.trollT = .8; let e = null, bd = g.job?.k === 'sleep' && g.job.there ? 7 : 18; for (const [i, m] of crit.all) { const q = c.pos.get(i); if (i === g.e || m.hp <= 0 || !q || Math.abs(q.y - p.y) > 8) continue; const d = dist(p, q); if (d >= bd || !(enemy(g, i) || rel.is(i, 'giant')) || status.stops(i, 'harm')) continue; bd = d; e = i; } if (e === null) return false;
+      if (g.mode === 'troll' || g.mode === 'yield' || (g.trollT = (g.trollT ?? rnd(0, .8)) - dt) > 0) return false; g.trollT = .8; let e = null, bd = g.job?.k === 'sleep' && g.job.there ? 7 : 18; for (const [i, m] of crit.all) { const q = c.pos.get(i); if (i === g.e || m.hp <= 0 || !q || Math.abs(q.y - p.y) > 8) continue; const d = dist(p, q); if (d >= bd || !(enemy(g, i) || rel.is(i, 'giant')) || status.stops(i, 'harm') || !senses.finds(g.e, i, 7)) continue; bd = d; e = i; } if (e === null) return false;
       if (!enemy(g, e)) { if (g.mode === 'idle' && !g.do && bd < 12 && !(g.stareT > now)) { g.stareT = now + rnd(14, 30); face(g, c.pos.get(e)); g.job = null; play(g, bd < 6 ? 'cower' : pick(['look', 'point'])); say(g, S.alert, 1.6); } return false; }
       const all = [g, ...near(g, 24)].filter(o => ['idle', 'fight', 'alert'].includes(o.mode)), armed = all.filter(o => kind(c.goblin.get(o.e).weapon)), gang = armed.length >= 3; let i = 0; say(g, S.horn, 2.4); face(g, c.pos.get(e));
       for (const o of all) { o.mode = 'troll'; o.foe = e; o.job = o.do = null; o.next = null; o.gang = gang && (o.brave > .2 || !!kind(c.goblin.get(o.e).weapon)); o.ring = i++ / all.length * 6.283; o.cool = rnd(.6, 2.2); o.wait = o === g ? 1.4 : rnd(.3, 1); o.back = 0; } return true;
