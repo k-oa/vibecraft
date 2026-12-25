@@ -568,8 +568,8 @@
    "headwear": "beret"
   },
   {
-   "id": "succubus_suit",
-   "label": "Succubus, bodysuit",
+   "id": "succubus_shorts",
+   "label": "Succubus, shorts",
    "colors": [
     3023407,
     14696586
@@ -580,8 +580,8 @@
    "mob": true
   },
   {
-   "id": "succubus_gown",
-   "label": "Succubus, gown",
+   "id": "succubus_trousers",
+   "label": "Succubus, one trouser leg",
    "colors": [
     2824750,
     11740239
