@@ -21,12 +21,12 @@
 // `after` delays the effect (seconds, or a property path of the target such as 'melts.after'); `require` is checked when the effect
 // runs: {near, around} (that element is still around the target), {not: component(s)} (entities).
 import places from './places.js';
-import { cellId, cellState, cellLiquid, liqType, liqAmount, makeLiq, LIQ_EIGHTH, LIQ_FULL } from '../../shared/world/coords.js';
+import { cellId, cellState, cellLiquid, liqType, liqAmount, makeLiq, LIQ_EIGHTH, LIQ_FULL, DIRS } from '../../shared/world/coords.js';
 import { propAt } from '../../shared/registry/MaterialRegistry.js';
 import { HEAT, SHAPE } from '../../shared/registry/BlockRegistry.js';
 import matterSystem from './matter.js';
 
-const FACES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], CUBE = [];
+const FACES = DIRS, CUBE = [];
 for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) if (a || b || d) CUBE.push([a, b, d]);
 // cells = offsets for world blocks, r = distance for blocks that are not on the world's lattice
 const AROUND = { self: { cells: [[0, 0, 0]], r: .6 }, faces: { cells: FACES, r: 1.25 }, touch: { cells: [[0, 0, 0], ...FACES], r: 1.25 }, cube: { cells: CUBE, r: 1.9 } };

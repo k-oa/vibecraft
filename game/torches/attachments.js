@@ -4,11 +4,12 @@
 //   - breaksInLiquid: when a liquid flows into its cell, it breaks (water washes torches away)
 // Block changes are collected from the world's 'block' events and checked once per tick (never inside another system's
 // world write).
+import { DIRS } from '../../shared/world/coords.js';
 import { hangFace, hangsOn, torchSupport, torchSupportFace } from '../../shared/world/shapes.js';
 import { supports } from '../../shared/world/placement.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 
-const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const N6 = DIRS;
 
 export default {
   name: 'attachments', order: 46, deps: ['world', 'registry', 'shapes', 'events'],

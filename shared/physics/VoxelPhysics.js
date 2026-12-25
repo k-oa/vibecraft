@@ -1,6 +1,6 @@
 // Collision and raycasts against the real block shapes (slabs, stairs, snow layers, partial sand...).
 // `access.cell(x,y,z)` must return a packed cell (id | state << 16, see world/coords.js). Client and server both provide one.
-import { cellId, cellState, cellLiquid, liqAmount } from '../world/coords.js';
+import { cellId, cellState, cellLiquid, liqAmount, DIRS } from '../world/coords.js';
 import { SHAPE } from '../registry/BlockRegistry.js';
 
 const EMPTY = [], EPS = 1e-4;
@@ -152,4 +152,4 @@ export class VoxelPhysics {
   }
 }
 // face index -> normal. Face order: 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z
-export const FACE_N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+export const FACE_N = DIRS;

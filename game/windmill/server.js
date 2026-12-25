@@ -1,5 +1,5 @@
 // Windmill (server). See module.js. rotation asks `drive` what the wind does to the axle; every tick the sails follow the axle's speed.
-import { cellId, cellState } from '../../shared/world/coords.js';
+import { cellId, cellState, flood } from '../../shared/world/coords.js';
 import { AXLE, COORD } from '../../shared/world/rotors.js';
 import { key, kx, ky, kz, N6, qrot, qmul, qinv } from '../physics/cells.js';
 const TAU = Math.PI * 2, F = Math.floor, wrap = a => a - TAU * Math.round(a / TAU), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], clamp = (v, m) => Math.max(-m, Math.min(m, v)), cell = k => [kx(k), ky(k), kz(k)];
@@ -15,12 +15,13 @@ const windmill = {
     // ---- the sails: every block that holds on to one of the four sides, directly or through others, in the plane of the windmill
     /** get([x, y, z]) -> {id, state} of a cell; free(q): is it part of the ground? -> [[x, y, z], ...] */
     function sails(hub, axis, get, ground) {
-      const n = COORD[axis], seen = new Set([hub.join()]), list = [hub], out = [];
-      for (let i = 0; i < list.length; i++) for (let f = 0; f < 6; f++) {
-        const d = N6[f]; if (d[n]) continue; const q = [0, 1, 2].map(j => list[i][j] + d[j]), s = q.join(); if (seen.has(s) || q.some((v, j) => Math.abs(v - hub[j]) > R.reach)) continue;
-        const b = get(q); if (!b?.id || !registry.collision[b.id] || registry.flows[b.id] || registry.def(b.id).holds || ground(q) || !ph.linked(i ? get(list[i]) : { id: MILL, state: axis }, b, f)) continue; seen.add(s); list.push(q); out.push(q);
-      }
-      return out;
+      const n = COORD[axis], on = { id: MILL, state: axis };
+      return flood([hub], q => q.join(), (p, add, i) => {
+        for (let f = 0; f < 6; f++) {
+          const d = N6[f]; if (d[n]) continue; const q = p.map((v, j) => v + d[j]); if (q.some((v, j) => Math.abs(v - hub[j]) > R.reach)) continue;
+          const b = get(q); if (b?.id && registry.collision[b.id] && !registry.flows[b.id] && !registry.def(b.id).holds && !ground(q) && ph.linked(i ? get(p) : on, b, f)) add(q);
+        }
+      }).slice(1);
     }
     /** the edge of the sails as points from the hub: [[along the axle, u, w], ...] */
     function outline(cells, axis) {

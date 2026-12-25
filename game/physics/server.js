@@ -7,7 +7,7 @@
 // time-of-impact against voxel shapes; substeps (rules.physics.substeps) keep fast things from tunnelling instead. A body whose terrain is not
 // built yet waits (disabled) so nothing falls through the world.
 import RAPIER from '../../shared/lib/rapier/rapier.mjs';
-import { cellId, cellState, cellLiquid, liqAmount, LIQ_FULL } from '../../shared/world/coords.js';
+import { cellId, cellState, cellLiquid, liqAmount, LIQ_FULL, DIRS } from '../../shared/world/coords.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { partOf, PART, carries, lineDir, beltLinked, RADIUS } from '../../shared/world/belts.js';
 import { linksOn, toothed, rotorPlace, fits, turnRotor } from '../../shared/world/rotors.js';
@@ -68,7 +68,7 @@ const physicsWorld = {
     // is and slime how much it throws back; two ordinary surfaces meet in the middle
     const surface = { friction: [], bounce: [], key: [] }; for (const d of registry.defs) if (d) { const slip = registry.slip[d.id], f = surface.friction[d.id] = slip ? (1 - slip) * 2 : d.props?.friction ?? P.friction, e = surface.bounce[d.id] = registry.bounce[d.id]; surface.key[d.id] = f.toFixed(3) + (slip ? 's' : '') + '_' + e.toFixed(2); }
     const RULE = RAPIER.CoefficientCombineRule, feel = (desc, id, still = 0) => { desc.setFriction(surface.friction[id]).setRestitution(surface.bounce[id] || still); if (registry.slip[id]) desc.setFrictionCombineRule(RULE.Min); if (surface.bounce[id]) desc.setRestitutionCombineRule(RULE.Max); return desc; };
-    const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const SIDES = DIRS;
     const secKey = (sx, sy, sz) => sx + ',' + sy + ',' + sz;
     function buildSection(sx, sy, sz) {
       const cols = [], bands = [], x0 = sx * S, y0 = sy * S, z0 = sz * S, faces = new Map();   // faces: voxel shapes by what they feel like and how thick they are

@@ -6,11 +6,11 @@
 //
 // system:shock: shock(x, y, z) / shockBlock(e, k)  start a wave   discharge(...)  a bolt   chain(x, y, z, ...)  from body to body
 //               zap(e, {by, power})  shock one body   isCharged(x, y, z)
-import { cellKey, cellId, cellState, cellLiquid, liqType } from '../../shared/world/coords.js';
+import { FACE_OF } from '../physics/cells.js';
+import { cellKey, cellId, cellState, cellLiquid, liqType, DIRS } from '../../shared/world/coords.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { atFace, maskOf, partsOf, pieceBox, pieceMid, piecesMeet, piecesOf } from '../../shared/world/pieces.js';
-const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], F = Math.floor, MID = { x: .5, y: .5, z: .5 };
-const FACE_OF = new Map([[1, 0], [-1, 1], [256, 2], [-256, 3], [65536, 4], [-65536, 5]]);   // difference of two cell keys of a machine (x | y << 8 | z << 16) -> face
+const N6 = DIRS, F = Math.floor, MID = { x: .5, y: .5, z: .5 }, HERE = [[0, 0, 0], ...N6];
 
 const shock = {
   name: 'shock', order: 55.6, deps: ['world', 'registry', 'liquids', 'rules', 'cellStates', 'actions', 'events', 'sessions', 'ecs', 'system:scheduler', 'system:chemistry', 'system:matter'],
@@ -33,19 +33,22 @@ const shock = {
     /** do two places touch by a face, wherever they are? (small blocks against machines: neither lattice helps) */
     function meet(a, b) { const A = solids(a), B = solids(b), s = A.h + B.h; for (const p of A.at) for (const q of B.at) { const d = [Math.abs(p.x - q.x), Math.abs(p.y - q.y), Math.abs(p.z - q.z)]; if (d.every(v => v < s + .08) && d.filter(v => v < s - .06).length >= 2) return true; } return false; }
 
+    /** a word that tells places apart */
+    const tag = n => (n.k === undefined ? cellKey(n.x, n.y, n.z) : n.e + ':' + n.k) + (n.m ? '/' + n.m : '');
     const onGrid = b => masks(b.id, b.state).map(m => ({ e: b.e, k: b.k, m }));
-    /** the conducting places that touch place n, in the world and on machines. dry: only through solid things, water does not count (the weak current, game/switches) */
-    function around(n, fn, dry = false) {
+    /** the conducting places that touch place n, in the world and on machines. dry: only through solid things, water does not count (the weak current, game/switches). exact: whole blocks have
+     *  to touch by a face too, close is not enough (a generator feeds what is fixed to it) */
+    function around(n, fn, dry = false, exact = false) {
       const wetAt = dry ? () => false : wetCell, places = dry ? v => masks(cellId(v), cellState(v)) : placesIn;
       if (n.k === undefined) {
         const here = wetAt(world.cell(n.x, n.y, n.z));
         for (let f = 0; f < 6; f++) { const x = n.x + N6[f][0], y = n.y + N6[f][1], z = n.z + N6[f][2], v = world.cell(x, y, z), wet = here || wetAt(v); for (const m of places(v)) if (wet || !n.m && !m || piecesMeet(n.m || 255, m || 255, f)) fn({ x, y, z, m }); }
-        if (G().size) G().near(n.x + .5, n.y + .5, n.z + .5, 1.2, b => { for (const o of onGrid(b)) if (here || !n.m && !o.m || meet(n, o)) fn(o); });
+        if (G().size) G().near(n.x + .5, n.y + .5, n.z + .5, 1.2, b => { for (const o of onGrid(b)) if (here || !exact && !n.m && !o.m || meet(n, o)) fn(o); });
       } else {
         const b = G().block(n.e, n.k); if (!b) return;
         for (const k of G().neighbours(n.e, n.k)) { const o = G().block(n.e, k), f = FACE_OF.get(k - n.k); if (o) for (const m of masks(o.id, o.state)) if (!n.m && !m || piecesMeet(n.m || 255, m || 255, f)) fn({ e: n.e, k, m }); }
-        for (const d of [[0, 0, 0], ...N6]) { const x = F(b.x + d[0] * .7), y = F(b.y + d[1] * .7), z = F(b.z + d[2] * .7), v = world.cell(x, y, z); for (const m of places(v)) if (wetAt(v) || !n.m && !m || meet(n, { x, y, z, m })) fn({ x, y, z, m }); }
-        G().near(b.x, b.y, b.z, 1.2, o => { if (o.e !== n.e) for (const a of onGrid(o)) if (!n.m && !a.m || meet(n, a)) fn(a); });
+        for (const d of exact ? N6 : HERE) { const x = F(b.x + d[0] * .7), y = F(b.y + d[1] * .7), z = F(b.z + d[2] * .7), v = world.cell(x, y, z); for (const m of places(v)) if (wetAt(v) || !exact && !n.m && !m || meet(n, { x, y, z, m })) fn({ x, y, z, m }); }
+        if (!exact) G().near(b.x, b.y, b.z, 1.2, o => { if (o.e !== n.e) for (const a of onGrid(o)) if (!n.m && !a.m || meet(n, a)) fn(a); });
       }
     }
     /** chemistry of a live place reaches everything beside it; a thin wire only reaches what it touches */
@@ -55,7 +58,7 @@ const shock = {
     const newWave = by => { gen = gen % 255 + 1; const w = { gen, by, seen: new Set(), bodies: new Set(), n: 0, left: 0 }; waves.set(gen, w); return w; };
     /** a wave (or the one with this number) goes on from these places */
     function flow(nodes, w = null, by = null) {
-      w ||= newWave(by); const q = [], push = (n, d) => { const key = (n.k === undefined ? cellKey(n.x, n.y, n.z) : n.e + ':' + n.k) + (n.m ? '/' + n.m : ''); if (w.seen.has(key)) return; w.seen.add(key); q.push({ ...n, d, sh: n.k === undefined ? 0 : G().shift(n.e) }); };
+      w ||= newWave(by); const q = [], push = (n, d) => { const key = tag(n); if (w.seen.has(key)) return; w.seen.add(key); q.push({ ...n, d, sh: n.k === undefined ? 0 : G().shift(n.e) }); };
       for (const n of nodes) push(n, 0);
       for (let i = 0; i < q.length && w.n < (w.max || R.maxCells); i++) {
         const n = q[i], t = n.d * R.stepDelay; w.n++; w.left += 2;
@@ -85,14 +88,7 @@ const shock = {
     /** a source of electricity (a generator: a block of the world {x, y, z} or of a machine {e, k}) feeds the solid conductors that touch it: a wave of at most `max` blocks. Again
      *  and again before the glow of the last one ends, that is a steady current. Water beside it is not fed (it is only reached through wet metal) */
     function feed(n, max) {
-      const to = [], me = { ...n, m: 0 }; if (n.k === undefined) {
-        for (let f = 0; f < 6; f++) { const x = n.x + N6[f][0], y = n.y + N6[f][1], z = n.z + N6[f][2], v = world.cell(x, y, z); for (const m of masks(cellId(v), cellState(v))) if (!m || piecesMeet(255, m, f)) to.push({ x, y, z, m: wetCell(v) ? 0 : m }); }
-        if (G().size) G().near(n.x + .5, n.y + .5, n.z + .5, 1.2, b => { for (const m of masks(b.id, b.state)) if (meet(me, { e: b.e, k: b.k, m })) to.push({ e: b.e, k: b.k, m }); });
-      } else {
-        const b = G().block(n.e, n.k); if (!b) return false;
-        for (const k of G().neighbours(n.e, n.k)) { const o = G().block(n.e, k), f = FACE_OF.get(k - n.k); if (o) for (const m of masks(o.id, o.state)) if (!m || piecesMeet(255, m, f)) to.push({ e: n.e, k, m }); }
-        for (const d of N6) { const x = F(b.x + d[0] * .7), y = F(b.y + d[1] * .7), z = F(b.z + d[2] * .7), v = world.cell(x, y, z); for (const m of masks(cellId(v), cellState(v))) if (meet(me, { x, y, z, m })) to.push({ x, y, z, m: wetCell(v) ? 0 : m }); }
-      }
+      const to = []; around({ ...n, m: 0 }, o => { to.push(o.k === undefined && o.m && wetCell(world.cell(o.x, o.y, o.z)) ? { ...o, m: 0 } : o); }, true, true);
       if (!to.length) return false; const w = newWave(null); w.max = max; flow(to, w); return true;
     }
 
@@ -156,7 +152,7 @@ const shock = {
       eels.set(e, .25);
     }
     return {
-      shock: shockAt, shockBlock, feed, around, reach, discharge, chain, zap, nearestConductor, isCharged: (x, y, z) => layer.has(x, y, z), /** seconds until it can be shocked again */ resting: e => Math.max(0, rest.get(e) || 0),
+      shock: shockAt, shockBlock, feed, around, tag, reach, discharge, chain, zap, nearestConductor, isCharged: (x, y, z) => layer.has(x, y, z), /** seconds until it can be shocked again */ resting: e => Math.max(0, rest.get(e) || 0),
       update(dt) {
         tick++; for (const [e, t] of rest) if (t > dt) rest.set(e, t - dt); else rest.delete(e);
         for (const [e, s] of [...c.charged]) if ((s.t -= dt) <= 0) c.charged.delete(e);
@@ -166,7 +162,7 @@ const shock = {
           const v = matter.touching(e, 'charge', matter.wet(e) >= rules.wet.conducts ? .7 : .06); const w = v && waves.get(v & 255); if (w) zap(e, { by: w.by, wave: w });   // wet: it reaches further
         }
         // a machine that rolls onto something live carries it on
-        if (layer.size && G().size && tick % 3 === 0) for (const [e, blocks] of G().bodies()) { let i = Math.random() * blocks.size | 0; for (const [k, blk] of blocks) { if (i-- > 0) continue; if (i < -4) break; if (!registry.conducts[blk.id] || G().get(e, 'charge', k)) continue; const b = G().block(e, k); if (!b) continue; for (const d of N6) { const x = F(b.x + d[0] * .7), y = F(b.y + d[1] * .7), z = F(b.z + d[2] * .7), v = layer.get(x, y, z), w = v && waves.get(v & 255); if (!w) continue; const on = masks(b.id, b.state).map(m => ({ e, k, m })).filter(n => !w.seen.has(e + ':' + k + (n.m ? '/' + n.m : '')) && (!n.m && !(v >> 8) || meet(n, { x, y, z, m: v >> 8 }))); if (on.length) { flow(on, w); break; } } } }
+        if (layer.size && G().size && tick % 3 === 0) for (const [e, blocks] of G().bodies()) { let i = Math.random() * blocks.size | 0; for (const [k, blk] of blocks) { if (i-- > 0) continue; if (i < -4) break; if (!registry.conducts[blk.id] || G().get(e, 'charge', k)) continue; const b = G().block(e, k); if (!b) continue; for (const d of N6) { const x = F(b.x + d[0] * .7), y = F(b.y + d[1] * .7), z = F(b.z + d[2] * .7), v = layer.get(x, y, z), w = v && waves.get(v & 255); if (!w) continue; const on = masks(b.id, b.state).map(m => ({ e, k, m })).filter(n => !w.seen.has(tag(n)) && (!n.m && !(v >> 8) || meet(n, { x, y, z, m: v >> 8 }))); if (on.length) { flow(on, w); break; } } } }
       },
     };
   },
