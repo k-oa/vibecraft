@@ -33,7 +33,7 @@ export async function check() {
   const BYPASS = [
     [/dodgeT/, /^game\/(harm|combat)\//, 'who dodges: harm.attack or harm.evades'], [/\.hp -= /, /^game\/(critters|survival|mimes)\/server/, 'harm.hurt'], [/'correct', \{ set: false/, /^game\/player\//, 'push.push'],
     [/time\.t \/ time\.cycle; return u/, /^game\/time\//, 'time.night(from)'], [/=> a \+ Math\.random\(\) \* \(b - a\)/, /client|deaths|critters\/minds|avatar|clips/, 'rnd from game/critters/minds.js'], [/\w+_fx'/, /^$/, 'effects.play or effects.at (effects.json)'],
-    [/makeWalker\(\{/, /critters\/(minds|path)/, 'minds.legs'], [/\[\[1, 0, 0\], \[-1, 0, 0\], \[0, 1, 0\], \[0, -1, 0\], \[0, 0, 1\], \[0, 0, -1\]\]/, /^shared\/world\/coords/, 'DIRS from shared/world/coords.js'],
+    [/\.(stun|charmed|proof|lulled|grace)\b *([-+|]?=[^=]|>|<)/, /client|deaths|shared\/physics/, 'status.apply (game/status)'], [/goblinFoe|\.trust\b(?!\s*\?\?)|\.person\b/, /^game\/relations\/|\/client/, 'like, turn, of (game/relations)'], [/terrain\.landmark\(/, /^shared|^game\/(spawner|debug|ambience)\//, 'homes in spawn.json (game/spawner)'], [/makeWalker\(\{/, /critters\/(minds|path)/, 'minds.legs'], [/\[\[1, 0, 0\], \[-1, 0, 0\], \[0, 1, 0\], \[0, -1, 0\], \[0, 0, 1\], \[0, 0, -1\]\]/, /^shared\/world\/coords/, 'DIRS from shared/world/coords.js'],
   ];
   for (const f of ['game/', 'shared/'].flatMap(every).filter(f => f.endsWith('.js'))) read(f).split('\n').forEach((l, i) => { const t = l.replace(/^\s*(\/\/|\*).*/, ''); for (const [what, home, instead] of BYPASS) if (what.test(t) && !home.test(f)) say(`${f}:${i + 1} goes round a shared system. Use ${instead}`); });
   return bad;

@@ -6,7 +6,7 @@ export const A = Object.fromEntries(ACTS.map(([n], i) => [n.slice(4) || 'none', 
 /** the kiss leaves her hand, the first claw lands, she leaves the ground at these seconds of their clips */
 export const KISS_AT = .5, CLAW_AT = .36, LEAP_AT = .55;
 /** seconds one walks to her, how fast (blocks a second), seconds a whole life lasts */
-export const LURE = 4, LURE_SPEED = 1.6, DRAIN = 7;
+export const LURE = 4, DRAIN = 7;
 /** the kiss: blocks a second, how far, how wide; how far her claws reach */
 export const KISS = { speed: 9, far: 17, r: .55 }, CLAW = 2.3;
 /** how she holds him: her act, his clip, how far apart they stand, whether he has his back to her. The first is what she does; the others wait for /succubus dip, behind, lift */

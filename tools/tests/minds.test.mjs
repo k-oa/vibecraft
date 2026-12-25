@@ -1,12 +1,12 @@
 // What all creatures with a mind of their own share (game/critters/minds.js): who may decide for them, how they find somebody, how they get about.
 import { check, arena } from './kit.mjs';
-const { ok, end } = check('minds'), { get, c, s, p, X, Y, Z, ticks, floor, put, ents } = await arena(), minds = get('system:minds'), crit = get('system:critters'), fire = get('system:fire'), time = get('system:time');
+const { ok, end } = check('minds'), { get, c, s, p, X, Y, Z, ticks, floor, put, ents, status } = await arena(), minds = get('system:minds'), crit = get('system:critters'), fire = get('system:fire'), time = get('system:time');
 floor(); Object.assign(p, { x: X + 10, y: Y, z: Z + 10 }); const ST = (await import('../../game/critters/states.js')).ST, { GOBLIN } = await import('../../game/critters/path.js');
 const body = (x, z, name = 'sheep') => { const e = crit.add(name, X + x + .5, Y, Z + z + .5), m = crit.all.get(e); m.own = m.sure = true; return { e, m, side: 1 }; }, at = g => c.pos.get(g.e), clear = () => { for (const e of [...crit.all.keys()]) ents.remove(e); };
 
 // ---- who decides
 { const g = body(0, 0), log = [], tick = (more = {}) => { log.length = 0; minds.run(new Map([[g.e, g]]), .05, { before: () => { log.push('before'); }, led: () => log.push('led'), stunned: () => log.push('stunned'), burning: () => { log.push('burning'); }, think: () => log.push('think'), ...more }); return log.join(' '); };
-  ok(tick() === 'before think', 'a free one thinks'); g.m.charmed = true; ok(tick() === 'before led', 'who is led does not'); g.m.charmed = false; g.m.stun = 1; ok(tick() === 'before stunned', 'who is stunned does not'); ok(tick({ stunned: false }) === 'before think', 'unless it is too big for that'); g.m.stun = 0;
+  ok(tick() === 'before think', 'a free one thinks'); status.apply(g.e, 'charmed'); ok(tick() === 'before led', 'who is led does not'); status.clear(g.e, 'charmed'); status.apply(g.e, 'stunned'); ok(tick() === 'before stunned', 'who is stunned does not'); ok(tick({ stunned: false }) === 'before think', 'unless it is too big for that'); status.clear(g.e, 'stunned');
   fire.igniteBody(g.e); if (fire.burns(g.e)) { ok(tick() === 'before burning' && g.m.sp === g.m.k.run, 'who burns runs about'); ok(tick({ burning: () => false }) === 'before think', 'or keeps its head'); } fire.putOut(g.e); ok(tick({ before: () => true }) === '', 'busy with something: nothing more today'); g.m.dead = 1; ok(tick() === '', 'the dead do nothing'); clear(); }
 
 // ---- senses

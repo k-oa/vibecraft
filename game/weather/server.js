@@ -8,8 +8,8 @@ import { WeatherState } from './state.js';
 import { cellId, cellLiquid } from '../../shared/world/coords.js';
 
 const weather = {
-  name: 'weather', order: 3, deps: ['sessions', 'events', 'commands', 'resources', 'wind', 'world', 'terrain', 'registry', 'ecs', 'system:randomTick', 'system:matter', 'system:push'],
-  create({ sessions, events, commands, resources, wind, world, terrain, registry, ecs, 'system:randomTick': randomTick, 'system:matter': matter, 'system:push': push }) {
+  name: 'weather', order: 3, deps: ['sessions', 'events', 'commands', 'resources', 'wind', 'world', 'terrain', 'registry', 'ecs', 'system:randomTick', 'system:matter', 'system:push', 'system:status'],
+  create({ sessions, events, commands, resources, wind, world, terrain, registry, ecs, 'system:randomTick': randomTick, 'system:matter': matter, 'system:push': push, 'system:status': status }) {
     const cfg = resources.weather, st = new WeatherState(cfg, 0, terrain), c = ecs.c; let since = 0, left = 200, bolt = 5, auto = true;
     wind.addSource(st.source());
     const msg = () => ({ ...st.v }), sync = () => { since = 0; sessions.broadcast('weather', msg()); };
@@ -58,7 +58,7 @@ const weather = {
     }
     matter.sky((x, y, z) => { const f = st.fallAt(x, y, z); return f > .05 && ['rain', 'snow'].includes(st.local(x, y, z)) && !(terrain.under && terrain.under(x, y, z)) && openSky(Math.floor(x), Math.floor(y), Math.floor(z)) ? f : 0; });
     // ---- shocks
-    function jolt(s, t, vx, vy, vz) { if (s.joltT > 0) return; s.joltT = 2; push.push(s.e, { x: vx, y: vy, z: vz }); s.send('jolt', { kind: 1, t }); }
+    function jolt(s, t, vx, vy, vz) { if (s.joltT > 0) return; s.joltT = 2; push.push(s.e, { x: vx, y: vy, z: vz }); status.apply(s.e, 'stunned', { secs: t }); s.send('jolt', {}); }
     events.on('shocked', e => { const s = matter.session(e); if (!s || s.joltT > 0) return; jolt(s, .9, (Math.random() - .5) * 5, 5.5, (Math.random() - .5) * 5); events.emit('jolted', s); });
     // ---- snow lies down and melts
     const layer = registry.idOr('snow_layer', 0); let budget = 0;

@@ -4,4 +4,4 @@
 //                  attack(who, session, {n, kind, thrown})  somebody strikes at a player: dodged, missed or hit is decided here and nowhere else
 //                  fell(e, speed)                         it landed that fast
 //                  group(name, {...})                     a new kind of thing that can be hurt (server.js)
-export default { name: 'harm', requires: ['core', 'push', 'effects', 'player', 'chemistry', 'fire'], sides: ['server'], resources: ['harm'] };
+export default { name: 'harm', requires: ['core', 'status', 'push', 'effects', 'player', 'chemistry', 'fire'], sides: ['server'], resources: ['harm'] };

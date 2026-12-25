@@ -3,10 +3,10 @@
 // fire or lightning makes her let go; water does not. When she has had one, or when the sun comes, the haze takes her back. Her body is an animal of kind 'succubus' (game/critters: health, collisions, being
 // hurt); here are her mind (server.js), her looks (client/looks.js), what one sees and hears of it (client.js). Clips: client/anim/clips/succubus.js.
 export default {
-  name: 'succubi', requires: ['core', 'effects', 'player', 'harm', 'critters', 'entities', 'physics', 'survival', 'combat', 'time', 'weather', 'fire', 'avatar', 'chemistry', 'goblins', 'mimes'], sides: ['server', 'client'],
+  name: 'succubi', requires: ['core', 'status', 'relations', 'spawner', 'effects', 'player', 'harm', 'critters', 'entities', 'physics', 'survival', 'combat', 'time', 'weather', 'fire', 'avatar', 'chemistry', 'goblins', 'mimes'], sides: ['server', 'client'],
   components: {
     succubus: { sync: 'all', fields: { look: 'u32', act: 'u8', n: 'u8', who: 'u32', style: 'u8' } },   // look: seed; act: shared.js, n counts up whenever one begins; who: entity + 1 she is busy with; style: how she carries herself (STYLES)
-    charm: { sync: 'all', fields: { by: 'u32', k: 'u8', grey: 'u8' } },                   // on her victims. by: entity + 1 of her; k: 1 walks to her, 2 is being drained; grey: how much is gone, 0..100
+    drained: { sync: 'all', fields: { by: 'u32', grey: 'u8' } },                           // whom she drinks from. by: entity + 1 of her, 0: she is done with him; grey: how much is gone, 0..100. (That he walks to her, and that she holds him: status)
     kiss: { sync: 'all', fields: { by: 'u32' } },                                          // a kiss on its way
   },
 };

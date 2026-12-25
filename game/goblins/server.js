@@ -22,28 +22,21 @@ const SEE = 15, LOSE = 34, NEAR = 3.1, BACK = 5.6, FAR = 9.5, STASH = 28;
 const COMMON = [[SPEAR, 5], [CLUB, 4], [BOW, 4], [TORCH, 2.5], [STICK, 3], [ROD, 2], [LEG, 2.5], [PAN, 2]];
 
 const goblins = {
-  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:weather', 'system:matter'],
-  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter }) {
+  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:weather', 'system:matter', 'system:status', 'system:relations', 'system:spawner'],
+  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner }) {
     const c = ecs.c, mind = new Map(), camps = new Map(), MADE = WEAPONS.map(w => w.material ? materials.props(w) : null);
     const weighted = l => { let r = Math.random() * l.reduce((n, x) => n + x[1], 0); for (const [k, w] of l) if ((r -= w) <= 0) return k; return l[0][0]; };
     const night = () => time.night(), raining = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z));
     const P_ = k => PLANS[k && k.plan || 0];   // the plan of a camp
     let campT = 0, chemT = 0, now = 0;
     // ---- camps
-    function camp(L, key) {
-      const n = 6 + Math.floor(Math.random() * 3), items = new Uint8Array(WEAPONS.length); for (let i = 0; i < 4 + Math.random() * 2; i++) items[weighted(COMMON)]++;
-      const k = { key, plan: L.vi || 0, x: L.x, y: L.h + 1, z: L.z, size: n, pop: n, grow: 240, items, stash: null, people: new Set(), party: rnd(12, 40), ball: null, shore: undefined }; camps.set(key, k); return k;
+    function camp(L, key, rule) {
+      const n = spawner.people(rule), items = new Uint8Array(WEAPONS.length); for (let i = 0; i < 4 + Math.random() * 2; i++) items[weighted(COMMON)]++;
+      const k = { key, plan: L.vi || 0, x: L.x, y: L.h + 1, z: L.z, size: n, pop: n, grow: rule.again, items, stash: null, people: new Set(), party: rnd(12, 40), ball: null, shore: undefined }; camps.set(key, k); return k;
     }
     const at = (k, x, z) => { const X = k.x + x, Z = k.z + z; for (let y = k.y + 4; y > k.y - 6; y--) if (physics.solidCell(Math.floor(X), y - 1, Math.floor(Z)) && !physics.solidCell(Math.floor(X), y, Math.floor(Z)) && !physics.solidCell(Math.floor(X), y + 1, Math.floor(Z))) return { x: X, y, z: Z }; return { x: X, y: k.y, z: Z }; };
-    function lookForCamps(dt) {
-      for (const s of sessions) {
-        const p = sessions.pos(s), C = terrain.landmarkCell; if (!C || !terrain.landmark) return; const cx = Math.floor(p.x / C), cz = Math.floor(p.z / C);
-        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-          const L = terrain.landmark(cx + i, cz + j); if (!L || !L.name.startsWith('goblin_camp')) continue; const d = Math.hypot(L.x - p.x, L.z - p.z); if (d > 72 || !world.isLoaded(L.x, L.z) || !world.isLoaded(L.x + 12, L.z + 12) || !world.isLoaded(L.x - 12, L.z - 12)) continue;
-          const key = (cx + i) + ',' + (cz + j), k = camps.get(key) || camp(L, key); settle(k); if (d > 44 && k.pop < k.size && (k.grow -= dt) < 0) { k.pop++; k.grow = 240; }
-        }
-      }
-    }
+    /* there is a camp near a player: spawn.json (homes) */
+    spawner.kind('goblin', { home(L, key, rule, { d, dt }) { const k = camps.get(key) || camp(L, key, rule); settle(k); if (d > 44 && k.pop < k.size && (k.grow -= dt) < 0) { k.pop++; k.grow = rule.again; } } });
     function settle(k) {
       if (k.stash === null || !c.stash.has(k.stash)) k.stash = entities.spawn('goblin_stash', at(k, .5, .5), { components: { stash: { items: Uint8Array.from(k.items), plan: k.plan || 0 }, transient: {} } });
       if (k.ball === null || !c.prefab.has(k.ball)) { const q = at(k, ...P_(k).field); q.y += .4; k.ball = entities.spawn('goblin_ball', q, { components: { transient: {} } }); }
@@ -59,7 +52,7 @@ const goblins = {
     function adopt(e, k, weapon) {
       const m = crit.all.get(e); m.own = m.sure = true; m.camp = k; const look = Math.floor(Math.random() * 0x7fffffff) * 2 + (chance(.5) ? 1 : 0);
       c.goblin.set(e, { look: look >>> 0, weapon, act: 0, say: 0 }); const p = c.pos.get(e);
-      const g = { e, m, camp: k, mode: 'idle', job: null, do: null, sayT: 0, lost: 0, cool: rnd(.2, 1.4), bump: 0, side: chance(.5) ? 1 : -1, home: { x: p.x, z: p.z }, notice: rnd(0, .5), female: isFemale(look), greet: rnd(2, 9), litT: 99, zap: 0, brave: Math.random(), clumsy: chance(.08) }; mind.set(e, g); if (k) k.people.add(e); hold(g, weapon); return g;
+      const g = { e, m, camp: k, mode: 'idle', job: null, do: null, sayT: 0, lost: 0, cool: rnd(.2, 1.4), bump: 0, side: chance(.5) ? 1 : -1, home: { x: p.x, z: p.z }, notice: rnd(0, .5), female: isFemale(look), greet: rnd(2, 9), litT: 99, zap: 0, brave: Math.random(), clumsy: chance(.08) }; mind.set(e, g); if (k) { k.people.add(e); rel.join(e, 'camp:' + k.key); } hold(g, weapon); return g;
     }
     const G_ = g => c.goblin.get(g.e);
     /** change what it holds */
@@ -309,7 +302,7 @@ const goblins = {
     }
     /** nobody left: run, look back, hide behind the hands */
     function flee(g, p, cr, dt) { const s = g.target, q = s && [...sessions].includes(s) && sessions.pos(s); if ((g.fleeT -= dt) < 0 || !q || !survival.on) { calm(g); return; } const d = dist(p, q); if (d > 13) { cr.state = ST.idle; g.m.sp = 0; act(g, gest('cower')); face(g, q); return; } cr.state = ST.hunt; act(g, 0); if (!drift(g, p, Math.atan2(p.x - q.x, p.z - q.z) + Math.sin(g.fleeT * 2.2) * .35, g.m.k.run * 1.12, dt)) { cr.state = ST.idle; act(g, gest('cower')); face(g, q); return; } if (chance(dt * .5)) say(g, S.tear, 1.2); }
-    events.on('soothe', (p, r) => { for (const g of mind.values()) { const q = c.pos.get(g.e); if (!q || g.m.dead || g.m.charmed || dist(p, q) > r) continue; if (['fight', 'alert', 'troll', 'flee'].includes(g.mode)) { calm(g); say(g, S.music, 2.4); g.notice = 6; } g.notice = Math.max(g.notice, 2.5); g.trollT = Math.max(g.trollT || 0, 3); } });
+    events.on('status', (e, name) => { const g = name === 'soothed' && mind.get(e); if (!g || g.m.dead) return; if (['fight', 'alert', 'troll', 'flee'].includes(g.mode)) { calm(g); say(g, S.music, 2.4); g.notice = 6; } g.notice = Math.max(g.notice, 2.5); g.trollT = Math.max(g.trollT || 0, 3); });
     function calm(g) { g.mode = 'idle'; g.target = null; g.do = null; g.job = null; g.next = null; act(g, 0); g.notice = 1.5; if (g.camp) { const a = Math.random() * 6.283; g.job = { k: 'stroll', t: 2, x: g.camp.x + .5 + Math.cos(a) * 4, z: g.camp.z + .5 + Math.sin(a) * 4 }; } }
     /** is somebody close enough to be noticed? sleepers only hear those who come very near, and who dances is welcome as long as the dance lasts */
     function notice(g, p) {
@@ -332,11 +325,11 @@ const goblins = {
     for (const ev of ['cooked', 'burntOut']) events.on(ev, e => { const l = c.loot.get(e); if (!l || kind(l.k) !== LEG) return; l.k = LEG | DONE; const m = c.matter.get(e); m.props = { ...m.props, flammable: null }; });
     /** players can kick the ball too */
     function balls() { for (const k of camps.values()) { const b = k.ball !== null && c.pos.get(k.ball); if (!b) continue; for (const s of sessions) { const q = sessions.pos(s), v = c.vel.get(s.e), d = dist(b, q); if (d < .75 && Math.abs(b.y - q.y) < 1.2) { const u = c.vel.get(k.ball), sp = Math.hypot(v.x, v.z); if (sp > .8 && Math.hypot(u.x, u.z) < sp + 1) { u.x = (b.x - q.x) / (d || 1) * (2 + sp * 1.25); u.z = (b.z - q.z) / (d || 1) * (2 + sp * 1.25); u.y = 2 + sp * .45; } } } } }
-    const B = bonds({ c, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm });
+    const B = bonds({ c, status, rel, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm });
     return {
       camps, all: mind, bonds: B, adopt, rouse, hold, play,
       update(dt) {
-        now += dt; B.tick(dt); if ((campT -= dt) <= 0) { campT = 1; lookForCamps(1); for (const k of camps.values()) if (k.people.size) gathering(k, 1); } if ((chemT -= dt) <= 0) { chemT = .5; handheld(.5); }
+        now += dt; B.tick(dt); if ((campT -= dt) <= 0) { campT = 1; for (const k of camps.values()) if (k.people.size) gathering(k, 1); } if ((chemT -= dt) <= 0) { chemT = .5; handheld(.5); }
         for (const e of minds.strays('goblin')) adopt(e, null, chance(.25) ? BARE : fresh(weighted(COMMON)));
         fly(); balls(); for (const s of sessions) if (s.shotT > 0) s.shotT -= dt;
         minds.run(mind, dt, {

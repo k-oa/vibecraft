@@ -6,6 +6,7 @@ export const MODULES = [
   'core',          // engine protocol: world sync, entities, cell states, console
   'push',          // the one way to throw something about, whoever pushes and whatever is pushed
   'effects',       // moments one sees and hears, by name: sound, particles, trembling ground (effects.json)
+  'status',        // what somebody is under for a while: charmed, stunned, in silk, soothed, safe (status.json)
   'player',        // players: movement, avatar, inventory, breaking/placing, item use, emotes
   'entities',      // physical entities: bodies, pickups, lifetimes, anchors
   'chemistry',     // materials x reactions engine (melting, cooking...)
@@ -30,6 +31,8 @@ export const MODULES = [
   'weather',       // clouds, wind, rain, snow, storms, sandstorms, wetness
   'tnt',           // explosions
   'critters',      // ambient animals
+  'relations',     // who hunts, hates, fears and likes whom: kinds, groups, single ones (relations.json)
+  'spawner',       // which creatures appear by themselves, where and when (spawn.json)
   'ambience',      // what you see and hear around you: particles, footprints, splashes, under water, sounds
   'goblins',       // camps, spears, bows and pebbles: the goblins' minds and looks
   'trolls',        // big ones that can be climbed

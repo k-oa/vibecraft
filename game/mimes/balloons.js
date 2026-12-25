@@ -7,7 +7,7 @@ import { PETS, MOST } from './shared.js';
 // near: how close it goes; wind: seconds of warning; reach, dmg, kb: the blow; rest: seconds until the next one
 const WAYS = { balloon_dog: { near: 1.3, wind: .4, reach: 1.55, dmg: 1, kb: 4, rest: 1.2 }, balloon_rabbit: { near: 3, wind: .36, reach: .9, dmg: 1, kb: 5, rest: 1.5 }, balloon_giraffe: { near: 2, wind: .62, reach: 2.6, dmg: 2, kb: 7, rest: 2.1 }, balloon_bird: { near: 3.2, wind: .42, reach: 1, dmg: 1, kb: 4, rest: 2.4 } };
 
-export function balloonAnimals({ c, crit, events, sessions, survival, harm, push, entities, go, effects }) {
+export function balloonAnimals({ c, status, crit, events, sessions, survival, harm, push, entities, go, effects }) {
   const all = new Map(), of = g => { let n = 0; for (const b of all.values()) if (b.owner === g && !b.out) n++; return n; };
   /** one more for mime g: kind (index in PETS), colour. Returns the entity or null */
   function make(g, kind, colour, x, y, z) { if (of(g) >= MOST) return null; const e = crit.add(PETS[kind], x, y, z, colour), m = crit.all.get(e); m.own = m.sure = m.noGlass = true; m.yaw = g.m.yaw; c.critter.get(e).yaw = g.m.yaw; m.ty = y + 1; c.vel.get(e).y = 3; all.set(e, { e, m, owner: g, way: WAYS[PETS[kind]], t: 0, phase: 'born', rest: rnd(.3, 1), side: Math.random() < .5 ? 1 : -1, a: rnd(0, 6.28) }); return e; }
@@ -24,7 +24,7 @@ export function balloonAnimals({ c, crit, events, sessions, survival, harm, push
   function mind(b, dt) {
     const { e, m, way: W, owner: g } = b, p = c.pos.get(e), cr = c.critter.get(e), v = c.vel.get(e), s = g.target, q = s && sessions.pos(s); b.t += dt;
     if (b.out) { if ((b.zig = (b.zig || 0) - dt) < 0) { b.zig = .13; b.a += rnd(1, 2.6) * b.side; } v.x = Math.sin(b.a) * 7; v.z = Math.cos(b.a) * 7; v.y = rnd(1.5, 5); cr.yaw = b.a; return; }
-    if (!q || g.gone || g.mode !== 'cross' && g.mode !== 'away' || !survival.on) return letGo(b); if (m.stun > 0) { b.phase = 'hunt'; return; }
+    if (!q || g.gone || g.mode !== 'cross' && g.mode !== 'away' || !survival.on) return letGo(b); if (status.has(e, 'stunned')) { b.phase = 'hunt'; return; }
     const d = dist(p, q), look = Math.atan2(q.x - p.x, q.z - p.z), fly = m.k.move === 'fly', still = () => { m.sp = 0; if (cr.state !== ST.wind) cr.state = ST.idle; }; b.rest -= dt; m.look = undefined;
     if (b.phase === 'born') { m.yaw = look; still(); if (fly) m.ty = p.y + 1; if (b.t > .55) b.phase = 'hunt'; return; }
     if (b.phase === 'wind') {   // fair warning: it stands still and shakes

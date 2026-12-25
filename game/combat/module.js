@@ -4,7 +4,7 @@
 // blow hits and shows it at once, so it never waits for the network; the server checks it and does the damage
 // (system:critters hurt). Moves and numbers: shared.js.
 export default {
-  name: 'combat', requires: ['core', 'player', 'harm', 'critters', 'survival', 'ambience'], sides: ['server', 'client'],
+  name: 'combat', requires: ['core', 'status', 'player', 'harm', 'critters', 'survival', 'ambience'], sides: ['server', 'client'],
   components: { fighter: { sync: 'owner', fields: { energy: 'u8' } } },          // 0..100, the blade's charge
   messages: {
     swing: { dir: 'c2s', fields: { move: 'u8', yaw: 'f32' } },                   // a move begins (others see it)
