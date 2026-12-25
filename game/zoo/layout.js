@@ -4,9 +4,11 @@ import { CLIPS } from '../../client/anim/clip.js';
 export const HALF = 10, AISLE = 3, TOP = 7;
 /** groups: groups of clips (client/anim/clips), or [title, clip, clip...] for a stand with a choice of its own */
 export const SECTIONS = [
-  { who: 'player', label: 'Player', block: 'terracotta_orange', color: '#f5a15a', gap: 5, groups: ['moving', 'air', 'states', 'water', 'climbing', 'items', 'sword', 'with a thing', 'greetings', 'dances', 'sitting', 'moods', 'passing time', 'tricks', 'jolts', 'going down'] },
+  { who: 'player', label: 'Player', block: 'terracotta_orange', color: '#f5a15a', gap: 5, groups: ['moving', 'air', 'states', 'water', 'climbing', 'items', 'sword', 'with a thing', 'greetings', 'dances', 'sitting', 'moods', 'passing time', 'tricks', 'jolts', 'under a spell', 'going down'] },
   { who: 'goblin', label: 'Goblins', block: 'moss', color: '#8fcf5a', gap: 5, groups: ['camp', 'busy', 'throwing', 'fighting', 'dances', 'moods'] },
   { who: 'mime', label: 'Mimes', block: 'coral_pink', color: '#ff8fb8', gap: 6, groups: [['walls', 'wall', 'box', 'boxin', 'shield', 'bump', 'door'], ['ropes and ladders', 'rope', 'tug', 'lasso', 'ladder', 'brace', 'stairs'], ['furniture', 'chair', 'bed', 'lean', 'umbrella', 'lift', 'dog'], ['up in the air', 'air.walk', 'balloon', 'float', 'plop', 'fly', 'wind'], ['heart and soul', 'flower', 'heart', 'gift', 'sob', 'bow', 'applaud', 'freeze', 'die'], ['all pantomime', '*pantomime']] },
+  { who: 'succubus', label: 'Succubus', block: 'black_marble', color: '#e0408a', gap: 6, groups: ['succubus'] },
+  { who: 'mermaid', label: 'Mermaids', block: 'coral_blue', color: '#5ad0c8', gap: 6, groups: ['mermaid', 'dances'] },
   { who: 'troll', label: 'Trolls', block: 'terracotta_red', color: '#e0634f', gap: 8, groups: ['troll', 'dances'] },
 ];
 /** '*water' = every clip of the group */

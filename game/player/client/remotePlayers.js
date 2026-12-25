@@ -29,7 +29,7 @@ export default {
           const p = c.pos.get(e), v = c.vel.get(e), a = c.avatar.get(e), b = c.body.get(e);
           if (p) t.pos.lerp(target.set(p.x, p.y, p.z), Math.min(1, dt * 12));
           if (v) { b.vx = v.x; b.vy = v.y; b.vz = v.z; }
-          if (a) { b.ground = a.ground; b.glide = a.glide; b.crouch = a.crouch; b.fly = a.fly; b.sprinting = a.sprint; b.tired = a.tired; b.cling = a.cling ? 1 : 0; hold(e, r, a.held || ''); }
+          if (a) { b.ground = a.ground; b.glide = a.glide; b.crouch = a.crouch; b.fly = a.fly; b.sprinting = a.sprint; b.tired = a.tired; b.cling = a.cling ? 1 : 0; hold(e, r, a.held && c.robbed?.get(e)?.item !== a.held ? a.held : ''); }
         }
       },
     };

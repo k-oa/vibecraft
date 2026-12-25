@@ -27,7 +27,7 @@ export default {
         const v = c.view.get(player), W = api.watch, m = W ? W.m : c.model.get(player), d = c.drawing.get(player); if (!m) return; const show = !!W || v.cur < .8 && !m.dead; scene.visible = show;
         // the picture narrows while the bow is drawn, and widens at speed (view.fov)
         const pull = !W && d && hands.kind === 'bow' ? 1 - (1 - lim(Math.max(0, (d.t - .1) / .9), 1)) ** 2 : 0, want = 70 + (v.fov || 0) - 10 * pull; if (Math.abs(cam.fov - want) > .01) { cam.fov += (want - cam.fov) * Math.min(1, dt * (want < cam.fov ? 6 : 4)); cam.updateProjectionMatrix(); }
-        hands.body(m); if (due && !m.next) { due = false; hands.hold(hotbar.current()); }   // (m.next: the hand is still on its way to the new thing)
+        hands.body(m); if (due && !m.next) { due = false; const it = hotbar.current(); hands.hold(c.robbed?.get(player)?.item === it.name ? null : it); }   // (m.next: the hand is still on its way to the new thing)
         if (!show) { was = false; return; } if (!was) { was = true; hands.eye.cut(); dip.x = -.34; dip.v = 0; }   // comes up from below
         const b = c.body.get(player), inv = 1 / Math.max(dt, 1e-3), K = options.values.shake ? 1 : CALM, dy = wrap(v.yaw - last.yaw), dp = v.pitch - last.pitch; last.yaw = v.yaw; last.pitch = v.pitch;
         if (!W) { if (m.tk <= dt * 1.5 && last.tk > m.tk) dip.v -= .2 * K; if (m.lt <= dt * 1.5 && last.lt > m.lt) { dip.v -= .55 * (m.ll || 0) * K; tip.v -= 1.6 * (m.ll || 0) * K; } last.tk = m.tk; last.lt = m.lt; }

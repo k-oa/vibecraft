@@ -150,6 +150,7 @@ const critters = {
       if (m.stun > 0 || m.dead) {   // knocked back: no steering, only momentum and gravity
         const v = c.vel.get(e); m.stun -= dt; if (['fly', 'swim', 'float'].includes(m.k.move) && !m.dead) { v.x *= 1 - 3 * dt; v.y *= 1 - 3 * dt; v.z *= 1 - 3 * dt; } else { v.y -= 20 * dt; if (m.was) { v.x *= Math.max(0, 1 - 7 * dt); v.z *= Math.max(0, 1 - 7 * dt); } } m.ground = false; const vy = v.y; step(p, m, v, dt); m.was = m.ground; if (m.ground && vy < -13 && !m.dead) hurt(e, (-vy - 11) * 1.4, null, { kind: 'fall' }); return;
       }
+      if (m.drive) return m.drive(dt);   // its own mind moves the body (mermaids: out of the water and onto a rock)
       const k = m.k, v = c.vel.get(e), fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), sp = cr.state === ST.flee ? k.run : [ST.move, ST.follow, ST.hunt].includes(cr.state) ? m.sp : 0;
       if (k.move === 'swim' || k.move === 'fly' || k.move === 'float') {
         const kk = Math.min(1, dt * (k.move === 'float' ? 1.2 : 3)); v.x += (fx * sp - v.x) * kk; v.z += (fz * sp - v.z) * kk;
@@ -194,7 +195,7 @@ const critters = {
     commands.register('list', { usage: '/list mobs [radius]', help: 'which ones there are and where, the nearest first: /list goblin, /list mobs (all kinds). Sends them on, too: /list goblin /go me', op: true, args: ['mobs', 'number?'], run(s, [l, r]) { l = within(l, r); return { list: l, text: count(l) + l.slice(0, 12).map(q => `\n${q.label} at ${Math.floor(q.x)} ${Math.floor(q.y)} ${Math.floor(q.z)}, ${Math.round(q.d)} blocks away`).join('') + (l.length > 12 ? `\nand ${l.length - 12} more` : '') }; } });
     commands.register('kill', { usage: '/kill mobs [radius]', help: 'kills them: /kill goblin, /kill goblin 20 (within 20 blocks), /kill goblin.nearest, /kill mobs-troll (all but trolls)', op: true, args: ['mobs', 'number?'], run(s, [l, r]) { l = within(l, r); for (const q of l) if (q.player) survival.hurt(q.player, 99); else if (hurt(q.e, 1e6, null, { kind: 'command' }) <= 0 || !mind.get(q.e)?.dead) entities.remove(q.e); return `Killed: ${count(l)}`; } });
     commands.register('clear', { usage: '/clear [mobs] [radius]', help: 'takes them away without a trace; alone: all of them', op: true, args: ['mobs?', 'number?'], run(s, [l, r]) { l = within(l || commands.things.get('mobs').list(s), r); l = l.filter(q => !q.player); for (const q of l) entities.remove(q.e); return `Removed: ${count(l)}`; } });
-    const api = {   // cover(a, b): is something in the way of a blow from a to b? (game/mimes: glass)
+    const api = {   step, // cover(a, b): is something in the way of a blow from a to b? (game/mimes: glass)
       add, hurt, count: () => mind.size,
       /** puts one somewhere else at once, however far; for a moment it is not forgotten there although nobody has arrived yet. Event 'mobPlaced' (e, pos): minds forget where they lived */
       place(e, x, y, z) { const m = mind.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !p) return; Object.assign(p, { x, y, z }); v.x = v.y = v.z = 0; m.ty = m.k.alt ? y + m.k.alt[0] : y; m.keep = 6; m.sp = 0; m.was = false; const cr = c.critter.get(e); if (cr.state !== ST.dead) cr.state = ST.idle; events.emit('mobPlaced', e, p); }, all: mind, kindOf: e => mind.get(e)?.k, stun: (e, t) => { const m = mind.get(e); if (m) { m.stun = Math.max(m.stun, t); m.wind = 0; } },

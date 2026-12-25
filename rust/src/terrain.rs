@@ -18,7 +18,7 @@ pub struct Ground { rock: f64, snow_rock: f64, scree: f64, patchy: f64 }
 pub struct Strata { period: i32, depth: i32, tilt: f64, beds: Vec<(u8, i32, i32)> }
 pub struct TreeLine { alt: f64, warm: f64, fade: f64, water: f64, reach: f64 }
 /// everything that only a world with biomes has
-pub struct Modern { pub relief: Relief, pub biomes: Vec<Biome>, by_class: Vec<Vec<u16>>, lapse: f64, biome_cell: f64, body_depth: i32, ground: Ground, strata: Option<Strata>, tree_line: Option<TreeLine>, bands: Vec<u8>, land_cell: i32, camps: f64, camp: [i32; 2], pub oak: i32, lat: Vec<(i32, i32, f32)>, steeps: Vec<(i32, i32, f64, [[f64; 4]; 5])>, pub sky: bool, trees: Map<(i32, i32), Option<Thing>>, camp_at: Map<(i32, i32), Option<Thing>> }
+pub struct Modern { pub relief: Relief, pub biomes: Vec<Biome>, by_class: Vec<Vec<u16>>, lapse: f64, biome_cell: f64, body_depth: i32, ground: Ground, strata: Option<Strata>, tree_line: Option<TreeLine>, bands: Vec<u8>, land_cell: i32, camps: f64, rocks: f64, rock: i32, camp: [i32; 2], pub oak: i32, lat: Vec<(i32, i32, f32)>, steeps: Vec<(i32, i32, f64, [[f64; 4]; 5])>, pub sky: bool, trees: Map<(i32, i32), Option<Thing>>, camp_at: Map<(i32, i32), Option<Thing>> }
 
 /// what kind of place a column is, in the order of Terrain.js CLASSES
 #[derive(Clone, Copy)]
@@ -60,7 +60,7 @@ impl Gen {
             let r = s.get("relief"); let w = bs.get("ground"); let tl = bs.get("treeLine"); let st = bs.get("strata"); let c = bs.list("camp");
             Box::new(Modern { relief: Relief::new(no, relief::Cfg::read(r), sea, h), biomes: bs.get("list").arr().iter().map(Biome::read).collect(), by_class: bs.get("byClass").arr().iter().map(|a| a.arr().iter().map(|x| x.int() as u16).collect()).collect(), lapse: r.n("lapse"), biome_cell: r.n("biomeCell"), body_depth: bs.i("bodyDepth"),
                 ground: Ground { rock: w.n("rock"), snow_rock: w.n("snowRock"), scree: w.n("scree"), patchy: w.n("patchy") }, strata: st.is().then(|| Strata { period: st.i("period"), depth: st.i("depth"), tilt: st.n("tilt"), beds: st.get("beds").arr().iter().map(|b| { let b = b.arr(); (b[0].int() as u8, b[1].int(), b[2].int()) }).collect() }),
-                tree_line: tl.is().then(|| TreeLine { alt: tl.n("alt"), warm: tl.n("warm"), fade: tl.n("fade"), water: tl.n("water"), reach: tl.n("waterReach") }), bands: bs.list("bands").iter().map(|&x| x as u8).collect(), land_cell: bs.get("landmarks").i("cell"), camps: bs.get("landmarks").n("camps"), camp: [c[0] as i32, c[1] as i32], oak: bs.i("oak"), lat: vec![(i32::MAX, 0, 0.0); 16384], steeps: vec![(i32::MAX, 0, 0.0, [[0.0; 4]; 5]); STEEPS], sky: r.get("sky").is(), trees: Map::default(), camp_at: Map::default() })
+                tree_line: tl.is().then(|| TreeLine { alt: tl.n("alt"), warm: tl.n("warm"), fade: tl.n("fade"), water: tl.n("water"), reach: tl.n("waterReach") }), bands: bs.list("bands").iter().map(|&x| x as u8).collect(), land_cell: bs.get("landmarks").i("cell"), camps: bs.get("landmarks").n("camps"), camp: [c[0] as i32, c[1] as i32], rocks: bs.get("landmarks").n("rocks"), rock: bs.i("rock"), oak: bs.i("oak"), lat: vec![(i32::MAX, 0, 0.0); 16384], steeps: vec![(i32::MAX, 0, 0.0, [[0.0; 4]; 5]); STEEPS], sky: r.get("sky").is(), trees: Map::default(), camp_at: Map::default() })
         });
         let caves = bs.is().then(|| Box::new(Caves::new(no, bs, s))); let g = s.get("grass"); let water = (l.i("WATER") << 8) as u16;
         Gen { no, seed, h, sea, b, flow: s.i("flow") as u8, sea_liq: water | FULL as u16, water, fall_liq: (l.i("FALLING") << 8 | FULL) as u16, aqua: flags("aqua"), modern, caves,
@@ -173,7 +173,19 @@ impl Gen {
         }
         best
     }
-    pub fn landmark(&mut self, cx: i32, cz: i32) -> Option<Thing> { if let Some(t) = self.m().camp_at.get(&(cx, cz)) { return t.clone(); } if self.m().camp_at.len() > 5000 { self.m().camp_at.clear(); } let t = self.make_camp(cx, cz); self.m().camp_at.insert((cx, cz), t.clone()); t }
+    /// mermaids like flat stones off the shore: open water four to thirteen deep, all at one level, nine blocks and more in every direction: the sea or a big lake. h = the topmost layer of water
+    fn make_rock(&mut self, cx: i32, cz: i32) -> Option<Thing> {
+        let n = self.no; if n.hash(cx * 37 + 5, cz * 41 + 3) >= self.m().rocks { return None; }
+        let lc = self.m().land_cell; let lf = lc as f64;
+        'place: for q in 0..8 {
+            let x = cx * lc + 12 + (n.hash(cx * 13 + q * 31, cz * 17 - q) * (lf - 24.0)).floor() as i32; let z = cz * lc + 12 + (n.hash(cx * 19 - q, cz * 23 + q * 47) * (lf - 24.0)).floor() as i32; let c = self.col(x, z); if c.water <= c.h || c.r1 != 0 || self.cold(x, z) { continue; }
+            let deep = c.water as i32 - c.h as i32; if !(4..=13).contains(&deep) { continue; }
+            for i in 0..12 { let r = if i & 1 == 1 { 11.0 } else { 6.0 }; let a = i as f64 * 0.5236; let p = self.col(x + iround(a.cos() * r), z + iround(a.sin() * r)); if p.water != c.water || p.top != c.top || p.water as i32 - (p.h as i32) < 3 { continue 'place; } }
+            let name = self.m().rock; let l = self.features.get(name); let vi = (n.hash(cx - 77, cz + 501) * l.len() as f64).floor() as usize; return Some(Thing { x, z, h: c.water as i32, name, vi: vi as i32, v: l[vi].clone() });
+        }
+        None
+    }
+    pub fn landmark(&mut self, cx: i32, cz: i32) -> Option<Thing> { if let Some(t) = self.m().camp_at.get(&(cx, cz)) { return t.clone(); } if self.m().camp_at.len() > 5000 { self.m().camp_at.clear(); } let t = self.make_camp(cx, cz).or_else(|| self.make_rock(cx, cz)); self.m().camp_at.insert((cx, cz), t.clone()); t }
     fn landmark_at(&mut self, x: i32, z: i32) -> Option<Thing> { let c = self.m().land_cell; self.landmark(x.div_euclid(c), z.div_euclid(c)) }
     // ---- trees
     fn grove(&self, density: f64, x: f64, z: f64) -> f64 { let n = self.no.at(x / 58.0 + 913.1, z / 58.0 - 407.7) * 0.7 + self.no.at(x / 23.0 - 55.3, z / 23.0 + 81.9) * 0.3; if density > 0.5 { 0.08 + 1.25 * step(0.3, 0.46, n) } else { 0.05 + 2.6 * step(0.48, 0.66, n) } }
@@ -240,7 +252,7 @@ impl Gen {
     pub fn cell(&mut self, x: i32, y: i32, z: i32) -> u32 {
         let ids = self.b; if y < 0 { return ids.stone as u32; } if y >= self.h { return 0; } let c = self.col(x, z); let h = c.h as i32;
         if self.modern.is_none() { let id = self.classic_block(x, y, z, h); return pack(id, self.state_of(id), if id != 0 { 0 } else { self.gen_liquid(x, y, z) }); }
-        const RT: i32 = 9; let mark = self.landmark_at(x, z).filter(|l| (x - l.x).abs() <= l.v.radius && (z - l.z).abs() <= l.v.radius); if let Some(l) = &mark { if y <= l.h && y >= l.h - 6 { if let Some(v) = l.v.at(x - l.x, y - l.h, z - l.z) { return v; } } }
+        const RT: i32 = 9; let mark = self.landmark_at(x, z).filter(|l| (x - l.x).abs() <= l.v.radius && (z - l.z).abs() <= l.v.radius); if let Some(l) = &mark { if y <= l.h && y >= l.h - 6 { if let Some(v) = l.v.at(x - l.x, y - l.h, z - l.z) { return if y > h && y <= c.water as i32 && self.aqua[(v & 255) as usize] { pack(v as u8, 0, self.wet_cell(&c, y)) } else { v }; } } }
         if y <= h { if let Some(v) = self.cave_cell(x, y, z, h) { return if v == ids.stone as u32 && self.ore_at(x, y, z) { ids.ore as u32 } else { v }; } let g = self.ground(x, y, z, &c); if g != 0 { return pack(g, self.state_of(g), 0); } }
         else if y == c.water as i32 && self.cold(x, z) { return ids.ice as u32; }
         if c.r1 != 0 && y >= c.r0 as i32 && y <= c.r1 as i32 { let id = self.roof_block(y, &c); return pack(id, self.state_of(id), 0); }

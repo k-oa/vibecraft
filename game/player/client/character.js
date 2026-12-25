@@ -30,7 +30,7 @@ export default {
       if (quiet || m.dead) return put(); m.next = put; m.nextT = SWAP; m.nextKind = next.kind;
       animOf(m).play(next.kind === 'sword' ? 'draw.sword' : next.kind === 'bow' ? 'draw.bow' : 'draw', { id: 'draw' });
     }
-    const mine = () => { const it = hotbar.current(), n = () => { const view = itemViews.held(it); if (view && view.userData.setLevel) view.userData.setLevel((c.inventory.get(player).bucket || 0) / 30); return { view, kind: it.kind === 'block' ? 'block' : it.name, pose: it.pose ?? (view ? -.55 : 0) }; }; n.kind = it.name; return n; };   // (a bucket holds 240 units = 8 eighths)
+    const mine = () => { const it = hotbar.current(), gone = c.robbed?.get(player)?.item === it.name, n = () => { const view = gone ? null : itemViews.held(it); if (view && view.userData.setLevel) view.userData.setLevel((c.inventory.get(player).bucket || 0) / 30); return { view, kind: it.kind === 'block' ? 'block' : it.name, pose: it.pose ?? (view ? -.55 : 0) }; }; n.kind = gone ? '' : it.name; return n; };   // (a bucket holds 240 units = 8 eighths)
     const equip = quiet => { const m = c.model.get(player); if (m) hold(m, mine(), quiet === true); };
     events.on('use', () => { const m = c.model.get(player); if (m) { animOf(m).play('use'); m.swing = 1; } });
     events.on('tool', () => equip()); events.on('atlas', () => equip(true)); events.on('replica:inventory', e => { if (e === player) equip(true); });

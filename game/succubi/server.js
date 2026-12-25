@@ -52,7 +52,7 @@ const succubi = {
     }
     // ---- what happens to her
     events.on('critterHurt', (e, by, opt) => {
-      const u = mind.get(e); if (!u || u.mode === 'gone') return; const held = u.v; if (held && by && held.s === by) return; if (held || u.mode === 'lure') { u.freed = now; go(u, 'hunt'); u.kissT = rnd(4.5, 7); }
+      const u = mind.get(e); if (!u || u.mode === 'gone') return; const held = u.v; if (held && by && held.s === by) { u.m.stun = 0; return; } if (held || u.mode === 'lure') { u.freed = now; go(u, 'hunt'); u.kissT = rnd(4.5, 7); }
       if (['glide', 'leap', 'perch'].includes(u.mode)) go(u, 'hunt'); if (u.act && u.mode !== 'leave' && u.mode !== 'arrive') act(u, 0); if (by) { u.prey = { e: by.e, s: by }; u.stick = 12; } u.kissT = Math.max(u.kissT, .9); if (opt?.kind === 'fire') u.leapT = Math.min(u.leapT, .3);
     });
     events.on('critterDied', (e, k, p, by) => { const u = mind.get(e); if (!u) return; letGo(u); u.m.lift = undefined; u.mode = 'gone'; act(u, A.fall); u.m.dead = 1.25; for (const [s, n] of u.took) if ([...sessions].includes(s)) { survival.heal(s, n); fx(5, p, s.e); } if (by && !u.took.has(by)) { survival.heal(by, 2); fx(5, p, by.e); } });
