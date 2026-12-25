@@ -13,8 +13,8 @@ import { WANTS, bring } from './treasure.js';
 const SHY = 3, FRIEND = 6, HOLD = 9;   // HOLD: seconds somebody without air holds on while a mermaid is on her way
 
 const mermaids = {
-  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'items', 'system:critters', 'system:players', 'system:push', 'system:survival', 'system:minds', 'system:effects', 'system:time', 'system:matter', 'system:status', 'system:relations', 'system:spawner'],
-  create({ ecs, entities, events, sessions, world, physics, commands, items, 'system:critters': crit, 'system:players': players, 'system:push': push, 'system:survival': survival, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:matter': matter, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner }) {
+  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'items', 'system:critters', 'system:players', 'system:push', 'system:survival', 'system:minds', 'system:effects', 'system:time', 'system:matter', 'system:status', 'system:relations', 'system:spawner', 'system:senses'],
+  create({ ecs, entities, events, sessions, world, physics, commands, items, 'system:critters': crit, 'system:players': players, 'system:push': push, 'system:survival': survival, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:matter': matter, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner, 'system:senses': senses }) {
     const c = ecs.c, mind = new Map(), homes = new Map(), F = Math.floor, at = e => c.pos.get(e);
     const night = () => time.night(.32), fx = (name, p, id) => effects.at(name, p, { id });
     const wet = (x, y, z) => cellLiquid(world.cell(F(x), F(y), F(z))), solid = (x, y, z) => physics.solidCell(F(x), F(y), F(z)); let now = 0, look = 0, deepT = 0;
@@ -170,6 +170,7 @@ const mermaids = {
       const W = ['friend', 'shy', 'splash', 'steal', 'tug', 'sing'], odd = words.find(w => !W.includes(w)); if (odd) throw new Error(`I do not know "${odd}". There is: ${W.join(', ')}`); const p = at(s.e); let q = null; for (let r = 5; r < 44 && !q; r += 4) q = pool(p, r - 3, r, p.y) || pool({ x: p.x, y: p.y - 4, z: p.z }, r - 3, r); if (!q) throw new Error('There is no deep water near here. /mermaid_rock takes you to one of their rocks'); let H = [...homes.values()].find(h => h.who.size && dist(h, q) < 30); if (!H) H = home('call' + F(q.x) + ',' + F(q.z), q.x, q.y - .9, q.z);
       const e = crit.add('mermaid', q.x, q.y - 1.6, q.z), u = adopt(e, H); u.called = true; if (words.includes('friend') || words.some(w => ['splash', 'steal', 'tug'].includes(w))) { const t = trust(H, s); if (t < 0) rel.forget(group(H), s.e); if (t < FRIEND) rel.like(group(H), s.e, FRIEND - Math.max(0, t)); } const k = words.find(w => ['splash', 'steal', 'tug'].includes(w)); if (k) job(u, k, { s, step: 0 }); if (words.includes('sing')) H.songT = 0; return 'Something moves in the water'; }; }
     let secT = 0;
+    senses.tells('mermaid', e => { const u = mind.get(e), s = u && (u.job?.s || u.loot?.s); return u && { state: u.seat ? 'on the rock' : 'in the water', doing: u.act ? ACTS[u.act][0].replace('mer.', '') : u.job ? u.job.k : 'nothing', why: u.job && u.act ? u.job.k : s ? 'because of ' + s.name : '' }; });   // over its head in the debug view (/mind)
     return {
       all: mind, homes, adopt, home, people, act, job, trust, like, edges, offer, giveBack, surf, robs: s => s.robbed,
       update(dt) {

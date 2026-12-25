@@ -14,6 +14,7 @@ one is then an entry in a table. `node tools/test.mjs` names the lines that go r
 | what hangs together | `flood` (`shared/world/coords.js`) | |
 | who hunts, hates, fears and likes whom | `system:relations` (`game/relations`) | relations.json |
 | which creatures appear, where, when, how many, how far apart | `system:spawner` (`game/spawner`) | spawn.json |
+| what a creature sees and hears, and how sure it is | `system:senses` (`game/senses`) | senses.json, critters.json `eyes` `ears` |
 | a creature with a will | `system:minds` (`game/critters/minds.js`) | critters.json |
 | what one sees and hears of it | `system:effects` (`game/effects`) | effects.json |
 | how a body moves | clips (`docs/ANIMATION.md`) | |
@@ -58,6 +59,18 @@ It works on machines too, and the distance has been checked. `use.food(session)`
 `minds.run(kind, dt, { before, led, stunned, burning, think })` is the loop: the dead do nothing, who is charmed or held (`system:status`) does not think and is led by game/critters, who is stunned waits. `minds.legs(GOBLIN)` walks (straight on, else a way, round
 corners, out of what it is caught in), `minds.nearest`, `face`, `still`, `speed`, `looks`; `rnd chance pick wrap dist toward ahead` are imported. `time.night(.3)` for all. A kind that is a `person` (relations.json) is somebody a succubus wants.
 Trolls have their own way of walking (they tread leaves down and heave themselves up walls).
+
+## Senses
+```js
+const r = senses.sense(e, dt, { who: [player], eyes: asleep ? 0 : 1, ears: asleep ? .5 : 1 });   // every tick. r = { e, n: 0..1, x, y, z, saw, heard, why } or null
+senses.noise(place, 'break', { by: player });                                                    // a new loud thing: a line in senses.json `noises` and this call
+senses.tells('goblin', e => ({ state, doing, why }));                                            // what stands over its head in the debug view
+```
+- Nobody is noticed at once: `n` fills up (about a second at nine blocks), from `curious` on it wonders, at 1 it is sure. Hearing alone never makes sure. Never measure a distance to decide who is noticed.
+- x, y, z is where it *thinks* he is: for something it only heard, not quite right. Go there, not to where the player is.
+- Eyes: walls hide, glass and plants do not; crouching, darkness and high grass (while crouching) make the range shorter. A torch in the hand gives one away.
+- So far only goblins use it. Trolls, mimes, succubi and mermaids still notice by distance, but show their state.
+- To look: `/eyes`, `/ears`, `/mind` (also in the Debug menu), and `/sneak` for a goblin with its back to you.
 
 ## Relations
 ```js

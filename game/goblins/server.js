@@ -18,12 +18,12 @@ import { bonds } from './bonds.js';
 import { PLANS, bed } from '../../shared/worldgen/goblincamp.js';
 import { ST } from '../critters/states.js';
 import { HEAT } from '../../shared/registry/BlockRegistry.js';
-const SEE = 15, LOSE = 34, NEAR = 3.1, BACK = 5.6, FAR = 9.5, STASH = 28;
+const LOSE = 34, NEAR = 3.1, BACK = 5.6, FAR = 9.5, STASH = 28;
 const COMMON = [[SPEAR, 5], [CLUB, 4], [BOW, 4], [TORCH, 2.5], [STICK, 3], [ROD, 2], [LEG, 2.5], [PAN, 2]];
 
 const goblins = {
-  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:weather', 'system:matter', 'system:status', 'system:relations', 'system:spawner'],
-  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner }) {
+  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:weather', 'system:matter', 'system:status', 'system:relations', 'system:spawner', 'system:senses', 'commands'],
+  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner, 'system:senses': senses, commands }) {
     const c = ecs.c, mind = new Map(), camps = new Map(), MADE = WEAPONS.map(w => w.material ? materials.props(w) : null);
     const weighted = l => { let r = Math.random() * l.reduce((n, x) => n + x[1], 0); for (const [k, w] of l) if ((r -= w) <= 0) return k; return l[0][0]; };
     const night = () => time.night(), raining = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z));
@@ -84,7 +84,7 @@ const goblins = {
     function say(g, what, t) { const G = G_(g); G.say = what; g.sayT = t; }
     const act = (g, a) => { const G = G_(g); if (G.act !== a) G.act = a; }, face = (g, q) => { const p = c.pos.get(g.e); if (q && p) g.m.yaw = Math.atan2(q.x - p.x, q.z - p.z); };
     /** play a gesture once (or for t seconds) */
-    function play(g, name, t = GESTURES[name].dur, more = {}) { g.do = { k: 'play', t: 0, d: t, ...more }; g.m.sp = 0; act(g, gest(name)); }
+    function play(g, name, t = GESTURES[name].dur, more = {}) { g.do = { k: 'play', name, t: 0, d: t, ...more }; g.m.sp = 0; act(g, gest(name)); }
     /** somebody is seen: this one turns on them, the others hear of it a moment later */
     function rouse(g, s, quiet) {
       if (g.mode !== 'idle') { if (g.mode !== 'flee') { g.target = s; g.lost = 0; } return; } g.mode = 'alert'; g.target = s; g.lost = 0; g.job = null; g.next = null; g.heat = undefined; g.do = { k: 'alert', t: 0, d: quiet ? rnd(.35, .8) : .5 }; say(g, S.alert, 1.1); effects.play('startled', g.e);
@@ -190,6 +190,7 @@ const goblins = {
         if ((j.next -= dt) < 0) { const w = chance(.16) ? S.laugh : pick(TALK); j.next = rnd(2.9, 4.4); say(g, w, rnd(1.6, 2.2)); if (w === S.laugh) { play(g, 'laugh', undefined, { keep: true }); if (chance(.7) && !o.do) { play(o, 'laugh', undefined, { keep: true }); say(o, S.laugh, 1.6); } } else if (chance(.2) && !o.do) play(o, pick(['nod', 'shrug', 'nod', 'clap']), undefined, { keep: true }); else if (chance(.12)) play(g, pick(['point', 'flex', 'shrug']), undefined, { keep: true }); } return;
       }
       if (j.k === 'follow') { const q = [...sessions].includes(j.s) && sessions.pos(j.s); if (!q) { g.job = null; return; } if (dist(q, p) > 2.6) { act(g, 0); go(g, p, q.x, q.z, Math.min(g.m.k.run * 1.1, 2.2 + dist(q, p) * .4), dt, 2.3); } else { face(g, q); rest(gest('hum')); } return; }
+      if (j.k === 'search') return searching(g, j, p, cr, dt);
       if (j.k === 'comfort') return B.comfort(g, j, p, cr, dt);
       if (j.k === 'patrol') { const k = g.camp, r = P_(k).radius - 2.2; if (j.stop > 0) { j.stop -= dt; rest(gest('look')); return; } act(g, 0); const x = k.x + .5 + Math.cos(j.a) * r, z = k.z + .5 + Math.sin(j.a) * r; j.walk = (j.walk || 0) + dt; if (go(g, p, x, z, 1.4, dt, .8) || j.walk > 9) { j.walk = 0; j.a += j.dir * .75; if (chance(.4)) { j.stop = 3.2; m.yaw = Math.atan2(x - k.x, z - k.z); } } return; }
       if (j.k === 'ring') { const k = g.camp, r = 3.7, fx = k.x + P_(k).fire[0] + .5, fz = k.z + P_(k).fire[1] + .5; if (!j.there) { act(g, 0); j.a += dt * .42; if (go(g, p, fx + Math.cos(j.a) * r, fz + Math.sin(j.a) * r, 2, dt, .5) || (j.walk = (j.walk || 0) + dt) > 9) j.there = true; return; } j.a += dt * .42; const x = fx + Math.cos(j.a) * r, z = fz + Math.sin(j.a) * r; cr.state = ST.move; m.sp = Math.min(2.4, Math.hypot(x - p.x, z - p.z) * 3); m.yaw = Math.atan2(x - p.x, z - p.z); act(g, ACT.dance); if (chance(dt * .1)) say(g, pick([S.music, S.star, S.laugh]), 1.6); return; }
@@ -304,12 +305,25 @@ const goblins = {
     function flee(g, p, cr, dt) { const s = g.target, q = s && [...sessions].includes(s) && sessions.pos(s); if ((g.fleeT -= dt) < 0 || !q || !survival.on) { calm(g); return; } const d = dist(p, q); if (d > 13) { cr.state = ST.idle; g.m.sp = 0; act(g, gest('cower')); face(g, q); return; } cr.state = ST.hunt; act(g, 0); if (!drift(g, p, Math.atan2(p.x - q.x, p.z - q.z) + Math.sin(g.fleeT * 2.2) * .35, g.m.k.run * 1.12, dt)) { cr.state = ST.idle; act(g, gest('cower')); face(g, q); return; } if (chance(dt * .5)) say(g, S.tear, 1.2); }
     events.on('status', (e, name) => { const g = name === 'soothed' && mind.get(e); if (!g || g.m.dead) return; if (['fight', 'alert', 'troll', 'flee'].includes(g.mode)) { calm(g); say(g, S.music, 2.4); g.notice = 6; } g.notice = Math.max(g.notice, 2.5); g.trollT = Math.max(g.trollT || 0, 3); });
     function calm(g) { g.mode = 'idle'; g.target = null; g.do = null; g.job = null; g.next = null; act(g, 0); g.notice = 1.5; if (g.camp) { const a = Math.random() * 6.283; g.job = { k: 'stroll', t: 2, x: g.camp.x + .5 + Math.cos(a) * 4, z: g.camp.z + .5 + Math.sin(a) * 4 }; } }
-    /** is somebody close enough to be noticed? sleepers only hear those who come very near, and who dances is welcome as long as the dance lasts */
-    function notice(g, p) {
-      const near = sessions.nearest(p.x, p.y, p.z), s = near && near.session, q = s && sessions.pos(s); if (!q || c.abilities.get(s.e)?.fly) return; const d = dist(p, q), anim = c.avatar.get(s.e)?.anim ?? -1;
-      if (anim >= 0 && d < 11 && (!survival.on || anim === 3 || g.pal > 0) && !(g.job && g.job.k === 'sleep')) { if (!g.do) { face(g, q); if (anim === 3) { g.job = { k: 'dance', t: 1.2 }; g.pal = 2.5; if (chance(.2)) say(g, pick([S.music, S.star, S.heart]), 1.6); } else { g.job = null; play(g, ['wave', 'joy', 'salute'][anim] || 'wave'); say(g, S.heart, 1.4); } } return; }
-      if (!survival.on || survival.busy(s)) return; if (g.pal > 0) return; if (g.scared > 0) { if (d < 10) { g.mode = 'flee'; g.fleeT = rnd(4, 7); g.target = s; g.do = null; g.job = null; say(g, S.tear, 1.4); } return; }   // still has the fright in its bones
-      const r = g.job && g.job.k === 'sleep' && g.job.there ? 4.5 : g.job && ['chat', 'eat', 'ring', 'ball', 'spar'].includes(g.job.k) ? SEE * .75 : g.job && g.job.k === 'patrol' ? SEE * 1.15 : SEE; if (d < r && Math.abs(q.y - p.y) < 7 && (d < 5 || visible(p, q))) { if (B.peace(g, s)) B.greet(g, p, s, q); else rouse(g, s); }
+    /** has it noticed somebody (game/senses)? Who dances or waves is welcome; a sleeper only hears; who works, eats or talks sees and hears less. Unsure: it goes and looks (searching). Sure: a friend is greeted, anybody else is a fight */
+    function notice(g, p, dt) {
+      const j = g.job, asleep = j && j.k === 'sleep' && j.there, near = sessions.nearest(p.x, p.y, p.z), s = near && near.session, q = s && sessions.pos(s); if (!q) return; const d = dist(p, q), fly = c.abilities.get(s.e)?.fly, anim = c.avatar.get(s.e)?.anim ?? -1;
+      if (!fly && anim >= 0 && d < 11 && (!survival.on || anim === 3 || g.pal > 0) && !asleep) { if ((g.hail = (g.hail || 0) - dt) > 0) return; g.hail = .3; if (!g.do) { face(g, q); if (anim === 3) { g.job = { k: 'dance', t: 1.2 }; g.pal = 2.5; if (chance(.2)) say(g, pick([S.music, S.star, S.heart]), 1.6); } else { g.job = null; play(g, ['wave', 'joy', 'salute'][anim] || 'wave'); say(g, S.heart, 1.4); } } return; }
+      if (!fly && survival.on && !survival.busy(s) && !(g.pal > 0) && g.scared > 0) { if (d < 10) { g.mode = 'flee'; g.fleeT = rnd(4, 7); g.target = s; g.do = null; g.job = null; say(g, S.tear, 1.4); } return; }   // still has the fright in its bones
+      if (g.notice > 0 || g.pal > 0) { senses.forget(g.e); senses.sense(g.e, dt); return; } const who = []; if (survival.on) for (const o of sessions) if (!survival.busy(o) && !c.abilities.get(o.e)?.fly) who.push(o.e);
+      const busy = j && ['chat', 'eat', 'ring', 'ball', 'spar', 'fish'].includes(j.k) ? .75 : j && j.k === 'patrol' ? 1.15 : 1, r = senses.sense(g.e, dt, { who, eyes: asleep ? 0 : busy, ears: asleep ? .5 : Math.min(1, busy), wide: G_(g).act === gest('look') ? 60 : 0 }); if (!r || r.n < senses.curious) return;
+      const o = r.e && [...sessions].find(x => x.e === r.e); if (o && B.peace(g, o)) { if (r.saw < 1) { if ((g.hail = (g.hail || 0) - dt) > 0) return; g.hail = .3; B.greet(g, p, o, sessions.pos(o)); } return; }   // steps of a friend: nothing to wonder about
+      if (o && r.n >= 1) { senses.forget(g.e); if (j && j.k === 'search') g.job = null; rouse(g, o); return; }
+      if (!j || j.k !== 'search') { g.do = null; g.want = null; g.next = null; g.job = { k: 'search', t: 99, stage: asleep ? 'wake' : 'look', at: 0, r, yaw0: 0 }; act(g, 0); say(g, S.what, 1.4); }
+    }
+    /** something was there: it stands and looks at the place, goes there if there is more of it (two of a camp at most, the others keep watch), looks round, shrugs and forgets it */
+    function searching(g, j, p, cr, dt) {
+      const r = j.r, know = senses.knows(g.e).get(r.e) === r; j.at += dt; const to = stage => { j.stage = stage; j.at = 0; }, stand = a => { cr.state = ST.idle; g.m.sp = 0; act(g, a); };
+      if (j.stage === 'wake') { stand(0); if (j.at > .7) to('look'); return; }
+      if (j.stage === 'look') { stand(0); if (dist(r, p) > .4) face(g, r); const more = r.n > .5 || r.saw < .5, others = [...mind.values()].filter(o => o !== g && o.job && o.job.k === 'search' && o.job.stage === 'go' && dist(c.pos.get(o.e) || p, p) < 24).length; if (j.at > 1.3 && more && others < 2) { say(g, S.what, 1.2); to('go'); } else if (j.at > 3.5) to(others && know ? 'look' : 'end'); if (j.stage === 'look' && !know) to('end'); return; }
+      if (j.stage === 'go') { act(g, 0); if (go(g, p, r.x, r.z, 1.9, dt, 1.1) || j.at > 12) { j.yaw0 = g.m.yaw; to('round'); } return; }
+      if (j.stage === 'round') { if (r.saw < .4 || r.heard < .4) { if (dist(r, p) > 1.6) return to('go'); face(g, r); return; } stand(gest('look')); g.m.yaw = j.yaw0 + Math.sin(j.at * 1.5) * 1.5; if (j.at > 4.4) to('end'); return; }
+      senses.forget(g.e, r.e); g.job = null; act(g, 0); play(g, pick(['shrug', 'scratch', 'shrug'])); say(g, pick([S.dots, S.what]), 1.4);
     }
     // ---- what they hold is held into the fire, rained on, burnt down: twice a second
     function handheld(dt) {
@@ -325,6 +339,15 @@ const goblins = {
     for (const ev of ['cooked', 'burntOut']) events.on(ev, e => { const l = c.loot.get(e); if (!l || kind(l.k) !== LEG) return; l.k = LEG | DONE; const m = c.matter.get(e); m.props = { ...m.props, flammable: null }; });
     /** players can kick the ball too */
     function balls() { for (const k of camps.values()) { const b = k.ball !== null && c.pos.get(k.ball); if (!b) continue; for (const s of sessions) { const q = sessions.pos(s), v = c.vel.get(s.e), d = dist(b, q); if (d < .75 && Math.abs(b.y - q.y) < 1.2) { const u = c.vel.get(k.ball), sp = Math.hypot(v.x, v.z); if (sp > .8 && Math.hypot(u.x, u.z) < sp + 1) { u.x = (b.x - q.x) / (d || 1) * (2 + sp * 1.25); u.z = (b.z - q.z) / (d || 1) * (2 + sp * 1.25); u.y = 2 + sp * .45; } } } } }
+    commands.register('sneak', { usage: '/sneak', help: 'to try the senses: a goblin ten blocks in front of you, its back to you. With /eyes, /ears and /mind you see what it notices', op: true, run(s) {
+      const p = sessions.pos(s), yaw = c.avatar.get(s.e).yaw; for (const d of [10, 9, 11, 8, 12, 7, 6]) for (const o of [0, .3, -.3, .6, -.6]) { const x = p.x + Math.sin(yaw + o) * d, z = p.z + Math.cos(yaw + o) * d, y = floorOf(x, p.y + 3, z); if (y < 0 || physics.overlaps(x - .35, y + .01, z - .35, x + .35, y + 1.5, z + .35)) continue; const e = crit.add('goblin', x, y + .02, z); if (e === null) break; const g = adopt(e, null, CLUB); c.critter.get(e).yaw = g.m.yaw = yaw + o; g.notice = 0; g.job = { k: 'stand', t: 12, there: true }; return `A goblin, ${d} blocks ahead. It has not seen you${survival.on ? '' : ' (and does not care: survival is off)'}`; }
+      throw new Error('no level ground in front of you'); } });
+    /* what the debug view shows over its head (/mind) */
+    const DOES = { sit: 'sits', eat: 'eats', sleep: 'sleeps', stroll: 'strolls', stand: 'stands about', chat: 'chats', follow: 'follows', patrol: 'is on patrol', ring: 'dances round the fire', ball: 'plays ball', prank: 'plans a prank', chase: 'runs after a friend', scoot: 'runs from a friend', dance: 'dances', tell: 'tells a story', spar: 'spars', shoot: 'shoots at the straw man', fish: 'fishes', comfort: 'comforts somebody', beg: 'begs' }, STAGE = { wake: 'wakes up', look: 'stops and looks', go: 'goes to look', round: 'looks round', end: 'gives up' };
+    senses.tells('goblin', e => {
+      const g = mind.get(e); if (!g) return null; const j = g.job, a = g.do, W = WEAPONS[kind(G_(g).weapon)]; if (g.mode !== 'idle') return { state: g.mode, doing: a ? a.name || a.k : { fight: 'goes for him', flee: 'runs away', yield: 'gives up', troll: 'faces something big', alert: 'has seen somebody' }[g.mode] || '', why: g.mode === 'fight' ? g.lost > 0 ? `loses him (${g.lost.toFixed(1)} s)` : 'with ' + (W?.name || W?.id || 'bare hands') : g.mode === 'flee' ? 'lost heart' : '' };
+      return { state: j && j.k === 'search' ? 'searching' : g.scared > 0 ? 'shaken' : 'calm', doing: j && j.k === 'search' ? STAGE[j.stage] : a ? a.name || a.k : j ? DOES[j.k] || (j.k === 'solo' ? j.g || 'sits' : j.k) : 'thinks', why: g.pal > 0 ? 'likes you' : '' };
+    });
     const B = bonds({ c, status, rel, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm });
     return {
       camps, all: mind, bonds: B, adopt, rouse, hold, play,
@@ -337,7 +360,7 @@ const goblins = {
          led(g) { if (G_(g).act) act(g, 0); g.do = null; g.job = null; g.next = null; }, stunned(g) { if (G_(g).act) act(g, 0); },
          think(g, p, cr) {
           const e = g.e, m = g.m;
-          if (B.watch(g, p, dt)) act(g, 0); if (g.hear > 0 && (g.hear -= dt) <= 0 && g.mode === 'idle' && !B.peace(g, g.hearOf)) rouse(g, g.hearOf, true); if (g.mode === 'idle' && (g.notice -= dt) < 0) { g.notice = .3; notice(g, p); }
+          if (B.watch(g, p, dt)) act(g, 0); if (g.hear > 0 && (g.hear -= dt) <= 0 && g.mode === 'idle' && !B.peace(g, g.hearOf)) rouse(g, g.hearOf, true); g.notice -= dt; if (g.mode === 'idle') notice(g, p, dt); else senses.sense(g.e, dt, { who: g.target ? [g.target.e] : [] });   /* in a fight it only keeps its eyes on him: how it loses him is in fight() */
           if (g.scared > 0) { g.scared -= dt; if (g.mode === 'idle' && m.hp < m.k.hp * .7) { m.hp += dt * .7; const h = Math.round(m.hp / m.k.hp * 100); if (h !== cr.hp) cr.hp = h; } }   // catching its breath
           if (g.ouch > 0) g.ouch -= dt; if (g.noway > 0) { g.noway -= dt; if (g.mode === 'idle' && g.job && (g.job.x !== undefined && !g.job.there || g.want)) { g.want = null; g.job = { k: 'solo', g: pick(['look', 'scratch', 'shrug']), t: rnd(2, 4) }; } } apart(g, p, dt);
           if (fire.burns(e) && g.mode !== 'fight') { cr.state = ST.hunt; minds.ablaze(g, dt); act(g, 0); g.job = g.do = null; if (chance(dt)) say(g, S.fire, 1); wary(g, p, cr, dt); return; }

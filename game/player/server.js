@@ -53,7 +53,7 @@ const players = {
       const ch = resolvePlacement(registry, world, m.hit, it.block, m.look, shapes);
       if (!ch || ch.y < 0 || ch.y >= world.H || blocksPlayer(ch.x, ch.y, ch.z, ch.add ? it.block : ch.id, ch.add || ch.state)) return;   // of small blocks only the new piece counts: one may stand on or against the others
       const q = { hit: m.hit, why: null }; events.emit('beforePlace', q); if (q.why) return s.say(q.why);
-      world.set(ch.x, ch.y, ch.z, ch.id, ch.state);
+      world.set(ch.x, ch.y, ch.z, ch.id, ch.state); events.emit('placed', s, ch.x, ch.y, ch.z);
     });
     sessions.on('action', (s, m) => {
       const it = items.get(m.item); if (!it || !it.action || !validator.canUse(s, it)) return;

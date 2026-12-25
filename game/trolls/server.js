@@ -7,15 +7,15 @@
 // Moods (how things stand right now): calm, angry (after a blow), friend. Stone: wild ones freeze in the first sunlight and wake at dusk.
 // Fighting something so big: its hide takes little from the ground, but blows on the legs add up until it topples over and lies open; on its body one
 // place glows, and a sword raised and driven in there goes deep (troll_stab). It throws boulders at who stands where it cannot go.
-import { ACT, DUR, HIT, MOOD, KINDS, TEMPER, TEMPERS, SAY, SPOTS, STAB, ROCK, WRIGGLE } from './shared.js';
+import { ACT, NAMES, DUR, HIT, MOOD, KINDS, TEMPER, TEMPERS, SAY, SPOTS, STAB, ROCK, WRIGGLE } from './shared.js';
 import { ST } from '../critters/states.js';
 import { TROLL } from '../critters/path.js';
 import { rnd, chance, pick, wrap, dist, toward as to, ahead as front } from '../critters/minds.js';
 const LEGS = 62, SIGHT = 26;
 
 const trolls = {
-  name: 'trolls', order: 57.5, deps: ['ecs', 'events', 'sessions', 'physics', 'entities', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:weather', 'system:status', 'system:relations', 'system:spawner'],
-  create({ ecs, events, sessions, physics, entities, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:weather': weather, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner }) {
+  name: 'trolls', order: 57.5, deps: ['ecs', 'events', 'sessions', 'physics', 'entities', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:weather', 'system:status', 'system:relations', 'system:spawner', 'system:senses'],
+  create({ ecs, events, sessions, physics, entities, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:weather': weather, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner, 'system:senses': senses }) {
     const c = ecs.c, mind = new Map(), walker = minds.legs(TROLL).walker, rocks = []; let searched = false;
     const night = () => time.night(.27), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
     /** make the animal e a troll. wild: the sun turns it to stone */
@@ -196,6 +196,7 @@ const trolls = {
       if (!q) throw new Error('no room for a troll here'); const t = a.map(x => TEMPERS.indexOf(x)).find(i => i >= 0), friend = a.includes('friend'), e = crit.add('troll', q.x, q.y + .02, q.z), T = adopt(e, { kind, wild: a.includes('stone'), stone: a.includes('stone'), temper: friend ? TEMPER.playful : t }); c.critter.get(e).yaw = T.m.yaw = to(q, p); if (a.includes('angry')) anger(T, s); if (friend) befriend(T, s);
       return `A ${TEMPERS[temper(T)]} ${KINDS[D(T).look % 3]} troll${a.includes('stone') ? ', turned to stone' : ''}. ${hungry(T) ? 'Run!' : 'Jump at it, or walk against it, to climb up'}`;
     } });
+    senses.tells('troll', e => { const T = mind.get(e); if (!T) return null; const s = T.target || T.prey, who = !s ? '' : typeof s === 'number' ? rel.kindOf(s) : s.name; return { state: T.angry > 0 ? 'angry' : T.friend ? 'friend' : hungry(T) ? 'hungry' : playful(T) ? 'playful' : 'calm', doing: T.act ? NAMES[T.act] : T.m.sp > .3 ? who ? 'goes for ' + who : 'walks' : 'stands', why: T.riders.size ? 'somebody is on it' : who && T.act ? 'because of ' + who : '' }; });   // over its head in the debug view (/mind)
     return {
       all: mind, adopt, anger, act, petrify, topple, take, temper, walker, rocks,
       update(dt) {
