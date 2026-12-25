@@ -8,6 +8,6 @@ import { serve } from './native.js';
 serve((W, data) => {
   const t0 = performance.now();
   if (data.type === 'dyn') { const rgb = W.held(data); self.postMessage({ dyn: data.id, x0: data.x0, y0: data.y0, z0: data.z0, S: data.S, rgb, ms: performance.now() - t0 }, [rgb.buffer]); return; }
-  const { out, probe, links } = W.mesh(data), tr = out.map(g => g.p.buffer); if (probe) tr.push(probe.d.buffer);
-  self.postMessage({ key: data.key, out, probe, links, ms: performance.now() - t0 }, tr);
+  const { out, probe, links, wooded } = W.mesh(data), tr = out.map(g => g.p.buffer); if (probe) tr.push(probe.d.buffer);
+  self.postMessage({ key: data.key, out, probe, links, wooded, ms: performance.now() - t0 }, tr);
 });

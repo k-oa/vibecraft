@@ -36,6 +36,7 @@ node tools/dev/vc.mjs anims idle sword --fps     films of how a player moves (id
 node /path/script.mjs importing tools/dev/walkers.mjs   do goblins and trolls get stuck? (world(seed, at), meter)
 node tools/dev/vc.mjs deaths                     film of every way to go down
 node tools/dev/vc.mjs buried --seconds 60       everybody over steps, slabs, stairs, snow: who is drawn in the ground or in a block, a picture of each (/buried in the game)
+node tools/dev/vc.mjs lod                        what each quality preset costs and how much of the far land is wrong, against real chunks (after every change of far.rs or Options.js)
 node tools/dev/vc.mjs info report.json           a player's problem report as text: what they did, which blocks fell, how fast it ran. Start here for a bug
 node tools/dev/vc.mjs replay report.json 0       and played again
 node tools/dev/vc.mjs run 'await vc.go("lowland"); await vc.select("sword"); await vc.freeze(); await film("a", 8, 1.2)'

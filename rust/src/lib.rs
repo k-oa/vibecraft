@@ -7,7 +7,7 @@ use std::alloc::{alloc as grab, dealloc, Layout}; use terrain::{Buf, Gen};
 
 const IO: usize = 4096;
 struct App { g: Gen, b: Option<blocks::Blocks>, m: Option<mesh::Mesher>, held: mesh::Mesher, held_at: [i32; 4], held_out: Vec<[u8; 3]>, levels: [far::Level; 2], sight: Option<far::Sight>, bytes: Vec<u8>, words: Vec<i32>, nums: Vec<f64> }
-static mut APP: Option<App> = None; static mut OUT: [f64; IO] = [0.0; IO];
+static mut APP: Option<App> = None; static mut OUT: [f64; IO] = [0.0; IO]; static mut WOODED: f32 = 0.0;
 fn app() -> &'static mut App { unsafe { APP.as_mut().unwrap() } }
 fn out(a: &[f64]) -> i32 { unsafe { OUT[..a.len()].copy_from_slice(a); } 1 }
 unsafe fn slice<'a, T>(p: *const T, n: usize) -> &'a [T] { if n == 0 { &[] } else { std::slice::from_raw_parts(p, n) } }
@@ -86,9 +86,9 @@ fn thing(t: Option<feature::Thing>) -> i32 { t.map_or(0, |t| out(&[t.x as f64, t
 #[no_mangle] pub unsafe extern "C" fn kinds(p: *const u8) { let a = app(); a.b.as_mut().unwrap().kind.copy_from_slice(slice(p, 256)); a.m.get_or_insert_with(mesh::Mesher::new).out.flags.copy_from_slice(slice(p.add(256), 512)); }
 /// one chunk (sc 1) or one far node. bits: 1 merge, 2 trees, 4 smooth light, 16 x leaf depth. -> meshes; each has 32 numbers in io: where, how many shorts, see-through, lit, cave, section, box (6), groups (18); after the last: y0, y1, where, how many (the light of the chunk's cells), where, how many (how the sections hang together, Mesher::link)
 #[no_mangle] pub unsafe extern "C" fn mesh(x0: i32, z0: i32, sc: i32, n: i32, bits: i32, edits: *const i32, ne: usize) -> usize {
-    let App { g, b, m, .. } = app(); let (b, m) = (b.as_mut().unwrap(), m.as_mut().unwrap()); m.out.out.clear(); m.probe.clear(); m.links.clear(); m.leaf_depth = (bits >> 4 & 7) as usize; if sc == 1 { m.chunk(g, b, x0, z0, n as usize, bits & 1 != 0, bits & 4 != 0, slice(edits, ne)); } else { far::mesh(g, b, &mut m.out, x0, z0, sc, n, bits & 2 != 0); }
+    let App { g, b, m, .. } = app(); let (b, m) = (b.as_mut().unwrap(), m.as_mut().unwrap()); m.out.out.clear(); m.probe.clear(); m.links.clear(); m.leaf_depth = (bits >> 4 & 7) as usize; if sc == 1 { m.chunk(g, b, x0, z0, n as usize, bits & 1 != 0, bits & 4 != 0, slice(edits, ne)); } else { WOODED = far::mesh(g, b, &mut m.out, x0, z0, sc, n, bits & 2 != 0, slice(edits, ne)); }
     let l = &m.out.out; for (k, q) in l.iter().enumerate() { let o = &mut OUT[k * 32..k * 32 + 32]; o[..6].copy_from_slice(&[q.p.as_ptr() as usize as f64, q.p.len() as f64, q.tr as i32 as f64, q.lit as i32 as f64, q.cave as i32 as f64, q.sec as f64]); o[6..12].copy_from_slice(&q.bb); for i in 0..18 { o[12 + i] = q.gr[i] as f64; } }
-    let o = &mut OUT[l.len() * 32..]; o[..6].copy_from_slice(&[m.probe_y[0] as f64, m.probe_y[1] as f64, m.probe.as_ptr() as usize as f64, m.probe.len() as f64, m.links.as_ptr() as usize as f64, m.links.len() as f64]); l.len()
+    let o = &mut OUT[l.len() * 32..]; o[..6].copy_from_slice(&[m.probe_y[0] as f64, m.probe_y[1] as f64, m.probe.as_ptr() as usize as f64, m.probe.len() as f64, m.links.as_ptr() as usize as f64, m.links.len() as f64]); o[6] = WOODED as f64; l.len()
 }
 /// light of things held in the hand, in a box of s^3 around them. src: (x, y, z, r, g, b)...; same: nothing but the things moved. -> s^3 x rgba at `bytes`
 #[no_mangle] pub unsafe extern "C" fn held(x0: i32, y0: i32, z0: i32, s: i32, src: *const f64, n: usize, edits: *const i32, ne: usize, same: i32) {
@@ -104,5 +104,5 @@ fn thing(t: Option<feature::Thing>) -> i32 { t.map_or(0, |t| out(&[t.x as f64, t
 #[no_mangle] pub unsafe extern "C" fn shade_heights(level: usize, x0: i32, z0: i32, n: i32, cell: i32, cols: *const f32, nc: usize) { let a = app(); a.levels[level].heights(&mut a.g, x0, z0, n, cell, slice(cols, nc)); }
 /// -> where the map of a level is (after sweeping it; the coarse one, 1, first)
 #[no_mangle] pub extern "C" fn shade_sweep(level: usize, dx: f64, dy: f64, dz: f64) -> *const f32 { let [fine, coarse] = &mut app().levels; if level == 1 { coarse.sweep([dx, dy, dz], None); coarse.s.as_ptr() } else { let o = (coarse.n > 0).then_some(&*coarse); fine.sweep([dx, dy, dz], o); fine.s.as_ptr() } }
-/// -> how many of the boxes are hidden; their ids are at `words`
-#[no_mangle] pub unsafe extern "C" fn hidden(ex: f64, ey: f64, ez: f64, p: *const f32, n: usize) -> usize { let a = app(); let s = a.sight.get_or_insert_with(far::Sight::new); a.words = s.hidden(&mut a.g, [ex, ey, ez], slice(p, n)); a.words.len() }
+/// what of the land can be seen from a point: level, i, j of nodes at `words`; how many numbers
+#[no_mangle] pub unsafe extern "C" fn look(ex: f64, ey: f64, ez: f64, chunk: i32, far: f64, p: *const i32, n: usize) -> usize { let a = app(); let s = a.sight.get_or_insert_with(far::Sight::new); s.look(&mut a.g, [ex, ey, ez], chunk, far, slice(p, n)); a.words = std::mem::take(&mut s.out); a.words.len() }

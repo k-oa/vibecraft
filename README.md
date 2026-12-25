@@ -127,7 +127,7 @@ Read **ARCHITECTURE.md** before adding features: it explains how the pieces talk
 **docs/MODULES.md** walks through writing a module; **docs/CHEMISTRY.md** explains materials, elements and reactions.
 
 **Found a bug?** Settings, Help, *Report a problem* (or type `/report` in the console): the last minutes of play, what you built and how fast it ran go into one file that you can send.
-**Slow?** Settings, Help, *Measure speed*: half a minute of always the same scenes, and a file with the numbers.
+**Slow?** Settings, Help, *Measure speed*: about a minute of always the same scenes, and a file with the numbers.
 `node tools/dev/vc.mjs info file.json` shows what is in it, `node tools/dev/vc.mjs replay file.json` plays it again. `/debug` in the console
 shows a Debug button: flying, noclip, invincible, hitboxes, time and weather, performance switches.
 

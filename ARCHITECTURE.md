@@ -389,10 +389,39 @@ terrain again).
 **Apples are instanced**: one `InstancedMesh` per apple part (8 draws for all apples), culled by distance (96 m) and
 by the culling camera's frustum (the frozen one during `/freeze`).
 
-**LOD distances come from screen-space error** (`client/config/Options.js`): a level with `sc`-block cells is off by
-about `sc/2` blocks, so it switches in at `d = sc · H / (4 · tan(fov/2) · E)` (H = screen height in CSS px, E = allowed
-error in px). Presets: Ultra 1 px, High 2 px, Balanced 2.4 px, Low 6 px;
-Custom uses the sliders. ⚙ menu shows the resulting distances.
+**LOD distances** (`client/config/Options.js`). Real chunks (scale 1) are nearly all of the cost, so a preset says how far they go; beyond them a cell may be so many pixels wrong: scale `sc` takes over at
+`d = sc · H / (4 · tan(fov/2) · E)` (H = screen height in CSS px, E = allowed error in px). A preset sets more than distances; changing one of its settings by hand makes it Custom.
+
+| | Real chunks to | E | Draw distance | Pixel ratio | Antialiasing | Turned tiles |
+|---|---|---|---|---|---|---|
+| Flagship | 192 | 1 px | 5000 | 2 | on | on |
+| Midrange (default) | 128 | 2 px | 5000 | 1.5 | on | on |
+| Budget | 80 | 3 px | 3000 | 1 | off | off |
+
+Each node then takes a share of that distance (`Options.need`): land without trees .75 of it, a wood all; between far levels quads count too; what no sight line reaches 40 %. Measured on 1569 nodes: trees make
+far land look wrong about twice as soon, **how rough the ground is makes no difference**, because a far cell stands exactly as high as one of its columns.
+
+**Far land is the real land made smaller** (`rust/src/far.rs`), after the idea of Voxy's mips. Every cell looks at 2 x 2 real columns, stands as high as their middle one and shows the block most of them show. Trees and camps are put
+in block by block and a cell is there when enough of it is filled, just so many that all together hold as many blocks as the real things (a wood keeps its density, a crown its shape); trunks stay as thin as they are up to
+scale 4. From scale 16 on a crown is part of the ground. Cells of 8 blocks and more stand in steps of a quarter cell, so neighbours merge. What players build and dig is there up to scale 16 (`TerrainRenderer.stale`: made again 2.5 s after a change).
+Coordinates are whole blocks, so the three lowest bits of each number of a quad are free: they tell the shader which edges get corner shade, how thick plants stand (it paints them on) and how dark it is under trees (`Marks`).
+Every face reaches under a pixel past its edges, or the sky shines through where a long one lies against several short ones.
+
+**What a hill hides** (`Sight` in far.rs, `occlusion.worker.js`): 720 directions around the eye, each walked outwards over ground and crowns; what no line meets is not drawn, and not made finer either. Asked again every 4 blocks
+(20–40 ms in its worker on the build machine), but never for more than a sixth of one core; when the eye is 24 blocks away from the last answer everything is drawn. What it knows of the land is kept in cells as wide as a step of the line (3 % of the distance), seven levels of
+256 x 256 around the eye that share their corners: a step to the side only adds a rim. (The first version took finer cells far apart, met others every time, and needed 170–600 ms on a phone.) It is asked once the rivers of the land are known (`known`), first for 700 blocks.
+What was in sight within the last 8 s keeps its detail (`need`), or land along a ridge is made again and again. The answer is one bit per node (`sees`). Nodes are chosen anew at most ten times a second when only meshes or answers came (`lodSoon`); each remembers its four parts (`kids`).
+
+**Cost and picture, before and after** (`node tools/dev/vc.mjs lod`; means of 6 views, 5 km, 900 x 410 at ratio 1.5, two mesh workers; "wrong" = pixels of the land up to 1400 blocks that visibly differ from real chunks, 5 views):
+
+| | Quads drawn | Mesh memory | Mesh work | Wrong |
+|---|---|---|---|---|
+| Ultra → Flagship | 473k → 288k | 59 → 25 MB | 14.0 → 16.1 s | 13 → 8 % |
+| Balanced → Midrange | 188k → 157k | 17.8 → 13.0 MB | 5.4 → 7.5 s | 29 → 14 % |
+| Low → Budget (3 km) | 99k → 87k | 7.5 → 6.9 MB | 2.6 → 3.9 s | 37 → 20 % |
+
+**What the looks cost** (frame time of the software renderer, so only a hint for a phone's GPU; picture = pixels that visibly change without it, wood / hills): antialiasing 61 % for < 1 % (edges count little in this measure; tile based
+GPUs do it much cheaper), clouds 8–17 % for 1 / 12 %, trees far away 14 % for 1 / 10 %, smooth light 6 % for 4 / 12 %, see-through leaves 6 % for 11 / 2 %, turned tiles 5 % for 7 / 0 %, sun shadows 4 % for 45 / 5 %.
 
 Measured in headless Chrome (same 3 viewpoints; main-thread ms of the render step, median): before 2.9 / 3.0 / 2.3 ms
 with ~360 three.js draw calls; now 0.7 / 0.9 / 0.8 ms with ~10 three.js objects; terrain memory 16–20 MB → 8–14 MB
@@ -406,8 +435,7 @@ triangles (a hash and `textureGrad` per pixel on flagged tiles).
 Not done (yet): multi-draw (`WEBGL_multi_draw` cannot vary the per-quad buffer offset without base-instance support,
 which phones lack; raw draws are already cheap), GPU-driven culling like Voxy (needs compute shaders: WebGPU)).
 
-**Hiding the change of LOD.** A far node (`rust/src/far.rs`) asks the generator for what one would really see (`stand`, `under`): grass, soil and rock bands on its
-sides with their own textures, roofs as a layer of their own, trunks. Corner shading of the near level fades out towards its border (`lodF`), so both look alike where they meet, and nodes
+**Hiding the change of LOD.** A far node asks the generator for what one would really see (`under`): bare rock where the land falls at once, grass sides one above the other on a slope. Near and far level have the same corner shade, so both look alike where they meet, and nodes
 cross-fade in half a second, pixel by pixel (`TerrainRenderer.swap/fading`, uniform `fade`, a Bayer pattern). `settle()` ends all fades: `vc.step` calls it, since a frozen game has no time for them.
 
 **Water surfaces** of different height are blended in `rust/src/mesh.rs` (`liquids`): neighbours less than .65 apart share the heights of their corners (`corners`, `slant`), bigger steps keep a side, level water stays
@@ -590,8 +618,8 @@ sample the same map in `TerrainPass`.
 leaves, characters and clouds leave visible; the last overlay washes the screen out around it. No off switch, only the rays and
 lens ghosts are optional.
 
-**Airflow strings** (`game/weather/airflow.js`): up to 72 ribbons in one draw call, moved by the `Wind` service itself. Number, speed
-and opacity follow the wind's speed; updrafts are warm coloured; natural wind only shows under open sky. Hair, capes and
+**Airflow strings** (`game/weather/airflow.js`): up to 58 ribbons in one draw call, moved by the `Wind` service itself. Number, speed
+and opacity follow the wind's speed; updrafts are warm coloured; natural wind only shows under open sky. A string asks for the wind ten times a second, not every frame: each question looks for fire below, block by block. Hair, capes and
 skirts feel the same wind (`secondary` in `game/avatar/client/models.js`). Models with `m.soft` (the succubus) have chest and hair on weights that hang in the world (`game/avatar/client/soft.js`): every bend, turn and leap of a clip moves them, no clip has to say so.
 
 ## 7d. Biomes, weather in the world, ambience
@@ -933,8 +961,8 @@ Not done: importing a Minecraft skin file, per-outfit sleeve shapes for slim arm
   a command there plus one line for the menu. `/god` is an ability (`abilities.god`): the survival module and stamina ask for it.
 - **Problem reports** (`client/debug/Recorder.js`): 20 s segments, each a snapshot (player, items, weather, edited blocks around) and then frame
   lengths, touches and console commands; plus a log. Beside them `acts` (every request to the server, every block that changed near the player, every machine that came or went) and
-  `pulse` (every 5 s frames, main thread, workers, server, memory: `Measure.js`), both for some ten minutes. `/measure` = half a minute of always the same (plains at noon: looking
-  round, running, flying over new land, a crowd, a storm) with numbers for each part, in a report file. `vc.mjs info` prints all of it. Kept in memory, written only when the player asks (settings, `/report`, or the
+  `pulse` (every 5 s frames, main thread, workers, server, memory: `Measure.js`), both for some ten minutes. `/measure` = about a minute of always the same (plains at noon: looking
+  round, running, flying over new land, a crowd, a storm) with numbers for each part, then `card`: the game stands still and the same view is drawn as fast as it goes, with antialiasing, pixel ratio, clouds... changed one at a time (the screen's 60 pictures a second hide all that otherwise; each look is timed between two pictures as they are set, because a phone changes the speed of its card all the time; `the same again` tells the error), in a report file. The screen stays on meanwhile (`Droid.awake`). The log says `held up` with the script when something blocked the page. `vc.mjs info` prints all of it. Kept in memory, written only when the player asks (settings, `/report`, or the
   button on an error box). Android: `Droid.share` -> `Reports.java`. Not recorded: what the server decides by chance, so a replay repeats what
   the player did, not every goblin. Any system can add a line to the log: `events.emit('note', kind, text)`.
 - **Bodies in the ground** (`game/buried`, client only): four times a second every body within 64 blocks (players, goblins, mimes, trolls; animals by

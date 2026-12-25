@@ -36,13 +36,13 @@ export function create({ blocks, liquids: liq, worldgen, seed, native }) {
     mesh({ x0, z0, sc, edits = NOTHING, N: n, merge = true, trees = true, smooth = true, fancy = true, leafDepth = 0 }) {
       leaves(fancy); const k = lend(edits, (p, m) => ex.mesh(x0, z0, sc, n, (merge ? 1 : 0) | (trees !== false ? 2 : 0) | (smooth !== false ? 4 : 0) | leafDepth << 4, p, m)), o = io(), out = [];
       for (let i = 0; i < k; i++) { const q = o.subarray(i * 32, i * 32 + 32), m = { p: i16(q[0], q[1]).slice(), gr: Float32Array.from(q.subarray(12, 30)), bb: [...q.subarray(6, 12)], tr: !!q[2], lit: !!q[3], sec: q[5] }; if (q[4]) m.cave = true; out.push(m); }
-      const q = k * 32; return { out, links: sc === 1 ? u8(o[q + 4], o[q + 5]).slice() : null, probe: sc === 1 ? { y0: o[q], y1: o[q + 1], n, d: u16(o[q + 2], o[q + 3]).slice() } : null };
+      const q = k * 32; return { out, links: sc === 1 ? u8(o[q + 4], o[q + 5]).slice() : null, wooded: sc === 1 ? 1 : o[q + 6], probe: sc === 1 ? { y0: o[q], y1: o[q + 1], n, d: u16(o[q + 2], o[q + 3]).slice() } : null };
     },
     /** light of things held in the hand (src: [x, y, z, r, g, b]...) in a box of S^3: rgba per cell, 1/16 levels. same: nothing changed but where they are */
     held: ({ x0, y0, z0, S, src, edits, same }) => { lend(Float64Array.from(src), (p, n) => lend(edits, (e, m) => ex.held(x0, y0, z0, S, p, n, e, m, same ? 1 : 0))); return u8(ex.bytes(), S * S * S * 4).slice(); },
     /** heights of a shadow map, then the map itself for the sun at `dir` (coarse level 1 first) */
     shadeHeights: ({ level, x0, z0, N: n, cell, cols }) => { lend(cols, (p, m) => ex.shade_heights(level, x0, z0, n, cell, p, m)); }, shade: (level, dir, n) => f32(ex.shade_sweep(level, ...dir), n * n).slice(),
-    /** ids of the boxes [id, x0, y0, z0, x1, y1, z1]... that the land hides from the eye */
-    hidden: (eye, boxes) => { const n = lend(boxes, (p, m) => ex.hidden(...eye, p, m)); return i32(ex.words(), n).slice(); },
+    /** what of the land can be seen from the eye, up to `far` blocks: [level, i, j]... of nodes (chunk << level blocks wide). edits: [chunk x, chunk z, lowest, highest cell changed]... */
+    look: (eye, chunk, far, edits) => { const n = lend(edits, (p, m) => ex.look(...eye, chunk, far, p, m)); return i32(ex.words(), n).slice(); },
   };
 }
