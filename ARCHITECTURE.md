@@ -904,6 +904,7 @@ Right thumb: jump keeps its corner whatever is in the hand and shows what a pres
 and can be dragged to look; the low move (sneak, dodge) is above. Hotbar: seven slots at a time (`PAGE`), swipe or arrows for the rest. Bag and menu: `Hud.js`; settings: `DebugPanel.js` (`page`, `more`).
 `game/player/client/coach.js`: signs on what one can use (`tap.verb` in blocks.json) and one-time hints (a ghost thumb; learned ones are kept in localStorage; off with `?dev`, on with `&hints`).
 Camera: pinching moves it nearer, then into the eyes, then magnifies (option `camDist` keeps the distance); it swings round behind whoever walks sideways unless a finger holds it (`camFollow`, camera.js).
+Android's back closes the open window or opens the menu (`vibecraftBack`, client/main.js; Main.java). `SIDE=ui sh build.sh` builds a second app beside the installed one.
 Jump: a tap counts for 1/8 s (input.js) and .12 s after running off an edge (`rules.player.lateJump`, movement.js).
 
 **Player model.** Done: see §12.

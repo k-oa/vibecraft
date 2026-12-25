@@ -129,6 +129,12 @@ public class Main extends Activity implements SensorEventListener {
     if (multicast != null && multicast.isHeld()) multicast.release();
     super.onDestroy();
   }
+  /** back closes the window that is open, or opens the menu (client/main.js); it leaves only when the game did not start: worlds are not saved */
+  @Override public void onBackPressed() {
+    w.evaluateJavascript("!!(window.vibecraftBack && vibecraftBack())", new ValueCallback<String>() {
+      @Override public void onReceiveValue(String v) { if (!"true".equals(v)) finish(); }
+    });
+  }
   @Override protected void onPause() { super.onPause(); w.onPause(); sm.unregisterListener(this); }
 
   @Override public void onWindowFocusChanged(boolean f) {

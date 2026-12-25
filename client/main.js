@@ -102,6 +102,12 @@ async function start() {
   hud.onGo = go => { if (go === 'settings') k.get('debugPanel').open(); else if (go === 'report') k.get('debugPanel').openReport(); };
   hud.where = { 'lan-host': 'Friends on the same Wi-Fi can join: they only have to start VibeCraft.', 'lan-guest': `You are in ${net.host?.name}'s world.`, server: 'You are on a server.' }[net.mode] || '';
   k.get('debugPanel').hintsAgain = () => k.get('system:coach').again();
+  // Android's back (platform/android Main.java): away with whatever covers the world, otherwise the menu
+  globalThis.vibecraftBack = () => {
+    const shown = id => { const e = document.getElementById(id); return e && getComputedStyle(e).display !== 'none' ? e : null; }, report = shown('report'), creator = shown('creator');
+    if (report) report.querySelector('[data-no]').click(); else if (creator) creator.querySelector('[data-act=cancel]').click(); else if (shown('console')) k.get('console').toggle(false); else if (shown('menu')) k.get('debugPanel').close(); else if (shown('debugMenu')) shown('debugMenu').classList.remove('open'); else if (hud.isOpen) hud.close(); else hud.open('menu');
+    return true;
+  };
   k.value('recorder', new Recorder(k)); k.get('debugPanel').openReport = () => reportDialog(k.get('recorder'), t => k.get('ui').say(t));
   k.get('console').register('report', { usage: '/report', help: 'report a problem: the last two minutes as a file', run() { k.get('console').toggle(false); k.get('debugPanel').openReport(); } });
   k.get('debugPanel').measure = opts => measureSpeed(k, opts).catch(e => k.get('ui').say('Could not measure: ' + e.message));
