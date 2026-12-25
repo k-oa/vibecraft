@@ -22,10 +22,10 @@
 //   shot(name, [x, y, w, h]?)   picture -> <out>/name.png      film(name, n, seconds, {side, dist, pitch})   n frames in one sheet
 //   snap(label, w, h)   what the canvas shows, kept for:   sheet(name, cols)   all kept pictures in one, with their labels
 //   page(fn, arg)               any code in the page (globals: vibecraft, vc)      print(...)
-// Options: --out dir (default /tmp/vc)  --seed n (0)  --size 800x450  --query a=b&c=d  --radius n (120)  --quiet
+// Options: --out dir (default /tmp/vc)  --seed n (0)  --size 800x450  --dpr 2 (sharp, slow)  --query a=b&c=d  --radius n (120)  --quiet
 // Without a graphics card a drawn frame takes 0.1 to 0.5 s: freeze and step (vc.step draws only the last frame), small sizes.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), argv = process.argv.slice(2), O = { out: '/tmp/vc', seconds: '', seed: '0', size: '800x450', query: '', radius: '', root: '', times: '10:30', cam: '160,-.1,6', ref: 'origin/main', who: '', group: '', side: '', zoom: '', n: '', items: '', presets: '' }, args = [];
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), argv = process.argv.slice(2), O = { out: '/tmp/vc', seconds: '', seed: '0', size: '800x450', dpr: '1', query: '', radius: '', root: '', times: '10:30', cam: '160,-.1,6', ref: 'origin/main', who: '', group: '', side: '', zoom: '', n: '', items: '', presets: '' }, args = [];
 for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const n = argv[i].slice(2); if (n in O) O[n] = argv[++i]; else O[n] = true; } else args.push(argv[i]);
 const [cmd, ...rest] = args, ROOT = path.resolve(O.root || HERE), STILL = /^(scene|compare|sheet)$/.test(cmd); O.radius ||= STILL ? '64' : '120'; fs.mkdirSync(O.out, { recursive: true });
 const load = f => JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -48,10 +48,10 @@ const web = http.createServer((q, s) => { const f = path.join(ROOT, decodeURICom
 const exe = ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(f => fs.existsSync(f));
 const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-networking', '--disable-component-update', '--disable-sync'] });
 const rep = cmd === 'replay' || cmd === 'at' ? load(rest[0]) : null, [W, H] = rep ? rep.screen : O.size.split('x').map(Number), errs = [];
-const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true }), pg = await ctx.newPage(); pg.setDefaultTimeout(570000);
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: +O.dpr, hasTouch: true }), pg = await ctx.newPage(); pg.setDefaultTimeout(570000);
 const seen = new Set(), say = t => { if (seen.has(t) || /Failed to load resource|GPU stall|WebGLRenderer/.test(t)) return; seen.add(t); errs.push(t); if (!O.quiet) console.log('! ' + t.slice(0, 700)); };
 pg.on('pageerror', e => say(e.message)); ctx.on('console', m => { if (m.type() === 'error') say(m.text()); });
-const settings = { ...(rep ? rep.options : {}), radius: +O.radius, res: 1, antialias: false, workers: 1, volume: 0 };
+const settings = { ...(rep ? rep.options : {}), radius: +O.radius, res: +O.dpr, antialias: false, workers: 1, volume: 0 };
 await pg.addInitScript(o => { localStorage.vibecraftOptions = JSON.stringify(o); localStorage['vibecraft.appearance'] ??= '{}'; }, settings);
 if (STILL) await pg.addInitScript(DICE);
 await pg.goto(`http://127.0.0.1:${web.address().port}/client/index.html?dev&lan=0&seed=${rep ? rep.seed : O.seed}&${O.query}`);

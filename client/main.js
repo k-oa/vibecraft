@@ -99,6 +99,9 @@ async function start() {
   if (net.mode === 'lan-host') k.get('ui').say('Hosting on your Wi-Fi: friends who start VibeCraft on the same network join your world');
   else if (net.mode === 'lan-guest') k.get('ui').say(`Joined ${net.host.name}'s world`);
   const hud = new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui']));
+  hud.onGo = go => { if (go === 'settings') k.get('debugPanel').open(); else if (go === 'report') k.get('debugPanel').openReport(); };
+  hud.where = { 'lan-host': 'Friends on the same Wi-Fi can join: they only have to start VibeCraft.', 'lan-guest': `You are in ${net.host?.name}'s world.`, server: 'You are on a server.' }[net.mode] || '';
+  k.get('debugPanel').hintsAgain = () => k.get('system:coach').again();
   k.value('recorder', new Recorder(k)); k.get('debugPanel').openReport = () => reportDialog(k.get('recorder'), t => k.get('ui').say(t));
   k.get('console').register('report', { usage: '/report', help: 'report a problem: the last two minutes as a file', run() { k.get('console').toggle(false); k.get('debugPanel').openReport(); } });
   k.get('debugPanel').measure = opts => measureSpeed(k, opts).catch(e => k.get('ui').say('Could not measure: ' + e.message));

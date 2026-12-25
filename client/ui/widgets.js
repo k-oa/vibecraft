@@ -6,7 +6,7 @@ export function installWidgets(ui) {
   const cross = $('cross'), power = $('power'), radial = $('radial'), down = $('down'), info = $('info');
   ui.on('crosshair', on => { cross.style.display = on ? 'block' : 'none'; });
   ui.on('power', p => { power.style.display = p == null ? 'none' : 'block'; if (p != null) power.firstChild.style.width = Math.min(100, p * 100) + '%'; });
-  ui.on('flying', on => { down.style.display = on ? 'flex' : 'none'; });
+  ui.on('flying', on => { down.style.display = on ? 'flex' : 'none'; document.body.classList.toggle('fly', !!on); });
   // stamina wheel (Breath of the Wild): {value 0..1, glide} while gliding or refilling, null when full
   const stamina = $('stamina'), ring = stamina.querySelector('.fg');
   ui.on('stamina', st => {
@@ -16,7 +16,20 @@ export function installWidgets(ui) {
   });
   // wet: 0..1, null when dry
   const wet = $('wet'); ui.on('wet', v => { wet.style.display = v ? 'block' : 'none'; if (v) wet.style.setProperty('--w', v); });
-  // the thermometer (after Zelda): a small dial from blue to red with a needle; it shakes when it gets dangerous. Under water: bubbles
+  // a sign with its verb on what one can use nearby (game/player/client/coach.js), and the ring around a finger that digs (mining.js): places as parts of the screen, 0..1
+  const prompt = $('prompt'), dig = $('dig'), digRing = dig.querySelector('.fg');
+  ui.on('prompt', p => { prompt.style.display = p ? 'block' : 'none'; if (!p) return; prompt.style.left = p.x * 100 + '%'; prompt.style.top = p.y * 100 + '%'; if (prompt.firstChild.textContent !== p.text) prompt.firstChild.textContent = p.text; });
+  ui.on('dig', d => { dig.style.display = d ? 'block' : 'none'; if (!d) return; dig.style.left = d.x * 100 + '%'; dig.style.top = d.y * 100 + '%'; dig.classList.toggle('never', !!d.never); digRing.style.strokeDasharray = `${d.k * 100} 100`; });
+  // hints: the ghost of a thumb. Those about a button make the button itself beat
+  const hint = $('hint'), round = '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100"/></svg>', HINT = {
+    walk: ['<s></s><u class="walk"></u>', 'Slide to walk', 80, .17, .54], look: ['<u class="look"></u>', 'Slide to look around', 40, .7, .5], dig: [round + '<u class="press"></u>', 'Hold to dig', 58], build: ['<u class="tap"></u>', 'Tap to build', 40],
+    zoom: ['<u class="p1"></u><u class="p2"></u>', 'Two fingers: closer or further', 72, .66, .46], glide: ['', 'Open the glider', 0, 0, 0, 'jump'], aim: ['', 'Hold to aim', 0, 0, 0, 'attack'],
+  }; let hinted = null;
+  ui.on('hint', h => {
+    if (hinted?.id !== h?.id) { document.querySelectorAll('.look-here').forEach(e => e.classList.remove('look-here')); if (h) { const [pic, text, y, , , btn] = HINT[h.id]; hint.innerHTML = `${pic}<span style="top:${y}px">${text}</span>`; if (btn) $(btn).classList.add('look-here'); } }
+    hinted = h; hint.style.display = h ? 'block' : 'none'; if (!h) return; const [, , , x, y, btn] = HINT[h.id]; if (btn) { const r = $(btn).getBoundingClientRect(); hint.style.left = Math.min(r.left + r.width / 2, innerWidth - 74) + 'px'; hint.style.top = r.top - 40 + 'px'; } else { hint.style.left = (h.x ?? x) * 100 + '%'; hint.style.top = (h.y ?? y) * 100 + '%'; }
+  });
+  // the thermometer (after Zelda), only when the weather is worth a thought: a small dial from blue to red with a needle; it shakes when it gets dangerous. Under water: bubbles
   const vc = $('vitals'), vg = vc.getContext('2d'), bc = $('breath'), bg = bc.getContext('2d'), px = (g, x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   // breath: six bubbles. The last one swells and trembles while its air is used, bursts into droplets, and only then is gone
   let air = 1, shownAir = 1, bubbling = false, seen = 6, last = 0; const pops = [];
@@ -29,7 +42,7 @@ export function installWidgets(ui) {
     bc.style.display = 'block'; if (air >= .99 && shownAir > .985 && !pops.length || vc.style.display === 'none') { bubbling = false; shownAir = air; bc.style.display = 'none'; return; } requestAnimationFrame(bubbles);
   }
   ui.on('vitals', v => {
-    vc.style.display = v ? 'block' : 'none'; if (!v) return;
+    vc.style.display = v ? 'block' : 'none'; if (!v) return; vc.classList.toggle('quiet', v.felt > 1 && v.felt < 35 && Math.abs(v.exp) < .04 && v.spark < .05 && !v.buff);
     const g = vg, S = 30, m = 14.5; g.clearRect(0, 0, S, S); const pos = Math.max(0, Math.min(1, (v.felt + 30) / 100));   // -30 .. 70 degrees
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const dx = x - m, dy = y - m, d = Math.hypot(dx, dy); if (d > 14.4) continue; if (d > 13.2) { px(g, x, y, '#1a1626'); continue; }
@@ -64,6 +77,9 @@ export function installWidgets(ui) {
   });
   // full-screen menus (the character creator) hide the HUD
   ui.on('creator', on => document.body.classList.toggle('menu-open', !!on));
-  let t = 0;
-  ui.on('message', m => { if (!m) return; info.textContent = m.text; info.classList.remove('in'); void info.offsetWidth; info.classList.add('in'); clearTimeout(t); t = setTimeout(() => { info.textContent = ''; }, 1600 + m.text.length * 25); });
+  // An answer to a tap appears where the finger was: that is where one is looking ("Something is in the way"). Everything else stands at the top
+  let t = 0, tn = 0, tapped = null; const near = $('near'); addEventListener('pointerup', e => { if (e.target.tagName === 'CANVAS') tapped = { x: e.clientX, y: e.clientY, at: performance.now() }; }, true);
+  ui.on('message', m => { if (!m) return;
+    if (tapped && performance.now() - tapped.at < 450 && m.text.length < 60) { near.textContent = m.text; near.style.left = Math.max(125, Math.min(innerWidth - 125, tapped.x)) + 'px'; near.style.top = Math.max(60, tapped.y - 34) + 'px'; near.classList.remove('in'); void near.offsetWidth; near.classList.add('in'); clearTimeout(tn); tn = setTimeout(() => { near.textContent = ''; }, 1500 + m.text.length * 25); return; }
+    info.textContent = m.text; info.classList.remove('in'); void info.offsetWidth; info.classList.add('in'); clearTimeout(t); t = setTimeout(() => { info.textContent = ''; }, 1600 + m.text.length * 25); });
 }

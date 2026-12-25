@@ -1,18 +1,27 @@
-// The settings (gear of sun and cloud, top right: what players want to change), the Debug menu (button "Debug" top left, shown and hidden by
+// The settings (menu > Settings: what players want to change, five short pages), the Debug menu (button "Debug" top left, shown and hidden by
 // /debug: cheats, overlays and every performance switch) and the Stats panel (frame graph, GPU timer, CPU/RAM, LOD and culling counters).
 // Options are saved in localStorage. Other modules add to the Debug menu: toggles(section, [[label, get, set]]), buttons(section, [[label, fn]]).
 import { FIELDS, FIELD_RAMPS, FIELD_ENDS, FIELD_RAMP_OF, biomeColour } from '../render/terrain/fieldColours.js';
 import { icon } from './icons.js';
+import { glyph } from './glyphs.js';
 import { PRESETS } from '../config/Options.js';
 
 export class DebugPanel {
   constructor({ options, renderer, terrainRenderer, net, scheduler }) {
     Object.assign(this, { options, renderer, terrain: terrainRenderer, net, scheduler });
-    const O = options.values, M = this.menu = document.getElementById('menu'), btn = document.getElementById('dbgBtn');
+    const O = options.values, M = this.menu = document.getElementById('menu'), IN = document.createElement('div');
     const DM = this.debugMenu = document.getElementById('debugMenu'), DB = this.debugBtn = document.getElementById('debugBtn');
-    btn.onclick = () => { M.classList.toggle('open'); DM.classList.remove('open'); }; DB.onclick = () => { DM.classList.toggle('open'); M.classList.remove('open'); this.refresh(); };
-    renderer.R.domElement.addEventListener('pointerdown', () => { M.classList.remove('open'); DM.classList.remove('open'); });   // a tap on the world closes it
-    const section = (ic, title, open = false, box = M) => { const d = document.createElement('details'); d.open = open; d.innerHTML = `<summary>${icon(ic)}${title}</summary><div class="in"></div>`; box.append(d); return d.lastChild; };
+    
+    // ---- the window: names of the pages left, the page right. page(id, sign, name) -> its box; more(box) -> a drawer in it for what few people need
+    IN.className = 'sheet'; IN.innerHTML = `<div class="rail"><h3>Settings</h3></div><div class="pages"></div><button class="b x" aria-label="Close">${glyph('close')}</button>`; M.append(IN); const rail = IN.children[0], pages = IN.children[1];
+    const turnTo = id => { for (const e of IN.querySelectorAll('[data-page]')) e.classList.toggle('on', e.dataset.page === id); pages.scrollTop = 0; };
+    const page = (id, g, name) => { const b = document.createElement('b'), d = document.createElement('div'); b.dataset.page = d.dataset.page = id; b.innerHTML = glyph(g) + name; d.className = 'page'; rail.append(b); pages.append(d); return d; };
+    const more = (box, name = 'More') => { const d = document.createElement('details'); d.innerHTML = `<summary>${name}</summary><div></div>`; box.append(d); return d.lastChild; };
+    M.onclick = e => { const b = e.target.closest('.rail [data-page]'); if (b) turnTo(b.dataset.page); else if (e.target === M || e.target.closest('.x')) this.close(); };
+    this.open = (id = 'picture') => { DM.classList.remove('open'); turnTo(id); for (const f of this.fresh) f(); M.classList.add('open'); document.body.classList.add('busy'); }; this.close = () => { M.classList.remove('open'); document.body.classList.remove('busy'); };
+    DB.onclick = () => { DM.classList.toggle('open'); this.refresh(); };
+    renderer.R.domElement.addEventListener('pointerdown', () => { DM.classList.remove('open'); });   // a tap on the world closes it
+    const section = (ic, title, open = false, box = DM) => { const d = document.createElement('details'); d.open = open; d.innerHTML = `<summary>${icon(ic)}${title}</summary><div class="in"></div>`; box.append(d); return d.lastChild; };
     const note = (box, text) => { const p = document.createElement('p'); p.textContent = text; box.append(p); return p; };
     const refresh = this.fresh = [];   // shows every option's value again (after a reset)
     const row = (box, key, text, min, max, step, unit = '') => {
@@ -32,29 +41,21 @@ export class DebugPanel {
       };
       return i;
     };
-    const q = section('lod', 'Quality', true);
     // LOD quality presets (client/config/Options.js explains the maths); moving a distance slider switches to Custom
-    const pre = document.createElement('div'); q.append(pre);
-    const showPresets = () => {
-      const d = sc => this.options.lodDistance(sc);
-      pre.innerHTML = '<div class="btns">' + [...Object.entries(PRESETS), ['custom', { label: 'Custom' }]].map(([k, p]) => `<button class="btn2${O.lodPreset === k ? ' on' : ''}" style="flex:1 1 40%" data-p="${k}">${p.label}</button>`).join('')
-        + `</div><p>Real chunks to ${d(2)} m, less where no trees stand. Then cells of 2 blocks to ${d(4)} m, 4 to ${d(8)} m, 8 to ${d(16)} m</p>`;
-    };
+    const q = page('picture', 'picture', 'Picture'), pre = document.createElement('div'), WORDS = { flagship: ['Beautiful', 'For fast phones'], midrange: ['Balanced', 'Looks good, runs smoothly'], budget: ['Light', 'For older phones, saves battery'] }; q.append(pre);
+    const showPresets = () => { pre.innerHTML = '<div class="choice">' + Object.keys(PRESETS).map(k => `<button class="${O.lodPreset === k ? 'on' : ''}" data-p="${k}">${WORDS[k][0]}<small>${WORDS[k][1]}</small></button>`).join('') + '</div>' + (O.lodPreset === 'custom' ? '<p>You have your own mix. Choose one above to go back to it.</p>' : ''); };
     pre.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; options.choose(b.dataset.p); for (const f of refresh) f(); this.terrain.lodDirty = true; this.apply(); net.send('sync_radius', { r: options.syncRadius() }); };
     showPresets(); this.showPresets = showPresets; refresh.push(showPresets);
-    row(q, 'radius', 'Draw distance', 250, 5000, 250, ' m'); row(q, 'res', 'Max pixel ratio', .5, 3, .25, 'x'); row(q, 'antialias', 'Antialiasing');
-    const sk = section('graphics', 'Sky and weather', true);
-    row(sk, 'clouds', '3D clouds'); row(sk, 'cloudShadows', 'Cloud shadows'); row(sk, 'sunFlare', 'Sun rays and lens ghosts'); row(sk, 'airflow', 'Airflow strings');
-    row(sk, 'particles', 'Particles', 0, 1, .25); row(sk, 'shake', 'Camera shake'); row(sk, 'cinema', 'Slow motion on the last blow'); row(sk, 'speedFx', 'Wider view and wind at speed');
-    const ct = section('jump', 'Controls', true); row(ct, 'targetButton', 'Target lock button (sword)'); row(ct, 'vibration', 'Phone vibration'); row(ct, 'ledgeClimb', 'Second jump climbs two-block ledges');
-    const so = section('console', 'Sound');
-    row(so, 'volume', 'Volume', 0, 1, .1); row(so, 'music', 'Music'); row(so, 'voice', 'Voices of the characters');
-    const li = section('bulb', 'Light');
-    row(li, 'brightness', 'Brightness', 0, 1, .1); row(li, 'shadows', 'Sun shadows'); row(li, 'smoothLight', 'Smooth light and corners'); row(li, 'ao', 'Corner shading', 0, 1, .25); row(li, 'dynLight', 'Held torches light the world');
-    const lk = section('leaf', 'World looks');
-    row(lk, 'fancyLeaves', 'See-through leaves'); row(lk, 'variedTextures', 'Turn textures per block'); row(lk, 'farTrees', 'Trees in the distance'); row(lk, 'smooth', 'Smooth distant textures');
-    const hp = section('console', 'Help', true), act = (text, fn) => { const b = document.createElement('button'); b.className = 'btn2'; b.style.cssText = 'width:100%;margin-bottom:6px'; b.textContent = text; b.onclick = () => { M.classList.remove('open'); fn(); }; hp.append(b); };
-    act('Report a problem', () => this.openReport?.()); act('Measure speed (about a minute)', () => this.measure?.()); act('Open console', () => this.openConsole?.());
+    row(q, 'brightness', 'Brightness', 0, 1, .1, v => Math.round(v * 100) + ' %'); row(q, 'shadows', 'Shadows'); row(q, 'clouds', 'Clouds'); row(q, 'shake', 'Camera shake'); row(q, 'speedFx', 'Wider view when you are fast'); row(q, 'cinema', 'Slow motion on the last blow');
+    const qm = more(q, 'Fine tuning'), pc = v => Math.round(v * 100) + ' %';
+    row(qm, 'radius', 'How far you see', 250, 5000, 250, ' m'); row(qm, 'res', 'Sharpness', .5, 3, .25, 'x'); row(qm, 'antialias', 'Smooth edges'); row(qm, 'particles', 'Dust, sparks and splashes', 0, 1, .25, pc);
+    row(qm, 'cloudShadows', 'Shadows of the clouds'); row(qm, 'sunFlare', 'Sun rays'); row(qm, 'airflow', 'Wind you can see'); row(qm, 'fancyLeaves', 'See-through leaves'); row(qm, 'variedTextures', 'Varied ground'); row(qm, 'farTrees', 'Trees in the distance'); row(qm, 'smooth', 'Soft distance');
+    row(qm, 'smoothLight', 'Soft light'); row(qm, 'ao', 'Darker corners', 0, 1, .25, pc); row(qm, 'dynLight', 'Held torches light the world');
+    const ct = page('controls', 'touch', 'Controls'); row(ct, 'lookSpeed', 'How fast you turn', .5, 2, .1, v => Math.round(v * 100) + ' %'); row(ct, 'camFollow', 'Camera follows you'); row(ct, 'vibration', 'Vibration');
+    const cm = more(ct); row(cm, 'targetButton', 'Button to lock on an enemy'); row(cm, 'ledgeClimb', 'Second jump climbs two blocks');
+    const so = page('sound', 'sound', 'Sound'); row(so, 'volume', 'Volume', 0, 1, .1, pc); row(so, 'music', 'Music'); row(so, 'voice', 'Voices');
+    const hp = page('help', 'help', 'Help'), act = (text, fn) => { const b = document.createElement('button'); b.className = 'btn2'; b.textContent = text; b.onclick = () => { this.close(); fn(); }; hp.append(b); };
+    act('Show the hints again', () => this.hintsAgain?.()); act('Report a problem', () => this.openReport?.()); act('Measure speed (about a minute)', () => this.measure?.()); act('Console', () => this.openConsole?.());
     // ---- the Debug menu
     this.sections = new Map(); this.section = name => { let b = this.sections.get(name); if (!b) this.sections.set(name, b = section({ Player: 'run', Show: 'target', 'Time and weather': 'graphics' }[name] || 'gear', name, true, DM)); return b; };
     for (const n of ['Player', 'Show', 'Time and weather']) this.section(n); row(this.section('Player'), 'flySpeed', 'Flying speed', 4, 80, 2, ' m/s'); const pf = section('gear', 'Performance', false, DM);
@@ -77,7 +78,7 @@ export class DebugPanel {
     const legend = document.createElement('p'); dv.append(legend);
     legend.innerHTML = [['1x', '#33d94d'], ['2x', '#33d9e6'], ['4x', '#4066ff'], ['8x', '#994dff'], ['16x', '#ff4dd9'], ['32x', '#ff991f'], ['64x', '#ff3333']]
       .map(([t, c]) => `<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin:0 3px 0 6px"></span>${t}`).join('');
-    const rs = document.createElement('button'); rs.className = 'btn2'; rs.style.width = '100%'; rs.textContent = 'Reset to defaults'; rs.onclick = () => { options.reset(); for (const d of refresh) d(); showPresets(); this.terrain.spawnWorkers(); this.terrain.reset(); net.send('sync_radius', { r: options.syncRadius() }); this.terrain.lodDirty = true; this.apply(); }; M.append(rs);
+    const rs = document.createElement('button'); rs.className = 'btn2'; rs.textContent = 'Set everything back'; rs.onclick = () => { options.reset(); for (const d of refresh) d(); showPresets(); this.terrain.spawnWorkers(); this.terrain.reset(); net.send('sync_radius', { r: options.syncRadius() }); this.terrain.lodDirty = true; this.apply(); }; hp.append(rs);
     this.toggles = (name, list) => { const box = this.section(name); for (const [text, get, set] of list.slice().reverse()) { const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span'); i.type = 'checkbox'; t.textContent = text; l.append(t, i); box.prepend(l); i.onchange = () => { set(i.checked); setTimeout(() => this.refresh(), 150); }; refresh.push(() => { i.checked = !!get(); }); } };
     this.buttons = (name, list) => { const d = document.createElement('div'); d.className = 'btns'; d.style.marginTop = '6px'; for (const [text, fn] of list) { const b = document.createElement('button'); b.className = 'btn2'; b.textContent = text; b.onclick = fn; d.append(b); } this.section(name).append(d); };
     // profiler: bar = frame interval, green = main thread busy, yellow = GPU, red line = refresh budget

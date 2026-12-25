@@ -895,8 +895,13 @@ a force at the block in `forces`), steering (a seat that turns wheels), ropes (R
 damage from heavy fast bodies, and meshing big grids in the mesher worker (today: one simple mesh per grid on the main
 thread, rebuilt when its blocks change).
 
-**UI.** Redesigned: pixel outline icons (`client/ui/icons.js`, no emoji anywhere) on smooth panels, tokens at the top of
-`client/style.css`, Nunito embedded (OFL). Systems talk to it only through `UiState` keys and events.
+**UI.** Rule: show what is of use now, answer every touch, explain nothing that explains itself. Neutral dark glass, one-colour signs (`client/ui/glyphs.js`), things in their own colours
+(`icons.js`), one yellow for "chosen" and "here", red for danger; tokens at the top of `client/style.css`, Nunito embedded (OFL). Systems talk to it only through `UiState` keys and events.
+Right thumb: jump keeps its corner whatever is in the hand and shows what a press does now (ui `jumpDoes`: jump, up, glide, fold); the big button (`#attack`) uses what is in the hand (sword, bow, apple)
+and can be dragged to look; the low move (sneak, dodge) is above. Hotbar: seven slots at a time (`PAGE`), swipe or arrows for the rest. Bag and menu: `Hud.js`; settings: `DebugPanel.js` (`page`, `more`).
+`game/player/client/coach.js`: signs on what one can use (`tap.verb` in blocks.json) and one-time hints (a ghost thumb; learned ones are kept in localStorage; off with `?dev`, on with `&hints`).
+Camera: pinching moves it nearer, then into the eyes, then magnifies (option `camDist` keeps the distance); it swings round behind whoever walks sideways unless a finger holds it (`camFollow`, camera.js).
+Jump: a tap counts for 1/8 s (input.js) and .12 s after running off an edge (`rules.player.lateJump`, movement.js).
 
 **Player model.** Done: see §12.
 

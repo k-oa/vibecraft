@@ -20,7 +20,7 @@ export default {
           const r = a && rposOf(a), lh = sel.pickLiquid(sx, sy), wet = lh && (!h || lh.t < h.t); if (h && h.onUse && !r) return h.onUse(it); if (!r && !h && !wet) return;
           return net.send('action', { item: it.id, hit: r || wet ? undefined : hitMsg(h), liquidHit: r || !wet ? undefined : { x: lh.x, y: lh.y, z: lh.z }, power: 1, ...(r ? { target: [r.x, r.y + .7, r.z] } : {}) });
         }
-        if (a) return net.send('interact', { id: a });
+        if (a) { events.emit('did', 'take'); return net.send('interact', { id: a }); }
         if (it.kind === 'charge') return;
         if (h && h.onUse) {   // a block of a moving grid (game/physics) handles itself
           if (it.kind === 'block') h.onPlace(it); else h.onUse(it);
@@ -31,7 +31,7 @@ export default {
           const lh = sel.pickLiquid(sx, sy), liquidHit = lh && (!h || lh.t < h.t) ? { x: lh.x, y: lh.y, z: lh.z } : null;
           net.send('action', { item: it.id, hit: hitMsg(h), liquidHit });
         } else if (it.kind === 'block') {
-          if (h) { const d = sel.ray.ray.direction; net.send('place', { item: it.id, hit: hitMsg(h), look: { x: d.x, y: d.y, z: d.z } }); events.emit('placing', it, resolvePlacement(registry, world, h, it.block, d, atlas.shapes), h); }
+          if (h) { const d = sel.ray.ray.direction; net.send('place', { item: it.id, hit: hitMsg(h), look: { x: d.x, y: d.y, z: d.z } }); events.emit('did', 'build'); events.emit('placing', it, resolvePlacement(registry, world, h, it.block, d, atlas.shapes), h); }
         } else net.send('action', { item: it.id, hit: hitMsg(h) });
         events.emit('use');
       },
