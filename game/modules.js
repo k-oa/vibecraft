@@ -8,6 +8,7 @@ export const MODULES = [
   'player',        // players: movement, avatar, inventory, breaking/placing, item use, emotes
   'entities',      // physical entities: bodies, pickups, lifetimes, anchors
   'chemistry',     // materials x reactions engine (melting, cooking...)
+  'use',           // what a tap does: blocks say it themselves, on the ground and on machines
   'structure',     // structural integrity: unsupported blocks fall (7 Days to Die)
   'physics',       // rigid bodies (Rapier): falling trees, machines, rolling apples, buoyancy, balloons
   'fluids',        // water and sand automaton, bucket

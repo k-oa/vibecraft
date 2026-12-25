@@ -5,6 +5,6 @@
 // It hangs between its axles however long it is (game/structure). On machines it works the same; there it carries players only.
 // Shape and states: shared/world/belts.js. Drawn by game/rotation/client.js.
 export default {
-  name: 'belts', requires: ['core', 'player', 'structure', 'physics', 'rotation'], sides: ['server', 'client'],
+  name: 'belts', requires: ['core', 'use', 'player', 'structure', 'physics', 'rotation'], sides: ['server', 'client'],
   messages: { belt_pick: { dir: 's2c', fields: { on: 'bool', e: 'u32', x: 'i32', y: 'i32', z: 'i32' } } },   // the first shaft this player tapped (e = its machine, 0 = the world)
 };

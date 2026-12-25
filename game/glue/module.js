@@ -3,7 +3,7 @@
 // is that it also joins the world, where things fall: blocks that came with glue hold on to whatever they touch, however far that reaches (layer `glue`, read by
 // game/structure). The glue goes with its block: what is broken or falls has none any more.
 export default {
-  name: 'glue', requires: ['core', 'player', 'structure', 'physics', 'rotation'], sides: ['server', 'client'],
+  name: 'glue', requires: ['core', 'use', 'player', 'structure', 'physics', 'rotation'], sides: ['server', 'client'],
   cellStates: { glue: { type: 'u8', persist: true } },
   messages: {
     // a side of a block: e = the machine (0 = the world), face as everywhere (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z; of the machine itself)

@@ -5,11 +5,10 @@ import { key, kx, ky, kz, N6, qrot, qmul, qinv } from '../physics/cells.js';
 const TAU = Math.PI * 2, F = Math.floor, wrap = a => a - TAU * Math.round(a / TAU), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], clamp = (v, m) => Math.max(-m, Math.min(m, v)), cell = k => [kx(k), ky(k), kz(k)];
 
 const windmill = {
-  name: 'windmill', order: 55.56, deps: ['world', 'registry', 'rules', 'events', 'sessions', 'wind', 'ecs', 'entities', 'system:weather', 'system:matter', 'system:physicsWorld', 'system:rotation'],
-  create({ world, registry, rules, events, sessions, wind, ecs, entities, 'system:weather': weather, 'system:matter': matter, 'system:physicsWorld': ph, 'system:rotation': rotation }) {
+  name: 'windmill', order: 55.56, deps: ['world', 'registry', 'rules', 'events', 'sessions', 'wind', 'ecs', 'entities', 'system:weather', 'system:matter', 'system:physicsWorld', 'system:rotation', 'system:places', 'system:use'],
+  create({ world, registry, rules, events, sessions, wind, ecs, entities, 'system:weather': weather, 'system:matter': matter, 'system:physicsWorld': ph, 'system:rotation': rotation, 'system:places': places, 'system:use': use }) {
     const R = rules.rotation.windmill, MILL = registry.id('windmill'), HUB = registry.id('windmill_hub'), c = ecs.c, V = { x: 0, y: 0, z: 0 };
     const mills = new Map();   // node id (game/rotation) -> {e: the sails, k: the hub's cell in them, axis, a: their angle, w, way, stop, on: machine it is on (0 = world), at: its cell there, ...}
-    const idOf = (e, x, y, z) => { if (!e) return 'w' + [x, y, z]; const s = matter.grids.shift(e); return 'g' + e + ':' + [x - (s & 255), y - (s >> 8 & 255), z - (s >> 16 & 255)]; };
     const cellOf = m => m.on ? m.at + matter.grids.shift(m.on) : -1;   // its cell in the machine now (cells are renumbered when a machine grows)
     const solid = (x, y, z) => !!registry.collision[world.id(x, y, z)];
 
@@ -37,28 +36,26 @@ const windmill = {
     }
 
     function start(s, on, x, y, z, way) {
-      const body = on ? ph.bodies.get(on) : null, hub = [x, y, z], k = on ? key(x, y, z) : 0, at = q => { if (on) return q.some(v => v < 0 || v > 255) ? null : body.cells.get(key(...q)); const v = world.cell(...q); return { id: cellId(v), state: cellState(v) }; }, axis = at(hub).state % 3;
+      const hub = [x, y, z], k = on ? key(x, y, z) : 0, at = q => places.at(on, ...q), axis = at(hub).state % 3;
       const list = sails(hub, axis, at, q => !on && world.isNatural(...q)); if (!list.length) return s.say('Attach blocks to its four turning sides first');
       if (c.grid.size >= rules.physics.maxGrids) return s.say('Too many machines in the world');
       const own = new Set(list.map(q => q.join())), points = outline(list.map(q => q.map((v, i) => v - hub[i])), axis), is = (X, Y, Z) => { if (own.has([X, Y, Z].join())) return false; const b = at([X, Y, Z]); return !!b && !!registry.collision[b.id]; };
       for (let t = 0; t < TAU; t += .06) { const h = hit(points, axis, hub, t, is); if (h) return s.say(`The sails would hit something: ${registry.def(at(h).id).label}`); }
-      const blocks = Object.fromEntries(list.map(q => [q.join(), { ...at(q) }])), m = { on, at: on ? k - matter.grids.shift(on) : 0, hub, axis, a: 0, w: 0, way, stop: false, s, open: 1, look: 0, slow: 0 };
+      const blocks = Object.fromEntries(list.map(q => [q.join(), (({ id, state }) => ({ id, state }))(at(q))])), m = { on, at: on ? k - matter.grids.shift(on) : 0, hub, axis, a: 0, w: 0, way, stop: false, s, open: 1, look: 0, slow: 0 };
       if (on) { const keys = list.map(q => key(...q)); const r = ph.takeOff(on, keys, [[k, HUB, axis]]); m.e = r.e; m.k = k - r.off; }
       else { m.e = ph.gridFromWorld(list, { also: [[...hub, HUB, axis]] }); const p = c.pos.get(m.e); m.k = key(x - Math.round(p.x), y - Math.round(p.y), z - Math.round(p.z)); }
-      m.k -= matter.grids.shift(m.e); mills.set(idOf(on, x, y, z), m);
+      m.k -= matter.grids.shift(m.e); mills.set(places.tag(on, x, y, z), m);
       const worth = list.reduce((n, q) => n + catches(blocks[q.join()]), 0), one = list.length === 1; s.say(`${list.length} block${one ? '' : 's'} catch${one ? 'es' : ''} the wind like ${Math.max(.1, worth) < 10 ? worth.toFixed(1) : Math.round(worth)} of cotton${worth >= R.blocks ? ': as strong as it gets' : worth < list.length * .35 ? '. Lighter blocks work much better' : ''}`);
     }
-    sessions.on('windmill', (s, q) => {
-      const b = q.e ? ph.bodies.get(q.e) : null; if (q.e && (!b || !b.cells)) return; if ((b ? b.cells.get(key(q.x, q.y, q.z))?.id : world.id(q.x, q.y, q.z)) !== MILL) return;
-      const p = sessions.pos(s), w = b ? ph.cellWorld(b, key(q.x, q.y, q.z)) : { x: q.x + .5, y: q.y + .5, z: q.z + .5 }; if (Math.hypot(p.x - w.x, p.y + 1.5 - w.y, p.z - w.z) > rules.player.reach + 2) return;
-      const m = mills.get(idOf(q.e, q.x, q.y, q.z)); if (!m) return start(s, q.e, q.x, q.y, q.z, q.back ? -1 : 1);
-      m.s = s; m.stop = !m.stop; m.far = false; m.told = false; if (!m.stop) m.way = q.back ? -1 : 1; s.say(m.stop ? 'The sails turn back upright and stop' : 'The sails turn again');
-    });
+    use.block('windmill', { start(s, p, back) {
+      const m = mills.get(places.tag(p.e, p.x, p.y, p.z)); if (!m) return start(s, p.e, p.x, p.y, p.z, back ? -1 : 1);
+      m.s = s; m.stop = !m.stop; m.far = false; m.told = false; if (!m.stop) m.way = back ? -1 : 1; s.say(m.stop ? 'The sails turn back upright and stop' : 'The sails turn again');
+    } });
     ph.locks.push(q => { for (const m of mills.values()) if (q.e ? m.on === q.e || m.e === q.e : !m.on && q.list.some(([x, y, z]) => x === m.hub[0] && y === m.hub[1] && z === m.hub[2])) return 'Stop the windmill first'; return null; });
 
     // ---- attaching blocks while they turn: only where they could be when it starts, in its plane and at most `reach` out
     ph.placing.push((e, x, y, z) => { for (const m of mills.values()) if (m.e === e) { const h = cell(m.k + matter.grids.shift(e)), d = [x - h[0], y - h[1], z - h[2]]; if (d[COORD[m.axis]]) return 'Sails are flat: only blocks beside them turn along'; if (d.some(v => Math.abs(v) > R.reach)) return `At most ${R.reach} blocks out`; } return null; });
-    events.on('beforePlace', q => { const m = q.hit && mills.get('w' + [q.hit.x, q.hit.y, q.hit.z]); if (m && N6[q.hit.face]?.[COORD[m.axis]] === 0) q.why = 'Attach it to a sail, or stop the windmill first'; });
+    events.on('beforePlace', q => { const m = q.hit && mills.get(places.tag(0, q.hit.x, q.hit.y, q.hit.z)); if (m && N6[q.hit.face]?.[COORD[m.axis]] === 0) q.why = 'Attach it to a sail, or stop the windmill first'; });
 
     /** nothing holds them any more: they fall */
     function loose(e, joint) { const b = ph.bodies.get(e); if (!b) return; ph.unhinge(b, joint); b.hinged = false; b.anchor = -1; const map = new Map(b.cells); for (const [k, q] of map) if (q.id === HUB) map.delete(k); ph.setCells(e, map); }
@@ -137,7 +134,7 @@ const windmill = {
       if (m.stop && Math.abs(wrap(m.a)) < .04) finish(id, m, b);
     }
     return {
-      mills, /** {n: blocks, w: rad/s, a, open} of a running windmill */ at: (x, y, z) => mills.get('w' + [x, y, z]) || null, onMachine: (e, x, y, z) => mills.get(idOf(e, x, y, z)) || null, start,
+      mills, /** {n: blocks, w: rad/s, a, open} of a running windmill */ at: (x, y, z) => mills.get(places.tag(0, x, y, z)) || null, onMachine: (e, x, y, z) => mills.get(places.tag(e, x, y, z)) || null, start,
       update(dt) { now += dt; for (const [id, m] of [...mills]) turn(id, m, dt); },
     };
   },

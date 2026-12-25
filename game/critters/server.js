@@ -11,8 +11,8 @@ import { BODY, HEAD, headOf } from '../combat/shared.js';
 export const ST = { idle: 0, move: 1, flee: 2, follow: 3, rest: 4, happy: 5, hunt: 6, wind: 7, dead: 8 };
 
 const critters = {
-  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'carry', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire', 'system:harm', 'system:push'],
-  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, carry, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire, 'system:harm': harm, 'system:push': push }) {
+  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'carry', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire', 'system:harm', 'system:push', 'system:use'],
+  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, carry, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire, 'system:harm': harm, 'system:push': push, 'system:use': use }) {
     const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, belt = { x: 0, y: 0, z: 0, top: 0, slope: false }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let spawnT = 0, frame = 0;
     const rnd = (a, b) => a + Math.random() * (b - a), water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; };
@@ -107,7 +107,7 @@ const critters = {
       // electricity went through it: rigid for a moment, whatever it held falls down (game/goblins)
       shocked(e, by) { if (mind.get(e).hp <= 0) return false; events.emit('critterShocked', e, by); return true; }, beside: e => { const p = c.pos.get(e); return { x: p.x + rnd(-1, 1), z: p.z + rnd(-1, 1) }; }, jolted: e => sessions.broadcast('critter_fx', { id: e, fx: 8 }),
     });
-    const holding = s => { const a = c.avatar.get(s.e); return a && (a.held === 'throw' || a.held === 'apple' || a.held === 'baked_apple'); };
+    const holding = s => !!use.food(s);
 
     const lit = s => { const it = items.byName.get(c.avatar.get(s.e)?.held); return !!(it && it.block && registry.lightEmit[it.block] >> 8 > 9); };
     /** hunters: run at the player, bite, back off for a moment, again. Light keeps some away; survival off = everyone is friendly */
@@ -187,7 +187,7 @@ const critters = {
     players.onInteract((s, e) => {
       const m = mind.get(e), p = c.pos.get(e), q = sessions.pos(s); if (!m || !p || Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > 7) return false;
       const cr = c.critter.get(e); if (m.hp <= 0 || cr.state === ST.hunt || cr.state === ST.wind || m.k.sky) return true; if (m.own) { events.emit('critterPet', e, s); return true; } cr.state = ST.happy; m.t = 2.2; m.sp = 0;
-      if (m.k.food && holding(s) && players.take(s, 'apple', 1) !== false) { m.friend = s; m.friendT = 150; s.say(`The ${m.k.label.toLowerCase()} likes you: it follows you now`); }
+      if (m.k.food && use.feed(s)) { m.friend = s; m.friendT = 150; s.say(`The ${m.k.label.toLowerCase()} likes you: it follows you now`); }
       sessions.broadcast('critter_fx', { id: e, fx: 1 }); return true;
     });
     // ---- kinds of mobs as things of commands (server/services/Commands.js): /goblin makes one, /list goblin, /tp goblin, /kill goblin 20

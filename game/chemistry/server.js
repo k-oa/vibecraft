@@ -20,6 +20,7 @@
 //   touch:<element> entities in contact with an element (matter.touching), checked five times a second
 // `after` delays the effect (seconds, or a property path of the target such as 'melts.after'); `require` is checked when the effect
 // runs: {near, around} (that element is still around the target), {not: component(s)} (entities).
+import places from './places.js';
 import { cellId, cellState, cellLiquid, liqType, liqAmount, makeLiq, LIQ_EIGHTH, LIQ_FULL } from '../../shared/world/coords.js';
 import { propAt } from '../../shared/registry/MaterialRegistry.js';
 import { HEAT, SHAPE } from '../../shared/registry/BlockRegistry.js';
@@ -128,4 +129,4 @@ const chemistry = {
   },
 };
 
-export default { systems: [matterSystem, chemistry] };
+export default { systems: [matterSystem, places, chemistry] };

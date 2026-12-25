@@ -33,7 +33,7 @@ y 1
 LWWWWP
 .....E
 cam 30 35 8 off
-js vibecraft.container.get('net').send('switch', { e: 0, x: o[0], y: o[1] + 1, z: o[2] + 1 })
+js vibecraft.container.get('net').send('use_block', { on: true, back: false, e: 0, x: o[0], y: o[1] + 1, z: o[2] + 1 })
 wait 1
 cam 30 35 8 on`,
   cogs: `S = stone

@@ -3,7 +3,7 @@
 // (server.js: moods, fighting, eating), how something so large finds its way (path.js), their looks and acting (client.js, client/model.js), and climbing on
 // them (client/ride.js: anywhere on the moving body).
 export default {
-  name: 'trolls', requires: ['core', 'player', 'harm', 'critters', 'entities', 'survival', 'combat', 'time', 'weather', 'ambience'], sides: ['server', 'client'],
+  name: 'trolls', requires: ['core', 'use', 'player', 'harm', 'critters', 'entities', 'survival', 'combat', 'time', 'weather', 'ambience'], sides: ['server', 'client'],
   // look: seed, kind = look % 3; act: ACT in shared.js, n counts up whenever one begins; temper: hungry, neutral, playful; say: the bubble; spot: which weak place glows; held: entity of the player in its hand
   components: { troll: { sync: 'all', fields: { look: 'u32', act: 'u8', n: 'u8', mood: 'u8', temper: 'u8', say: 'u8', spot: 'u8', held: 'u32' } } },
   messages: {

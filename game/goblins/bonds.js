@@ -10,14 +10,13 @@ import { ACT, BARE, BOW, WEAPONS, kind, gest, S } from './shared.js';
 import { ST } from '../critters/server.js';
 import { TEMPER, MOOD, ACT as TROLL } from '../trolls/shared.js';
 const HER = { mood: MOOD.angry, temper: -1, act: -1 };   // game/succubi: a foe like an angry troll
-const FOOD = new Set(['apple', 'throw']);
 
-export function bonds({ c, crit, harm, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm, dist, rnd, pick, chance }) {
+export function bonds({ c, crit, harm, use, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm, dist, rnd, pick, chance }) {
   let now = 0; const held = s => c.avatar.get(s.e)?.held, foe = s => (s.goblinFoe || 0) > now, trust = (g, s) => g.bond === s ? 9 : g.camp?.trust?.get(s) || 0, alive = g => g && !g.m.dead && g.m.hp > 0, near = (g, r) => { const p = c.pos.get(g.e); return [...mind.values()].filter(o => o !== g && alive(o) && dist(c.pos.get(o.e), p) < r); };
   const B = {
     trust,
     /** does this goblin let that player come near? */
-    peace: (g, s) => !foe(s) && (trust(g, s) >= 2 || FOOD.has(held(s))),
+    peace: (g, s) => !foe(s) && (trust(g, s) >= 2 || use.food(s)),
     /** it looks at a friend, or at the apple */
     greet(g, p, s, q) {
       g.notice = .8; if (g.do || g.job && ['sleep', 'beg', 'follow', 'dance', 'comfort'].includes(g.job.k)) return; const T = trust(g, s), d = dist(p, q);
@@ -26,7 +25,7 @@ export function bonds({ c, crit, harm, mind, sessions, players, say, play, act, 
     },
     /** an apple, or a pat */
     pet(g, s) {
-      if (g.mode === 'troll') return true; if (!FOOD.has(held(s)) || foe(s) || players.take(s, 'apple', 1) === false) return false; const k = g.camp, first = g.bond !== s; g.bond = s; g.bondT = 240; g.job = null; g.do = null; if (k) { k.trust ||= new Map(); k.trust.set(s, (k.trust.get(s) || 0) + 1); }
+      if (g.mode === 'troll') return true; if (!use.food(s) || foe(s) || !use.feed(s)) return false; const k = g.camp, first = g.bond !== s; g.bond = s; g.bondT = 240; g.job = null; g.do = null; if (k) { k.trust ||= new Map(); k.trust.set(s, (k.trust.get(s) || 0) + 1); }
       face(g, sessions.pos(s)); play(g, first ? 'joy' : pick(['spinaround', 'laugh', 'cartwheel'])); g.next = 'hum'; say(g, S.heart, 3); sessions.broadcast('critter_fx', { id: g.e, fx: 1 }); g.m.hp = Math.min(g.m.k.hp, g.m.hp + 8);
       const n = k ? k.trust.get(s) : 9; s.say(first && n < 2 ? 'The goblin likes you and comes along' : n === 2 ? 'You are welcome in this goblin camp now' : 'The goblin is happy'); if (n === 2) for (const o of near(g, 24)) if (o.camp === k && o.mode !== 'troll') { if (o.mode !== 'idle') calm(o); o.next = pick(['clap', 'joy', 'wave']); say(o, pick([S.heart, S.star, S.thumb]), 2.2); } return true;
     },

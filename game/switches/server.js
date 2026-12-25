@@ -1,13 +1,12 @@
 // Switches (server). See module.js. The weak current is worked out from all switches that are on whenever something changed that could matter, and compared with what was there.
-import { cellFromKey, cellId, cellKey, cellState } from '../../shared/world/coords.js';
+import { cellFromKey, cellId, cellKey, cellState, DIRS } from '../../shared/world/coords.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { atFace } from '../../shared/world/pieces.js';
-import { key } from '../physics/cells.js';
-const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], ON = 8;
+const N6 = DIRS, ON = 8;
 
 const switches = {
-  name: 'switches', order: 55.65, deps: ['world', 'registry', 'rules', 'events', 'sessions', 'ecs', 'cellStates', 'system:chemistry', 'system:matter', 'system:shock'],
-  create({ world, registry, rules, events, sessions, ecs, cellStates, 'system:chemistry': chemistry, 'system:matter': matter, 'system:shock': shock }) {
+  name: 'switches', order: 55.65, deps: ['world', 'registry', 'rules', 'events', 'ecs', 'cellStates', 'system:chemistry', 'system:matter', 'system:shock', 'system:places', 'system:use'],
+  create({ world, registry, rules, events, ecs, cellStates, 'system:chemistry': chemistry, 'system:matter': matter, 'system:shock': shock, 'system:places': places, 'system:use': use }) {
     const c = ecs.c, R = rules.switches, weak = cellStates.layer('weak'), charge = cellStates.layer('charge'), G = () => matter.grids, p3 = [0, 0, 0];
     const isSwitch = id => registry.shape[id] === SHAPE.SWITCH, isButton = id => registry.def(id)?.model === 'button', lampTo = id => { const l = registry.def(id)?.lamp; return l ? registry.id(l) : 0; }, lit = id => !!registry.lightEmit[id];
     const on = new Map(), pressed = new Map(), lamps = new Map(); let dirty = false, tick = 0, was = '';   // cell key -> [x, y, z] of switches that are on; button -> seconds left; lamps to look at
@@ -52,12 +51,9 @@ const switches = {
 
     // ---- tapping
     function flip(e, x, y, z) {
-      const k = e ? key(x, y, z) : 0, b = e ? G().block(e, k) : { id: world.id(x, y, z), state: world.state(x, y, z) }; if (!b || !isSwitch(b.id)) return false; if (isButton(b.id) && b.state & ON) { if (!e) pressed.get(cellKey(x, y, z)).t = R.button; return true; }
-      if (e) G().put(e, k, { id: b.id, state: b.state ^ ON }); else world.set(x, y, z, b.id, b.state ^ ON); return true;
+      const p = places.at(e, x, y, z); if (!p || !isSwitch(p.id)) return false; if (isButton(p.id) && p.state & ON) { if (!e) pressed.get(cellKey(x, y, z)).t = R.button; return true; } places.put(p, p.id, p.state ^ ON); return true;
     }
-    sessions.on('switch', (s, m) => {
-      const b = m.e ? G().block(m.e, key(m.x, m.y, m.z)) : { x: m.x + .5, y: m.y + .5, z: m.z + .5 }, p = sessions.pos(s); if (!b || Math.hypot(p.x - b.x, p.y + 1.5 - b.y, p.z - b.z) > rules.player.reach + 2) return; flip(m.e, m.x, m.y, m.z);
-    });
+    use.block('switch', { start: (s, p) => flip(p.e, p.x, p.y, p.z) });
     const held = new Map();   // pressed buttons on machines: machine:cell without its shift -> seconds
     function release(dt) {
       for (const [, b] of [...pressed]) if ((b.t -= dt) <= 0) { const id = world.id(b.x, b.y, b.z), st = world.state(b.x, b.y, b.z); if (isButton(id)) world.set(b.x, b.y, b.z, id, st & ~ON); }

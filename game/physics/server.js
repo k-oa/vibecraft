@@ -539,9 +539,9 @@ const physicsWorld = {
       /** a running sum of how far its cells have moved up (grow): whoever remembers a cell key adds what has come since */
       shift: e => c.grid.get(e)?.shift || 0,
       *bodies() { for (const [e, b] of bodies) if (b.kind === 'grid') yield [e, b.cells]; },
+      cell(e, k) { const b = bodies.get(e); return b && b.kind === 'grid' && (b.edits.has(k) ? b.edits.get(k) : b.cells.get(k)) || null; },
       block(e, k) {
-        const b = bodies.get(e); if (!b || b.kind !== 'grid') return null; const blk = b.edits.has(k) ? b.edits.get(k) : b.cells.get(k); if (!blk) return null;
-        const w = cellWorld(b, k); return { e, k, id: blk.id, state: blk.state, x: w.x, y: w.y, z: w.z };
+        const blk = grids.cell(e, k); if (!blk) return null; const w = cellWorld(bodies.get(e), k); return { e, k, id: blk.id, state: blk.state, x: w.x, y: w.y, z: w.z };
       },
       at(x, y, z) { for (const [e, b] of bodies) { if (b.kind !== 'grid') continue; const w = cellWorldCenter(b); if (Math.abs(w.x - x) > b.r || Math.abs(w.y - y) > b.r || Math.abs(w.z - z) > b.r) continue; const k = cellAt(b, x, y, z), g = k >= 0 && grids.block(e, k); if (g) { g.point = local(b, x, y, z, k); return g; } } return null; },
       near(x, y, z, r, fn) {

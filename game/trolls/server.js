@@ -13,8 +13,8 @@ import { makeWalker } from './path.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), LEGS = 62, SIGHT = 26;
 
 const trolls = {
-  name: 'trolls', order: 57.5, deps: ['ecs', 'events', 'sessions', 'terrain', 'world', 'physics', 'registry', 'entities', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:time', 'system:weather'],
-  create({ ecs, events, sessions, terrain, world, physics, registry, entities, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:time': time, 'system:weather': weather }) {
+  name: 'trolls', order: 57.5, deps: ['ecs', 'events', 'sessions', 'terrain', 'world', 'physics', 'registry', 'entities', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:time', 'system:weather'],
+  create({ ecs, events, sessions, terrain, world, physics, registry, entities, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:time': time, 'system:weather': weather }) {
     const c = ecs.c, mind = new Map(), walker = makeWalker({ world, physics, registry }), rocks = [], rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)]; let spawnT = 12, searched = false;
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .27 && u < .73; }, solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
     /** make the animal e a troll. wild: the sun turns it to stone */
@@ -45,8 +45,8 @@ const trolls = {
     events.on('critterDied', e => { const T = mind.get(e); if (T) { drop(T, 0, 4, 0); const d = D(T); if (d) { d.act = 0; d.say = 0; d.spot = 0; d.n = d.n + 1 & 255; } T.m.dead = 4.6; } });
     // an apple: a friend for a playful one, a truce with a neutral one, and a third of a meal for a hungry one
     events.on('critterPet', (e, s) => {
-      const T = mind.get(e); if (!T || T.act === ACT.stone || T.held) return; const h = c.avatar.get(s.e)?.held, food = h === 'apple' || h === 'throw'; if (T.angry > 0 && !food) return;
-      if (food && ![ACT.topple, ACT.chew].includes(T.act) && players.take(s, 'apple', 1) !== false) {
+      const T = mind.get(e); if (!T || T.act === ACT.stone || T.held) return; const food = use.food(s); if (T.angry > 0 && !food) return;
+      if (food && ![ACT.topple, ACT.chew].includes(T.act) && use.feed(s)) {
         sessions.broadcast('critter_fx', { id: e, fx: 1 });
         if (hungry(T)) { act(T, ACT.chew); T.cool = 1; if (++T.apples >= 3) { fed(T); s.say('The troll is not hungry any more'); } else { say(T, SAY.apple, 3); s.say(T.apples === 1 ? 'It is still hungry' : 'Almost full'); } }
         else if (playful(T)) { calmDown(T); T.friend = s; D(T).mood = MOOD.friend; act(T, ACT.happy); say(T, SAY.heart, 4); s.say('The troll likes you! It follows you and carries you'); }
