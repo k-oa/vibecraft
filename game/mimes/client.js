@@ -18,8 +18,8 @@ const VIEW = 64, S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (
 const nameOf = a => a >= GEST ? GNAMES[a - GEST] : NAMES[a], clipOf = n => CLIPS.get(CLIP_OF[n] || n);
 
 const mimeView = {
-  name: 'mimeView', order: 67.2, deps: ['ecs', 'renderer', 'net', 'resources', 'sound', 'particles', 'player', 'physics', 'events', 'replica', 'options', 'system:character', 'system:critterView', 'system:weather', 'terrainRenderer', 'wind', 'system:grids'],
-  create({ ecs, renderer, net, resources, sound, particles: P, player, physics, events, replica, 'system:character': character, 'system:critterView': crit, 'system:weather': weather, terrainRenderer, wind }) {
+  name: 'mimeView', order: 67.2, deps: ['ecs', 'renderer', 'resources', 'sound', 'particles', 'player', 'physics', 'events', 'replica', 'options', 'system:character', 'system:critterView', 'system:weather', 'terrainRenderer', 'wind', 'system:grids', 'system:effects'],
+  create({ ecs, renderer, resources, sound, particles: P, player, physics, events, replica, 'system:character': character, 'system:critterView': crit, 'system:weather': weather, terrainRenderer, wind, 'system:effects': moments }) {
     const c = ecs.c, opts = resources.appearance, face = faceCode(Object.fromEntries(opts.expressions.map((x, i) => [x.id, i]))), view = new Map(), cam = renderer.cam, glass = glassViews(renderer.scene), air = { x: 0, y: 0, z: 0 }, at = e => c.pos.get(e);
     solidGlass(physics, c, at);
     ecs.onRemove('glass', e => glass.drop(e));
@@ -76,12 +76,9 @@ const mimeView = {
       return F_;
     }
     // ---- glass: seen when something is at it
-    net.on('mime_fx', m => {
-      if (m.fx >= 10) {   // a balloon: bang, scraps of rubber, a ring of air
-        const c0 = BAL[(m.fx - 10) % BAL.length], at = { x: m.x, y: m.y, z: m.z }; sound.play('pop', { ...at, vol: 1.2, pitch: .75, gap: 0 }); sound.play('clapp', { ...at, vol: .9, pitch: .8, gap: 0 }); P.burst(Math.round(26 * (.4 + .6 * P.O.particles)), { ...at, vy: 1.6, color: [c0, c0, c0, 0xffffff], size: .13, size2: .07, life: .9, g: 11, spin: 9, floor: true, drag: .8 }, { p: .22, v: 4.4 }); for (let i = 0; i < 18; i++) { const w = i / 18 * 6.283; P.add({ ...at, vx: C(w) * 6.5, vz: S(w) * 6.5, vy: .2, color: 0xffffff, size: .13, size2: .04, life: .32, drag: 4, a: .85 }); } P.add({ ...at, color: 0xffffff, size: .3, size2: 1.5, life: .14, kind: 1, a: .9 }); return; }
-      if (m.fx === 4) { sound.play('slide', { x: m.x, y: m.y, z: m.z, vol: .6, pitch: 1.7, gap: 0 }); sound.play('squeak', { x: m.x, y: m.y, z: m.z, vol: .5, pitch: 1.6, gap: 0 }); return; }
-      if (m.fx === 1) { glass.touch(m.x, m.y, m.z, 1, .6); sound.play('glass', { x: m.x, y: m.y, z: m.z, vol: .6, gap: 0 }); P.burst(5, { x: m.x, y: m.y, z: m.z, color: PALE, size: .07, life: .5, g: 10, vy: 1, floor: true }, { p: .08, v: 1.6 }); return; }
-      let k = 0, q = 0; for (const [e, g] of c.glass) { const p = at(e); if (p && Math.hypot(p.x - m.x, p.z - m.z) < .2) { k = g.k; q = g.q; } } for (let i = 0; i < 4; i++) setTimeout(() => sound.play('glass', { x: m.x, y: m.y + 1, z: m.z, vol: .8 - i * .15, pitch: 1 - i * .12, gap: 0 }), i * 55);
+    moments.tint('balloon.pop', v => BAL[v % BAL.length]); moments.on('glass.tap', m => glass.touch(m.x, m.y, m.z, 1, .6));
+    moments.on('glass.break', m => {   // shards from where the panes were
+      let k = 0, q = 0; for (const [e, g] of c.glass) { const p = at(e); if (p && Math.hypot(p.x - m.x, p.z - m.z) < .2) { k = g.k; q = g.q; } }
       const shard = (x, z, n) => { for (let i = 0; i < n; i++) P.add({ x: x === null ? m.x + R(-1, 1) * WALL.w : x, y: m.y + R(.1, 2.4), z: z === null ? m.z + R(-1, 1) * WALL.w : z, vx: R(-1.6, 1.6), vy: R(-.5, 2.2), vz: R(-1.6, 1.6), color: PALE[Math.random() * 3 | 0], size: R(.06, .17), size2: .04, life: R(.5, 1.1), g: 12, spin: R(-9, 9), a: .85, floor: true, bounce: .3 }); }, n = Math.round(34 * (.3 + .7 * P.O.particles)); if (k === 0) q & 1 ? shard(m.x, null, n) : shard(null, m.z, n); else for (const s of [-1, 1]) { shard(m.x + s * BOX.r, null, n >> 1); shard(null, m.z + s * BOX.r, n >> 1); }
     });
     const press = new Map();

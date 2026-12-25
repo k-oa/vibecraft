@@ -1,7 +1,7 @@
 // Harm (server). See module.js.
 const harm = {
-  name: 'harm', order: 36, deps: ['events', 'sessions', 'resources', 'system:push', 'system:matter', 'system:fire'],
-  create({ events, sessions, resources, 'system:push': push, 'system:matter': matter, 'system:fire': fire }) {
+  name: 'harm', order: 36, deps: ['events', 'sessions', 'resources', 'system:push', 'system:matter', 'system:fire', 'system:effects'],
+  create({ events, sessions, resources, 'system:push': push, 'system:matter': matter, 'system:fire': fire, 'system:effects': effects }) {
     const K = resources.harm.kinds, groups = new Map();
     const known = kind => { if (!K[kind]) throw new Error(`No harm of kind "${kind}" (shared/resources/harm.json)`); return K[kind]; };
     const groupOf = e => { for (const G of groups.values()) if (G.has(e)) return G; return null; };
@@ -15,7 +15,7 @@ const harm = {
     function hurt(e, n, opt = {}) { const G = groupOf(e), kind = opt.kind || 'blow'; known(kind); if (!G || !(n > 0)) return 0; n *= through(e, kind); return n > 0 ? G.take(e, n, { ...opt, kind }) || 0 : 0; }
 
     /** is he just dodging? Whoever struck at him (who: an entity, null for a thing that flies) stands there dazed. quiet: without the stars */
-    function evades(who, s, quiet = false) { if (!(s.dodgeT > 0)) return false; if (who !== null) { if (!quiet) sessions.broadcast('critter_fx', { id: who, fx: 6 }); events.emit('perfectDodge', s, who); } return true; }
+    function evades(who, s, quiet = false) { if (!(s.dodgeT > 0)) return false; if (who !== null) { if (!quiet) effects.play('dizzy', who); events.emit('perfectDodge', s, who); } return true; }
     /**
      * somebody (who: entity, or null: a thing that flies) strikes at a player who is within its reach. n half hearts, kind, thrown {x, y, z} (system:push), web: seconds in silk, heat: it burns.
      * -> 'dodged' | 'missed' (whirls with the sword, has fainted or just woken up) | 'hit'

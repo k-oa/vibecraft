@@ -6,16 +6,16 @@ import { tintObject } from '../../client/render/lighting/Lighting.js';
 const FIRE = [0xffffff, 0xfff1b8, 0xffd166, 0xff9d4d, 0xff6b3d], SMOKE = [0x3e3546, 0x625565, 0x7f708a, 0x9babb2];
 
 const tntView = {
-  name: 'tntView', order: 62, deps: ['ecs', 'net', 'renderer', 'atlas', 'registry', 'lighting', 'particles', 'splashes', 'decals', 'sound', 'events', 'movement', 'physics', 'system:lighting'],
-  create({ ecs, net, renderer, atlas, registry, lighting, particles: P, splashes, decals, sound, events, movement, physics, 'system:lighting': light }) {
-    const c = ecs.c, lit = new Map(), col = new THREE.Color(), blasts = [], ID = registry.id('tnt'), cam = renderer.cam;
+  name: 'tntView', order: 62, deps: ['ecs', 'net', 'renderer', 'atlas', 'registry', 'lighting', 'particles', 'splashes', 'decals', 'sound', 'movement', 'physics', 'system:lighting', 'system:effects'],
+  create({ ecs, net, renderer, atlas, registry, lighting, particles: P, splashes, decals, sound, movement, physics, 'system:lighting': light, 'system:effects': effects }) {
+    const c = ecs.c, lit = new Map(), col = new THREE.Color(), blasts = [], ID = registry.id('tnt');
     ecs.onRemove('primed', e => { const m = lit.get(e); if (m) { renderer.scene.remove(m.g); m.g.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); lit.delete(e); } });
     const ringMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { a: { value: 1 }, col: { value: new THREE.Color(1, .85, .6) } }, vertexShader: 'varying vec2 u; void main(){ u = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; uniform float a; uniform vec3 col; void main(){ float n = 5. + (1. - a) * 22., r = length((floor(u * n) + .5) / n), k = r > .97 ? 0. : r > .86 ? 1. : r > .74 ? .5 : 0.; k *= floor(a * 5. + .9) / 5.; gl_FragColor = vec4((r > .86 ? vec3(1., .95, .72) : vec3(.98, .47, .12)) * k, k); }' });
     const ringGeo = new THREE.PlaneGeometry(2, 2); ringGeo.rotateX(-Math.PI / 2);
     const ballMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { a: { value: 1 } }, vertexShader: 'varying vec3 n, v; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n, v; uniform float a; void main(){ float r = 1. - abs(dot(normalize(floor(normalize(n) * 9. + .5)), normalize(v))), k = (r > .72 ? .8 : r > .5 ? .34 : r > .3 ? .12 : 0.) * a; gl_FragColor = vec4(vec3(1., .82, .5) * k, k); }' }), ballGeo = new THREE.SphereGeometry(1, 24, 16);
     net.on('explosion', m => {
-      const { x, y, z, power: p, wet } = m, d = cam.position.distanceTo(col.v = new THREE.Vector3(x, y, z)), at = { x, y, z };
-      events.emit('shake', Math.max(0, 1.15 - d / 42)); events.emit('flash', [1, .95, .8], Math.max(0, .55 - d / 60), 5); sound.play('boom', { ...at, far: 160, vol: wet ? .7 : 1.2, pitch: wet ? .7 : 1, verb: true, gap: 60 });
+      const { x, y, z, power: p, wet } = m, at = { x, y, z };
+      effects.show(wet ? 'blast.water' : 'blast', at);
       if (wet) {
         P.burst(60, { ...at, color: [0xffffff, 0xc7f0ff, 0x8fd3ff], size: .22, size2: .08, life: 1.1, vy: 5, drag: 1.6, a: .8 }, { p: .8, v: 6 });
         let sy = y; while (sy < y + 40 && movement.waterHeight(Math.floor(x), Math.floor(sy), Math.floor(z)) === 1) sy++; sy = Math.floor(sy) + .9;

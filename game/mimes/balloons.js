@@ -7,19 +7,19 @@ import { PETS, MOST } from './shared.js';
 // near: how close it goes; wind: seconds of warning; reach, dmg, kb: the blow; rest: seconds until the next one
 const WAYS = { balloon_dog: { near: 1.3, wind: .4, reach: 1.55, dmg: 1, kb: 4, rest: 1.2 }, balloon_rabbit: { near: 3, wind: .36, reach: .9, dmg: 1, kb: 5, rest: 1.5 }, balloon_giraffe: { near: 2, wind: .62, reach: 2.6, dmg: 2, kb: 7, rest: 2.1 }, balloon_bird: { near: 3.2, wind: .42, reach: 1, dmg: 1, kb: 4, rest: 2.4 } };
 
-export function balloonAnimals({ c, crit, events, sessions, survival, harm, push, entities, go, fx }) {
+export function balloonAnimals({ c, crit, events, sessions, survival, harm, push, entities, go, effects }) {
   const all = new Map(), of = g => { let n = 0; for (const b of all.values()) if (b.owner === g && !b.out) n++; return n; };
   /** one more for mime g: kind (index in PETS), colour. Returns the entity or null */
   function make(g, kind, colour, x, y, z) { if (of(g) >= MOST) return null; const e = crit.add(PETS[kind], x, y, z, colour), m = crit.all.get(e); m.own = m.sure = m.noGlass = true; m.yaw = g.m.yaw; c.critter.get(e).yaw = g.m.yaw; m.ty = y + 1; c.vel.get(e).y = 3; all.set(e, { e, m, owner: g, way: WAYS[PETS[kind]], t: 0, phase: 'born', rest: rnd(.3, 1), side: Math.random() < .5 ? 1 : -1, a: rnd(0, 6.28) }); return e; }
   events.on('critterDied', (e, k, p) => { const b = all.get(e); if (b) pop(b, p); });
   /** bang: everybody near gets a push, nobody is hurt */
   function pop(b, p) {
-    all.delete(b.e); const x = p.x, y = p.y + b.m.k.h * .5, z = p.z, R = 3; fx(10 + (c.critter.get(b.e)?.variant ?? 0), x, y, z); const shove = q => { const d = Math.hypot(q.x - x, q.z - z), h = Math.abs(q.y + .6 - y); if (d > R || h > 2.6) return null; const k = 1 - d / R * .6; return d < .05 ? { x: rnd(-1, 1) * 2, y: 2.8 * k, z: rnd(-1, 1) * 2 } : { x: (q.x - x) / d * 5.5 * k, y: 2.8 * k, z: (q.z - z) / d * 5.5 * k }; };
+    all.delete(b.e); const x = p.x, y = p.y + b.m.k.h * .5, z = p.z, R = 3; effects.at('balloon.pop', { x, y, z }, { v: c.critter.get(b.e)?.variant ?? 0 }); const shove = q => { const d = Math.hypot(q.x - x, q.z - z), h = Math.abs(q.y + .6 - y); if (d > R || h > 2.6) return null; const k = 1 - d / R * .6; return d < .05 ? { x: rnd(-1, 1) * 2, y: 2.8 * k, z: rnd(-1, 1) * 2 } : { x: (q.x - x) / d * 5.5 * k, y: 2.8 * k, z: (q.z - z) / d * 5.5 * k }; };
     push.wave(shove, { skip: b.e, stun: .22 });
     entities.remove(b.e);
   }
   /** the knot comes undone: it whizzes about, smaller and smaller, and is gone */
-  function letGo(b) { if (b.out) return; b.out = true; b.t = 0; b.m.hp = 0; b.m.dead = 1; c.critter.get(b.e).state = ST.dead; const p = c.pos.get(b.e); fx(4, p.x, p.y, p.z); }
+  function letGo(b) { if (b.out) return; b.out = true; b.t = 0; b.m.hp = 0; b.m.dead = 1; c.critter.get(b.e).state = ST.dead; const p = c.pos.get(b.e); effects.at('balloon.out', p); }
   function hit(b, s, p, q, dmg = b.way.dmg) { const d = dist(p, q) || 1; harm.attack(b.e, s, { n: dmg, thrown: { x: (q.x - p.x) / d * b.way.kb, y: 3, z: (q.z - p.z) / d * b.way.kb } }); }
   function mind(b, dt) {
     const { e, m, way: W, owner: g } = b, p = c.pos.get(e), cr = c.critter.get(e), v = c.vel.get(e), s = g.target, q = s && sessions.pos(s); b.t += dt;
@@ -28,7 +28,7 @@ export function balloonAnimals({ c, crit, events, sessions, survival, harm, push
     const d = dist(p, q), look = Math.atan2(q.x - p.x, q.z - p.z), fly = m.k.move === 'fly', still = () => { m.sp = 0; if (cr.state !== ST.wind) cr.state = ST.idle; }; b.rest -= dt; m.look = undefined;
     if (b.phase === 'born') { m.yaw = look; still(); if (fly) m.ty = p.y + 1; if (b.t > .55) b.phase = 'hunt'; return; }
     if (b.phase === 'wind') {   // fair warning: it stands still and shakes
-      m.sp = 0; cr.state = ST.wind; if (b.t < W.wind * .7) m.yaw = look; if (b.t < W.wind) return; b.phase = 'go'; b.t = 0; b.done = false; sessions.broadcast('critter_fx', { id: e, fx: 3 }); const a = m.yaw;
+      m.sp = 0; cr.state = ST.wind; if (b.t < W.wind * .7) m.yaw = look; if (b.t < W.wind) return; b.phase = 'go'; b.t = 0; b.done = false; effects.play('strike', e); const a = m.yaw;
       if (m.k.name === 'balloon_dog') { v.x = Math.sin(a) * 6; v.z = Math.cos(a) * 6; v.y = 2; } if (m.k.name === 'balloon_rabbit') { const f = Math.min(7.5, d * 1.75); v.x = Math.sin(a) * f; v.z = Math.cos(a) * f; v.y = 6.2; m.hop = 1; } return;
     }
     if (b.phase === 'go') {

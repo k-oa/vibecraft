@@ -13,8 +13,8 @@ const VIEW = 72, S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (
 const TUNE = [[[0, 0, 2], [2, 3, 1], [3, 5, 1], [4, 7, 3], [7, 5, 1]], [[0, 3, 2], [2, 5, 1], [3, 3, 1], [4, 0, 3], [7, -2, 1]], [[0, -4, 2], [2, 0, 1], [3, 3, 1], [4, 5, 2], [6, 7, 2]], [[0, 8, 2], [2, 7, 1], [3, 3, 1], [4, 5, 4]]], BEAT = .62;
 
 const mermaidView = {
-  name: 'mermaidView', order: 67.4, deps: ['ecs', 'renderer', 'net', 'resources', 'sound', 'particles', 'splashes', 'player', 'events', 'replica', 'items', 'itemViews', 'lighting', 'movement', 'system:character', 'system:critterView', 'system:lighting', 'terrainRenderer'],
-  create({ ecs, renderer, net, resources, sound, particles: P, splashes, player, events, replica, items, itemViews, lighting, movement, 'system:character': character, 'system:critterView': crit, 'system:lighting': light, terrainRenderer }) {
+  name: 'mermaidView', order: 67.4, deps: ['ecs', 'renderer', 'resources', 'sound', 'particles', 'splashes', 'player', 'events', 'replica', 'items', 'itemViews', 'lighting', 'movement', 'system:character', 'system:critterView', 'system:lighting', 'terrainRenderer', 'system:effects'],
+  create({ ecs, renderer, resources, sound, particles: P, splashes, player, events, replica, items, itemViews, lighting, movement, 'system:character': character, 'system:critterView': crit, 'system:lighting': light, terrainRenderer, 'system:effects': effects }) {
     const c = ecs.c, opts = resources.appearance, face = faceCode(Object.fromEntries(opts.expressions.map((x, i) => [x.id, i]))), view = new Map(), cam = renderer.cam, local = id => id ? replica.toLocal.get(id - 1) : undefined, at = e => c.transform.get(e)?.pos || c.rpos.get(e) || c.pos.get(e), L = new THREE.Color();
     const drop = e => { const g = view.get(e); if (!g) return; view.delete(e); if (c.model.get(e) === g.m) { c.model.delete(e); c.transform.delete(e); c.body.delete(e); c.expression.delete(e); } if (g.m.baked) g.m.baked.tex.dispose(); disposeCharacter(g.m); };
     ecs.onRemove('mermaid', drop);
@@ -22,17 +22,14 @@ const mermaidView = {
     /** height of the water over a point, or null */
     function surf(p) { let y = Math.floor(p.y + .4), X = Math.floor(p.x), Z = Math.floor(p.z), h = movement.waterHeight(X, y, Z); if (!h) { h = movement.waterHeight(X, --y, Z); if (!h) return null; } while (h >= 1 && y < p.y + 30) { const n = movement.waterHeight(X, y + 1, Z); if (!n) break; h = n; y++; } return y + h; }
     const burst = (p, k = 1) => { splashes.crown(p.x, p.y, p.z, .3 * k, .9 * k, .8 * k, .5); splashes.drops(Math.round(22 * k), { x: p.x, y: p.y + .05, z: p.z, vy: 3.6 * k, size: .1 }, { p: .3 * k, v: 1.8 * k }); P.burst(Math.round(8 * k), { x: p.x, y: p.y + .1, z: p.z, vy: 1.2, color: 0xffffff, size: .2, size2: .5, life: .6, kind: 2, a: .5, lit: true }, { p: .35 * k, v: 1.4 }); };
-    net.on('mermaid_fx', m => {
-      const p = { x: m.x, y: m.y, z: m.z }, e = replica.toLocal.get(m.id), q = e !== undefined ? at(e) : null;
-      if (m.fx === 1) {   // a fin full of water, right into the face
-        burst(p, 1.5); sound.play('splash', { ...p, vol: 1.1, gap: 0 }); if (q) { for (let i = 0; i < 46; i++) { const T = R(.42, .6), x = p.x + R(-.5, .5), z = p.z + R(-.5, .5); P.add({ x, y: p.y + R(0, .5), z, vx: (q.x - x + R(-.5, .5)) / T, vy: (q.y + 1.1 - p.y) / T + 5 * T + R(-.6, .6), vz: (q.z - z + R(-.5, .5)) / T, color: i % 3 ? 0x9fd8ff : 0xffffff, size: R(.07, .16), size2: .05, life: T + .25, g: 10, floor: true }); }
+    // what the table (effects.json) does not say
+    effects.on('soaked', (p, { e }) => {   // a fin full of water, right into the face
+        burst(p, 1.5); const q = e !== undefined && at(e); if (q) { for (let i = 0; i < 46; i++) { const T = R(.42, .6), x = p.x + R(-.5, .5), z = p.z + R(-.5, .5); P.add({ x, y: p.y + R(0, .5), z, vx: (q.x - x + R(-.5, .5)) / T, vy: (q.y + 1.1 - p.y) / T + 5 * T + R(-.6, .6), vz: (q.z - z + R(-.5, .5)) / T, color: i % 3 ? 0x9fd8ff : 0xffffff, size: R(.07, .16), size2: .05, life: T + .25, g: 10, floor: true }); }
           setTimeout(() => { sound.play('splash', { x: q.x, y: q.y + 1, z: q.z, vol: .8, pitch: 1.3, gap: 0 }); if (e === player) { events.emit('flash', [.6, .85, 1], .4, 2.2); } const r = c.remote.get(e), name = e === player ? '' : r?.held; void name; if (lightOf(e)) { sound.play('fizz', { x: q.x, y: q.y + 1, z: q.z, vol: .8, gap: 0 }); P.burst(12, { x: q.x, y: q.y + 1.4, z: q.z, vy: 1, color: [0x8b8792, 0xc9c4d0], size: .16, size2: .5, life: 1.2, kind: 2, a: .5 }, { p: .15, v: .5 }); } }, 460); }
-      } else if (m.fx === 2 && e !== undefined) { const M = c.model.get(e); if (M) M.tugT = 1.25; sound.play('bubble', { ...p, vol: .9, gap: 0 }); if (e === player) events.emit('face', 'surprised', 1.2); }
-      else if (m.fx === 3) { burst(p, .9); sound.play('splash', { ...p, vol: .7, pitch: 1.15, gap: 0 }); }
-      else if (m.fx === 4 && e !== undefined) { const M = c.model.get(e), b = c.body.get(e); if (M) character.animOf(M).play('kissed'); if (e === player && b) { b.stun = Math.max(b.stun || 0, 2); kissT = 2.2; } }
-      else if (m.fx === 5) { sound.play('chime', { ...p, vol: .8, gap: 0 }); P.burst(12, { ...p, vy: 1.4, color: [0xffe08a, 0xffffff, 0xa6f0d8], size: .1, size2: .02, life: .7, kind: 1 }, { p: .15, v: 1.3 }); }
-      else if (m.fx === 6 && q) for (let i = 0; i < 6; i++) P.add({ x: q.x + R(-.3, .3), y: q.y + R(1.5, 1.9), z: q.z + R(-.3, .3), vx: R(-.3, .3), vy: R(.5, 1), vz: R(-.3, .3), color: [0xff7ab0, 0xffb0d0][i & 1], size: .17, size2: .1, life: 1.1, kind: 4, sway: .3, fade: .4 });
     });
+    effects.on('tugged', (p, { e }) => { const M = c.model.get(e); if (M) M.tugT = 1.25; }); effects.on('plunge', p => burst(p, .9));
+    effects.on('breath', (p, { e }) => { const M = c.model.get(e); if (M) character.animOf(M).play('kissed'); if (e === player && c.body.get(e)) kissT = 2.2; });
+    effects.on('fond', (p, { e }) => { const q = e !== undefined && at(e); if (q) for (let i = 0; i < 6; i++) P.add({ x: q.x + R(-.3, .3), y: q.y + R(1.5, 1.9), z: q.z + R(-.3, .3), vx: R(-.3, .3), vy: R(.5, 1), vz: R(-.3, .3), color: [0xff7ab0, 0xffb0d0][i & 1], size: .17, size2: .1, life: 1.1, kind: 4, sway: .3, fade: .4 }); });
     const lightOf = e => { const n = e === player ? c.model.get(player)?.heldName : c.remote.get(e)?.held; return n && /torch|lantern/.test(n); }; let kissT = 0;
     // things that are not in the hand just now, torches that are out
     ecs.onAdd('robbed', e => { if (e === player) { events.emit('tool'); sound.play('dodge', { vol: .6, gap: 0 }); } }); ecs.onRemove('robbed', e => { if (e === player) events.emit('tool'); });

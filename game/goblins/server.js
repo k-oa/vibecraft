@@ -22,8 +22,8 @@ const SEE = 15, LOSE = 34, NEAR = 3.1, BACK = 5.6, FAR = 9.5, STASH = 28;
 const COMMON = [[SPEAR, 5], [CLUB, 4], [BOW, 4], [TORCH, 2.5], [STICK, 3], [ROD, 2], [LEG, 2.5], [PAN, 2]];
 
 const goblins = {
-  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:time', 'system:fire', 'system:weather', 'system:matter'],
-  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter }) {
+  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:weather', 'system:matter'],
+  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter }) {
     const c = ecs.c, mind = new Map(), camps = new Map(), MADE = WEAPONS.map(w => w.material ? materials.props(w) : null);
     const weighted = l => { let r = Math.random() * l.reduce((n, x) => n + x[1], 0); for (const [k, w] of l) if ((r -= w) <= 0) return k; return l[0][0]; };
     const night = () => time.night(), raining = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z));
@@ -81,7 +81,7 @@ const goblins = {
     }
     // a shock: rigid, and whatever was in the hands falls down
     events.on('critterShocked', (e, by) => { const g = mind.get(e), G = c.goblin.get(e); if (!g || !G) return; if (kind(G.weapon)) { drop(c.pos.get(e), G.weapon); hold(g, BARE); } g.do = null; g.job = null; g.zap = 1.2; say(g, S.bolt, 1.4); g.lootT = 1.6; if (by && survival.on) rouse(g, by); });
-    events.on('critterPet', (e, s) => { const g = mind.get(e); if (!g || B.pet(g, s) || g.mode !== 'idle') return; g.job = null; face(g, sessions.pos(s)); play(g, pick(['joy', 'laugh', 'hum', 'spinaround', 'flex'])); say(g, S.heart, 2.2); g.fan = { s, t: 14 }; sessions.broadcast('critter_fx', { id: e, fx: 1 }); });
+    events.on('critterPet', (e, s) => { const g = mind.get(e); if (!g || B.pet(g, s) || g.mode !== 'idle') return; g.job = null; face(g, sessions.pos(s)); play(g, pick(['joy', 'laugh', 'hum', 'spinaround', 'flex'])); say(g, S.heart, 2.2); g.fan = { s, t: 14 }; effects.play('hearts', e); });
     // thunder and explosions: everybody ducks
     for (const ev of ['lightning', 'explosion']) events.on(ev, (x, y, z) => { for (const g of mind.values()) { const p = c.pos.get(g.e); if (p && g.mode === 'idle' && Math.hypot(p.x - x, p.z - z) < (ev === 'lightning' ? 30 : 22)) { g.job = null; g.do = null; play(g, 'cower', rnd(1.2, 2.6)); say(g, S.alert, 1.2); } } });
     // somebody was knocked out: they celebrate
@@ -94,7 +94,7 @@ const goblins = {
     function play(g, name, t = GESTURES[name].dur, more = {}) { g.do = { k: 'play', t: 0, d: t, ...more }; g.m.sp = 0; act(g, gest(name)); }
     /** somebody is seen: this one turns on them, the others hear of it a moment later */
     function rouse(g, s, quiet) {
-      if (g.mode !== 'idle') { if (g.mode !== 'flee') { g.target = s; g.lost = 0; } return; } g.mode = 'alert'; g.target = s; g.lost = 0; g.job = null; g.next = null; g.heat = undefined; g.do = { k: 'alert', t: 0, d: quiet ? rnd(.35, .8) : .5 }; say(g, S.alert, 1.1); sessions.broadcast('critter_fx', { id: g.e, fx: 2 });
+      if (g.mode !== 'idle') { if (g.mode !== 'flee') { g.target = s; g.lost = 0; } return; } g.mode = 'alert'; g.target = s; g.lost = 0; g.job = null; g.next = null; g.heat = undefined; g.do = { k: 'alert', t: 0, d: quiet ? rnd(.35, .8) : .5 }; say(g, S.alert, 1.1); effects.play('startled', g.e);
       const p = c.pos.get(g.e); if (!quiet) for (const o of mind.values()) if (o !== g && o.mode === 'idle') { const q = c.pos.get(o.e); if (q && dist(q, p) < 18) { o.hear = rnd(.15, .7); o.hearOf = s; } }
     }
     // ---- getting about: straight on where that is possible, else along a way that was searched for (system:minds legs, with a goblin's measures). Two searches a tick are
@@ -248,7 +248,7 @@ const goblins = {
     }
     /** the moment of a blow */
     function strike(g, p, cr) {
-      const G = G_(g), W = WEAPONS[g.do && g.do.fists ? 0 : kind(G.weapon)], m = g.m, v = c.vel.get(g.e), f = cr.yaw, lit = !!(G.weapon & LIT), dmg = W.dmg + (lit ? 1 : 0), reach = W.reach + .25; v.x = Math.sin(f) * 5.4; v.z = Math.cos(f) * 5.4; sessions.broadcast('critter_fx', { id: g.e, fx: 3 });
+      const G = G_(g), W = WEAPONS[g.do && g.do.fists ? 0 : kind(G.weapon)], m = g.m, v = c.vel.get(g.e), f = cr.yaw, lit = !!(G.weapon & LIT), dmg = W.dmg + (lit ? 1 : 0), reach = W.reach + .25; v.x = Math.sin(f) * 5.4; v.z = Math.cos(f) * 5.4; effects.play('strike', g.e);
       if (lit) { const x = Math.floor(p.x + Math.sin(f) * 2.1), z = Math.floor(p.z + Math.cos(f) * 2.1); for (let y = Math.floor(p.y) + 1; y >= Math.floor(p.y) - 1; y--) if (chance(.2) && fire.ignite(x, y, z, 2)) break; }
       for (const s of sessions) {
         const q = sessions.pos(s), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > reach || Math.abs(q.y - p.y) > 1.9 || (d > .8 && Math.abs(wrap(Math.atan2(dx, dz) - f)) > (W.move === 'swing' ? 1.15 : .8)) || crit.cover?.({ x: p.x, y: p.y + .8, z: p.z }, { x: q.x, y: q.y + 1, z: q.z })) continue;
@@ -323,8 +323,8 @@ const goblins = {
       for (const g of mind.values()) {
         const G = G_(g), w = G.weapon, K = kind(w), W = WEAPONS[K]; if (!K || g.m.dead || !c.pos.has(g.e)) continue; const wet = matter.quenched(g.e);
         if (w & LIT) {
-          if (wet) { hold(g, w & ~LIT); sessions.broadcast('goblin_fx', { id: g.e, fx: 1 }); continue; } if ((g.litT -= dt) > 0) continue;
-          sessions.broadcast('goblin_fx', { id: g.e, fx: 2 }); if (W.food) hold(g, LEG | DONE); else if (K === TORCH) { if (g.camp && g.mode === 'idle') g.litT = 60; else hold(g, STICK); } else { hold(g, BARE); if (g.mode === 'fight') { say(g, S.what, 1.2); if (!g.do) play(g, 'shrug', .8); } }   // burnt down to the hand
+          if (wet) { hold(g, w & ~LIT); effects.play('snuffed', g.e); continue; } if ((g.litT -= dt) > 0) continue;
+          effects.play('burnt.out', g.e); if (W.food) hold(g, LEG | DONE); else if (K === TORCH) { if (g.camp && g.mode === 'idle') g.litT = 60; else hold(g, STICK); } else { hold(g, BARE); if (g.mode === 'fight') { say(g, S.what, 1.2); if (!g.do) play(g, 'shrug', .8); } }   // burnt down to the hand
         } else if (MADE[K].flammable && !wet && !(w & DONE) && (fire.burns(g.e) || matter.touching(g.e, 'fire') >= HEAT.EMBERS)) hold(g, w | LIT); else if (K === TORCH && !wet && g.camp && g.mode === 'idle' && chance(.03)) hold(g, w | LIT);
       }
     }
@@ -332,7 +332,7 @@ const goblins = {
     for (const ev of ['cooked', 'burntOut']) events.on(ev, e => { const l = c.loot.get(e); if (!l || kind(l.k) !== LEG) return; l.k = LEG | DONE; const m = c.matter.get(e); m.props = { ...m.props, flammable: null }; });
     /** players can kick the ball too */
     function balls() { for (const k of camps.values()) { const b = k.ball !== null && c.pos.get(k.ball); if (!b) continue; for (const s of sessions) { const q = sessions.pos(s), v = c.vel.get(s.e), d = dist(b, q); if (d < .75 && Math.abs(b.y - q.y) < 1.2) { const u = c.vel.get(k.ball), sp = Math.hypot(v.x, v.z); if (sp > .8 && Math.hypot(u.x, u.z) < sp + 1) { u.x = (b.x - q.x) / (d || 1) * (2 + sp * 1.25); u.z = (b.z - q.z) / (d || 1) * (2 + sp * 1.25); u.y = 2 + sp * .45; } } } } }
-    const B = bonds({ c, crit, harm, use, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm });
+    const B = bonds({ c, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm });
     return {
       camps, all: mind, bonds: B, adopt, rouse, hold, play,
       update(dt) {

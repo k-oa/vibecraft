@@ -16,10 +16,10 @@ import { ACTS, A, KISS_AT, CLAW_AT, LEAP_AT, LURE, LURE_SPEED, DRAIN, KISS, CLAW
 import { OUTFITS } from './outfits.js';
 
 const succubi = {
-  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:survival', 'system:harm', 'system:minds', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter'],
-  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:minds': minds, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins }) {
+  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:survival', 'system:harm', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter'],
+  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins }) {
     const c = ecs.c, mind = new Map(), kisses = new Map(), legs = minds.legs(GOBLIN, { most: 700 }), walker = legs.walker;
-    const night = () => time.night(.3), fx = (n, p, id = 0) => sessions.broadcast('succubus_fx', { fx: n, x: p.x, y: p.y, z: p.z, id }), at = e => c.pos.get(e);
+    const night = () => time.night(.3), fx = (name, p, id) => effects.at(name, p, { id }), at = e => c.pos.get(e);
     let now = 0, dark = false;
     // ---- her victims
     const alive = T => !!T && (T.s ? [...sessions].includes(T.s) && survival.on && !survival.busy(T.s) && !c.abilities.get(T.e)?.fly && !c.abilities.get(T.e)?.god : crit.all.has(T.e) && T.m.hp > 0 && !T.m.dead && !T.m.proof && !(T.m.lift !== undefined));
@@ -52,7 +52,7 @@ const succubi = {
       const u = mind.get(e); if (!u || u.mode === 'gone') return; const held = u.v; if (held && by && held.s === by) { u.m.stun = 0; return; } if (held || u.mode === 'lure') { u.freed = now; go(u, 'hunt'); u.kissT = rnd(4.5, 7); }
       if (['glide', 'leap', 'perch', 'smoke'].includes(u.mode)) { u.m.proof = false; go(u, 'hunt'); } if (u.act && u.mode !== 'leave' && u.mode !== 'arrive') act(u, 0); if (by) { u.prey = { e: by.e, s: by }; u.stick = 12; } u.kissT = Math.max(u.kissT, .9); if (opt?.kind === 'fire') u.leapT = Math.min(u.leapT, .3);
     });
-    events.on('critterDied', (e, k, p, by) => { const u = mind.get(e); if (!u) return; letGo(u); u.m.lift = undefined; u.mode = 'gone'; act(u, A.fall); u.m.dead = 1.35; for (const [s, n] of u.took) if ([...sessions].includes(s)) { survival.heal(s, n); fx(5, p, s.e); } if (by && !u.took.has(by)) { survival.heal(by, 2); fx(5, p, by.e); } });
+    events.on('critterDied', (e, k, p, by) => { const u = mind.get(e); if (!u) return; letGo(u); u.m.lift = undefined; u.mode = 'gone'; act(u, A.fall); u.m.dead = 1.35; for (const [s, n] of u.took) if ([...sessions].includes(s)) { survival.heal(s, n); fx('life.back', p, s.e); } if (by && !u.took.has(by)) { survival.heal(by, 2); fx('life.back', p, by.e); } });
     events.on('critterShocked', e => { for (const u of mind.values()) if (u.e === e || u.v?.e === e) free1(u); });
     events.on('lightning', (x, y, z) => { for (const u of mind.values()) { const p = at(u.e); if (u.v && p && Math.hypot(p.x - x, p.z - z) < 7) free1(u); } });
     events.on('jolted', s => { for (const u of mind.values()) if (u.v?.s === s) free1(u); }); events.on('burns', e => { for (const u of mind.values()) if (u.v?.e === e) free1(u); });
@@ -69,15 +69,15 @@ const succubi = {
           for (const T of people()) { if (!free(T)) continue; const q = at(T.e), h = T.s ? 1.8 : T.m.k.h, w = (T.s ? .3 : T.m.k.w) + KISS.r * .6; if (Math.hypot(q.x - p.x, q.z - p.z) < w && p.y > q.y - .2 && p.y < q.y + h + .25) { hit = T; break; } }
         }
         K.far += KISS.speed * dt; if (hit && hit.s && harm.evades(K.u.e, hit.s, true)) { K.u.kissT = 5; end = true; hit = null; }
-        if (hit) { fx(1, p, hit.e); const u = K.u; if (['hunt', 'idle', 'perch'].includes(u.mode) || u.mode === 'lure' && !u.v) { go(u, 'lure'); u.v = hit; u.prey = hit; charm(u, hit, 1); act(u, A.beckon, hit.e + 1); if (hit.s) hit.s.say('Your feet walk to her by themselves'); } } else if (end) fx(2, p);
+        if (hit) { fx('kiss.hit', p, hit.e); const u = K.u; if (['hunt', 'idle', 'perch'].includes(u.mode) || u.mode === 'lure' && !u.v) { go(u, 'lure'); u.v = hit; u.prey = hit; charm(u, hit, 1); act(u, A.beckon, hit.e + 1); if (hit.s) hit.s.say('Your feet walk to her by themselves'); } } else if (end) fx('kiss.gone', p);
         if (hit || end) { kisses.delete(e); entities.remove(e); }
       }
     }
     // ---- the claws: before her. pounce = out of the air: that throws him off his feet
     function claw(u, p, pounce) {
       for (const T of [...people()]) { if (!alive(T) || c.charm.has(T.e)) continue; const q = at(T.e), d = dist(p, q); if (d > CLAW || Math.abs(q.y - p.y) > 1.5 || d > .5 && Math.abs(wrap(Math.atan2(q.x - p.x, q.z - p.z) - u.m.yaw)) > 1.2 || !clear(head(p), chest(T))) continue; const k = 1 / (d || 1), f = pounce ? 3.6 : 2.4;
-        if (T.s) { if (harm.attack(u.e, T.s, { n: 2, kind: 'claw', thrown: { x: (q.x - p.x) * k * f, y: pounce ? 3.2 : 1.8, z: (q.z - p.z) * k * f }, quiet: true }) !== 'hit') continue; } else harm.hurt(T.e, 6, { from: p, kb: 4, up: pounce ? 3 : 2, stun: pounce ? 1.2 : .5, kind: 'claw', src: u.e }); if (pounce) fx(4, q, T.e); }
-      fx(3, { x: p.x, y: p.y, z: p.z }, u.e);
+        if (T.s) { if (harm.attack(u.e, T.s, { n: 2, kind: 'claw', thrown: { x: (q.x - p.x) * k * f, y: pounce ? 3.2 : 1.8, z: (q.z - p.z) * k * f }, quiet: true }) !== 'hit') continue; } else harm.hurt(T.e, 6, { from: p, kb: 4, up: pounce ? 3 : 2, stun: pounce ? 1.2 : .5, kind: 'claw', src: u.e }); if (pounce) fx('pounced', q, T.e); }
+      fx('claws', { x: p.x, y: p.y, z: p.z }, u.e);
     }
     // ---- the rose smoke: gone here, there behind him
     const facing = T => T.s ? c.avatar.get(T.e).yaw : c.critter.get(T.e).yaw;
@@ -85,7 +85,7 @@ const succubi = {
     function vanish(u) { if (!nook(u.prey)) return false; go(u, 'smoke'); still(u); u.m.proof = true; u.gone = false; act(u, A.fade); return true; }
     function smoking(u, p) {
       const T = u.prey, q = T && at(T.e); still(u);
-      if (!u.gone) { if (u.t < ACTS[A.fade][1]) return; const n = q && free(T) && nook(T); u.gone = true; u.m.proof = false; u.t = 0; if (!n) { go(u, 'hunt'); return; } Object.assign(p, n); const v = c.vel.get(u.e); v.x = v.y = v.z = 0; face(u, q); c.critter.get(u.e).yaw = u.m.yaw; act(u, A.step, T.e + 1); fx(6, q, T.e); if (T.s) T.s.say('A whisper, right behind you'); return; }
+      if (!u.gone) { if (u.t < ACTS[A.fade][1]) return; const n = q && free(T) && nook(T); u.gone = true; u.m.proof = false; u.t = 0; if (!n) { go(u, 'hunt'); return; } Object.assign(p, n); const v = c.vel.get(u.e); v.x = v.y = v.z = 0; face(u, q); c.critter.get(u.e).yaw = u.m.yaw; act(u, A.step, T.e + 1); fx('whisper', q, T.e); if (T.s) T.s.say('A whisper, right behind you'); return; }
       if (!q || !free(T)) { go(u, 'hunt'); return; } if (u.at < .8) face(u, q); if (u.t > ACTS[A.step][1]) { go(u, 'hunt'); u.clawT = 0; if (dist(p, q) < CLAW + .8) swipe(u, q); }
     }
     // ---- up and down again

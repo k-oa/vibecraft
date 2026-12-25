@@ -45,5 +45,5 @@ export function fakeClient(server, name = 't', syncRadius = 160) {
   const inbox = []; ep.unhandled = m => inbox.push(m);
   server.addClient(b);
   ep.send('hello', { fingerprint: server.schema.fingerprint, name, syncRadius });
-  return { ep, inbox, send: (t, f = {}) => ep.send(t, f), of: t => inbox.filter(m => m.$type === t), last: t => inbox.filter(m => m.$type === t).pop(), close: () => a.close() };
+  return { ep, inbox, send: (t, f = {}) => ep.send(t, f), of: t => inbox.filter(m => m.$type === t), last: t => inbox.filter(m => m.$type === t).pop(), /** the moments of this name it was told about (effects.json) */ fx: name => { const n = server.container.get('system:effects').names.indexOf(name); return inbox.filter(m => (m.$type === 'effect' || m.$type === 'effect_at') && m.n === n); }, close: () => a.close() };
 }
