@@ -121,7 +121,7 @@ const succubi = {
       if (d > 11 || !seen) { m.look = undefined; if (walk(u, p, q, Math.min(m.k.run, 2.6 + (d - 8) * .4), dt, 2.6) && u.lost && u.leapT > 1) u.leapT = 1; return; }
       if ((u.ringT = (u.ringT || 0) - dt) < 0) { u.ringT = rnd(1.4, 3.2); if (chance(.35)) u.side = -u.side; u.R = u.clawT < .6 && chance(.45) ? 1.7 : rnd(5, 8); u.lazy = chance(.25); if (d > 5.5 && u.kissT > 1.5 && chance(.3)) { u.kissT = Math.max(u.kissT, 2.5); act(u, pick([A.tease, A.laugh, A.tease, A.stretch])); still(u); return; } } if (u.lazy && d > 5) { still(u); face(u, q); return; }
       const a = Math.atan2(p.x - q.x, p.z - q.z) + u.side * (u.R < 3 ? .1 : .5), t = { x: q.x + Math.sin(a) * u.R, y: q.y, z: q.z + Math.cos(a) * u.R }; if (!walker.straight(p, t)) { u.side = -u.side; u.ringT = Math.min(u.ringT, .5); if (d > 4) walk(u, p, q, 3, dt, 3); else still(u); return; }
-      m.yaw = Math.atan2(t.x - p.x, t.z - p.z); m.sp = u.R < 3 ? 4.4 : 2.1; cr.state = ST.hunt; m.look = Math.atan2(q.x - p.x, q.z - p.z);
+      m.yaw = Math.atan2(t.x - p.x, t.z - p.z); m.sp = u.R < 3 ? 4.4 : m.k.speed;   /* a stroll: she has time */ cr.state = ST.hunt; m.look = Math.atan2(q.x - p.x, q.z - p.z);
     }
     const fire1 = u => fire.burns(u.e) ? 2 : 0;
     function idle(u, p, cr, dt) {

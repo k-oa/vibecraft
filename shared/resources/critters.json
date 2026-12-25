@@ -228,7 +228,7 @@
    "move": "walk",
    "w": 0.3,
    "h": 1.8,
-   "speed": 1.9,
+   "speed": 1.2,
    "run": 5.4,
    "turn": 11,
    "vaults": true,
