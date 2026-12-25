@@ -60,7 +60,6 @@ const succubi = {
     events.on('lightning', (x, y, z) => { for (const u of mind.values()) { const p = at(u.e); if (u.v && p && Math.hypot(p.x - x, p.z - z) < 7) free1(u); } });
     /* he is free: somebody or something helped him (status.json says what does) */
     events.on('statusOff', (e, name, why) => { if (name !== 'charmed' && name !== 'held') return; for (const u of mind.values()) if (u.v?.e === e && !u.killing && !caught(e)) { if (why === 'fainted') go(u, 'hunt'); else free1(u); } });
-    events.on('status', (e, name) => { const u = name === 'soothed' && mind.get(e); if (u && !['arrive', 'leave', 'gone', 'drain', 'sated', 'sit'].includes(u.mode)) go(u, 'sit'); });   // a mermaid sings
     const free1 = u => { if (!u.v) return; go(u, 'hunt'); status.apply(u.e, 'stunned', { secs: 1.1 }); u.kissT = rnd(4, 7); };
     // ---- the kiss: straight on, in a line; the first person it meets, a wall ends it
     function blow(u, p) { const T = u.prey, y = u.m.yaw, m = { x: p.x + Math.sin(y) * .6, y: p.y + 1.45, z: p.z + Math.cos(y) * .6 }, q = T && at(T.e) ? chest(T) : { x: m.x + Math.sin(y), y: m.y, z: m.z + Math.cos(y) }, d = Math.hypot(q.x - m.x, q.y - m.y, q.z - m.z) || 1, e = entities.spawn('blown_kiss', m, { components: { kiss: { by: u.e + 1 }, transient: {} } }); c.vel.set(e, { x: (q.x - m.x) / d * KISS.speed, y: (q.y - m.y) / d * KISS.speed, z: (q.z - m.z) / d * KISS.speed }); kisses.set(e, { u, far: 0 }); }
@@ -158,6 +157,7 @@ const succubi = {
           const e = u.e, m = u.m; u.t += dt; u.at += dt; if (u.mode === 'gone') return true;
           if (u.dawn !== undefined && !u.called && (u.dawn -= dt) < 0 && u.mode !== 'leave') { leave(u); return true; }
           if (u.mode === 'arrive') { still(u); if (u.t > 2) { proof(e, false); go(u, 'hunt'); u.prey = null; } return true; } if (u.mode === 'leave') { still(u); if (u.t > 1.5) entities.remove(e); return true; } if (u.mode === 'sated') { still(u); if (u.t > 1.9) leave(u); return true; }
+          if (status.stops(e, 'anger') && !['drain', 'sit'].includes(u.mode)) go(u, 'sit');   /* a mermaid sings */
           if (u.mode === 'sit') { still(u); act(u, A.sit); if (!status.stops(e, 'anger')) go(u, 'hunt'); return true; }
           { const w = STYLES.indexOf(u.mode === 'lure' ? 'hunter' : 'flirt'), d = D(u); if (d.style !== w) d.style = w; }
           return false;
