@@ -10,11 +10,10 @@
 // Wheels take speed from the river: one close behind another gets less. Numbers: rules.json "rotation".
 // Layer / gridState `spin`: 128 + tenths of a radian per second, around +axis (right-hand rule); absent = still.
 export default {
-  name: 'rotation', requires: ['core', 'player', 'physics', 'fluids', 'currents', 'electricity'], sides: ['server', 'client'],
+  name: 'rotation', requires: ['core', 'use', 'player', 'physics', 'fluids', 'currents', 'electricity'], sides: ['server', 'client'],
   cellStates: { spin: { type: 'u8' } },
   messages: {
     // a hand crank: this player takes hold of it (back = the other way round) or lets go; e = its machine (0 = the world), x, y, z = its cell
-    crank: { dir: 'c2s', fields: { on: 'bool', back: 'bool', e: 'u32', x: 'i32', y: 'i32', z: 'i32' } },
     crank_off: { dir: 's2c', fields: {} },   // too far away, or it is gone
   },
 };

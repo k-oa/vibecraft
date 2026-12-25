@@ -1,11 +1,11 @@
 // What electricity looks like. Charged cells (replicated `charge` layer, set one after the other as the wave runs) are not painted over: arcs
 // crawl along their open faces and leap to the next live cell, sparks spit from edges, water boils with light and rings. The wave
 // front is brighter than what follows. A discharge ('zap') is a forked bolt from the hand through everything it leaps to.
-import { cellKey, cellId, cellLiquid } from '../../shared/world/coords.js';
+import { cellKey, cellId, cellLiquid, DIRS } from '../../shared/world/coords.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { maskOf, pieceBox, piecesOf } from '../../shared/world/pieces.js';
 import { cellState } from '../../shared/world/coords.js';
-const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], CY = 0x8ff8e2, BL = 0x6fb8ff, YE = 0xfbff86, RED = [0xff2a1e, 0xff2a1e, 0xe8201c, 0xff5a3c], R = (a, b) => a + Math.random() * (b - a);
+const N = DIRS, CY = 0x8ff8e2, BL = 0x6fb8ff, YE = 0xfbff86, RED = [0xff2a1e, 0xff2a1e, 0xe8201c, 0xff5a3c], R = (a, b) => a + Math.random() * (b - a);
 
 const chargeView = {
   name: 'chargeView', order: 50, deps: ['cellStates', 'renderer', 'physics', 'world', 'registry', 'arcs', 'particles', 'decals', 'sound', 'events', 'net', 'replica', 'ecs', 'player', 'system:lighting'],

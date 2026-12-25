@@ -80,7 +80,8 @@ A new test: `import { check, arena } from './kit.mjs'` (server, player and an em
 - Java: anonymous classes only, no lambdas (dx cannot translate them).
 - Poses are not filtered (animator.js only melts changes from clip to clip, and the `cuts` a clip names): write curves as they should look, a shaky one shows.
 - Wings, a long tail and a fish tail are part of the pose (`p.wings`, `p.coil`, `p.lash`; `m.extra` of the model wears them). A mermaid's tail does what the legs of a clip do, so any clip works on her.
-- Whoever is led by somebody else (`m.charmed`, component `charm`) has no mind of his own: a new kind of person needs that check at the start of its loop, and its name in `HUMANS` (game/succubi/shared.js).
+- One rule for everybody (`docs/RULES.md`): harm, pushes, taps, blocks on machines, minds and effects each have one system and one table. Never `hp -=`, a message to push a player, a new `_fx` message or an own walk; `tools/test.mjs` names the lines that do.
+- Whoever is led by somebody else (`m.charmed`, component `charm`) has no mind of his own: `minds.run` takes care of it. A new kind that can be charmed gets `"person": true` in critters.json.
 - `m.drive` of an animal replaces the physics of game/critters for it (mermaids: out of the water, onto a rock).
 - Do not redraw a movement that exists while changing something else (`docs/ANIMATION.md`, "Before you change a movement that exists"). Players, goblins and mimes share one walk; they differ by `GAITS`.
 - Goblins melt their parts into one mesh (`bake`, looks.js): anything that moves by itself must be in `nodes` or be skipped there, as the face is.

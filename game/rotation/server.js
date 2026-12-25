@@ -6,8 +6,8 @@ import { AXLE, RING, toSpin } from './shared.js';
 const F = Math.floor;
 
 const rotation = {
-  name: 'rotation', order: 55.55, deps: ['world', 'registry', 'liquids', 'rules', 'events', 'cellStates', 'current', 'sessions', 'system:fluids', 'system:matter', 'system:physicsWorld', 'system:shock'],
-  create({ world, registry, rules, events, cellStates, current, sessions, 'system:fluids': fluids, 'system:matter': matter, 'system:physicsWorld': bodies, 'system:shock': shock }) {
+  name: 'rotation', order: 55.55, deps: ['world', 'registry', 'liquids', 'rules', 'events', 'cellStates', 'current', 'sessions', 'system:fluids', 'system:matter', 'system:physicsWorld', 'system:shock', 'system:places', 'system:use'],
+  create({ world, registry, rules, events, cellStates, current, sessions, 'system:fluids': fluids, 'system:matter': matter, 'system:physicsWorld': bodies, 'system:shock': shock, 'system:places': places, 'system:use': use }) {
     const R = rules.rotation, spin = cellStates.layer('spin'), kind = []; for (const d of registry.defs) if (d) kind[d.id] = d.rotor || null;
     // ---- where they are. World: cell keys; found again when a column comes back (they only exist as edits)
     const placed = new Set(), c3 = [0, 0, 0];
@@ -23,14 +23,14 @@ const rotation = {
     /** all rotors: id -> {id, kind, axis, x, y, z (own lattice), e, k, at (middle in the world), body} */
     function nodes() {
       const out = new Map();
-      for (const k of placed) { cellFromKey(k, c3); const [x, y, z] = c3, v = world.cell(x, y, z), t = kind[v & 4095]; if (!t) { placed.delete(k); continue; } out.set('w' + x + ',' + y + ',' + z, { id: 'w' + x + ',' + y + ',' + z, kind: t, axis: cellState(v), x, y, z, pre: 'w', at: { x: x + .5, y: y + .5, z: z + .5 } }); }
+      for (const k of placed) { cellFromKey(k, c3); const [x, y, z] = c3, v = world.cell(x, y, z), t = kind[v & 4095]; if (!t) { placed.delete(k); continue; } const id = places.tag(0, x, y, z); out.set(id, { id, kind: t, axis: cellState(v), x, y, z, e: 0, at: { x: x + .5, y: y + .5, z: z + .5 } }); }
       if (matter.grids.size) for (const [e, cells] of matter.grids.bodies()) {
-        const l = onMachine(cells); if (!l.length) continue; const sh = matter.grids.shift(e), b = bodies.bodies.get(e), pre = 'g' + e + ':';   // ids count from where the machine's origin was at first
-        for (const k of l) { const q = cells.get(k), x = kx(k), y = ky(k), z = kz(k), id = pre + [x - (sh & 255), y - (sh >> 8 & 255), z - (sh >> 16 & 255)]; out.set(id, { id, kind: kind[q.id], axis: q.state, x, y, z, e, k, pre, sh, at: bodies.cellWorld(b, k, { x: 0, y: 0, z: 0 }), body: b, cells }); }
+        const l = onMachine(cells); if (!l.length) continue; const b = bodies.bodies.get(e);
+        for (const k of l) { const q = cells.get(k), x = kx(k), y = ky(k), z = kz(k), id = places.tag(e, x, y, z); out.set(id, { id, kind: kind[q.id], axis: q.state, x, y, z, e, k, at: bodies.cellWorld(b, k, { x: 0, y: 0, z: 0 }), body: b, cells }); }
       }
       return out;
     }
-    const beside = (all, n, d) => all.get(n.pre + (n.e === undefined ? [n.x + d[0], n.y + d[1], n.z + d[2]] : [n.x + d[0] - (n.sh & 255), n.y + d[1] - (n.sh >> 8 & 255), n.z + d[2] - (n.sh >> 16 & 255)]));
+    const beside = (all, n, d) => all.get(places.tag(n.e, n.x + d[0], n.y + d[1], n.z + d[2]));
     const turned = (n, d) => n.body ? qrot(n.body.body.rotation(), { x: d[0], y: d[1], z: d[2] }) : { x: d[0], y: d[1], z: d[2] };
     /** the 8 cells of a wheel's paddles: {x, y, z (cell), t: the way the paddle goes there when it turns forwards}; null = something solid is in the way */
     function ring(n) {
@@ -62,18 +62,14 @@ const rotation = {
 
     // ---- hand cranks: whoever took hold of one turns it until they let go or walk away
     const hands = new Map();   // node id -> {s, way}
-    sessions.on('crank', (s, m) => {
-      for (const [id, h] of hands) if (h.s === s) hands.delete(id); if (!m.on) return; let id = 'w' + [m.x, m.y, m.z];
-      if (m.e) { if (!bodies.bodies.has(m.e)) return; const sh = matter.grids.shift(m.e); id = 'g' + m.e + ':' + [m.x - (sh & 255), m.y - (sh >> 8 & 255), m.z - (sh >> 16 & 255)]; }
-      hands.set(id, { s, way: m.back ? -1 : 1 });
-    });
+    use.block('crank', { far: true, start: (s, p, back) => hands.set(places.tag(p.e, p.x, p.y, p.z), { s, way: back ? -1 : 1 }), stop: s => { for (const [id, h] of hands) if (h.s === s) hands.delete(id); } });
     events.on('leave', s => { for (const [id, h] of hands) if (h.s === s) hands.delete(id); });
     /** who does not hold on any more */
     function letGo(all) { for (const [id, h] of hands) { const n = all.get(id), p = sessions.pos(h.s); if (n?.kind === 'crank' && p && Math.hypot(p.x - n.at.x, p.y + 1 - n.at.y, p.z - n.at.z) <= R.crank.reach) continue; hands.delete(id); h.s.send('crank_off', {}); } }
 
     function snap(n) {
       for (const s of sessions) { const p = sessions.pos(s); if (Math.hypot(p.x - n.at.x, p.y - n.at.y, p.z - n.at.z) < 12) s.say('These parts turned against each other: the last one broke'); }
-      if (n.e === undefined) world.set(n.x, n.y, n.z, 0); else { const map = new Map(n.cells); map.delete(n.k); bodies.setCells(n.e, map); }
+      if (!n.e) world.set(n.x, n.y, n.z, 0); else { const map = new Map(n.cells); map.delete(n.k); bodies.setCells(n.e, map); }
     }
 
     function step(dt) {
@@ -98,18 +94,18 @@ const rotation = {
         for (const n of list) next.set(n.id, w * n.r); for (const [id, r] of ends) if (Math.abs(w * r) > Math.abs(gens.get(id) || 0)) gens.set(id, w * r);
       }
       fluids.fell = watch || new Map();   // the cells where the automaton counts what falls until the next step
-      for (const n of all.values()) if (n.kind === 'generator') { if (n.e !== undefined && !bodies.bodies.has(n.e)) continue; const w = gens.get(n.id) || 0; next.set(n.id, w); if (Math.abs(w) >= R.minSpeed && (fed.get(n.id) || 0) <= now) { fed.set(n.id, now + R.every); shock.feed(n.e === undefined ? { x: n.x, y: n.y, z: n.z } : { e: n.e, k: n.k }, reach(w)); } }
+      for (const n of all.values()) if (n.kind === 'generator') { if (n.e && !bodies.bodies.has(n.e)) continue; const w = gens.get(n.id) || 0; next.set(n.id, w); if (Math.abs(w) >= R.minSpeed && (fed.get(n.id) || 0) <= now) { fed.set(n.id, now + R.every); shock.feed(!n.e ? { x: n.x, y: n.y, z: n.z } : { e: n.e, k: n.k }, reach(w)); } }
       for (const id of fed.keys()) if (!all.has(id)) fed.delete(id);
       for (const [id, w] of next) {
         const n = all.get(id), old = shown.get(id) || 0, v = Math.abs(w - old) < (Math.abs(w) < .4 ? .06 : .13) && (w !== 0 || !old) ? old : w; if (v) shown.set(id, v); else shown.delete(id);   // small changes are not worth sending
-        const q = toSpin(v); if (n.e === undefined) spin.set(n.x, n.y, n.z, q); else if (matter.grids.block(n.e, n.k) && (matter.grids.get(n.e, 'spin', n.k)?.v || 0) !== q) matter.grids.set(n.e, 'spin', n.k, q ? { v: q, m: q } : null);
+        const q = toSpin(v); if (!n.e) spin.set(n.x, n.y, n.z, q); else if (matter.grids.block(n.e, n.k) && (matter.grids.get(n.e, 'spin', n.k)?.v || 0) !== q) matter.grids.set(n.e, 'spin', n.k, q ? { v: q, m: q } : null);
       }
       for (const id of shown.keys()) if (!all.has(id)) shown.delete(id); speeds.clear(); for (const [id, w] of next) if (w) speeds.set(id, w);
     }
     const fed = new Map(), shown = new Map(), reach = w => Math.min(R.maxReach, Math.round(Math.abs(w) * R.reach));
     return {
-      placed, reach, drives, set before(f) { before = f; }, turned, /** rad/s of a rotor in the world / on a machine */ speed: (x, y, z) => speeds.get('w' + [x, y, z]) || 0,
-      speedOn: (e, k) => { const s = matter.grids.shift(e); return speeds.get('g' + e + ':' + [kx(k) - (s & 255), ky(k) - (s >> 8 & 255), kz(k) - (s >> 16 & 255)]) || 0; },
+      placed, reach, drives, set before(f) { before = f; }, turned, /** rad/s of a rotor in the world / on a machine */ speed: (x, y, z) => speeds.get(places.tag(0, x, y, z)) || 0,
+      speedOn: (e, k) => speeds.get(places.tag(e, kx(k), ky(k), kz(k))) || 0,
       update(dt) { now += dt; if ((acc += dt) < R.step - 1e-6) return; const t = acc; acc = 0; step(t); },
     };
   },

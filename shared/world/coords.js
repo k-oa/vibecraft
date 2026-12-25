@@ -30,3 +30,12 @@ export const liqType = l => l >> 8;
 export const makeLiq = (type, amount) => amount > 0 ? (type << 8) | amount : 0;
 export const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 export const SIDE_DIRS = [DIRS[0], DIRS[1], DIRS[4], DIRS[5]];
+
+/**
+ * Everything that hangs together: starts at `from`, next(place, add, i) names what is beside a place, id(place) tells places apart; at most `most` are looked at.
+ * seen: what other searches have found already is left out. -> the places in the order they were found, the nearest first. (Machines, sails, currents: one search for all of them.)
+ */
+export function flood(from, id, next, most = Infinity, seen = new Set()) {
+  const list = [], add = q => { const k = id(q); if (seen.has(k)) return false; seen.add(k); list.push(q); return true; };
+  for (const q of from) add(q); for (let i = 0; i < list.length && i < most; i++) next(list[i], add, i); return list;
+}

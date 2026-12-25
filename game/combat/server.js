@@ -4,8 +4,8 @@ import { MOVES, M, DODGE, BODY, HEAD, ENERGY, blowOf, touches, onHead } from './
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 
 const combat = {
-  name: 'combat', order: 59, deps: ['ecs', 'events', 'sessions', 'world', 'registry', 'system:critters', 'system:survival'],
-  create({ ecs, events, sessions, world, registry, 'system:critters': critters, 'system:survival': survival }) {
+  name: 'combat', order: 59, deps: ['ecs', 'events', 'sessions', 'world', 'registry', 'system:critters', 'system:harm'],
+  create({ ecs, events, sessions, world, registry, 'system:critters': critters, 'system:harm': harm }) {
     const c = ecs.c, armed = s => c.avatar.get(s.e)?.held === 'sword' && !(s.v && s.v.out > 0); let now = 0;
     /** the blade fills in fractions, what is sent are whole percents */
     const fill = (s, n) => { const f = c.fighter.get(s.e); if (!f) return; if (Math.floor(s.blade || 0) !== f.energy) s.blade = f.energy; s.blade = Math.min(100, s.blade + n * ENERGY); f.energy = Math.floor(s.blade); };
@@ -18,7 +18,7 @@ const combat = {
       for (const id of m.ids.slice(0, 12)) {
         const k = critters.kindOf(id), q = k && c.pos.get(id); if (!q || !touches(mv, p, m.yaw, q, k.w, k.h, 1.6) || critters.cover?.({ x: p.x, y: p.y + 1.1, z: p.z }, { x: q.x, y: q.y + Math.min(1.1, k.h * .6), z: q.z })) continue;   // (cover: a mime's glass is in between; it takes the blow)
         const head = onHead(mv, p, m.yaw, k, q, c.critter.get(id).yaw, 1);
-        if (critters.hurt(id, B.dmg * (head ? HEAD : BODY) * (.92 + Math.random() * .16), p, { kb: B.kb, up: B.up, by: s, kind: 'sword', head, push: B.push, heavy: B.dmg >= 9, stun: s.rage > 0 ? .7 : mv.push ? .55 : undefined })) n++;
+        if (harm.hurt(id, B.dmg * (head ? HEAD : BODY) * (.92 + Math.random() * .16), { from: p, kb: B.kb, up: B.up, by: s, kind: 'sword', head, push: B.push, heavy: B.dmg >= 9, stun: s.rage > 0 ? .7 : mv.push ? .55 : undefined })) n++;
       }
       events.emit('blow', s, p, m.yaw, mv, B.dmg); if (n && m.move !== M.whirlwind) fill(s, 7 + n * 2);
       if (m.move !== M.flurry) mow(p, m.yaw, mv);
@@ -30,7 +30,6 @@ const combat = {
     }
     sessions.on('dodge', s => { if (s.dodgeWait > 0 || !armed(s)) return; s.dodgeT = DODGE.iframes + .06; s.dodgeWait = DODGE.dur; });
     events.on('perfectDodge', (s, e) => { s.rage = 2.2; fill(s, 20); critters.stun(e, 2.2); s.send('perfect', { id: e }); });
-    void survival;
     return { update(dt) { now += dt; for (const s of sessions) { s.dodgeT = Math.max(0, (s.dodgeT || 0) - dt); s.dodgeWait = Math.max(0, (s.dodgeWait || 0) - dt); s.rage = Math.max(0, (s.rage || 0) - dt); s.blowT -= dt; s.whirl = Math.max(0, (s.whirl || 0) - dt); } } };
   },
 };

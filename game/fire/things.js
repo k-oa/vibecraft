@@ -7,12 +7,12 @@
 //   creatures (matter.alive)          burn for flammable.time seconds after they last touched fire. Every harmEvery seconds 'burns' (e, seconds): whoever
 //                                     knows about their health takes it from there
 // All of them catch fire by touching it (matter.touching), pass it on, and go out in water, in the rain or when soaked ('quenched').
-import { cellLiquid, liqType } from '../../shared/world/coords.js';
+import { cellLiquid, liqType, DIRS } from '../../shared/world/coords.js';
 import { HEAT } from '../../shared/registry/BlockRegistry.js';
 
 export function fireOnThings({ world, registry, liquids, events, rules, ecs, 'system:matter': matter, 'system:chemistry': chemistry, igniteAny }) {
   const c = ecs.c, R = rules.fire, T = R.things, W = rules.wet, F = Math.floor, state = new Map(), last = new Map(), struck = []; let tick = 0;
-  const jitter = () => R.tickSeconds * (1 - R.jitter + Math.random() * 2 * R.jitter), N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  const jitter = () => R.tickSeconds * (1 - R.jitter + Math.random() * 2 * R.jitter), N6 = DIRS;
 
   // ---- things and creatures
   const burns = e => c.burning.has(e);

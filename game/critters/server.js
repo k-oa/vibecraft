@@ -3,20 +3,20 @@
 //   sleep; happy after being petted. Walkers avoid water and drops, hop over single steps; fliers keep a height over the
 //   What fire, water and electricity do to their bodies is the same as for everybody else (game/chemistry, fire, electricity): the events 'burns' and
 //   'shocked' arrive here and cost health. What an animal is made of: critters.json material / props.
-//   Health: hurt() is the one way to damage an animal (sword: game/combat, arrows, fire, lava, explosions, lightning, long
-//   falls). It is knocked back and staggers, then flees or, if it has teeth, turns on the attacker. Hunters wind up before they
+//   Health: all harm comes through system:harm (game/harm); take() is what it does to an animal. It is knocked back and staggers, then flees or, if it has teeth, turns on the attacker. Hunters wind up before they
 //   strike (state wind): whoever dodges in that moment leaves them stunned.
 //   ground and perch; swimmers stay in water; floaters drift with the wind.
 import { cellLiquid } from '../../shared/world/coords.js';
 import { BODY, HEAD, headOf } from '../combat/shared.js';
-export const ST = { idle: 0, move: 1, flee: 2, follow: 3, rest: 4, happy: 5, hunt: 6, wind: 7, dead: 8 };
+import { ST } from './states.js';
+import minds, { rnd } from './minds.js';
 
 const critters = {
-  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'carry', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire'],
-  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, carry, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire }) {
+  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'carry', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire', 'system:harm', 'system:push', 'system:use', 'system:effects'],
+  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, carry, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire, 'system:harm': harm, 'system:push': push, 'system:use': use, 'system:effects': effects }) {
     const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, belt = { x: 0, y: 0, z: 0, top: 0, slope: false }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let spawnT = 0, frame = 0;
-    const rnd = (a, b) => a + Math.random() * (b - a), water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
-    const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; };
+    const water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
+    const night = () => time.night();
     function floorAt(x, y, z, down = 24) { let h = Math.floor(y); for (let i = 0; i < down; i++, h--) if (solid(x, h, z) || water(x, h, z)) return h + 1; return -1; }
     function add(name, x, y, z, variant) {
       const i = byName.get(name), k = K[i]; if (i === undefined) return null;
@@ -50,21 +50,31 @@ const critters = {
       }
     }
     const scare = (x, y, z, r) => { for (const [e, m] of mind) { const p = c.pos.get(e); if (p && Math.hypot(p.x - x, p.y - y, p.z - z) < r) flee(e, m, p, x, z); } };
-    function flee(e, m, p, x, z, quiet) { const cr = c.critter.get(e); if (m.k.sky || m.own || m.hp <= 0) return; if (cr.state !== ST.flee && !quiet) sessions.broadcast('critter_fx', { id: e, fx: 2 }); cr.state = ST.flee; m.t = rnd(1.6, 3); m.yaw = Math.atan2(p.x - x, p.z - z) + rnd(-.5, .5); m.friend = null; if (m.k.alt) m.ty = p.y + 5; }
+    function flee(e, m, p, x, z, quiet) { const cr = c.critter.get(e); if (m.k.sky || m.own || m.hp <= 0) return; if (cr.state !== ST.flee && !quiet) effects.play('startled', e); cr.state = ST.flee; m.t = rnd(1.6, 3); m.yaw = Math.atan2(p.x - x, p.z - z) + rnd(-.5, .5); m.friend = null; if (m.k.alt) m.ty = p.y + 5; }
     events.on('soothe', (p, r) => { for (const [e, m] of mind) { const q = c.pos.get(e), cr = c.critter.get(e); if (!q || m.own || m.hp <= 0 || Math.hypot(q.x - p.x, q.z - p.z) > r) continue; if ([ST.hunt, ST.wind, ST.flee].includes(cr.state)) { cr.state = ST.idle; m.sp = 0; m.t = 3; m.wind = 0; } m.bite = Math.max(m.bite || 0, 3); m.lulled = 3; } });   // a mermaid sings (game/mermaids)
     events.on('explosion', (x, y, z, pw) => scare(x, y, z, pw * 6)); events.on('lightning', (x, y, z) => scare(x, y, z, 22));
+    /** how heavy a kind is (critters.json mass). strong: up to which weight a body is thrown like a light one */
+    const heft = (k, strong) => { const w = k.mass || 1; return strong && w <= strong ? Math.min(1.8, w) : w; };
+    push.kind('creature', {
+      has: e => mind.has(e), all: () => mind.keys(),
+      take(e, v, { knock = 0, strong = 0, stun = 0 }) {
+        const m = mind.get(e), u = c.vel.get(e), w = heft(m.k, strong); if (!m || !u) return false; if (knock ? knock / w < 1 : w > 1 && Math.hypot(v.x, v.y, v.z) / w < 1) return false;   // too weak for something so heavy: it does not budge
+        if (knock) { u.x = v.x / w; u.z = v.z / w; if (w < 3) u.y = Math.max(u.y, v.y); } else { if (m.k.sky || m.dead) return false; u.x += v.x / w; u.y = Math.max(u.y, v.y / w); u.z += v.z / w; }
+        if (stun) m.stun = Math.max(m.stun, stun); return true;
+      },
+    });
     /**
-     * Damage. from = {x, z} (knockback away from it) or null, opt: {kb, up, by: session, kind: 'sword' | 'arrow' | 'fire' | 'blast' | 'bolt' | 'fall'}
+     * How an animal takes harm (harm.hurt). opt: {from: {x, z} (knockback away from it), kb, up, by: session, src: entity, kind, silent: life ebbs away unseen, the last bit stays}
      * head: true = it was struck on the head (shown to everybody; the caller did the sum), push: up to which mass a body is thrown like a light one
      * -> the damage done (0 = none: just hurt, dead or proof against it)
      */
-    function hurt(e, n, from = null, opt = {}) {
-      const m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; if (m.proof) { if (opt.by) sessions.broadcast('critter_fx', { id: e, fx: 9 }); return 0; } if (m.guard) n = m.guard(n, opt); const k = m.k, dot = opt.kind === 'fire'; if (dot && !matter.props(e)?.flammable) return 0;
-      m.hp -= n; cr.hp = Math.max(0, Math.round(m.hp / (k.hp || 10) * 100)); if (m.hp > 0 && !cr.hp) cr.hp = 1; const weight = k.mass || 1, mass = opt.push && weight <= opt.push ? Math.min(1.8, weight) : weight;
-      if (from && opt.kb && Math.abs(opt.kb) / mass >= 1) {   // too weak for something so heavy: it does not budge
-        const d = Math.hypot(p.x - from.x, p.z - from.z) || 1; v.x = (p.x - from.x) / d * opt.kb / mass; v.z = (p.z - from.z) / d * opt.kb / mass; if (mass < 3) v.y = Math.max(v.y, opt.up ?? 2.4); }
+    function take(e, n, opt) {
+      const from = opt.from || null, m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; if (m.proof) { if (opt.by) effects.play('clang', e); return 0; } if (m.guard) n = m.guard(n, opt); const k = m.k, dot = opt.kind === 'fire'; if (dot && !matter.props(e)?.flammable) return 0;
+      if (opt.silent) { m.hp = Math.max(.01, m.hp - n); cr.hp = Math.max(1, Math.round(m.hp / (k.hp || 10) * 100)); return n; }
+      m.hp -= n; cr.hp = Math.max(0, Math.round(m.hp / (k.hp || 10) * 100)); if (m.hp > 0 && !cr.hp) cr.hp = 1; const mass = heft(k, opt.push);
+      if (from && opt.kb) push.push(e, push.away(from, p, opt.kb, opt.up ?? 2.4), { knock: Math.abs(opt.kb), strong: opt.push });
       if (!dot) { m.stun = Math.max(m.stun, mass > 3 ? .08 : opt.stun ?? .3); if (mass <= 3 || opt.heavy) m.wind = 0; }
-      sessions.broadcast('critter_fx', { id: e, fx: opt.head ? 7 : 4 }); m.friend = null; m.age2 = 0;
+      effects.play(opt.head ? 'hurt.head' : 'hurt', e); m.friend = null; m.age2 = 0;
       if (m.hp <= 0) { cr.state = ST.dead; m.dead = m.own ? .9 : .55; m.sp = 0; events.emit('critterDied', e, k, p, opt.by || null); return n; }
       if (m.own) { events.emit('critterHurt', e, opt.by || null, opt); return n; }
       if (k.sky) { m.ty = Math.min(235, p.y + 14); m.sp = k.run; m.t = 10; cr.state = ST.move; }
@@ -74,12 +84,6 @@ const critters = {
       if (k.bite && opt.by) for (const [o, w] of mind) if (o !== e && w.k === k && w.hp > 0) { const q = c.pos.get(o), oc = c.critter.get(o); if (q && Math.hypot(q.x - p.x, q.z - p.z) < 11 && oc.state !== ST.hunt && oc.state !== ST.wind && survival.on) { oc.state = ST.hunt; w.chase = 10; } }
       return n;
     }
-    // electricity went through it: rigid for a moment, whatever it held falls down (game/goblins)
-    events.on('shocked', (e, { by, power }) => {
-      const m = mind.get(e); if (!m || m.hp <= 0) return; const p = c.pos.get(e); events.emit('critterShocked', e, by);
-      hurt(e, power, { x: p.x + rnd(-1, 1), z: p.z + rnd(-1, 1) }, { kind: 'shock', by, kb: 1.4, up: 3, stun: 1.25 }); sessions.broadcast('critter_fx', { id: e, fx: 8 });
-    });
-    events.on('burns', (e, sec) => { if (mind.has(e)) hurt(e, 4 * sec, null, { kind: 'fire' }); });
     /** arrows: where one flew during this tick it hits the first animal on the way */
     const seen = new Map();
     function arrows() {
@@ -87,29 +91,31 @@ const critters = {
         if (pf.name !== 'arrow') continue; const p = c.pos.get(e), v = c.vel.get(e), o = seen.get(e); seen.set(e, { x: p.x, y: p.y, z: p.z }); if (!o || c.stuck.has(e)) continue;
         const dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, len = Math.hypot(dx, dy, dz), n = Math.max(1, Math.ceil(len / .22)); let hit = null, head = false; const HD = { x: 0, y: 0, z: 0, r: 0 };
         for (const [m, w] of mind) { const q = c.pos.get(m), k = w.k; if (!q || w.hp <= 0 || Math.hypot(q.x - p.x, q.z - p.z) > len + Math.max(k.w, Math.abs(k.head?.[0] || 0) + (k.head?.[2] || 0)) + 1) continue; const H = k.head && headOf(k, q, c.critter.get(m).yaw, HD); for (let i = 0; i <= n; i++) { const x = o.x + dx * i / n, y = o.y + dy * i / n, z = o.z + dz * i / n; if (H && Math.hypot(x - H.x, y - H.y, z - H.z) < H.r + .1) { hit = m; head = true; break; } if (Math.abs(x - q.x) < k.w + .22 && Math.abs(z - q.z) < k.w + .22 && y > q.y - .15 && y < q.y + k.h + .2) { hit = m; for (let j = i; j <= n + 4 && H && !head; j++) if (Math.hypot(o.x + dx * j / n - H.x, o.y + dy * j / n - H.y, o.z + dz * j / n - H.z) < H.r + .06) head = true; break; } } if (hit !== null) break; }
-        if (hit === null) continue; const sp = Math.hypot(v.x, v.y, v.z), near = sessions.nearest(p.x, p.y, p.z); const lit = fire.burns(e); const W = mind.get(hit); if (W.deflect && !head && W.stun <= 0 && Math.random() < .65 && Math.sin(c.critter.get(hit).yaw) * v.x + Math.cos(c.critter.get(hit).yaw) * v.z < -sp * .5) { v.x *= -.25; v.z *= -.25; v.y = 4; Object.assign(p, { x: o.x, y: o.y, z: o.z }); seen.set(e, { x: o.x, y: o.y, z: o.z }); W.deflected = .4; sessions.broadcast('critter_fx', { id: hit, fx: 9 }); continue; } hurt(hit, (3 + sp * .27) * (head ? HEAD : BODY), { x: p.x - dx * 9, z: p.z - dz * 9 }, { kb: 3 + sp * .06, up: 2, by: near && near.session, kind: 'arrow', head }); if (lit) fire.igniteBody(hit); entities.remove(e); seen.delete(e);
+        if (hit === null) continue; const sp = Math.hypot(v.x, v.y, v.z), near = sessions.nearest(p.x, p.y, p.z); const lit = fire.burns(e); const W = mind.get(hit); if (W.deflect && !head && W.stun <= 0 && Math.random() < .65 && Math.sin(c.critter.get(hit).yaw) * v.x + Math.cos(c.critter.get(hit).yaw) * v.z < -sp * .5) { v.x *= -.25; v.z *= -.25; v.y = 4; Object.assign(p, { x: o.x, y: o.y, z: o.z }); seen.set(e, { x: o.x, y: o.y, z: o.z }); W.deflected = .4; effects.play('clang', hit); continue; } harm.hurt(hit, (3 + sp * .27) * (head ? HEAD : BODY), { from: { x: p.x - dx * 9, z: p.z - dz * 9 }, kb: 3 + sp * .06, up: 2, by: near && near.session, kind: 'arrow', head }); if (lit) fire.igniteBody(hit); entities.remove(e); seen.delete(e);
       }
       if (seen.size > 40) for (const e of seen.keys()) if (!c.prefab.has(e)) seen.delete(e);
     }
     /** the moment a hunter strikes: hits whoever is still there and not dodging */
     function strike(e, m, p, cr) {
-      const k = m.k; cr.state = ST.hunt; m.bite = 1.3 + Math.random() * .7; sessions.broadcast('critter_fx', { id: e, fx: 3 }); m.lunge = .12; const v = c.vel.get(e); v.x = Math.sin(cr.yaw) * 5; v.z = Math.cos(cr.yaw) * 5;
+      const k = m.k; cr.state = ST.hunt; m.bite = 1.3 + Math.random() * .7; effects.play('strike', e); m.lunge = .12; const v = c.vel.get(e); v.x = Math.sin(cr.yaw) * 5; v.z = Math.cos(cr.yaw) * 5;
       for (const s of sessions) {
         const q = sessions.pos(s), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > k.w + 1.75 || Math.abs(q.y - p.y) > 1.9 || (d > .8 && Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - cr.yaw), Math.cos(Math.atan2(dx, dz) - cr.yaw))) > 1.1) || api.cover?.({ x: p.x, y: p.y + k.h * .6, z: p.z }, { x: q.x, y: q.y + 1, z: q.z })) continue;
-        if ((s.dodgeT || 0) > 0) { m.stun = 1.9; m.bite = 2.4; sessions.broadcast('critter_fx', { id: e, fx: 6 }); events.emit('perfectDodge', s, e); continue; }
-        if (survival.busy(s) || s.whirl > 0) continue; const f = 4 + k.bite * 1.6; players.push(s, dx / (d || 1) * f, 3.4, dz / (d || 1) * f); if (k.web) survival.web(s, k.web); survival.hurt(s, k.bite);
+        const f = 4 + k.bite * 1.6; if (harm.attack(e, s, { n: k.bite, web: k.web, thrown: push.away(p, q, f, 3.4) }) === 'dodged') m.bite = 2.4;
       }
     }
-    events.on('explosion', (x, y, z, pw) => { for (const [e, m] of [...mind]) { const p = c.pos.get(e); if (!p) continue; const d = Math.hypot(p.x - x, p.y + m.k.h / 2 - y, p.z - z); if (d < pw * 1.7) hurt(e, 34 * (1 - d / (pw * 1.7)) + 2, { x, z }, { kb: 11, up: 7, kind: 'blast' }); } });
-    events.on('lightning', (x, y, z) => { for (const [e] of [...mind]) { const p = c.pos.get(e); if (p && !matter.insulated(e) && Math.hypot(p.x - x, p.y - y, p.z - z) < 3.2) { hurt(e, 18, { x, z }, { kb: 6, kind: 'bolt' }); fire.igniteBody(e); } } });
-    const holding = s => { const a = c.avatar.get(s.e); return a && (a.held === 'throw' || a.held === 'apple' || a.held === 'baked_apple'); };
+    harm.group('creature', {
+      has: e => mind.has(e), all: () => [...mind.keys()], spot: (e, to) => { const p = c.pos.get(e); return p && to === 'middle' ? { x: p.x, y: p.y + mind.get(e).k.h / 2, z: p.z } : p; }, take,
+      // electricity went through it: rigid for a moment, whatever it held falls down (game/goblins)
+      shocked(e, by) { if (mind.get(e).hp <= 0) return false; events.emit('critterShocked', e, by); return true; }, beside: e => { const p = c.pos.get(e); return { x: p.x + rnd(-1, 1), z: p.z + rnd(-1, 1) }; }, jolted: e => effects.play('shocked', e),
+    });
+    const holding = s => !!use.food(s);
 
     const lit = s => { const it = items.byName.get(c.avatar.get(s.e)?.held); return !!(it && it.block && registry.lightEmit[it.block] >> 8 > 9); };
     /** hunters: run at the player, bite, back off for a moment, again. Light keeps some away; survival off = everyone is friendly */
     function hunt(e, m, p, cr, s, q, d) {
       if (m.lulled > 0) { m.lulled -= .25; return false; } const k = m.k, fast = Math.hypot(c.vel.get(s.e)?.x || 0, c.vel.get(s.e)?.z || 0); m.bite = (m.bite || 0) - m.dt; if (!survival.on || survival.busy(s) || c.abilities.get(s.e)?.fly || Math.abs(q.y - p.y) > 5 || m.friend) { if (cr.state === ST.hunt) { cr.state = ST.idle; m.t = 1; m.sp = 0; } return false; }
       if (k.fears === 'light' && d < 9 && lit(s)) { if (d < 6) { flee(e, m, p, q.x, q.z); return true; } if (cr.state === ST.hunt) cr.state = ST.idle; m.yaw = Math.atan2(q.x - p.x, q.z - p.z); m.sp = 0; return true; }
-      if (cr.state !== ST.hunt) { if (!(k.hunt ? d < k.hunt : d < k.guard && fast > 3.5)) return false; cr.state = ST.hunt; m.chase = 9; m.bite = Math.max(m.bite, .7); sessions.broadcast('critter_fx', { id: e, fx: 2 }); }
+      if (cr.state !== ST.hunt) { if (!(k.hunt ? d < k.hunt : d < k.guard && fast > 3.5)) return false; cr.state = ST.hunt; m.chase = 9; m.bite = Math.max(m.bite, .7); effects.play('startled', e); }
       if ((m.chase -= m.dt) < 0 || d > (k.hunt || 9) * 1.7) { cr.state = ST.idle; m.t = 5; m.sp = 0; m.bite = 5; return true; }
       // between two attacks: circle around at a few steps' distance, each to its own side
       const face = Math.atan2(q.x - p.x, q.z - p.z), gap = d - k.w; m.yaw = m.bite > 0 ? face + (gap < 2.2 ? Math.PI * .75 : gap < 4 ? 1.5 : .5) * (e & 1 ? 1 : -1) : face; m.sp = m.bite > 0 ? k.speed * 1.2 : k.run;
@@ -148,7 +154,7 @@ const critters = {
     function move(e, m, p, cr, dt) {
       if (m.k.sky) { const v = c.vel.get(e), sp = m.dead ? 0 : m.sp, d = Math.atan2(Math.sin(m.yaw - cr.yaw), Math.cos(m.yaw - cr.yaw)); cr.yaw += Math.max(-.16 * dt, Math.min(.16 * dt, d)); v.x += (Math.sin(cr.yaw) * sp - v.x) * Math.min(1, dt * .8); v.z += (Math.cos(cr.yaw) * sp - v.z) * Math.min(1, dt * .8); v.y += ((m.dead ? -6 : Math.max(-1.1, Math.min(1.5, (m.ty - p.y) * .12)) + Math.sin(m.age * .5) * .3) - v.y) * Math.min(1, dt); p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt; return; }
       if (m.stun > 0 || m.dead) {   // knocked back: no steering, only momentum and gravity
-        const v = c.vel.get(e); m.stun -= dt; if (['fly', 'swim', 'float'].includes(m.k.move) && !m.dead) { v.x *= 1 - 3 * dt; v.y *= 1 - 3 * dt; v.z *= 1 - 3 * dt; } else { v.y -= 20 * dt; if (m.was) { v.x *= Math.max(0, 1 - 7 * dt); v.z *= Math.max(0, 1 - 7 * dt); } } m.ground = false; const vy = v.y; step(p, m, v, dt); m.was = m.ground; if (m.ground && vy < -13 && !m.dead) hurt(e, (-vy - 11) * 1.4, null, { kind: 'fall' }); return;
+        const v = c.vel.get(e); m.stun -= dt; if (['fly', 'swim', 'float'].includes(m.k.move) && !m.dead) { v.x *= 1 - 3 * dt; v.y *= 1 - 3 * dt; v.z *= 1 - 3 * dt; } else { v.y -= 20 * dt; if (m.was) { v.x *= Math.max(0, 1 - 7 * dt); v.z *= Math.max(0, 1 - 7 * dt); } } m.ground = false; const vy = v.y; step(p, m, v, dt); m.was = m.ground; if (m.ground && !m.dead) harm.fell(e, -vy); return;
       }
       if (m.drive) return m.drive(dt);   // its own mind moves the body (mermaids: out of the water and onto a rock)
       const k = m.k, v = c.vel.get(e), fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), sp = cr.state === ST.flee ? k.run : [ST.move, ST.follow, ST.hunt].includes(cr.state) ? m.sp : 0;
@@ -170,7 +176,7 @@ const critters = {
         }
         if (hop && !wet) { if (onG) { m.hop = (m.hop || 0) - dt; want = 0; v.x *= .6; v.z *= .6; if (sp > 0 && m.hop <= 0) { m.hop = rnd(.12, .45) * (cr.state === ST.flee ? .3 : 1); v.y = cr.state === ST.flee ? 6 : 4.6; v.x = fx * sp * 1.5; v.z = fz * sp * 1.5; } } }
         else { const kk = Math.min(1, dt * (m.lift === undefined ? 9 : 1.4)); if (wet) current.at(p.x, p.y + .2, p.z, air); else air.x = air.z = 0; v.x += (fx * want + air.x * .8 - v.x) * kk; v.z += (fz * want + air.z * .8 - v.z) * kk; }
-        const fell = v.y, blocked = step(p, m, v, dt); if (m.ground && fell < -13 && !wet) hurt(e, (-fell - 11) * 1.4, null, { kind: 'fall' });
+        const fell = v.y, blocked = step(p, m, v, dt); if (m.ground && !wet) harm.fell(e, -fell);
         if (blocked && (onG || wet) && k.climbs && sp > 0) { const x0 = p.x, y0 = p.y, z0 = p.z; let up = false; for (const h of wet ? [.55, 1.05, 2.05, 3.05, 4.05] : [.55, 1.05, 2.05, 3.05]) if (!physics.overlaps(p.x - k.w, y0 + h, p.z - k.w, p.x + k.w, y0 + h + k.h, p.z + k.w)) { p.y = y0 + h; v.x = fx * want; v.z = fz * want; const vy = v.y; v.y = 0; step(p, m, v, dt); v.y = vy; if (Math.hypot(p.x - x0, p.z - z0) > want * dt * .5) { up = true; m.ground = true; break; } Object.assign(p, { x: x0, y: y0, z: z0 }); } if (!up) m.bump = .3; } else if (blocked && (onG || wet) && sp > 0) { const X = p.x + fx * (k.w + .4), Z = p.z + fz * (k.w + .4), up = h => !solid(X, p.y + h, Z) && !solid(X, p.y + h + 1, Z) && !solid(p.x, p.y + h + 1, p.z); if (up(1.3) || !k.vaults && !solid(X, p.y + 1.3, Z)) v.y = k.jump || 7.2; else if (k.vaults && up(2.3)) v.y = 9.9; else if (m.sure) m.bump = .3; else m.yaw += rnd(1, 2.4) * (e & 1 ? 1 : -1); }
         if (!wet && v.y < 1 && carry.under(p.x, p.y, p.z, belt) && (onG || belt.slope)) {   // a belt takes it along, up its slope too
           const { x, z, slope } = belt, was = m.ground; if (slope && carry.under(p.x + x * dt, p.y, p.z + z * dt, belt)) p.y = Math.max(p.y, belt.top + Math.min(.5, k.w) + .07); step(p, m, { x, y: 0, z }, dt); m.ground = was;
@@ -182,8 +188,8 @@ const critters = {
     players.onInteract((s, e) => {
       const m = mind.get(e), p = c.pos.get(e), q = sessions.pos(s); if (!m || !p || Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > 7) return false;
       const cr = c.critter.get(e); if (m.hp <= 0 || cr.state === ST.hunt || cr.state === ST.wind || m.k.sky) return true; if (m.own) { events.emit('critterPet', e, s); return true; } cr.state = ST.happy; m.t = 2.2; m.sp = 0;
-      if (m.k.food && holding(s) && players.take(s, 'apple', 1) !== false) { m.friend = s; m.friendT = 150; s.say(`The ${m.k.label.toLowerCase()} likes you: it follows you now`); }
-      sessions.broadcast('critter_fx', { id: e, fx: 1 }); return true;
+      if (m.k.food && use.feed(s)) { m.friend = s; m.friendT = 150; s.say(`The ${m.k.label.toLowerCase()} likes you: it follows you now`); }
+      effects.play('hearts', e); return true;
     });
     // ---- kinds of mobs as things of commands (server/services/Commands.js): /goblin makes one, /list goblin, /tp goblin, /kill goblin 20
     const listed = (s, ok) => { const p = sessions.pos(s), out = []; for (const [e, m] of mind) { const q = c.pos.get(e); if (q && !m.dead && ok(m)) out.push({ e, x: q.x, y: q.y, z: q.z, d: Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), label: m.k.label || m.k.name, beside: m.k.w + 1, w: m.k.w, h: m.k.h, swims: m.k.move === 'swim' }); } return out.sort((a, b) => a.d - b.d); };
@@ -193,10 +199,10 @@ const critters = {
     const within = (l, r) => r === undefined ? l : l.filter(q => q.d <= r), count = commands.count = l => { const n = {}; for (const q of l) n[q.label] = (n[q.label] || 0) + 1; return Object.entries(n).map(([k, v]) => k === 'You' ? 'You' : `${v} ${k}`).join(', ') || 'none'; };
     commands.register('spawn', { usage: '/spawn mob [how many] [options]', help: 'makes mobs in front of you. The name is enough: /goblin 3. Alone: the names of all mobs', op: true, args: ['thing?', 'number?', 'rest'], run(s, [t, many, words]) { if (many !== undefined) words = [String(Math.round(many)), ...words]; if (!t && !words.length) return commands.names('mob').join(', '); if (!t) throw new Error(`I do not know "${words[0]}". /spawn lists the mobs`); if (!t.spawn) throw new Error(`${t.label} cannot be made`); return t.spawn(s, words); } });
     commands.register('list', { usage: '/list mobs [radius]', help: 'which ones there are and where, the nearest first: /list goblin, /list mobs (all kinds). Sends them on, too: /list goblin /go me', op: true, args: ['mobs', 'number?'], run(s, [l, r]) { l = within(l, r); return { list: l, text: count(l) + l.slice(0, 12).map(q => `\n${q.label} at ${Math.floor(q.x)} ${Math.floor(q.y)} ${Math.floor(q.z)}, ${Math.round(q.d)} blocks away`).join('') + (l.length > 12 ? `\nand ${l.length - 12} more` : '') }; } });
-    commands.register('kill', { usage: '/kill mobs [radius]', help: 'kills them: /kill goblin, /kill goblin 20 (within 20 blocks), /kill goblin.nearest, /kill mobs-troll (all but trolls)', op: true, args: ['mobs', 'number?'], run(s, [l, r]) { l = within(l, r); for (const q of l) if (q.player) survival.hurt(q.player, 99); else if (hurt(q.e, 1e6, null, { kind: 'command' }) <= 0 || !mind.get(q.e)?.dead) entities.remove(q.e); return `Killed: ${count(l)}`; } });
+    commands.register('kill', { usage: '/kill mobs [radius]', help: 'kills them: /kill goblin, /kill goblin 20 (within 20 blocks), /kill goblin.nearest, /kill mobs-troll (all but trolls)', op: true, args: ['mobs', 'number?'], run(s, [l, r]) { l = within(l, r); for (const q of l) if (q.player) harm.hurt(q.player.e, 99, { kind: 'command' }); else if (harm.hurt(q.e, 1e6, { kind: 'command' }) <= 0 || !mind.get(q.e)?.dead) entities.remove(q.e); return `Killed: ${count(l)}`; } });
     commands.register('clear', { usage: '/clear [mobs] [radius]', help: 'takes them away without a trace; alone: all of them', op: true, args: ['mobs?', 'number?'], run(s, [l, r]) { l = within(l || commands.things.get('mobs').list(s), r); l = l.filter(q => !q.player); for (const q of l) entities.remove(q.e); return `Removed: ${count(l)}`; } });
     const api = {   step, // cover(a, b): is something in the way of a blow from a to b? (game/mimes: glass)
-      add, hurt, count: () => mind.size,
+      add, count: () => mind.size,
       /** puts one somewhere else at once, however far; for a moment it is not forgotten there although nobody has arrived yet. Event 'mobPlaced' (e, pos): minds forget where they lived */
       place(e, x, y, z) { const m = mind.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !p) return; Object.assign(p, { x, y, z }); v.x = v.y = v.z = 0; m.ty = m.k.alt ? y + m.k.alt[0] : y; m.keep = 6; m.sp = 0; m.was = false; const cr = c.critter.get(e); if (cr.state !== ST.dead) cr.state = ST.idle; events.emit('mobPlaced', e, p); }, all: mind, kindOf: e => mind.get(e)?.k, stun: (e, t) => { const m = mind.get(e); if (m) { m.stun = Math.max(m.stun, t); m.wind = 0; } },
       update(dt) {
@@ -206,7 +212,7 @@ const critters = {
         arrows(); for (const s of sessions) if (s.turn > 0) s.turn -= dt;
         for (const [e, m] of mind) {
           const p = c.pos.get(e), cr = c.critter.get(e); if (!p || !cr) continue; m.age = (m.age || 0) + dt;
-          if (m.dead) { if ((m.dead -= dt) <= 0) { sessions.broadcast('critter_fx', { id: e, fx: 5 }); entities.remove(e); continue; } move(e, m, p, cr, dt); continue; }
+          if (m.dead) { if ((m.dead -= dt) <= 0) { effects.play(m.k.sky ? 'puff.huge' : 'puff', e); entities.remove(e); continue; } move(e, m, p, cr, dt); continue; }
           if (m.keep > 0) { m.keep -= dt; m.away = 0; if (!world.isLoaded(p.x, p.z)) continue; } else if (!m.k.sky && !world.isLoaded(p.x, p.z)) { entities.remove(e); continue; }
           if (m.own) { /* game/goblins moves it by its own mind */ } else if (cr.state === ST.wind && (m.wind -= dt) <= 0 && m.stun <= 0) strike(e, m, p, cr); else if (cr.state === ST.wind && m.stun > 0) cr.state = ST.hunt;
           if ((m.think -= dt) <= 0) { m.dt = .25; m.think += .25; if (m.own) { const near = sessions.nearest(p.x, p.y, p.z), q = near && sessions.pos(near.session); m.away = q ? Math.hypot(q.x - p.x, q.z - p.z) : 999; } else if (cr.state === ST.flee || cr.state === ST.happy) { m.t -= .25; if (m.t <= 0) { cr.state = ST.idle; m.t = rnd(.5, 2); m.sp = 0; } const near = sessions.nearest(p.x, p.y, p.z), q = near && sessions.pos(near.session); m.away = q ? Math.hypot(q.x - p.x, q.z - p.z) : 999; } else think(e, m, p, cr); if (!(m.keep > 0) && m.away > (m.k.far || 95) || p.y < -5) { entities.remove(e); continue; } }
@@ -219,4 +225,4 @@ const critters = {
     return api;
   },
 };
-export default { systems: [critters] };
+export default { systems: [critters, minds] };

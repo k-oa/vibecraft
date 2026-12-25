@@ -210,6 +210,7 @@ ok(sessions.size === 2, 'the server has 2 sessions left');
     ['action', { item: items.id('bucket'), hit: { x: 0, y: 0, z: 0, face: 0, py: 0, prev: [] }, liquidHit: null }],
     ['action', { item: items.id('bow'), target: [1], power: 1e30 }],
     ['action', { item: items.id('throw'), dir: [], power: -1 }],
+    ['use_block', { on: true, back: false, e: 0, x: 2147483647, y: -5, z: -2147483648 }], ['use_block', { on: true, back: true, e: 4294967295, x: -1, y: 300, z: 0 }], ['use_block', { on: false, back: false, e: 0, x: 0, y: 0, z: 0 }],
     ['interact', { id: 0 }], ['interact', { id: 4294967295 }],
     ['break', { x: 2147483647, y: 2147483647, z: -2147483648 }],
     ['player_state', { x: 1e308, y: -1e308, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, ground: true, anim: 0, held: '' }],

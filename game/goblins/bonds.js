@@ -7,17 +7,17 @@
 //   trolls     a troll near by: the first to see it blows the horn. An angry or hungry one is attacked if enough of them are armed (blows on the legs bring it
 //              down, just as yours do), else they run (mode 'troll'); a peaceful one is only watched from a distance
 import { ACT, BARE, BOW, WEAPONS, kind, gest, S } from './shared.js';
-import { ST } from '../critters/server.js';
+import { ST } from '../critters/states.js';
+import { rnd, pick, chance, dist } from '../critters/minds.js';
 import { TEMPER, MOOD, ACT as TROLL } from '../trolls/shared.js';
 const HER = { mood: MOOD.angry, temper: -1, act: -1 };   // game/succubi: a foe like an angry troll
-const FOOD = new Set(['apple', 'throw']);
 
-export function bonds({ c, crit, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm, dist, rnd, pick, chance }) {
+export function bonds({ c, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm }) {
   let now = 0; const held = s => c.avatar.get(s.e)?.held, foe = s => (s.goblinFoe || 0) > now, trust = (g, s) => g.bond === s ? 9 : g.camp?.trust?.get(s) || 0, alive = g => g && !g.m.dead && g.m.hp > 0, near = (g, r) => { const p = c.pos.get(g.e); return [...mind.values()].filter(o => o !== g && alive(o) && dist(c.pos.get(o.e), p) < r); };
   const B = {
     trust,
     /** does this goblin let that player come near? */
-    peace: (g, s) => !foe(s) && (trust(g, s) >= 2 || FOOD.has(held(s))),
+    peace: (g, s) => !foe(s) && (trust(g, s) >= 2 || use.food(s)),
     /** it looks at a friend, or at the apple */
     greet(g, p, s, q) {
       g.notice = .8; if (g.do || g.job && ['sleep', 'beg', 'follow', 'dance', 'comfort'].includes(g.job.k)) return; const T = trust(g, s), d = dist(p, q);
@@ -26,8 +26,8 @@ export function bonds({ c, crit, mind, sessions, players, say, play, act, face, 
     },
     /** an apple, or a pat */
     pet(g, s) {
-      if (g.mode === 'troll') return true; if (!FOOD.has(held(s)) || foe(s) || players.take(s, 'apple', 1) === false) return false; const k = g.camp, first = g.bond !== s; g.bond = s; g.bondT = 240; g.job = null; g.do = null; if (k) { k.trust ||= new Map(); k.trust.set(s, (k.trust.get(s) || 0) + 1); }
-      face(g, sessions.pos(s)); play(g, first ? 'joy' : pick(['spinaround', 'laugh', 'cartwheel'])); g.next = 'hum'; say(g, S.heart, 3); sessions.broadcast('critter_fx', { id: g.e, fx: 1 }); g.m.hp = Math.min(g.m.k.hp, g.m.hp + 8);
+      if (g.mode === 'troll') return true; if (!use.food(s) || foe(s) || !use.feed(s)) return false; const k = g.camp, first = g.bond !== s; g.bond = s; g.bondT = 240; g.job = null; g.do = null; if (k) { k.trust ||= new Map(); k.trust.set(s, (k.trust.get(s) || 0) + 1); }
+      face(g, sessions.pos(s)); play(g, first ? 'joy' : pick(['spinaround', 'laugh', 'cartwheel'])); g.next = 'hum'; say(g, S.heart, 3); effects.play('hearts', g.e); g.m.hp = Math.min(g.m.k.hp, g.m.hp + 8);
       const n = k ? k.trust.get(s) : 9; s.say(first && n < 2 ? 'The goblin likes you and comes along' : n === 2 ? 'You are welcome in this goblin camp now' : 'The goblin is happy'); if (n === 2) for (const o of near(g, 24)) if (o.camp === k && o.mode !== 'troll') { if (o.mode !== 'idle') calm(o); o.next = pick(['clap', 'joy', 'wave']); say(o, pick([S.heart, S.star, S.thumb]), 2.2); } return true;
     },
     /** struck by a player: friendship ends, a kneeling one runs */
@@ -55,7 +55,7 @@ export function bonds({ c, crit, mind, sessions, players, say, play, act, face, 
       if (!g.gang || g.m.hp < g.m.k.hp * .3) {   // away from here
         if (d > 19) { cr.state = ST.idle; g.m.sp = 0; act(g, gest('cower')); face(g, q); if ((g.calmT = (g.calmT || 0) + dt) > 9) { g.calmT = 0; calm(g); g.trollT = 4; } return; } cr.state = ST.hunt; act(g, 0); if (!drift(g, p, a + Math.sin(now * 2 + g.ring) * .35, run * 1.1, dt)) { cr.state = ST.idle; act(g, gest('cower')); face(g, q); return; } if (chance(dt * .4)) say(g, pick([S.skull, S.tear, S.alert]), 1.3); return;
       }
-      const down = D.act === TROLL.topple, reach = (kind(G.weapon) === BOW ? 1.55 : W.reach) + 1.3; if (g.cool <= 0 && d < reach && Math.abs(q.y - p.y) < 2) { face(g, q); g.cool = rnd(1.2, 2.2) * (down ? .6 : 1); g.back = down ? 0 : rnd(.5, 1); start(g, 'hit', .4, !W.move ? ACT.punch : W.move === 'swing' ? ACT.whip : ACT.stab); crit.hurt(e, 1.5 + W.dmg * .8, p, { kind: 'sword', src: g.e }); return; }
+      const down = D.act === TROLL.topple, reach = (kind(G.weapon) === BOW ? 1.55 : W.reach) + 1.3; if (g.cool <= 0 && d < reach && Math.abs(q.y - p.y) < 2) { face(g, q); g.cool = rnd(1.2, 2.2) * (down ? .6 : 1); g.back = down ? 0 : rnd(.5, 1); start(g, 'hit', .4, !W.move ? ACT.punch : W.move === 'swing' ? ACT.whip : ACT.stab); harm.hurt(e, 1.5 + W.dmg * .8, { from: p, kind: 'sword', src: g.e }); return; }
       act(g, 0); if (g.back > 0 && d < 5.5) { cr.state = ST.hunt; if (!drift(g, p, a + g.side * .7, run * .9, dt)) face(g, q); return; } const R = g.cool <= .4 ? reach * .8 : 4.6; g.ring += dt * .25 * g.side; const x = q.x + Math.sin(g.ring) * R, z = q.z + Math.cos(g.ring) * R; if (Math.hypot(x - p.x, z - p.z) < .7) { cr.state = ST.hunt; g.m.sp = 0; face(g, q); if (!g.do && chance(dt * .3)) { play(g, 'taunt', 1.1); say(g, S.angry, 1.2); } } else go(g, p, x, z, run, dt, .5);
     },
     // ---- small kindnesses, called while idle; true when there is something to do

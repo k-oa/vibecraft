@@ -14,27 +14,27 @@
 import { balloonAnimals } from './balloons.js';
 import { ACTS, A, NAMES, BEAT, LAST, LIFE, MOST, petOf, gest, kindOf, solidGlass, panes, through, BOX, isFemale, PROP, KP, NEEDS, LINGER, FLOOR, floorY, slotAt, balloonAt } from './shared.js';
 import { GESTURES } from '../../client/anim/clips/gestures.js';
-import { makeWalker, GOBLIN } from '../trolls/path.js';
-import { ST } from '../critters/server.js';
+import { GOBLIN } from '../critters/path.js';
+import { ST } from '../critters/states.js';
+import { rnd, chance, pick, wrap, dist } from '../critters/minds.js';
 import { touches } from '../combat/shared.js';
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SEE = 13, NUMBERS = [['wall', 3], ['box', 2.5], ['rope', 2], ['ladder', 2], ['flower', 2], ['balloon', 2], ['dog', 2], ['chair', 1.6], ['lean', 1.4], ['lift', 1.6], ['stairs', 1.6], ['heart', 1.2], ['hush', .7], ['floor', 2.2]], QUIET = ['look', 'scratch', 'stretch', 'sneeze', 'yawn', 'nod', 'shrug'];
+const SEE = 13, NUMBERS = [['wall', 3], ['box', 2.5], ['rope', 2], ['ladder', 2], ['flower', 2], ['balloon', 2], ['dog', 2], ['chair', 1.6], ['lean', 1.4], ['lift', 1.6], ['stairs', 1.6], ['heart', 1.2], ['hush', .7], ['floor', 2.2]], QUIET = ['look', 'scratch', 'stretch', 'sneeze', 'yawn', 'nod', 'shrug'];
 
 const mimes = {
-  name: 'mimes', order: 57.5, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:time', 'system:weather', 'system:fire', 'system:physicsWorld', 'system:goblins', 'wind'],
-  create({ ecs, entities, events, sessions, world, registry, physics, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:time': time, 'system:weather': weather, 'system:fire': fire, 'system:goblins': goblins, wind }) {
-    const c = ecs.c, mind = new Map(), glass = new Map(), props = new Map(), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)], dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), air = { x: 0, y: 0, z: 0 };
-    const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; }, fall = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z)), gale = p => { wind.at(p.x, p.y + 1, p.z, air); return Math.hypot(air.x, air.z); };
-    const walker = makeWalker({ world, physics, registry }, GOBLIN); let now = 0, searches = 0;
+  name: 'mimes', order: 57.5, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'system:critters', 'system:survival', 'system:harm', 'system:push', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:weather', 'system:fire', 'system:physicsWorld', 'system:goblins', 'wind'],
+  create({ ecs, entities, events, sessions, world, registry, physics, commands, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:push': push, 'system:use': hands, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:weather': weather, 'system:fire': fire, 'system:goblins': goblins, wind }) {
+    const c = ecs.c, mind = new Map(), glass = new Map(), props = new Map(), air = { x: 0, y: 0, z: 0 };
+    const night = () => time.night(), fall = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z)), gale = p => { wind.at(p.x, p.y + 1, p.z, air); return Math.hypot(air.x, air.z); };
+    const legs = minds.legs(GOBLIN, { most: 700 }), walker = legs.walker; let now = 0;
     // ---- glass
     solidGlass(physics, c, e => c.pos.get(e));
     /** k: 0 a wall, 1 a box; q: quarter turns; life: seconds */
     function put(k, x, y, z, q, life, owner = null, hp = 3) { const e = entities.spawn('mime_glass', { x, y, z }, { components: { glass: { k, q, hp }, transient: {} } }); glass.set(e, { t: life, owner }); return e; }
     ecs.onRemove('glass', e => glass.delete(e));
-    const fx = (n, x, y, z) => sessions.broadcast('mime_fx', { fx: n, x, y, z });
-    function strike(e, n, x, y, z) { const g = c.glass.get(e), w = glass.get(e), p = c.pos.get(e); if (!g || !p) return; if (g.hp > n) { g.hp -= n; fx(1, x, y, z); return; } fx(2, p.x, p.y, p.z); entities.remove(e); events.emit('glassBroke', e, w && w.owner); const o = w && mind.get(w.owner); if (o && o.glass === e) { o.glass = null; if (o.mode === 'cross') { crit.stun(o.e, 1.6); say(o, 'sob', 1.6); } } }
+    function strike(e, n, x, y, z) { const g = c.glass.get(e), w = glass.get(e), p = c.pos.get(e); if (!g || !p) return; if (g.hp > n) { g.hp -= n; effects.at('glass.tap', { x, y, z }); return; } effects.at('glass.break', p); entities.remove(e); events.emit('glassBroke', e, w && w.owner); const o = w && mind.get(w.owner); if (o && o.glass === e) { o.glass = null; if (o.mode === 'cross') { crit.stun(o.e, 1.6); say(o, 'sob', 1.6); } } }
     // a sword in its arc, whatever flies, explosions
     events.on('blow', (s, p, yaw, mv, dmg) => { for (const [e, g] of [...c.glass]) { const q = c.pos.get(e); for (const b of panes(g, q, e)) { const x = Math.max(b[0], Math.min(b[3], p.x)), z = Math.max(b[2], Math.min(b[5], p.z)); if (!touches(mv, p, yaw, { x, y: Math.max(q.y, Math.min(b[4], p.y + .6)), z }, .1, .8)) continue; strike(e, dmg >= 9 ? 2 : 1, x, p.y + 1.1, z); break; } } });
-    events.on('explosion', (x, y, z, pw) => { for (const [e] of [...c.glass]) { const q = c.pos.get(e); if (Math.hypot(q.x - x, q.y + 1 - y, q.z - z) < pw * 1.9) strike(e, 9, q.x, q.y, q.z); } });
+    harm.group('glass', { has: e => c.glass.has(e), all: () => [...c.glass.keys()], spot: e => { const q = c.pos.get(e); return q && { x: q.x, y: q.y + 1, z: q.z }; }, take(e, n, { at }) { const q = at || c.pos.get(e); strike(e, n, q.x, q.y, q.z); return n; } });
     const was = new Map(), FLY = new Set(['arrow', 'goblin_arrow', 'pebble', 'apple', 'goblin_ball']);
     function shots() {
       if (!c.glass.size) { was.clear(); return; } for (const [e, pf] of c.prefab) { if (!FLY.has(pf.name)) continue; const p = c.pos.get(e), v = c.vel.get(e), o = was.get(e); if (!p || !v) continue; if (o && !c.stuck.has(e) && Math.hypot(v.x, v.y, v.z) > 1.5) { const h = through(c, e2 => c.pos.get(e2), o, p, .03); if (h && h.t > 0) { Object.assign(p, { x: o.x, y: o.y, z: o.z }); const a = h.b[3] - h.b[0] < h.b[5] - h.b[2] ? 'x' : 'z', sp = Math.hypot(v.x, v.y, v.z); v[a] *= -.3; v.x *= .5; v.z *= .5; v.y = Math.max(v.y * .3, 1); strike(h.e, sp > 14 ? 1 : 0, h.x, h.y, h.z); } } was.set(e, { x: p.x, y: p.y, z: p.z }); }
@@ -44,7 +44,7 @@ const mimes = {
     function balloons() {
       for (const g of mind.values()) { const b = balloonAt(g.name, g.t), p = c.pos.get(g.e); if (!b || !p) continue; const x = p.x, y = p.y + b[0], z = p.z; for (const [e, pf] of c.prefab) { if (!FLY.has(pf.name) || c.stuck.has(e)) continue; const q = c.pos.get(e), o = c.vel.get(e); if (!q || !o) continue; let near = 9; for (let i = 0; i <= 4; i++) near = Math.min(near, Math.hypot(q.x - o.x * .05 * i / 4 - x, q.y - o.y * .05 * i / 4 - y, q.z - o.z * .05 * i / 4 - z)); if (near < b[1] + .12) { burst(g, x, y, z); break; } } }
     }
-    function burst(g, x, y, z) { fx(10 + (M_(g).look >>> 17) % 5, x, y, z); if (g.mode === 'fly') { g.m.lift = -1.7; g.windy = -20; stop(g); say(g, 'float', 1e3); } else { const show = g.show; stop(g); say(g, 'plop'); g.show = false; void show; } }
+    function burst(g, x, y, z) { effects.at('balloon.pop', { x, y, z }, { v: (M_(g).look >>> 17) % 5 }); if (g.mode === 'fly') { g.m.lift = -1.7; g.windy = -20; stop(g); say(g, 'float', 1e3); } else { const show = g.show; stop(g); say(g, 'plop'); g.show = false; void show; } }
     /** what weighs a lot does not even notice it */
     function heavy() { if (c.glass.size) for (const [e, m] of crit.all) { if (!(m.k.mass >= 4) || m.dead) continue; const p = c.pos.get(e); for (const [o] of [...c.glass]) { const q = c.pos.get(o); if (q && Math.hypot(q.x - p.x, q.z - p.z) < m.k.w + 1.5 && q.y < p.y + m.k.h && q.y + 2.6 > p.y) strike(o, 9, q.x, q.y, q.z); } } }
     /** nothing gets at anybody through glass: blows and bites of all kinds ask this (critters.cover) */
@@ -64,7 +64,7 @@ const mimes = {
     function say(g, name, d, who = 0) { const D = M_(g), id = name in A ? A[name] : gest(name); if (D.act === id && g.act === id && ACTS[name]?.loop && D.who === who) { g.d = Math.max(g.d, d ?? 0); return; } g.act = id; g.name = name; g.t = 0; g.d = d ?? ACTS[name]?.dur ?? GESTURES[name]?.dur ?? 3; if (g.use && PROP[g.use.k].slots[g.use.i][3] !== name) letGo(g); D.prop = g.use ? g.use.e + 1 : 0; D.slot = g.use ? g.use.i : 0; D.act = id; D.who = who; D.n = D.n + 1 & 255; g.beat = 0; if (name !== 'shield' && name !== 'wall' && name !== 'box') clearGlass(g); }
     function clearGlass(g) { if (g.glass !== null) { if (c.glass.has(g.glass)) entities.remove(g.glass); g.glass = null; } }
     function stop(g) { if (g.mode === 'cross' && g.name === 'shield') g.glass = null; clearGlass(g);   /* in a fight the pane stays where it is */ letGo(g); g.goal = null; if (g.air) { g.air = null; g.m.lift = undefined; } const D = M_(g); if (D?.act) { D.act = 0; D.who = 0; } g.act = 0; g.name = ''; g.d = 0; g.t = 0; }
-    const face = (g, q) => { const p = c.pos.get(g.e); g.m.yaw = Math.atan2(q.x - p.x, q.z - p.z); }, square = g => { const q = Math.round(g.m.yaw / (Math.PI / 2)); g.m.yaw = q * Math.PI / 2; return q & 3; };
+    const { face, still, speed, looks } = minds, square = g => { const q = Math.round(g.m.yaw / (Math.PI / 2)); g.m.yaw = q * Math.PI / 2; return q & 3; };
     /** its own real pane, half a block in front of the hands */
     function pane(g, life) { const p = c.pos.get(g.e), q = square(g), x = p.x + Math.sin(g.m.yaw) * .78, z = p.z + Math.cos(g.m.yaw) * .78; clearGlass(g); if (room(x, p.y, z, .1)) g.glass = put(0, x, p.y, z, q, life, g.e); }
     function part(g) { const o = g.pal; g.pal = null; g.pair = null; if (o && o.pal === g) { o.pal = null; o.pair = null; if (o.mode === 'idle') stop(o); } if (g.mode === 'idle') stop(g); }
@@ -97,18 +97,11 @@ const mimes = {
       return false;
     }
     function visiting(g, p, dt) { const V = g.visit; if (!c.glass.has(V.e) || (V.t += dt) > 9) { g.visit = null; g.glassOf = null; return; } if (!go(g, p, V, g.m.k.speed * 1.2, dt, .22)) return; p.x = V.x; p.z = V.z; g.m.yaw = V.yaw; still(g); g.visit = null; g.walk = null; say(g, 'wall', Math.min(LAST.wall, Math.max(3, glass.get(V.e).t - .3))); }
-    // ---- getting about: straight on, else along a searched way (../trolls/path.js)
-    function go(g, p, t, sp, dt, near = .5) {
-      const m = g.m, cr = c.critter.get(g.e), d = dist(p, t); if (d < near) { m.sp = 0; cr.state = ST.idle; return true; } let N = g.nav; if (N) N.t -= dt;
-      if (!N || N.t <= 0 && m.was) { const y = t.y ?? p.y; if (d < 24 && walker.straight(p, { x: t.x, y, z: t.z })) N = g.nav = { t: .35, pts: [] }; else if (searches < 1) { searches++; const f = walker.find(p, { x: t.x, y, z: t.z }, Math.max(near, .8), 700); N = g.nav = { t: 1.4, pts: f ? f.pts : [], i: 1, none: !f || !f.pts.length }; } else if (!N) return false; }
-      let q = t; if (N.pts.length) { while (N.i < N.pts.length && dist(p, N.pts[N.i]) < .4) N.i++; q = N.pts[N.i] || t; } if (N.none) { m.sp = 0; cr.state = ST.idle; g.lost = 1.5; return true; }
-      m.yaw = Math.atan2(q.x - p.x, q.z - p.z); m.sp = Math.min(sp, Math.max(.8, d * 4)); cr.state = ST.move;
-      const l = g.last || (g.last = { x: p.x, z: p.z, t: 0 }); if ((l.t += dt) > .9) { if (Math.hypot(p.x - l.x, p.z - l.z) < sp * .2) { g.nav = null; g.jam = (g.jam || 0) + 1; if (g.jam > 2) { g.jam = 0; g.last = null; m.sp = 0; return true; } } else g.jam = 0; g.last = null; } return false;
-    }
-    const still = g => { g.m.sp = 0; c.critter.get(g.e).state = ST.idle; };
+    // ---- getting about: straight on, else along a searched way (system:minds legs)
+    function go(g, p, t, sp, dt, near = .5) { const r = legs.go(g, p, t, sp, dt, near); if (r === 'on') { c.critter.get(g.e).state = ST.move; return false; } if (r === 'no') g.lost = 1.5; return true; }
     /** the nearest player who is awake and not flying: {s, q, d} */
-    function guest(p, r) { let b = null; for (const s of sessions) { const q = sessions.pos(s); if (!q || c.abilities.get(s.e)?.fly) continue; const d = dist(p, q); if (d < r && Math.abs(q.y - p.y) < 6 && (!b || d < b.d)) b = { s, q, d }; } return b; }
-    const looks = (s, q, p, w = .75) => Math.abs(wrap(Math.atan2(p.x - q.x, p.z - q.z) - (c.avatar.get(s.e)?.yaw ?? 0))) < w, speed = s => { const v = c.vel.get(s.e); return v ? Math.hypot(v.x, v.z) : 0; }, anim = s => c.avatar.get(s.e)?.anim ?? -1;
+    const guest = (p, r) => minds.nearest(p, r, s => !c.abilities.get(s.e)?.fly);
+    const anim = s => c.avatar.get(s.e)?.anim ?? -1;
     const real = s => survival.on && !survival.busy(s) && !c.abilities.get(s.e)?.fly;
 
     // ---- what happens to them
@@ -117,7 +110,7 @@ const mimes = {
     events.on('critterDied', (e, k, p) => { const g = mind.get(e); if (!g) return; g.m.lift = undefined; g.door = null; if (g.pal) part(g); stop(g); g.gone = true; say(g, 'die'); g.m.dead = 2.9; for (const o of mind.values()) if (o !== g && o.mode !== 'cross' && dist(c.pos.get(o.e), p) < 14) { stop(o); face(o, p); say(o, 'sob', 3); } });
     events.on('critterShocked', e => { const g = mind.get(e); if (g) { if (g.pal) part(g); stop(g); say(g, 'shock', 1.2); } });
     // applause
-    events.on('critterPet', (e, s) => { const g = mind.get(e); if (!g || g.mode === 'cross') return; const p = c.pos.get(e); if (g.pal) part(g); stop(g); still(g); face(g, sessions.pos(s)); sessions.broadcast('critter_fx', { id: e, fx: 1 }); g.fan = s; if (now - (g.clapT ?? -9) < 1.5) return; g.clapT = now; g.claps++; if (g.claps >= 3 && g.mode !== 'friend') { g.mode = 'friend'; g.friendT = 300; g.hits = 0; say(g, 'heart'); s.say('The mime tips an invisible hat: it comes with you now'); } else say(g, g.claps === 2 ? 'heart' : 'bow'); void p; });
+    events.on('critterPet', (e, s) => { const g = mind.get(e); if (!g || g.mode === 'cross') return; const p = c.pos.get(e); if (g.pal) part(g); stop(g); still(g); face(g, sessions.pos(s)); effects.play('hearts', e); g.fan = s; if (now - (g.clapT ?? -9) < 1.5) return; g.clapT = now; g.claps++; if (g.claps >= 3 && g.mode !== 'friend') { g.mode = 'friend'; g.friendT = 300; g.hits = 0; say(g, 'heart'); s.say('The mime tips an invisible hat: it comes with you now'); } else say(g, g.claps === 2 ? 'heart' : 'bow'); void p; });
     events.on('soothe', (p, r) => { for (const g of mind.values()) { const q = c.pos.get(g.e); if (!q || g.m.dead || g.mode !== 'cross' || dist(p, q) > r) continue; calm(g); g.hits = 0; say(g, 'bow'); } });   /* a mermaid sings (game/mermaids) */
     for (const ev of ['lightning', 'explosion']) events.on(ev, (x, y, z) => { for (const g of mind.values()) { const p = c.pos.get(g.e); if (p && g.mode !== 'cross' && g.mode !== 'fly' && Math.hypot(p.x - x, p.z - z) < 24) { if (g.pal) part(g); stop(g); still(g); say(g, 'cower', rnd(1.2, 2.4)); } } });
 
@@ -186,16 +179,16 @@ const mimes = {
     function boxIn(x, y, z, life, owner, who) { const q = { x, y, z }; if (!room(x, y, z, .2) || !free(q, who)) return null; for (const [e] of c.glass) if (dist(c.pos.get(e), q) < 2.4) return null; return put(1, x, y, z, 0, life, owner); }
     function cross(g, p, cr, dt) {
       const s = g.target, q = s && [...sessions].includes(s) && sessions.pos(s), m = g.m; if (!q || survival.on && (!s.v || s.v.out > 0 || c.abilities.get(s.e)?.fly) || !survival.on && ((g.tame = (g.tame || 0) + dt) > 14)) { calm(g); return; } if (survival.on && s.v.grace > 0 && g.cool < .4) g.cool = .4; const d = dist(p, q), look = Math.atan2(q.x - p.x, q.z - p.z); g.lost = d > 20 || Math.abs(q.y - p.y) > 7 ? (g.lost || 0) + dt : 0; if (g.lost > 5 || d > 32) return calm(g);
-      if (d < 9 && (anim(s) >= 0 || c.avatar.get(s.e)?.held === 'apple') && !(g.act && g.t < g.d)) { calm(g); g.hits = 0; face(g, q); say(g, 'bow'); for (const o of mind.values()) if (o.mode === 'cross' && o.target === s) { calm(o); o.hits = 0; say(o, 'bow'); } return; }   // you waved, danced or hold out an apple: all is forgiven
+      if (d < 9 && (anim(s) >= 0 || hands.food(s)) && !(g.act && g.t < g.d)) { calm(g); g.hits = 0; face(g, q); say(g, 'bow'); for (const o of mind.values()) if (o.mode === 'cross' && o.target === s) { calm(o); o.hits = 0; say(o, 'bow'); } return; }   // you waved, danced or hold out an apple: all is forgiven
       if (g.door) return leaving(g, p, q, cr); g.cool -= dt; g.doorT -= dt; const v = c.vel.get(s.e), closing = v && d > .1 ? (v.x * (p.x - q.x) + v.z * (p.z - q.z)) / d : 0;
       if (g.flee > 0) return flee(g, p, q, d, look, cr, dt); if (g.doorT <= 0 && closing > 2.2 && d > 1.8 && d < 6 && (!g.act || g.name === 'shield') && chance(dt * 6)) { stop(g); g.flee = 2.5; g.fled = .3; return; }
       if (!survival.on) { if (g.act) { still(g); m.yaw = look; if (g.t > g.d) stop(g); } else if (d < 7 && closing > 1) { g.flee = 2; g.fled = 0; } else { still(g); m.yaw = look; } return; }   // nobody can be hurt: then it only runs
       if (g.act && g.name !== 'shield') {
         if (g.name === 'boxin') { still(g); if (g.t < BEAT.boxin[0]) { m.yaw = look; g.aim = { x: q.x, y: q.y, z: q.z }; } else if (!g.beat && g.t > BEAT.boxin[1]) { g.beat = 1; const a = g.aim; if (dist(a, q) < BOX.r - .32) { if ((s.box = boxIn(a.x, a.y, a.z, LIFE.trap, g.e, s)) !== null) { s.boxed = LIFE.trap + 6; g.after = 'point'; } } else { boxIn(a.x, a.y, a.z, LIFE.miss, g.e, s); g.after = 'shrug'; } } }
-        else if (g.name === 'lasso') { still(g); if (g.t < BEAT.lasso - .1) m.yaw = look; else if (!g.beat) { g.beat = 1; if (d < 10 && !(s.dodgeT > 0) && !through(c, e => c.pos.get(e), { x: p.x, y: p.y + 1.2, z: p.z }, { x: q.x, y: q.y + 1, z: q.z })) { M_(g).who = s.e + 1; players.push(s, (p.x - q.x) / d * Math.min(11, 3 + d * 1.3), 3.6, (p.z - q.z) / d * Math.min(11, 3 + d * 1.3)); g.after = 'swing'; } } }
+        else if (g.name === 'lasso') { still(g); if (g.t < BEAT.lasso - .1) m.yaw = look; else if (!g.beat) { g.beat = 1; if (d < 10 && !harm.evades(null, s) && !through(c, e => c.pos.get(e), { x: p.x, y: p.y + 1.2, z: p.z }, { x: q.x, y: q.y + 1, z: q.z })) { M_(g).who = s.e + 1; push.push(s.e, { x: (p.x - q.x) / d * Math.min(11, 3 + d * 1.3), y: 3.6, z: (p.z - q.z) / d * Math.min(11, 3 + d * 1.3) }); g.after = 'swing'; } } }
         else if (g.name === 'twist') {   // not while somebody stands beside it
           still(g); m.yaw = look; if (d < 2.7 && !(s.boxed > 6) && !cover(eye(p), eye(q))) { stop(g); g.flee = 2; g.fled = .3; return; } if (!g.beat && g.t > BEAT.twist) { g.beat = 1; const D = M_(g), P = petOf(D.look, D.n), a = { x: p.x + Math.sin(look) * .75, y: p.y + .95, z: p.z + Math.cos(look) * .75 }, free = !cover(eye(p), { ...a, y: a.y + .2 }) && room(a.x, p.y, a.z, .25); pets.make(g, P.kind, P.colour, free ? a.x : p.x, a.y, free ? a.z : p.z); } }
-        else if (g.name === 'hammer') { still(g); if (g.t < BEAT.hammer - .22) m.yaw = look; else if (!g.beat && g.t > BEAT.hammer) { g.beat = 1; const x = p.x + Math.sin(m.yaw) * 1.4, z = p.z + Math.cos(m.yaw) * 1.4; if (!cover(eye(p), eye(q)) && Math.hypot(q.x - x, q.z - z) < 1.25 && Math.abs(q.y - p.y) < 1.8) { if (s.dodgeT > 0) { crit.stun(g.e, 1.9); sessions.broadcast('critter_fx', { id: g.e, fx: 6 }); events.emit('perfectDodge', s, g.e); } else { survival.hurt(s, 2); players.push(s, Math.sin(m.yaw) * 6, 4.4, Math.cos(m.yaw) * 6); } } } } else still(g);
+        else if (g.name === 'hammer') { still(g); if (g.t < BEAT.hammer - .22) m.yaw = look; else if (!g.beat && g.t > BEAT.hammer) { g.beat = 1; const x = p.x + Math.sin(m.yaw) * 1.4, z = p.z + Math.cos(m.yaw) * 1.4; if (!cover(eye(p), eye(q)) && Math.hypot(q.x - x, q.z - z) < 1.25 && Math.abs(q.y - p.y) < 1.8) { harm.attack(g.e, s, { n: 2, thrown: { x: Math.sin(m.yaw) * 6, y: 4.4, z: Math.cos(m.yaw) * 6 } }); } } } else still(g);
         if (g.t > g.d) { const a = g.after; g.after = null; stop(g); if (a === 'swing' && d < 5) { m.yaw = look; g.cool = 0; say(g, 'hammer'); } else if (a) say(g, a, a === 'point' ? 1.1 : undefined); else g.cool = rnd(1.3, 2.4); } return;
       }
       m.yaw = look; cr.state = ST.hunt; const wait = (s.turn || 0) > 0 && s.turnOf !== g.e; g.twistT = (g.twistT || 0) - dt;
@@ -220,7 +213,7 @@ const mimes = {
     function leaving(g, p, q, cr) {
       const D = g.door, m = g.m, past = (p.x - D.x) * Math.sin(D.yaw) + (p.z - D.z) * Math.cos(D.yaw); m.yaw = D.yaw; if (!D.shut) { m.sp = 6.8; cr.state = ST.flee; if (past > .42) {   // whoever is in the doorway just now gets it in the face
           const G = c.glass.get(D.e), s = g.target, at = (q.x - D.x) * Math.sin(D.yaw) + (q.z - D.z) * Math.cos(D.yaw), side = Math.abs((q.x - D.x) * Math.cos(D.yaw) - (q.z - D.z) * Math.sin(D.yaw)); if (side < 1.5 && at > .35) { if (G) entities.remove(D.e); g.door = null; g.doorT = 1.2; g.flee = 1.5; stop(g); return; }
-          if (side < .9 && at > -.75 && s) players.push(s, -Math.sin(D.yaw) * 7, 3, -Math.cos(D.yaw) * 7); if (G) G.k = 0; D.shut = true; } else if (g.t > 1.1) { if (c.glass.has(D.e)) entities.remove(D.e); g.door = null; g.flee = 1.5; stop(g); } return; }
+          if (side < .9 && at > -.75 && s) push.push(s.e, { x: -Math.sin(D.yaw) * 7, y: 3, z: -Math.cos(D.yaw) * 7 }); if (G) G.k = 0; D.shut = true; } else if (g.t > 1.1) { if (c.glass.has(D.e)) entities.remove(D.e); g.door = null; g.flee = 1.5; stop(g); } return; }
       m.sp = 0; cr.state = ST.idle; m.look = g.t < .8 ? D.yaw + Math.PI : Math.atan2(q.x - p.x, q.z - p.z); if (g.t < g.d) return; if (g.name === 'door') { say(g, 'jeer'); return; } g.door = null; m.yaw = m.look; stop(g); g.cool = .3;
     }
     // ---- a storm: up and away
@@ -239,21 +232,23 @@ const mimes = {
       if (d > 4.5 || g.coming) { if (g.act) stop(g); g.coming = d > 2.6; go(g, p, { x: q.x, y: q.y, z: q.z }, Math.min(g.m.k.run * 1.15, 1.5 + d * .7), dt, 2.4); return; }
       if (copy(g, p, cr, { s, q, d }, dt, true)) return; still(g);
     }
-    const pets = balloonAnimals({ c, crit, events, sessions, players, survival, entities, go, fx });
+    const pets = balloonAnimals({ c, crit, events, sessions, survival, harm, push, entities, go, effects });
     commands.thing('mime', { usage: '/mime [showman|copycat|trickster|angry|friend|scared|balloons|two] [act]', help: 'a mime; balloons: cross, with three balloon animals; two: a pair that plays tug, catch or mirror; with the name of an act it plays that: ' + NAMES.slice(1).join(' '), make(s, i, a) {
       const p = sessions.pos(s), v = c.avatar.get(s.e).yaw, e = crit.add('mime', p.x + Math.sin(v) * 3, p.y + .3, p.z + Math.cos(v) * 3), K = { showman: 0, copycat: 1, trickster: 2 }[a[0]] ?? 0; let look; do look = Math.floor(Math.random() * 0xffffffff); while (kindOf(look) !== K); const g = adopt(e, look); face(g, p); c.critter.get(e).yaw = g.m.yaw; g.trick = 0;
       if (a[0] === 'two') { const o = adopt(crit.add('mime', p.x + Math.sin(v) * 3 + Math.cos(v) * 3, p.y + .3, p.z + Math.cos(v) * 3 - Math.sin(v) * 3)); join(g, o, ['tug', 'catch', 'mirror'].includes(a[1]) ? a[1] : 'tug'); return; } if (a[0] === 'balloons' || a[1] === 'twist') { g.mode = 'cross'; g.target = s; g.hits = 2; g.cool = 2; if (a[1] === 'twist') return say(g, 'twist'); for (let i = 0, k = Math.floor(Math.random() * 4); i < MOST; i++) pets.make(g, (k + i) % 4, Math.floor(Math.random() * 5), p.x + Math.sin(v) * 3 + Math.cos(v) * (i - 1) * 1.3, p.y + .6, p.z + Math.cos(v) * 3 - Math.sin(v) * (i - 1) * 1.3); return; } if (a[0] === 'scared') { g.mode = 'cross'; g.target = s; g.hits = 2; g.flee = 4; } if (a[0] === 'angry') { g.mode = 'cross'; g.target = s; g.hits = 2; g.cool = 1; } if (a[0] === 'friend') { g.mode = 'friend'; g.fan = s; g.friendT = 300; } if (a[1]) { if (!(a[1] in ACTS)) throw new Error('no such act'); if (a[1] === 'fly') return takeOff(g); if (a[1] === 'door') { g.mode = 'cross'; g.target = s; g.hits = 2; g.m.yaw += Math.PI; doorway(g, c.pos.get(e), g.m.yaw); return; } if (a[0] === 'angry' && ['boxin', 'lasso', 'hammer', 'shield', 'point'].includes(a[1])) return say(g, a[1]); perform(g, null, a[1]); const long = ACTS[a[1]].loop ? 1e6 : undefined; if (!long) return; if (g.goal) { g.goal.d = long; return; } g.d = long; if (g.glass !== null) glass.get(g.glass).t = long; } } });
     return {
       all: mind, glass, props, pets, adopt, put, say, perform, stop,
       update(dt) {
-        now += dt; searches = 0; for (const [e, m] of crit.all) if (m.k.name === 'mime' && !m.own) adopt(e); for (const s of sessions) if (s.boxed > 0) s.boxed -= dt;
+        now += dt; for (const e of minds.strays('mime')) adopt(e); for (const s of sessions) if (s.boxed > 0) s.boxed -= dt;
         for (const [e, w] of glass) if ((w.t -= dt) <= 0) entities.remove(e); for (const [e, w] of [...props]) { if (w.by.some(o => o && !o.gone && mind.has(o.e))) w.t = Math.max(w.t, LINGER); else if ((w.t -= dt) <= 0) { entities.remove(e); continue; } const q = c.mimeprop.get(e), l = Math.min(LINGER, Math.ceil(w.t)); if (q && q.left !== l) q.left = l; } shots(); balloons(); heavy(); pets.update(dt);
-        for (const [e, g] of mind) {
-          const p = c.pos.get(e), cr = c.critter.get(e), m = g.m; if (!p || !cr || m.dead) continue; g.t += dt; m.look = undefined; if (g.lost > 0 && g.mode !== 'cross') g.lost -= dt; 
-          if (m.charmed) { if (g.pal) part(g); if (g.act || g.use) stop(g); g.mode = 'idle'; g.goal = g.visit = g.walk = g.copying = null; continue; } if (m.stun > 0) continue; if (fire.burns(e)) { if (g.pal) part(g); if (g.act) stop(g); cr.state = ST.move; m.sp = m.k.run; m.yaw += rnd(-1, 1) * dt * 8; continue; }
-          if (['flinch', 'nono', 'sob', 'cower', 'shock', 'point', 'heart', 'plop'].includes(g.name) && g.mode !== 'cross') { still(g); if (g.t > g.d) stop(g); continue; }
+        minds.run(mind, dt, {
+         before(g) { g.t += dt; g.m.look = undefined; if (g.lost > 0 && g.mode !== 'cross') g.lost -= dt; },
+         led(g) { if (g.pal) part(g); if (g.act || g.use) stop(g); g.mode = 'idle'; g.goal = g.visit = g.walk = g.copying = null; }, burning(g, p, cr) { if (g.pal) part(g); if (g.act) stop(g); cr.state = ST.move; },
+         think(g, p, cr) {
+          if (['flinch', 'nono', 'sob', 'cower', 'shock', 'point', 'heart', 'plop'].includes(g.name) && g.mode !== 'cross') { still(g); if (g.t > g.d) stop(g); return; }
           if (g.mode === 'idle' && !g.set) { g.windy = gale(p) > 6.1 && !under(p) ? g.windy + dt : Math.min(0, g.windy); if (g.windy > 1.6) takeOff(g); } if (g.mode === 'fly') flying(g, p, cr, dt); else if (g.set) building(g, p, dt); else if (g.mode === 'cross') cross(g, p, cr, dt); else if (g.mode === 'friend') friend(g, p, cr, dt); else idle(g, p, cr, dt);
-        }
+         },
+        });
       },
     };
   },

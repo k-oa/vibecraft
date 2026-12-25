@@ -7,7 +7,7 @@ const { server, get, cl, c, world, items, id, ticks, s, p, a, X, Y, Z, st, ph, f
 const G = get('system:matter').grids, W = get('cellStates').layer('weak'), C = get('cellStates').layer('charge'), sw = get('system:switches'), IC = id('iron_chunk');
 const floor = () => lay({ at: [-3, -3], wait: 45, layers: [C] });
 const at = (x, y = 0, z = 0) => world.id(X + x, Y + y, Z + z), stt = (x, y = 0, z = 0) => world.state(X + x, Y + y, Z + z), b = (x, y, z, n, q = 0) => world.set(X + x, Y + y, Z + z, typeof n === 'string' ? id(n) : n, q), weak = (x, y = 0, z = 0) => W.has(X + x, Y + y, Z + z);
-const tap = (x, y = 0, z = 0, e = 0) => cl.send('switch', e ? { e, x, y, z } : { e: 0, x: X + x, y: Y + y, z: Z + z }), wire = (a, n, z = 0) => { for (let i = 0; i < n; i++) b(a + i, 0, z, IC, 3); };   // pieces 0 and 1: a thin line along x at the bottom
+const tap = (x, y = 0, z = 0, e = 0) => cl.send('use_block', { on: true, back: false, ...(e ? { e, x, y, z } : { e: 0, x: X + x, y: Y + y, z: Z + z }) }), wire = (a, n, z = 0) => { for (let i = 0; i < n; i++) b(a + i, 0, z, IC, 3); };   // pieces 0 and 1: a thin line along x at the bottom
 const L = id('lever'), B = id('button'), P = id('piston'), LAMP = id('electric_lamp'), LIT = id('electric_lamp_on'), UP = 2, primed = () => c.primed.size;
 
 // ---- current

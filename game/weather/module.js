@@ -3,7 +3,7 @@
 // the shared Wind service, so it pushes gliders and walkers (predicted) and balloons (server) alike.
 export default {
   name: 'weather',
-  requires: ['core', 'player', 'chemistry', 'fire', 'electricity'],
+  requires: ['core', 'push', 'player', 'chemistry', 'fire', 'electricity'],
   sides: ['server', 'client'],
   resources: ['weather'],
   messages: {

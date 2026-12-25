@@ -14,4 +14,3 @@ export const HOLDS = { face: { act: A.drain, his: 'drained', near: .6 }, dip: { 
 export const HOLD_OF = Object.fromEntries(Object.values(HOLDS).map(h => [h.act, h]));
 /** how she carries herself (component succubus.style): she plays with everybody (flirt), until one is caught by her kiss (hunter). Each is a pair of clips, suc.* and suc.*.walk */
 export const STYLES = ['flirt', 'hunter'];
-export const HUMANS = new Set(['goblin', 'mime']);

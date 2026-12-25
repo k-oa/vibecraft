@@ -3,8 +3,7 @@
 // 'goblin' (game/critters: health, collisions, being hurt); this module is their brain (server) and their looks (client: the same
 // character model as the players, so hair, clothes and chest move by the same physics).
 export default {
-  name: 'goblins', requires: ['core', 'player', 'critters', 'arrows', 'chemistry', 'fire', 'weather', 'electricity', 'entities', 'avatar', 'survival', 'combat', 'time'], sides: ['server', 'client'],
-  messages: { goblin_fx: { dir: 's2c', fields: { id: 'u32', fx: 'u8' } } },                     // 1 = its fire went out (steam), 2 = burnt down
+  name: 'goblins', requires: ['core', 'use', 'effects', 'player', 'harm', 'critters', 'arrows', 'chemistry', 'fire', 'weather', 'electricity', 'entities', 'avatar', 'survival', 'combat', 'time'], sides: ['server', 'client'],
   components: {
     goblin: { sync: 'all', fields: { look: 'u32', weapon: 'u8', act: 'u8', say: 'u8' } },   // look = seed of its appearance (odd: female); see shared.js
     stash: { sync: 'all', fields: { items: 'u8[]', plan: 'u8' } },                                          // the weapon rack in the middle of a camp: how many of each kind

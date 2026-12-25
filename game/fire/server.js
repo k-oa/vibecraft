@@ -18,13 +18,13 @@
 //   - chemistry.emit('fire', x, y, z): reactions with "on": "fire" run around the cell (melting ice...)
 // Fire on everything that is not a block of the world (machines, falling trees, arrows, goblins, players): things.js.
 // system:fire is the one door for both: light(target, needs), isBurning(x, y, z), burns(e), igniteBody(e), putOut(e).
-import { cellKey, cellId, cellState, cellLiquid, liqType } from '../../shared/world/coords.js';
+import { cellKey, cellId, cellState, cellLiquid, liqType, DIRS } from '../../shared/world/coords.js';
 import { RENDER } from '../../shared/registry/BlockRegistry.js';
 import { HEAT } from '../../shared/registry/BlockRegistry.js';
 import { updraftSystem } from './updraft.js';
 import { fireOnThings } from './things.js';
 
-const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], OPP = [1, 0, 3, 2, 5, 4];
+const N = DIRS, OPP = [1, 0, 3, 2, 5, 4];
 const bits = m => (m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1) + (m >> 4 & 1) + (m >> 5 & 1);
 
 const fire = {

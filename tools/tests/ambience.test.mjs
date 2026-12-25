@@ -35,7 +35,7 @@ fill(7, Y - 4, Y - 1, 'stone'); fill(7, Y, Y + 5, null); for (let i = -7; i <= 7
 Object.assign(p, { x: X + .5, y: Y, z: Z + 5 }); const e = crit.add('sheep', X + .5, Y + .5, Z - 3), a = { ...c.pos.get(e) }; ticks(20 * 25); const b = c.pos.get(e); ok(b && Math.hypot(b.x - a.x, b.z - a.z) > .5 && Math.abs(b.y - Y) < 1.6, 'a sheep wanders about and stays on the ground');
 const y1 = c.vel.get(s.e); c.avatar.get(s.e).held = 'throw'; for (const [q] of c.critter) if (q !== e) get('entities').remove(q); c.critter.get(e).state = 0; Object.assign(c.pos.get(e), { x: X - 1, y: Y, z: Z - 2 }); ticks(20 * 8);
 const g = c.pos.get(e); ok(Math.hypot(g.x - p.x, g.z - p.z) < 4.5, `it comes to someone with an apple (${Math.hypot(g.x - p.x, g.z - p.z).toFixed(1)} blocks away)`); c.avatar.get(s.e).held = ''; void y1;
-const net = e; cl.send('interact', { id: net }); ticks(2); ok(cl.of('critter_fx').some(m => m.id === net && m.fx === 1), 'petting it makes hearts');
+const net = e; cl.send('interact', { id: net }); ticks(2); ok(cl.fx('hearts').some(m => m.id === net), 'petting it makes hearts');
 const all = S.res.critters.kinds.map(q => crit.add(q.name, X, Y + 1, Z)); ticks(20 * 20); ok(all.every(q => { const v = c.pos.get(q); return !v || Number.isFinite(v.x + v.y + v.z); }), 'every kind can live for 20 seconds');
 
 // ---- the ground: ice slides, slime bounces, mud slows

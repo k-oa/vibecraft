@@ -58,6 +58,7 @@ Rules of thumb:
 - Handle client requests with `sessions.on('name', (session, msg) => …)`. Never trust `msg`: check reach and
   inventory through `validator`. Item actions: `actions.register('name', (session, msg, item) => …)`.
 - Commands: `commands.register('dry', { usage, help, op: true, run(session, args) { return 'text'; } })`.
+- What is hurt, thrown, tapped, or seen and heard: `docs/RULES.md` has a system and a table for each. Do not decide it in the module.
 - Talk to other modules through `'system:<name>'` deps, services and events, never by importing their files.
 - Delays: `scheduler.schedule(kind, x, y, z, seconds, data)`; slow random changes: `randomTick.onBlock(id, fn)`.
 - Spawning things: add a prefab to `entities.json` and call `entities.spawn('name', pos, { vel, components })`.

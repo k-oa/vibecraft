@@ -2,7 +2,11 @@
 // [x | y << 8 | z << 16, id | state << 12] in the replicated `grid.cells` (Uint32Array).
 export const key = (x, y, z) => x | y << 8 | z << 16;
 export const kx = k => k & 255, ky = k => (k >> 8) & 255, kz = k => (k >> 16) & 255;
-export const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];   // face order of shapes.js
+import { DIRS as N6, flood } from '../../shared/world/coords.js';
+export { N6 };   // face order of shapes.js
+
+/** the face between two neighbouring cells of a machine: the difference of their keys -> 0..5 */
+export const FACE_OF = new Map(N6.map(([x, y, z], f) => [x + y * 256 + z * 65536, f]));
 
 /** Uint32Array pairs -> Map key -> {id, state} */
 export function unpack(cells) {
@@ -24,16 +28,14 @@ export function components(map, linked = null, more = null) {   // more(k, block
   const seen = new Set(), out = [];
   for (const k0 of map.keys()) {
     if (seen.has(k0)) continue;
-    const comp = [k0]; seen.add(k0);
-    for (let i = 0; i < comp.length; i++) {
-      const k = comp[i], x = kx(k), y = ky(k), z = kz(k);
-      for (let f = 0; f < 6; f++) { const [dx, dy, dz] = N6[f];
-        const nx = x + dx, ny = y + dy, nz = z + dz; if (nx < 0 || ny < 0 || nz < 0 || nx > 255 || ny > 255 || nz > 255) continue;
-        const nk = key(nx, ny, nz); if (map.has(nk) && !seen.has(nk) && (!linked || linked(map.get(k), map.get(nk), f))) { seen.add(nk); comp.push(nk); }
+    out.push(flood([k0], k => k, (k, add) => {
+      const x = kx(k), y = ky(k), z = kz(k);
+      for (let f = 0; f < 6; f++) {
+        const nx = x + N6[f][0], ny = y + N6[f][1], nz = z + N6[f][2]; if (nx < 0 || ny < 0 || nz < 0 || nx > 255 || ny > 255 || nz > 255) continue;
+        const nk = key(nx, ny, nz); if (map.has(nk) && !seen.has(nk) && (!linked || linked(map.get(k), map.get(nk), f))) add(nk);
       }
-      if (more) for (const nk of more(k, map.get(k), map)) if (!seen.has(nk)) { seen.add(nk); comp.push(nk); }
-    }
-    out.push(comp);
+      if (more) for (const nk of more(k, map.get(k), map)) add(nk);
+    }, Infinity, seen));
   }
   return out.sort((a, b) => b.length - a.length);
 }

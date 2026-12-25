@@ -25,7 +25,7 @@
 //  - rules.fluids.levelCellsPerStep cells visited by lake leveling; a body too big to level (the sea) is remembered for
 //    ~6 s so it is not searched again every step.
 // Flow towards a column that is not loaded waits in `pending` until it loads.
-import { cellKey, cellFromKey, colKey, COL, SIDE_DIRS, cellId, cellState, cellLiquid, liqAmount, liqType, makeLiq, LIQ_EIGHTH } from '../../shared/world/coords.js';
+import { cellKey, cellFromKey, colKey, COL, SIDE_DIRS, cellId, cellState, cellLiquid, liqAmount, liqType, makeLiq, LIQ_EIGHTH, DIRS } from '../../shared/world/coords.js';
 
 const SIDE_FACE = [0, 1, 4, 5];   // face index of SIDE_DIRS: +x, -x, +z, -z
 const OPP = [1, 0, 3, 2, 5, 4];
@@ -48,7 +48,7 @@ export default {
     const MAX_PER_STEP = rules.fluids.maxCellsPerStep, LEVEL_BUDGET = rules.fluids.levelCellsPerStep;
     const info = v => shapes.info(cellId(v), cellState(v));
     const activate = (x, y, z) => { if (y >= 0 && y < world.H) (isNear(x, z) ? near : far).add(cellKey(x, y, z)); };
-    const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const N6 = DIRS;
     /** the liquid of a cell that has volume: what only falls through it (FALLING) leaves it as empty as air */
     const still = v => { const l = cellLiquid(v); return liqType(l) === FALLING ? 0 : l; };
     // ---- displacement: a block now leaves less room than the liquid in its cell

@@ -8,8 +8,8 @@ import { AXLE, RING } from '../rotation/shared.js';
 const HOME = { t: { x: 0, y: 0, z: 0 }, q: { x: 0, y: 0, z: 0, w: 1 } };
 
 const glue = {
-  name: 'glue', order: 51.9, deps: ['world', 'registry', 'rules', 'events', 'actions', 'sessions', 'cellStates', 'system:structure', 'system:physicsWorld'],
-  create({ world, registry, rules, events, actions, sessions, cellStates, 'system:structure': structure, 'system:physicsWorld': ph }) {
+  name: 'glue', order: 51.9, deps: ['world', 'registry', 'rules', 'events', 'actions', 'sessions', 'cellStates', 'system:structure', 'system:physicsWorld', 'system:places'],
+  create({ world, registry, rules, events, actions, sessions, cellStates, 'system:structure': structure, 'system:physicsWorld': ph, 'system:places': places }) {
     const R = rules.glue, P = rules.physics, layer = cellStates.layer('glue'), picks = new Map(), pulls = new Set();   // picks: session id -> side; side = {e: machine or 0, cell, face, shift}
     structure.sticky = (x, y, z) => layer.has(x, y, z);
     events.on('blockChanged', (x, y, z, id, old) => { if (id !== old) layer.set(x, y, z, 0); });
@@ -34,7 +34,7 @@ const glue = {
 
     const rotorOf = q => { const kind = q && registry.def(q.id)?.rotor; return kind && kind !== 'belt' && kind !== 'crank' ? { kind, axis: q.state % 3 } : null; };
     /** the block at a cell of machine e / of the world */
-    const blockAt = (e, [x, y, z]) => { if (e) return x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? null : ph.bodies.get(e).cells.get(key(x, y, z)) || null; const v = world.cell(x, y, z); return cellId(v) ? { id: cellId(v), state: cellState(v) } : null; };
+    const blockAt = (e, q) => places.at(e, ...q);
     const smart = p => ({ ...p, taken: c => { const q = blockAt(p.e, c); return !!q && !!registry.collision[q.id]; }, rotor: c => rotorOf(blockAt(p.e, c)) });
     /** would a wheel in this lot (cells from moved(), beside what is there) have something solid between its paddles? And do its cogs fit beside the others? */
     function works(cells, on) {

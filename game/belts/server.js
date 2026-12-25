@@ -5,8 +5,8 @@ import { kx, ky, kz, key } from '../physics/cells.js';
 import { beltField } from './shared.js';
 
 const belts = {
-  name: 'belts', order: 55.5, deps: ['world', 'registry', 'physics', 'rules', 'events', 'cellStates', 'carry', 'sessions', 'actions', 'system:rotation', 'system:physicsWorld'],
-  create({ world, registry, physics, rules, events, cellStates, carry, sessions, actions, 'system:physicsWorld': bodies }) {
+  name: 'belts', order: 55.5, deps: ['world', 'registry', 'physics', 'rules', 'events', 'cellStates', 'carry', 'sessions', 'actions', 'system:rotation', 'system:physicsWorld', 'system:places'],
+  create({ world, registry, physics, rules, events, cellStates, carry, sessions, actions, 'system:physicsWorld': bodies, 'system:places': places }) {
     const B = rules.belts, field = beltField({ world, physics, registry, spin: cellStates.layer('spin'), carry, rules }), { ID } = field, SHAFT = registry.id('shaft'), F = Math.floor, c3 = [0, 0, 0];
     let broken = new Set();
     events.on('blockChanged', (x, y, z, id, old) => {
@@ -28,7 +28,7 @@ const belts = {
     const picks = new Map();   // session id -> {e, cell: from where the machine's origin was at first}
     const pick = (s, p) => { if (p) picks.set(s.id, p); else picks.delete(s.id); s.send('belt_pick', p ? { on: true, e: p.e, x: p.cell[0], y: p.cell[1], z: p.cell[2] } : { on: false, e: 0, x: 0, y: 0, z: 0 }); };
     const shift = e => { const s = e ? bodies.grids.shift(e) : 0; return [s & 255, s >> 8 & 255, s >> 16 & 255]; };
-    const blockAt = (e, [x, y, z]) => { if (e) return x < 0 || y < 0 || z < 0 || x > 255 || y > 255 || z > 255 ? null : bodies.bodies.get(e)?.cells.get(key(x, y, z)) || null; const v = world.cell(x, y, z); return cellId(v) ? { id: cellId(v), state: cellState(v) } : null; };
+    const blockAt = (e, q) => places.at(e, ...q);
     const shaftAt = (e, c) => { const q = blockAt(e, c); return q && q.id === SHAFT ? q : null; };
     actions.register('belt', (s, m) => {
       const g = m.grid, h = m.hit; if (!g && !h) return pick(s, null); const e = g ? g.e : 0, cell = g ? [kx(g.k), ky(g.k), kz(g.k)] : [h.x, h.y, h.z], q = shaftAt(e, cell);

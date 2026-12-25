@@ -11,8 +11,8 @@ import { ACTS, A, LURE_SPEED, KISS_AT, LEAP_AT, CLAW_AT, HOLD_OF, STYLES } from 
 const VIEW = 72, S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (b - a), PINK = [0xff5fae, 0xff8fc8, 0xe0408a], HELL = [0x3a0d1c, 0x5a1226, 0x7a1f3a, 0x2a0a18], EMBER = [0xff9a2e, 0xff5a3c, 0xffd34d], LIFE = [0xffd0e6, 0xff8fc8, 0xffffff];
 
 const succubusView = {
-  name: 'succubusView', order: 67.3, deps: ['ecs', 'renderer', 'net', 'resources', 'sound', 'particles', 'player', 'events', 'replica', 'system:character', 'system:critterView', 'system:lighting', 'terrainRenderer'],
-  create({ ecs, renderer, net, resources, sound, particles: P, player, events, replica, 'system:character': character, 'system:critterView': crit, 'system:lighting': light, terrainRenderer }) {
+  name: 'succubusView', order: 67.3, deps: ['ecs', 'renderer', 'resources', 'sound', 'particles', 'player', 'events', 'replica', 'system:character', 'system:critterView', 'system:lighting', 'terrainRenderer', 'system:effects'],
+  create({ ecs, renderer, resources, sound, particles: P, player, events, replica, 'system:character': character, 'system:critterView': crit, 'system:lighting': light, terrainRenderer, 'system:effects': effects }) {
     const c = ecs.c, opts = resources.appearance, face = faceCode(Object.fromEntries(opts.expressions.map((x, i) => [x.id, i]))), view = new Map(), cam = renderer.cam, local = id => id ? replica.toLocal.get(id - 1) : undefined, at = e => c.transform.get(e)?.pos || c.rpos.get(e) || c.pos.get(e);
     const drop = e => { const g = view.get(e); if (!g) return; view.delete(e); if (c.model.get(e) === g.m) { c.model.delete(e); c.transform.delete(e); c.body.delete(e); c.expression.delete(e); } if (g.m.baked) g.m.baked.tex.dispose(); disposeCharacter(g.m); };
     ecs.onRemove('succubus', drop);
@@ -42,17 +42,14 @@ const succubusView = {
     /** rose smoke, thickest at u = 1 */
     function rose(p, u, dt) { shine(p, u); let q = 90 * dt * Math.max(0, Math.min(1, u)) * (.4 + .6 * P.O.particles); while (q > 0) { if (Math.random() < q) { const a = R(0, 6.283), d = R(.05, .5); P.add({ x: p.x + C(a) * d, y: p.y + R(.1, 1.7), z: p.z + S(a) * d, vx: -S(a) * 1.1, vz: C(a) * 1.1, vy: R(.1, .8), color: ROSE[Math.random() * 4 | 0], size: R(.2, .34), size2: R(.45, .8), life: R(.5, .95), kind: 2, a: .68, drag: 1, sway: .3 }); } if (Math.random() < q * .4) P.add({ x: p.x + R(-.45, .45), y: p.y + R(.1, 1.8), z: p.z + R(-.45, .45), vx: R(-.3, .3), vy: R(.3, 1.2), vz: R(-.3, .3), color: 0xffb0dc, size: .08, size2: .02, life: R(.4, .9), kind: 1 }); if (Math.random() < q * .25) P.add({ x: p.x + R(-.4, .4), y: p.y + R(.2, 1.7), z: p.z + R(-.4, .4), vy: .5, color: 0xff4fa6, size: .1, size2: .03, life: .7, kind: 4, sway: .4 }); q--; } }
     const hearts = (p, n, o = {}) => { for (let i = 0; i < n; i++) P.add({ x: p.x + R(-.25, .25), y: p.y + R(-.2, .3), z: p.z + R(-.25, .25), vx: R(-.5, .5), vy: R(.4, 1.1), vz: R(-.5, .5), color: PINK[Math.random() * 3 | 0], size: R(.1, .2), size2: .06, life: R(.6, 1.1), kind: 4, sway: .3, fade: .4, ...o }); };
-    net.on('succubus_fx', m => {
-      const p = { x: m.x, y: m.y, z: m.z }, e = replica.toLocal.get(m.id);
-      if (m.fx === 1) { hearts(p, 14); sound.play('charm', { ...p, vol: .9, gap: 0 }); P.add({ ...p, color: 0xff8fc8, size: .3, size2: 1.3, life: .25, kind: 1, a: .8 }); if (e === player) events.emit('flash', [1, .45, .75], .35, 2); }
-      else if (m.fx === 2) { hearts(p, 4, { size: .1 }); P.burst(8, { ...p, color: PINK, size: .06, life: .4, g: 3 }, { p: .06, v: 1.6 }); }
-      else if (m.fx === 3) {   // three lines in the air, one after the other
-        const y = e !== undefined ? c.critter.get(e)?.yaw ?? 0 : 0; for (const [side, wait] of [[-1, 0], [1, .14]]) for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) { const u = i / 8, a = y + side * (.75 - 1.5 * u), R0 = 1.15 + .1 * S(u * 3.14), h = 1.75 - u * 1.15 - k * .16; P.add({ x: p.x + S(a) * R0, y: p.y + h, z: p.z + C(a) * R0, vx: S(a) * .6, vz: C(a) * .6, color: k === 1 ? 0xffffff : 0xff5fae, size: .1 - Math.abs(u - .5) * .08, size2: .02, life: .16 + wait + u * .07, kind: 1 }); } sound.play('claw', { ...p, y: p.y + 1.2, vol: .9, gap: 0 });
-      }
-      else if (m.fx === 6) { sound.play('whisper', { ...p, y: p.y + 1.5, vol: 1, gap: 0 }); if (e !== undefined && !(e === player && c.view.get(player).cur < .8)) hearts({ x: p.x, y: p.y + 1.7, z: p.z }, 4, { size: .1 }); }
-      else if (m.fx === 4 && e !== undefined) { const M = c.model.get(e), b = c.body.get(e); if (M) character.animOf(M).play('tripped'); if (e === player && b) b.stun = Math.max(b.stun || 0, .95); P.burst(9, { ...p, y: p.y + .1, color: [0xe8e0d0, 0xb8a890], size: .16, size2: .4, life: .5, kind: 2, a: .4, lit: true }, { p: .2, v: 1.5, py: .04 }); sound.play('thud', { ...p, vol: .5, gap: 0 }); }
-      else if (m.fx === 5 && e !== undefined) for (let i = 0; i < 16; i++) flow.push({ x: p.x + R(-.4, .4), y: p.y + R(.3, 1.6), z: p.z + R(-.4, .4), to: e, t: -i * .05, bx: R(-1, 1), by: R(.4, 1.6), bz: R(-1, 1) });
+    // what the table (effects.json) does not say
+    effects.on('kiss.hit', p => hearts(p, 14)); effects.on('kiss.gone', p => hearts(p, 4, { size: .1 }));
+    effects.on('claws', (p, { e }) => {   // three lines in the air, one after the other
+      const y = e !== undefined ? c.critter.get(e)?.yaw ?? 0 : 0; for (const [side, wait] of [[-1, 0], [1, .14]]) for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) { const u = i / 8, a = y + side * (.75 - 1.5 * u), R0 = 1.15 + .1 * S(u * 3.14), h = 1.75 - u * 1.15 - k * .16; P.add({ x: p.x + S(a) * R0, y: p.y + h, z: p.z + C(a) * R0, vx: S(a) * .6, vz: C(a) * .6, color: k === 1 ? 0xffffff : 0xff5fae, size: .1 - Math.abs(u - .5) * .08, size2: .02, life: .16 + wait + u * .07, kind: 1 }); }
     });
+    effects.on('whisper', (p, { e }) => { if (e !== undefined && !(e === player && c.view.get(player).cur < .8)) hearts({ x: p.x, y: p.y + 1.7, z: p.z }, 4, { size: .1 }); });
+    effects.on('pounced', (p, { e }) => { const M = c.model.get(e); if (M) character.animOf(M).play('tripped'); });
+    effects.on('life.back', (p, { e }) => { if (e !== undefined) for (let i = 0; i < 16; i++) flow.push({ x: p.x + R(-.4, .4), y: p.y + R(.3, 1.6), z: p.z + R(-.4, .4), to: e, t: -i * .05, bx: R(-1, 1), by: R(.4, 1.6), bz: R(-1, 1) }); });
     /** how high somebody's face is over his feet */
     const tall = e => { const m = c.model.get(e); return m && m.dims ? (m.dims.height - .25) * (m.size || 1) : 1.55; };
     // ---- lights that travel from one body to another

@@ -4,14 +4,18 @@
 // How to write a module: docs/MODULES.md.
 export const MODULES = [
   'core',          // engine protocol: world sync, entities, cell states, console
+  'push',          // the one way to throw something about, whoever pushes and whatever is pushed
+  'effects',       // moments one sees and hears, by name: sound, particles, trembling ground (effects.json)
   'player',        // players: movement, avatar, inventory, breaking/placing, item use, emotes
   'entities',      // physical entities: bodies, pickups, lifetimes, anchors
   'chemistry',     // materials x reactions engine (melting, cooking...)
+  'use',           // what a tap does: blocks say it themselves, on the ground and on machines
   'structure',     // structural integrity: unsupported blocks fall (7 Days to Die)
   'physics',       // rigid bodies (Rapier): falling trees, machines, rolling apples, buoyancy, balloons
   'fluids',        // water and sand automaton, bucket
   'currents',      // rivers push: swimmers, things, machines, water wheels
   'fire',          // fire on block faces
+  'harm',          // the one way to be hurt: blows, blasts, falls, fire, for animals, players and glass alike
   'electricity',   // shock waves through conductors
   'rotation',      // water wheels, shafts, generators
   'windmill',      // blocks on a windmill are its sails: the wind turns them

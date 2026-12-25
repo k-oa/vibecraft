@@ -20,6 +20,9 @@ const NO_GRIDS = {
   size: 0,
   at: () => null,                 // (x, y, z) -> {e, k, id, state} the body block at a point
   near() {},                      // (x, y, z, r, fn({e, k, id, state, x, y, z, d})) body blocks whose middle is within r of a point
+  cell: () => null,               // (e, k) -> {id, state} or null, without asking where it is
+  spot: () => ({ x: 0, y: 0, z: 0 }),   // (e, k, {x, y, z: 0..1}) -> where that point of a block is in the world
+  shift: () => 0,                 // (e) -> how far its cells have moved up since it was made (x | y << 8 | z << 16)
   block: () => null,              // (e, k) -> {e, k, id, state, x, y, z} or null when it is gone
   neighbours: () => [],           // (e, k) -> keys of the six blocks around it that exist
   put() {},                       // (e, k, {id, state} | null) change or remove a block (done at the next tick)

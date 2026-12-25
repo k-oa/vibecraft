@@ -1,7 +1,7 @@
 // Rotation (client): water wheels, shafts, cogs, gearboxes, belts and hand cranks, in the world and on machines, drawn turning (one draw for each kind); spray where paddles hit the water.
 // What turns together is worked out here as on the server (shared/world/rotors.js) and has one angle: so teeth stay in their gaps, whatever the speeds that are sent are rounded to.
 import { THREE } from '../../client/lib/three.js';
-import { cellKey, cellId, cellState } from '../../shared/world/coords.js';
+import { cellKey, cellId, cellState, DIRS } from '../../shared/world/coords.js';
 import { rotorGeometry, rotorMaterial, BOXES, BELTS, CRANKS, RIBS, WHEEL_R, ROTOR_R, TILT, LEVER, switchPose } from '../../client/render/models/rotors.js';
 import { key, kx, ky, kz, stateLayer } from '../physics/cells.js';
 import { network } from '../../shared/world/rotors.js';
@@ -47,7 +47,7 @@ const rotorView = {
     // windmills: where sails turn (the middle of their hub); the four sides of one without blocks stand askew, and turn straight as soon as one is attached
     const hubs = [], running = (x, y, z) => hubs.some(h => Math.abs(h.x - x) + Math.abs(h.y - y) + Math.abs(h.z - z) < .7), holdsOn = (id, me) => !!id && registry.collision[id] && id !== me;
     function straighten(o, at, dt) { if (o.t !== 'windmill') return; let any = false; for (const d of SIX) if (!d[[1, 0, 2][o.axis % 3]] && holdsOn(at(o.x + d[0], o.y + d[1], o.z + d[2]))) any = true; const to = any ? 0 : TILT, was = o.tilt ?? to; o.tilt = was + Math.max(-dt * 1.6, Math.min(dt * 1.6, to - was)); if (o.tilt !== was) dirty = true; }
-    const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const SIX = DIRS;
     /** wood creaks once every half turn */
     function creak(o, x, y, z, dt) { if (o.t !== 'windmill' || Math.abs(o.w) < .1 || Math.hypot(x - cam.x, y - cam.y, z - cam.z) > 30) return; if ((o.creak = (o.creak ?? 2) - dt * Math.abs(o.w)) < 0) { o.creak = Math.PI; sound.play('waterwheel', { x, y, z, vol: .3, pitch: .6 + Math.random() * .15, gap: 200 }); } }
     const HALF = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
@@ -111,14 +111,14 @@ const rotorView = {
 };
 // The hand on a crank: tap one to take hold, tap it again (or do something else, or walk away) to let go. Crouching turns it the other way round.
 const crankHand = {
-  name: 'crankHand', order: 64.5, deps: ['net', 'events', 'ui', 'ecs', 'player', 'system:rotorView', 'system:grids', 'world', 'registry', 'sound'],
-  create({ net, events, ui, ecs, player, 'system:rotorView': view, 'system:grids': grids, world, registry, sound }) {
+  name: 'crankHand', order: 64.5, deps: ['net', 'events', 'ui', 'ecs', 'player', 'system:rotorView', 'system:grids', 'system:use', 'world', 'registry', 'sound'],
+  create({ net, events, ui, ecs, player, 'system:rotorView': view, 'system:grids': grids, 'system:use': use, world, registry, sound }) {
     let mine = null, t = 0, told = false; const c = ecs.c;
-    const send = on => net.send('crank', { on, back: mine?.back || false, e: mine?.e || 0, x: mine?.x || 0, y: mine?.y || 0, z: mine?.z || 0 });
+    const send = on => use.send(mine, on, mine.back);
     const off = tell => { if (!mine) return; if (tell) send(false); mine = null; ui.say('You let go of the crank'); };
-    events.on('crank', h => {
-      const e = h.grid !== undefined ? c.net.get(h.grid)?.id || 0 : 0; if (mine && mine.e === e && mine.x === h.x && mine.y === h.y && mine.z === h.z) return off(true);
-      mine = { e, grid: h.grid, x: h.x, y: h.y, z: h.z, back: !!c.body.get(player).crouch }; t = 0; send(true); ui.say(told ? 'You turn the crank' : 'You turn the crank. Tap it again to let go; crouch to turn it the other way'); told = true;
+    use.own.set('crank', h => {
+      if (mine && mine.grid === h.grid && mine.x === h.x && mine.y === h.y && mine.z === h.z) return off(true);
+      mine = { grid: h.grid, x: h.x, y: h.y, z: h.z, back: !!c.body.get(player).crouch }; t = 0; send(true); ui.say(told ? 'You turn the crank' : 'You turn the crank. Tap it again to let go; crouch to turn it the other way'); told = true;
     });
     net.on('crank_off', () => off(false)); events.on('attack', () => off(true));
     return {

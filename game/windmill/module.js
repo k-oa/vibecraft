@@ -9,6 +9,5 @@
 //   - it works on machines too (a joint with a motor). When the windmill goes, its sails come loose and fall
 // The sails are a grid (game/physics) with one block more, `windmill_hub`, in the cell of the windmill: it keeps them together and is drawn as the four sides. Numbers: rules.json "rotation.windmill".
 export default {
-  name: 'windmill', requires: ['core', 'player', 'physics', 'rotation', 'weather'], sides: ['server', 'client'],
-  messages: { windmill: { dir: 'c2s', fields: { back: 'bool', e: 'u32', x: 'i32', y: 'i32', z: 'i32' } } },   // start or stop; e = its machine (0 = the world), x, y, z = its cell
+  name: 'windmill', requires: ['core', 'use', 'player', 'physics', 'rotation', 'weather'], sides: ['server', 'client'],
 };

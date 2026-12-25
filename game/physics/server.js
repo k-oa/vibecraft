@@ -7,7 +7,7 @@
 // time-of-impact against voxel shapes; substeps (rules.physics.substeps) keep fast things from tunnelling instead. A body whose terrain is not
 // built yet waits (disabled) so nothing falls through the world.
 import RAPIER from '../../shared/lib/rapier/rapier.mjs';
-import { cellId, cellState, cellLiquid, liqAmount, LIQ_FULL } from '../../shared/world/coords.js';
+import { cellId, cellState, cellLiquid, liqAmount, LIQ_FULL, DIRS } from '../../shared/world/coords.js';
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 import { partOf, PART, carries, lineDir, beltLinked, RADIUS } from '../../shared/world/belts.js';
 import { linksOn, toothed, rotorPlace, fits, turnRotor } from '../../shared/world/rotors.js';
@@ -41,8 +41,8 @@ const S = 16, AXES = [{ x: 0, y: 1, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 0, 
 
 const physicsWorld = {
   name: 'physicsWorld', order: 52,
-  deps: ['ecs', 'world', 'registry', 'shapes', 'rules', 'events', 'entities', 'sessions', 'wind', 'current', 'carry', 'system:structure', 'system:players', 'items', 'validator', 'actions', 'cellStates', 'physics', 'system:matter'],
-  create({ ecs, world, registry, shapes, rules, events, entities, sessions, wind, current, carry, 'system:structure': structure, 'system:players': players, items, validator, actions, cellStates, physics, 'system:matter': matter }) {
+  deps: ['ecs', 'world', 'registry', 'shapes', 'rules', 'events', 'entities', 'sessions', 'wind', 'current', 'carry', 'system:structure', 'system:players', 'items', 'validator', 'actions', 'cellStates', 'physics', 'system:matter', 'system:push'],
+  create({ ecs, world, registry, shapes, rules, events, entities, sessions, wind, current, carry, 'system:structure': structure, 'system:players': players, items, validator, actions, cellStates, physics, 'system:matter': matter, 'system:push': push }) {
     const P = rules.physics, c = ecs.c, G = P.gravity;
     const rw = new RAPIER.World({ x: 0, y: -G, z: 0 });
     rw.timestep = 1 / (20 * P.substeps); rw.integrationParameters.numSolverIterations = P.solverIterations;
@@ -68,7 +68,7 @@ const physicsWorld = {
     // is and slime how much it throws back; two ordinary surfaces meet in the middle
     const surface = { friction: [], bounce: [], key: [] }; for (const d of registry.defs) if (d) { const slip = registry.slip[d.id], f = surface.friction[d.id] = slip ? (1 - slip) * 2 : d.props?.friction ?? P.friction, e = surface.bounce[d.id] = registry.bounce[d.id]; surface.key[d.id] = f.toFixed(3) + (slip ? 's' : '') + '_' + e.toFixed(2); }
     const RULE = RAPIER.CoefficientCombineRule, feel = (desc, id, still = 0) => { desc.setFriction(surface.friction[id]).setRestitution(surface.bounce[id] || still); if (registry.slip[id]) desc.setFrictionCombineRule(RULE.Min); if (surface.bounce[id]) desc.setRestitutionCombineRule(RULE.Max); return desc; };
-    const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const SIDES = DIRS;
     const secKey = (sx, sy, sz) => sx + ',' + sy + ',' + sz;
     function buildSection(sx, sy, sz) {
       const cols = [], bands = [], x0 = sx * S, y0 = sy * S, z0 = sz * S, faces = new Map();   // faces: voxel shapes by what they feel like and how thick they are
@@ -150,6 +150,7 @@ const physicsWorld = {
     });
 
     // ---- bodies ---------------------------------------------------------------------------------------------------
+    push.kind('machine', { has: e => bodies.has(e), all: () => bodies.keys(), spot: e => bodies.get(e).body.translation(), take(e, v) { const b = bodies.get(e).body, m = b.mass(); b.applyImpulse({ x: v.x * m, y: v.y * m, z: v.z * m }, true); return true; } });
     const bodies = new Map();   // entity -> {kind, body, colliders, r (bounding radius), ...}
     const byHandle = new Map(); // rapier body handle -> entity
     const tmp = { x: 0, y: 0, z: 0 };
@@ -538,9 +539,9 @@ const physicsWorld = {
       /** a running sum of how far its cells have moved up (grow): whoever remembers a cell key adds what has come since */
       shift: e => c.grid.get(e)?.shift || 0,
       *bodies() { for (const [e, b] of bodies) if (b.kind === 'grid') yield [e, b.cells]; },
+      cell(e, k) { const b = bodies.get(e); return b && b.kind === 'grid' && (b.edits.has(k) ? b.edits.get(k) : b.cells.get(k)) || null; },
       block(e, k) {
-        const b = bodies.get(e); if (!b || b.kind !== 'grid') return null; const blk = b.edits.has(k) ? b.edits.get(k) : b.cells.get(k); if (!blk) return null;
-        const w = cellWorld(b, k); return { e, k, id: blk.id, state: blk.state, x: w.x, y: w.y, z: w.z };
+        const blk = grids.cell(e, k); if (!blk) return null; const w = cellWorld(bodies.get(e), k); return { e, k, id: blk.id, state: blk.state, x: w.x, y: w.y, z: w.z };
       },
       at(x, y, z) { for (const [e, b] of bodies) { if (b.kind !== 'grid') continue; const w = cellWorldCenter(b); if (Math.abs(w.x - x) > b.r || Math.abs(w.y - y) > b.r || Math.abs(w.z - z) > b.r) continue; const k = cellAt(b, x, y, z), g = k >= 0 && grids.block(e, k); if (g) { g.point = local(b, x, y, z, k); return g; } } return null; },
       near(x, y, z, r, fn) {

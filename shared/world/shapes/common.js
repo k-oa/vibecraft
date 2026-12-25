@@ -1,5 +1,5 @@
 // Small things several shapes share. Faces everywhere: 0 +x, 1 -x, 2 +y (top), 3 -y (bottom), 4 +z, 5 -z.
-export const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+export { DIRS } from '../coords.js';
 /** layers and flowing blocks have 8 heights */
 export const LEVELS = 8;
 /** tapped face -> axis state (0 y, 1 x, 2 z): beams and wheels point along the face's normal */

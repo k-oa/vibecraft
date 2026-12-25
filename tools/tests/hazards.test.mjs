@@ -19,7 +19,7 @@ const hp = () => s.v.hp; const E = get('events'); stand(); E.emit('lightning', X
 ok(near > far && far > 0 && hp() === 10, `a bolt next to you takes ${near / 2} hearts, 4 blocks away ${far / 2}, 9 blocks away none`);
 stand(); const fire = get('cellStates').layer('fire'); for (let i = 0; i < 80; i++) { fire.set(X, Y, Z, 4); server.tick(); p.x = X + .5; p.z = Z + .5; p.y = Y; } const burnt = 10 - hp(); ok(burnt >= 3 && burnt <= 5 && pl.k === 6, `standing in fire takes ${burnt / 2} hearts in 4 s, and one is seen burning`);
 fire.set(X, Y, Z, 0); stand(4, 4); get('system:fire').igniteBody(s.e); const lit = c.burning.has(s.e); ticks(60); ok(lit && !c.burning.has(s.e) && pl.k !== 6, 'out of it the flames go out');
-for (const [kind, name] of [[5, 'a blow'], [6, 'lightning'], [7, 'fire']]) { stand(); s.v.hp = 1; const n = cl.of('faint').length; sv.hurt(s, 1, kind); server.tick(); ok(cl.of('faint').length === n + 1 && cl.of('faint').at(-1).kind === kind && (pl.d & 15) === kind && pl.d >> 4 > 0, `going down by ${name} is its own way to fall`); ticks(74); ok(pl.d === 0 && s.v.hp === 10, 'and one wakes up whole'); }
+for (const [kind, name, how] of [[5, 'a blow', 'blow'], [6, 'lightning', 'bolt'], [7, 'fire', 'fire']]) { stand(); s.v.hp = 1; const n = cl.of('faint').length; get('system:harm').hurt(s.e, 1, { kind: how }); server.tick(); ok(cl.of('faint').length === n + 1 && cl.of('faint').at(-1).kind === kind && (pl.d & 15) === kind && pl.d >> 4 > 0, `going down by ${name} is its own way to fall`); ticks(74); ok(pl.d === 0 && s.v.hp === 10, 'and one wakes up whole'); }
 
 // ---- breath
 ok((await shared()).res.survival.breath === 32, 'the breath lasts 32 s');
