@@ -9,7 +9,7 @@ const S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (b - a);
 const up = (T, a, b) => sm((T - a) / (b - a));                                             // softly from 0 to 1 between a and b
 const FIRE = [0xfff2b0, 0xffd34d, 0xff9a2e, 0xf0531f], SMOKE = [0x4a4650, 0x6b6672, 0x8b8792];
 
-const CLIP = ['', 'down.cold', 'down.heat', 'down.drown', 'down.sand', 'down.blow', 'down.bolt', 'down.fire', 'gone', 'down.drained'];
+const CLIP = ['', 'down.cold', 'down.heat', 'down.drown', 'down.sand', 'down.blow', 'down.bolt', 'down.fire', 'gone', 'down.drained', 'down.blow'];
 // what is heard and seen of it. (m, T, die, w): w = world of effects {puff(rate, opts), at(second), sound, land, stars, ...}
 const FX = {
   2(m, T, die, w) { if (die % 2) { if (w.at(2.0)) w.land(-1); } else { if (w.at(1.5)) w.sound('thud', { vol: .5 }); if (w.at(2.17)) w.land(1); } if (T < 2.6) w.puff(12, { y: 1.75, r: .3, color: 0x8fd3ff, size: .07, life: .6, g: 9, vy: 1.4 }); if (T > .9) w.stars(T); },

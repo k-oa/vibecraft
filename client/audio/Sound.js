@@ -73,7 +73,10 @@ export class Sound {
       case 'stonecrack': for (let i = 0; i < 6; i++) N((900 + Math.random() * 1800) * p, .08, .7, 'bandpass', 1.4, 500, i * .06 + Math.random() * .04); N(300 * p, .7, .7, 'lowpass', .6, 70, .1); break;
       case 'trollroar': for (const [f, v] of [[78, .5], [117, .34], [61, .5]]) { T(f * p, .45, v, 'sawtooth', f * 1.5 * p, 0, .12); T(f * 1.5 * p, 1.1, v, 'sawtooth', f * .7 * p, .4, .05); } N(520 * p, 1.4, .9, 'bandpass', .8, 240, .1); break;
       case 'trollhum': for (let i = 0; i < 2; i++) { T(74 * p, .32, .42, 'sawtooth', 58 * p, i * .3, .06); T(111 * p, .3, .2, 'triangle', 90 * p, i * .3, .06); N(420 * p, .3, .22, 'bandpass', 2, 260, i * .3); } break;
-      case 'whip': N(900 * p, .12, .35, 'bandpass', 1.4, 3800); N(5200, .05, 1.1, 'highpass', .4, 1800, .1); T(1700 * p, .05, .5, 'square', 240, .1); break;
+      case 'claw': for (let i = 0; i < 3; i++) N((1900 + i * 700) * p, .13, .3, 'bandpass', 2.2, (4600 + i * 500) * p, i * .022); N(700 * p, .1, .25, 'lowpass', 1, 300, .05); break;
+      case 'purr': for (let i = 0; i < 22; i++) { const u = i / 22, v = .16 * Math.sin(Math.min(1, u * 1.15) * Math.PI) + .02; T((58 + 9 * Math.sin(u * 6.28)) * p, .035, v, 'triangle', 44 * p, i * .041, .004); N(230 * p, .026, v * .5, 'bandpass', 2, 170 * p, i * .041); } break;
+      case 'mrrp': for (let i = 0; i < 6; i++) T((330 + i * 38) * p, .03, .13, 'triangle', (350 + i * 40) * p, i * .028, .004); T(560 * p, .16, .16, 'triangle', 820 * p, .17, .015); break;
+      case 'whisper': for (let i = 0; i < 5; i++) N((2600 + 900 * Math.sin(i * 2.3)) * p, .09 + (i % 2) * .05, .16, 'bandpass', 3, (3600 + 700 * Math.cos(i * 1.7)) * p, i * .13); break;
       case 'kiss': N(2600 * p, .05, .3, 'bandpass', 3, 5200); T(900 * p, .07, .22, 'sine', 1900 * p, .03); T(1320 * p, .35, .1, 'triangle', 1980 * p, .1, .03); break;
       case 'charm': [0, 4, 7, 11, 14].forEach((s, i) => T(523 * 2 ** (s / 12) * p, .55, .13, 'triangle', 523 * 2 ** (s / 12) * p, i * .07, .02)); break;
       case 'sip': N(500 * p, .5, .2, 'bandpass', 2.5, 1500); T(150 * p, .5, .16, 'sine', 95 * p, 0, .12); break;

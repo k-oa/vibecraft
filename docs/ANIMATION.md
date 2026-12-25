@@ -69,6 +69,8 @@ goes down, `pitch(-1.57)` and it lies on its back. `loop: true` must end where i
 
 **Wings and tails.** Not everybody has them, so they are words of the pose that a body may ignore: `p.wings(open, up, wrap)` (1 spread, -1 folded at the back; up: a beat goes from .7 to -.5; wrap 1: closed round somebody in front), `p.coil(k)` (the tail winds round what stands in front), `p.lash(a)` (it swings out straight to a side). The model wears them in `m.extra(p)`: `limbs` in `game/avatar/client/parts.js` for bat wings and the demon tail, `game/mermaids/client/looks.js` for the fish tail. They set where a joint rests; `secondary` swings it from there. Whoever jumps opens the wings without any clip.
 
+**The succubus is a cat.** Hips wiggle before a leap, paws bat, the head tilts and holds still. No sharp bends: elbows under 75 and knees under 80 degrees in everything she shows for long (`clips.test.mjs` measures it). A hand at a point close to the body (`p.hand`) bends the elbow far more than it looks in the numbers: use angles for arms that should stay long.
+
 **A body without legs.** The fish tail takes its bend from the legs of the pose: the thighs say where it starts, the knees how far it bends. Dances, sitting and swimming therefore work on a mermaid without a clip of their own.
 
 **A prop.** A thing that belongs to an act is never a child of the body. Make its look in `game/mimes/client/props.js` and say in the clip where it is **on the stage**: `p.prop('umbrella', {x, y, z, a})`. The stage is a spot in the world with a direction, so he may turn, lean and walk off, and the thing stays.
