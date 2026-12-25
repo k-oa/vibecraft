@@ -1,5 +1,5 @@
 {
- "_doc": "Animals (game/critters). move = how it gets about; w / h = half width and height; speed / run in blocks/s; shy = distance at which it bolts from a player who comes fast; food = follows someone holding an apple; group = how many appear together; alt = height above the ground for fliers; perch / sits / swims / side(ways) / day (sleeps at night); voice = [pitch, sound]; strikes = the sound of its attack (growl when missing); hunt = goes for players this close (guard: only when they run past), bite = how much it counts towards knocking you out (game/survival), web = seconds of silk on your legs, fears light = keeps away from a held torch; flap = wing speed; person = has a will that can be charmed (game/succubi); hp = health (a plain sword blow is 6), mass = how hard to push, wind = seconds it winds up before a bite (dodge then), material / props = what it is made of (flammable.spread = chance per second that it lights what it runs over while it burns; materials.json, default flesh: burns, conducts, gets wet; an electric eel is props {\"electric\": {\"every\": 3, \"reach\": 5}}); sky = never lands and flies over everything (spawned by itself, far = where it leaves, view = how far it is drawn). Which ones live where: biomes.json critters; water gets fish. order is sent over the network: add at the end. perPlayer / max = how many live around players, near / far = where they appear. head = [forward, height, radius] of the ball in which a blow or an arrow counts as a hit on the head.",
+ "_doc": "Animals (game/critters). move = how it gets about; w / h = half width and height; speed / run in blocks/s; shy = distance at which it bolts from a player who comes fast; food = follows someone holding an apple; group = how many appear together; alt = height above the ground for fliers; perch / sits / swims / side(ways) / day (sleeps at night); voice = [pitch, sound]; strikes = the sound of its attack (growl when missing); hunt = goes for players this close (guard: only when they run past), bite = how much it counts towards knocking you out (game/survival), web = seconds of silk on your legs, fears light = keeps away from a held torch; flap = wing speed; what it is and whom it hunts, hates, fears and likes: relations.json; hp = health (a plain sword blow is 6), mass = how hard to push, wind = seconds it winds up before a bite (dodge then), material / props = what it is made of (flammable.spread = chance per second that it lights what it runs over while it burns; materials.json, default flesh: burns, conducts, gets wet; an electric eel is props {\"electric\": {\"every\": 3, \"reach\": 5}}); sky = never lands and flies over everything (spawned by itself, far = where it leaves, view = how far it is drawn). Which ones live where: biomes.json critters; water gets fish. order is sent over the network: add at the end. perPlayer / max = how many live around players, near / far = where they appear. head = [forward, height, radius] of the ball in which a blow or an arrow counts as a hit on the head.",
  "perPlayer": 16,
  "max": 70,
  "near": 22,
@@ -7,7 +7,6 @@
  "kinds": [
   {
    "name": "goblin",
-   "person": true,
    "vaults": true,
    "props": {
     "flammable": {
@@ -66,7 +65,6 @@
   },
   {
    "name": "mime",
-   "person": true,
    "props": {
     "flammable": {
      "spread": 0.06

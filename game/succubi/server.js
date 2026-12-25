@@ -16,8 +16,8 @@ import { ACTS, A, KISS_AT, CLAW_AT, LEAP_AT, LURE, DRAIN, KISS, CLAW, HOLDS, STY
 import { OUTFITS } from './outfits.js';
 
 const succubi = {
-  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:survival', 'system:harm', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter', 'system:status'],
-  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins, 'system:status': status }) {
+  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:survival', 'system:harm', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter', 'system:status', 'system:relations'],
+  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins, 'system:status': status, 'system:relations': rel }) {
     const c = ecs.c, mind = new Map(), kisses = new Map(), legs = minds.legs(GOBLIN, { most: 700 }), walker = legs.walker;
     const night = () => time.night(.3), fx = (name, p, id) => effects.at(name, p, { id }), at = e => c.pos.get(e);
     let now = 0, dark = false;
@@ -25,9 +25,9 @@ const succubi = {
     const alive = T => !!T && (T.s ? [...sessions].includes(T.s) && survival.on && !survival.busy(T.s) && !c.abilities.get(T.e)?.fly && !c.abilities.get(T.e)?.god : crit.all.has(T.e) && T.m.hp > 0 && !T.m.dead && !status.stops(T.e, 'harm') && !(T.m.lift !== undefined));
     const chest = T => { const p = at(T.e); return { x: p.x, y: p.y + (T.s ? 1.2 : T.m.k.h * .65), z: p.z }; }, head = p => ({ x: p.x, y: p.y + 1.5, z: p.z });
     /** everybody a succubus could want: { e, s, m } */
-    function* people() { for (const s of sessions) if (at(s.e)) yield { e: s.e, s }; for (const [e, m] of crit.all) if (m.k.person) yield { e, m }; }
+    function* people() { for (const s of sessions) if (at(s.e)) yield { e: s.e, s }; for (const [e, m] of crit.all) if (rel.is(e, 'person')) yield { e, m }; }
     const caught = e => status.captive(e), free = T => alive(T) && !caught(T.e), clear = (p, q) => { const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), n = Math.ceil(d / .4); for (let i = 1; i < n; i++) if (physics.pointSolid(p.x + (q.x - p.x) * i / n, p.y + (q.y - p.y) * i / n, p.z + (q.z - p.z) * i / n)) return false; return !crit.cover?.(p, q); };
-    function prey(u, p) { let best = null, bs = 1e9; for (const T of people()) { if (!free(T)) continue; const q = at(T.e), d = dist(p, q); if (d > (T.s ? 30 : 22) || Math.abs(q.y - p.y) > 12) continue; const w = d * (T.s ? .75 : 1) + (u.prey?.e === T.e ? -5 : 0); if (w < bs) { bs = w; best = T; } } return best; }
+    function prey(u, p) { let best = null, bs = 1e9; for (const T of rel.all(u.e, 'hunts')) { if (!free(T)) continue; const q = at(T.e), d = dist(p, q); if (d > (T.s ? 30 : 22) || Math.abs(q.y - p.y) > 12) continue; const w = d * (T.s ? .75 : 1) + (u.prey?.e === T.e ? -5 : 0); if (w < bs) { bs = w; best = T; } } return best; }
     /** how much life is left, 0..1 */
     const left = T => T.s ? T.s.v.hp / 10 : T.m.hp / (T.m.k.hp || 10);
     const charm = (u, T) => status.apply(T.e, 'charmed', { by: u.e });

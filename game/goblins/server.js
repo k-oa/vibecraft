@@ -22,8 +22,8 @@ const SEE = 15, LOSE = 34, NEAR = 3.1, BACK = 5.6, FAR = 9.5, STASH = 28;
 const COMMON = [[SPEAR, 5], [CLUB, 4], [BOW, 4], [TORCH, 2.5], [STICK, 3], [ROD, 2], [LEG, 2.5], [PAN, 2]];
 
 const goblins = {
-  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:weather', 'system:matter', 'system:status'],
-  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter, 'system:status': status }) {
+  name: 'goblins', order: 57, deps: ['ecs', 'entities', 'events', 'sessions', 'terrain', 'world', 'registry', 'materials', 'physics', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:weather', 'system:matter', 'system:status', 'system:relations'],
+  create({ ecs, entities, events, sessions, terrain, world, registry, materials, physics, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:weather': weather, 'system:matter': matter, 'system:status': status, 'system:relations': rel }) {
     const c = ecs.c, mind = new Map(), camps = new Map(), MADE = WEAPONS.map(w => w.material ? materials.props(w) : null);
     const weighted = l => { let r = Math.random() * l.reduce((n, x) => n + x[1], 0); for (const [k, w] of l) if ((r -= w) <= 0) return k; return l[0][0]; };
     const night = () => time.night(), raining = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z));
@@ -59,7 +59,7 @@ const goblins = {
     function adopt(e, k, weapon) {
       const m = crit.all.get(e); m.own = m.sure = true; m.camp = k; const look = Math.floor(Math.random() * 0x7fffffff) * 2 + (chance(.5) ? 1 : 0);
       c.goblin.set(e, { look: look >>> 0, weapon, act: 0, say: 0 }); const p = c.pos.get(e);
-      const g = { e, m, camp: k, mode: 'idle', job: null, do: null, sayT: 0, lost: 0, cool: rnd(.2, 1.4), bump: 0, side: chance(.5) ? 1 : -1, home: { x: p.x, z: p.z }, notice: rnd(0, .5), female: isFemale(look), greet: rnd(2, 9), litT: 99, zap: 0, brave: Math.random(), clumsy: chance(.08) }; mind.set(e, g); if (k) k.people.add(e); hold(g, weapon); return g;
+      const g = { e, m, camp: k, mode: 'idle', job: null, do: null, sayT: 0, lost: 0, cool: rnd(.2, 1.4), bump: 0, side: chance(.5) ? 1 : -1, home: { x: p.x, z: p.z }, notice: rnd(0, .5), female: isFemale(look), greet: rnd(2, 9), litT: 99, zap: 0, brave: Math.random(), clumsy: chance(.08) }; mind.set(e, g); if (k) { k.people.add(e); rel.join(e, 'camp:' + k.key); } hold(g, weapon); return g;
     }
     const G_ = g => c.goblin.get(g.e);
     /** change what it holds */
@@ -332,7 +332,7 @@ const goblins = {
     for (const ev of ['cooked', 'burntOut']) events.on(ev, e => { const l = c.loot.get(e); if (!l || kind(l.k) !== LEG) return; l.k = LEG | DONE; const m = c.matter.get(e); m.props = { ...m.props, flammable: null }; });
     /** players can kick the ball too */
     function balls() { for (const k of camps.values()) { const b = k.ball !== null && c.pos.get(k.ball); if (!b) continue; for (const s of sessions) { const q = sessions.pos(s), v = c.vel.get(s.e), d = dist(b, q); if (d < .75 && Math.abs(b.y - q.y) < 1.2) { const u = c.vel.get(k.ball), sp = Math.hypot(v.x, v.z); if (sp > .8 && Math.hypot(u.x, u.z) < sp + 1) { u.x = (b.x - q.x) / (d || 1) * (2 + sp * 1.25); u.z = (b.z - q.z) / (d || 1) * (2 + sp * 1.25); u.y = 2 + sp * .45; } } } } }
-    const B = bonds({ c, status, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm });
+    const B = bonds({ c, status, rel, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm });
     return {
       camps, all: mind, bonds: B, adopt, rouse, hold, play,
       update(dt) {

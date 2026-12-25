@@ -13,8 +13,8 @@ import { WANTS, bring } from './treasure.js';
 const SHY = 3, FRIEND = 6, HOLD = 9;   // HOLD: seconds somebody without air holds on while a mermaid is on her way
 
 const mermaids = {
-  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'items', 'system:critters', 'system:players', 'system:push', 'system:survival', 'system:minds', 'system:effects', 'system:time', 'system:matter', 'system:status'],
-  create({ ecs, entities, events, sessions, world, physics, commands, terrain, items, 'system:critters': crit, 'system:players': players, 'system:push': push, 'system:survival': survival, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:matter': matter, 'system:status': status }) {
+  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'items', 'system:critters', 'system:players', 'system:push', 'system:survival', 'system:minds', 'system:effects', 'system:time', 'system:matter', 'system:status', 'system:relations'],
+  create({ ecs, entities, events, sessions, world, physics, commands, terrain, items, 'system:critters': crit, 'system:players': players, 'system:push': push, 'system:survival': survival, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:matter': matter, 'system:status': status, 'system:relations': rel }) {
     const c = ecs.c, mind = new Map(), homes = new Map(), F = Math.floor, at = e => c.pos.get(e);
     const night = () => time.night(.32), fx = (name, p, id) => effects.at(name, p, { id });
     const wet = (x, y, z) => cellLiquid(world.cell(F(x), F(y), F(z))), solid = (x, y, z) => physics.solidCell(F(x), F(y), F(z)); let now = 0, look = 0, deepT = 0;
@@ -27,15 +27,15 @@ const mermaids = {
       const out = []; for (let x = X - r; x <= X + r; x++) for (let z = Z - r; z <= Z + r; z++) for (let y = Y; y <= Y + 1; y++) { if (!physics.solidCell(x, y, z) || physics.solidCell(x, y + 1, z) || physics.solidCell(x, y + 2, z)) continue; for (const [i, j, yaw] of [[1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2], [0, 1, 0], [0, -1, Math.PI]]) if (!physics.solidCell(x + i, y, z + j) && !physics.solidCell(x + i, y + 1, z + j) && wet(x + i, y - 1, z + j) && wet(x + i * 2, y - 1, z + j * 2)) out.push({ x: x + .5 + i * .24, y: y + 1, z: z + .5 + j * .24, yaw, i, j }); }
       return out;
     }
-    function home(key, x, y, z) { let H = homes.get(key); if (!H) homes.set(key, H = { key, x, y, z, seats: [], trust: new Map(), foe: new Map(), who: new Set(), songT: rnd(12, 30), song: 0, t: 0 }); H.seats = edges(F(x), F(y), F(z)); return H; }
-    const trust = (H, s) => (H.foe.get(s) || 0) > now ? -1 : H.trust.get(s) || 0, like = (H, s, n, most = 9) => { const t = H.trust.get(s) || 0; if (t < most) H.trust.set(s, Math.min(most, t + n)); if (t < SHY && t + n >= SHY && t < most) s.say('The mermaids are not afraid of you any more'); else if (t < FRIEND && t + n >= FRIEND && t < most) s.say('The mermaids are your friends now'); };
-    events.on('leave', s => { for (const H of homes.values()) { H.trust.delete(s); H.foe.delete(s); } for (const u of mind.values()) { if (u.loot?.s === s) u.loot = null; if (u.job?.s === s) rest(u); } });
+    function home(key, x, y, z) { let H = homes.get(key); if (!H) homes.set(key, H = { key, x, y, z, seats: [], who: new Set(), songT: rnd(12, 30), song: 0, t: 0 }); H.seats = edges(F(x), F(y), F(z)); return H; }
+    const group = H => 'rock:' + H.key, trust = (H, s) => rel.points(group(H), s.e), like = (H, s, n, most = 9) => { const t = Math.max(0, trust(H, s)); rel.like(group(H), s.e, n, { most }); if (t < SHY && t + n >= SHY && t < most) s.say('The mermaids are not afraid of you any more'); else if (t < FRIEND && t + n >= FRIEND && t < most) s.say('The mermaids are your friends now'); };
+    events.on('leave', s => { for (const u of mind.values()) { if (u.loot?.s === s) u.loot = null; if (u.job?.s === s) rest(u); } });
     // ---- one of them
     const D = u => c.mermaid.get(u.e);
     function act(u, a, who = 0) { const d = D(u); if (!d) return; if (u.act === a && !ACTS[a][1]) { if (d.who !== who) d.who = who; return; } u.act = a; u.at = 0; u.done = false; d.act = a; d.who = who; d.n = d.n + 1 & 255; }
     function adopt(e, H, seed = Math.floor(Math.random() * 0xffffffff)) {
       const m = crit.all.get(e), p = at(e); m.own = m.sure = true; c.mermaid.set(e, { look: seed >>> 0, act: 0, n: 0, who: 0, seat: 0, thing: '' }); H ||= home('lone' + e, p.x, (surf(p.x, p.y, p.z) ?? p.y) - .9, p.z);
-      const u = { e, m, H, act: 0, at: 0, job: null, seat: null, hop: null, v: { x: 0, y: 0, z: 0 }, go: null, loot: null, trickT: rnd(12, 30), breath: 0, side: chance(.5) ? 1 : -1, fun: rnd(4, 12) }; H.who.add(u); mind.set(e, u); m.drive = dt => drive(u, dt); rest(u); return u;
+      const u = { e, m, H, act: 0, at: 0, job: null, seat: null, hop: null, v: { x: 0, y: 0, z: 0 }, go: null, loot: null, trickT: rnd(12, 30), breath: 0, side: chance(.5) ? 1 : -1, fun: rnd(4, 12) }; H.who.add(u); rel.join(e, group(H)); mind.set(e, u); m.drive = dt => drive(u, dt); rest(u); return u;
     }
     ecs.onRemove('mermaid', e => { const u = mind.get(e); if (!u) return; if (u.loot) giveBack(u, true); free(u); u.H.who.delete(u); mind.delete(e); });
     const free = u => { if (u.seat) { u.seat.by = null; u.seat = null; const d = D(u); if (d) d.seat = 0; } }, face = minds.face, foot = u => surf(at(u.e).x, at(u.e).y, at(u.e).z);
@@ -67,7 +67,7 @@ const mermaids = {
     const guest = (p, r) => minds.nearest(p, r, s => !(s.v?.out > 0), 14);
     const loud = v => v.d < 9 && speed(v.s) > 3.6 && !afloat(v.s) || held(v.s) === 'sword' && v.d < 9;
     // ---- what is done to them
-    events.on('critterHurt', (e, by) => { const u = mind.get(e); if (!u) return; const p = at(e); if (u.loot) giveBack(u); if (by) { u.H.trust.set(by, 0); const was = (u.H.foe.get(by) || 0) > now; u.H.foe.set(by, now + 120); if (!was) by.say('The mermaids do not trust you any more'); } for (const o of u.H.who) if (!o.m.dead) flee(o, by && at(by.e) || p); });
+    events.on('critterHurt', (e, by) => { const u = mind.get(e); if (!u) return; const p = at(e); if (u.loot) giveBack(u); if (by) { const was = trust(u.H, by) < 0; rel.turn(group(u.H), by.e, 'fears', 120); if (!was) by.say('The mermaids do not trust you any more'); } for (const o of u.H.who) if (!o.m.dead) flee(o, by && at(by.e) || p); });
     events.on('critterDied', (e, k, p, by) => { const u = mind.get(e); if (!u) return; if (u.loot) giveBack(u, true); u.hop = null; free(u); act(u, A.foam); u.m.dead = 1.55; for (const o of u.H.who) if (o !== u && !o.m.dead) flee(o, by && at(by.e) || p); });
     events.on('critterPet', (e, s) => { const u = mind.get(e); if (!u || u.m.dead || u.hop) return; const T = trust(u.H, s), h = held(s); if (u.loot && u.loot.s === s) { caught(u); return; } if (T < 0) { hide(u, at(s.e)); return; } if (WANTS[h] && (!u.job || !['save', 'trade', 'tug'].includes(u.job.k))) { offer(u, s, h); return; } if (T < SHY) { hide(u, at(s.e)); return; }
       if (!u.act || u.act === A.comb || u.act === A.shy) { act(u, A.giggle); fx('fond', at(e), e); if (!(u.told > now)) { u.told = now + 60; s.say('She would like something from the land: a flower, fruit, a lantern'); } } });
@@ -80,7 +80,7 @@ const mermaids = {
     function caught(u) { const s = u.loot.s; giveBack(u); like(u.H, s, 1); fx('fond', at(u.e), u.e); face(u, at(s.e)); u.peek = false; job(u, 'giggle', { d: 2, s }); act(u, A.giggle); }
     // ---- something from the land for something from the deep
     function offer(u, s, item) {
-      const counted = items.byName.get(item)?.kind === 'food'; if (counted && players.take(s, item, 1) === false) return; const value = WANTS[item], T = trust(u.H, s); like(u.H, s, value * (T < SHY ? 1.5 : 1)); if (trust(u.H, s) < SHY) u.H.trust.set(s, SHY); fx('fond', at(u.e), u.e); D(u).thing = item; s.say('She dives for something in return');
+      const counted = items.byName.get(item)?.kind === 'food'; if (counted && players.take(s, item, 1) === false) return; const value = WANTS[item], T = trust(u.H, s); like(u.H, s, value * (T < SHY ? 1.5 : 1)); if (trust(u.H, s) < SHY) like(u.H, s, SHY - trust(u.H, s)); fx('fond', at(u.e), u.e); D(u).thing = item; s.say('She dives for something in return');
       const go = () => job(u, 'trade', { s, value, step: 0 }); act(u, A.giggle); u.wait = { t: 1.3, then: () => { if (u.seat) plunge(u, go); else go(); } };
     }
     function trade(u, p, J, dt) {
@@ -170,7 +170,7 @@ const mermaids = {
     function away() { for (const [e, u] of [...mind]) { const p = at(e); let d = 1e9; for (const s of sessions) d = Math.min(d, dist(at(s.e), p)); if (d > 120 || u.lone && u.job?.k === 'rest' && d > 26 && u.job.t > 6) { entities.remove(e); u.H.empty = 0; } } for (const [k, H] of homes) if (k.startsWith('lone') && !H.who.size) homes.delete(k); }
     const thing = commands.things.get('mermaid'); if (thing) { thing.usage = '/mermaid [how many] [friend|shy] [splash|steal|tug|sing]'; thing.help = 'A mermaid in the nearest water (at most 40 blocks away). friend: she knows you; with the name of a trick she plays it right away'; thing.make = (s, i, words) => {
       const W = ['friend', 'shy', 'splash', 'steal', 'tug', 'sing'], odd = words.find(w => !W.includes(w)); if (odd) throw new Error(`I do not know "${odd}". There is: ${W.join(', ')}`); const p = at(s.e); let q = null; for (let r = 5; r < 44 && !q; r += 4) q = pool(p, r - 3, r, p.y) || pool({ x: p.x, y: p.y - 4, z: p.z }, r - 3, r); if (!q) throw new Error('There is no deep water near here. /mermaid_rock takes you to one of their rocks'); let H = [...homes.values()].find(h => h.who.size && dist(h, q) < 30); if (!H) H = home('call' + F(q.x) + ',' + F(q.z), q.x, q.y - .9, q.z);
-      const e = crit.add('mermaid', q.x, q.y - 1.6, q.z), u = adopt(e, H); u.called = true; if (words.includes('friend') || words.some(w => ['splash', 'steal', 'tug'].includes(w))) H.trust.set(s, Math.max(trust(H, s), FRIEND)); H.foe.delete(s); const k = words.find(w => ['splash', 'steal', 'tug'].includes(w)); if (k) job(u, k, { s, step: 0 }); if (words.includes('sing')) H.songT = 0; return 'Something moves in the water'; }; }
+      const e = crit.add('mermaid', q.x, q.y - 1.6, q.z), u = adopt(e, H); u.called = true; if (words.includes('friend') || words.some(w => ['splash', 'steal', 'tug'].includes(w))) { const t = trust(H, s); if (t < 0) rel.forget(group(H), s.e); if (t < FRIEND) rel.like(group(H), s.e, FRIEND - Math.max(0, t)); } const k = words.find(w => ['splash', 'steal', 'tug'].includes(w)); if (k) job(u, k, { s, step: 0 }); if (words.includes('sing')) H.songT = 0; return 'Something moves in the water'; }; }
     let secT = 0;
     return {
       all: mind, homes, adopt, home, people, act, job, trust, like, edges, offer, giveBack, surf, robs: s => s.robbed,
