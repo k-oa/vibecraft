@@ -46,7 +46,7 @@ const survival = {
       // sparks: metal in the hand under a thunderstorm, or among magnetic rock
       const K = weather.state.cfg.kinds[weather.state.v.kind], storm = !F.b?.cave && F.open && (F.b?.always === 'storm' || (K.bolts && F.fall > .5)), risky = !safe && (storm || F.b?.shock) && matter.metal(s.e) && !matter.insulated(s.e); V.spark = Math.max(0, Math.min(100, V.spark + (risky ? 100 / C.spark.seconds : -100 / C.spark.cool) * dt));
       if (V.spark >= 100) { V.spark = 0; if (storm) weather.strike(Math.floor(p.x), Math.floor(p.y - .1), Math.floor(p.z)); else { weather.jolt(s, 1.3, (Math.random() - .5) * 9, 6, (Math.random() - .5) * 9); } }
-      if (V.exp <= -100) faint(s, 1); else if (V.exp >= 100) faint(s, 2); else if (V.air <= 0) faint(s, mud ? 4 : 3);
+      if (V.exp <= -100) faint(s, 1); else if (V.exp >= 100) faint(s, 2); else if (V.air <= 0 && (mud || !api.lifeline || !api.lifeline(s))) faint(s, mud ? 4 : 3);   /* lifeline: somebody is on the way with air (game/mermaids) */
       // the last safe place: standing on dry ground, comfortable, nothing going on
       const a = c.avatar.get(s.e); if (a.ground && !flying && !over && F.T >= lo && F.T <= hi && !F.b?.shock && F.b?.always !== 'storm' && Math.abs(V.exp) < 20 && V.air >= 100 && !F.inWater && V.spark < 10 && !registry.mire[world.id(hx, Math.floor(p.y - .1), hz)] && !(V.threat > 0)) { if ((V.st = (V.st || 0) + dt) > 2) { V.st = 0; V.safe = { x: p.x, y: p.y, z: p.z }; } } V.threat = Math.max(0, (V.threat || 0) - dt);
       V.calm += dt; if (V.hp < 10 && V.calm > 7) V.hp = Math.min(10, V.hp + dt * .4);   // hearts come back when things are quiet

@@ -26,8 +26,21 @@ const succubusView = {
       rate(60, () => { const w = R(-3.1416, 3.1416), x = .034 * 16 * S(w) ** 3, z = -.034 * (13 * C(w) - 5 * C(2 * w) - 2 * C(3 * w) - C(4 * w)); P.add({ x: p.x + x, y: p.y + .06, z: p.z + z, color: 0xff4fa6, size: .1, size2: .05, life: .22, kind: 1 }); });
       light.addSource(p.x, p.y + .4, p.z, [Math.round(14 * k), Math.round(3 * k), Math.round(7 * k)]);
     }
+    /** the smoke glows from within, where she goes and where she steps out, and the light lingers for a moment: {x, y, z, v (0..1)} */
+    const glow = [];
+    function shine(p, u) { let g = glow.find(g => Math.abs(g.x - p.x) + Math.abs(g.y - p.y) + Math.abs(g.z - p.z) < 1); if (!g) glow.push(g = { x: p.x, y: p.y, z: p.z, v: 0 }); g.v = Math.max(g.v, sm(u)); }
+    function glows(dt) { for (let i = glow.length; i--;) { const g = glow[i], k = g.v; light.addSource(g.x, g.y + 1, g.z, [Math.round(15 * k), Math.round(7 * k), Math.round(12 * k)]); P.add({ x: g.x, y: g.y + .95, z: g.z, color: 0xff6ab8, size: 1.5 * k, size2: 1.4 * k, life: .05, kind: 1, a: .3 * k }); if ((g.v -= dt * 1.5) <= 0) glow.splice(i, 1); } }
+    const ROSE = [0xffa4d4, 0xf0689c, 0xffd0e6, 0xc8508c];
+    /** the same smoke as a trail behind a flying heart, from where it was a frame ago to p */
+    const trails = new Map();
+    function trail(e, p, dt) {
+      const o = trails.get(e) || { x: p.x, y: p.y, z: p.z }; let q = 75 * dt * (.4 + .6 * P.O.particles);
+      while (q > 0) { if (Math.random() < q) { const k = Math.random(), x = o.x + (p.x - o.x) * k, y = o.y + (p.y - o.y) * k, z = o.z + (p.z - o.z) * k; P.add({ x: x + R(-.1, .1), y: y + R(-.1, .1), z: z + R(-.1, .1), vx: R(-.25, .25), vy: R(-.05, .35), vz: R(-.25, .25), color: ROSE[Math.random() * 4 | 0], size: R(.13, .22), size2: R(.28, .46), life: R(.45, .85), kind: 2, a: .6, drag: 1, sway: .2 }); if (Math.random() < .45) P.add({ x: x + R(-.15, .15), y: y + R(-.15, .15), z: z + R(-.15, .15), vy: R(0, .4), color: 0xffb0dc, size: .08, size2: .02, life: R(.4, .8), kind: 1 }); } q--; }
+      trails.set(e, { x: p.x, y: p.y, z: p.z });
+    }
+    ecs.onRemove('kiss', e => trails.delete(e));
     /** rose smoke, thickest at u = 1 */
-    function rose(p, u, dt) { let q = 90 * dt * Math.max(0, Math.min(1, u)) * (.4 + .6 * P.O.particles); while (q > 0) { if (Math.random() < q) { const a = R(0, 6.283), d = R(.05, .5); P.add({ x: p.x + C(a) * d, y: p.y + R(.1, 1.7), z: p.z + S(a) * d, vx: -S(a) * 1.1, vz: C(a) * 1.1, vy: R(.1, .8), color: [0xff8fc8, 0xc7507a, 0xffb8d8, 0x8a2a5a][Math.random() * 4 | 0], size: R(.2, .34), size2: R(.45, .8), life: R(.5, .95), kind: 2, a: .6, drag: 1, sway: .3 }); } if (Math.random() < q * .25) P.add({ x: p.x + R(-.4, .4), y: p.y + R(.2, 1.7), z: p.z + R(-.4, .4), vy: .5, color: 0xff4fa6, size: .1, size2: .03, life: .7, kind: 4, sway: .4 }); q--; } }
+    function rose(p, u, dt) { shine(p, u); let q = 90 * dt * Math.max(0, Math.min(1, u)) * (.4 + .6 * P.O.particles); while (q > 0) { if (Math.random() < q) { const a = R(0, 6.283), d = R(.05, .5); P.add({ x: p.x + C(a) * d, y: p.y + R(.1, 1.7), z: p.z + S(a) * d, vx: -S(a) * 1.1, vz: C(a) * 1.1, vy: R(.1, .8), color: ROSE[Math.random() * 4 | 0], size: R(.2, .34), size2: R(.45, .8), life: R(.5, .95), kind: 2, a: .68, drag: 1, sway: .3 }); } if (Math.random() < q * .4) P.add({ x: p.x + R(-.45, .45), y: p.y + R(.1, 1.8), z: p.z + R(-.45, .45), vx: R(-.3, .3), vy: R(.3, 1.2), vz: R(-.3, .3), color: 0xffb0dc, size: .08, size2: .02, life: R(.4, .9), kind: 1 }); if (Math.random() < q * .25) P.add({ x: p.x + R(-.4, .4), y: p.y + R(.2, 1.7), z: p.z + R(-.4, .4), vy: .5, color: 0xff4fa6, size: .1, size2: .03, life: .7, kind: 4, sway: .4 }); q--; } }
     const hearts = (p, n, o = {}) => { for (let i = 0; i < n; i++) P.add({ x: p.x + R(-.25, .25), y: p.y + R(-.2, .3), z: p.z + R(-.25, .25), vx: R(-.5, .5), vy: R(.4, 1.1), vz: R(-.5, .5), color: PINK[Math.random() * 3 | 0], size: R(.1, .2), size2: .06, life: R(.6, 1.1), kind: 4, sway: .3, fade: .4, ...o }); };
     net.on('succubus_fx', m => {
       const p = { x: m.x, y: m.y, z: m.z }, e = replica.toLocal.get(m.id);
@@ -77,11 +90,11 @@ const veil = document.createElement('canvas'); veil.style.cssText = 'position:fi
     return {
       view,
       update(dt) {
-        made = 0; const eye = terrainRenderer.frozen || cam; mine(dt); flowing(dt); tint.t += dt;
+        made = 0; const eye = terrainRenderer.frozen || cam; mine(dt); flowing(dt); glows(dt); tint.t += dt;
         // colour goes, and comes back slowly
         for (const [e, m] of c.model) { const K = c.charm.get(e); if (K) m.grey = (m.grey || 0) + (K.grey / 100 - (m.grey || 0)) * Math.min(1, dt * 4); else if (m.grey > 0 && !m.dead && c.critter.get(e)?.state !== 8 && !(c.plight.get(e)?.d)) { m.grey -= dt * .16; if (m.grey < .01) m.grey = 0; } }
         for (const [e, K] of c.charm) { const p = at(e); if (!p || Math.hypot(p.x - cam.position.x, p.z - cam.position.z) > 50) continue; const first = e === player && c.view.get(player).cur < .8; if (K.k === 1 && !first && Math.random() < dt * 5) hearts({ x: p.x, y: p.y + 1.9, z: p.z }, 1, { vy: .5 }); if (K.k === 2) { const h = local(K.by); if (h !== undefined && Math.random() < dt * 20) flow.push({ x: p.x + R(-.2, .2), y: p.y + R(.6, 1.6), z: p.z + R(-.2, .2), to: h, t: 0, bx: R(-1, 1), by: R(-.4, 1), bz: R(-1, 1) }); if ((sip -= dt) < 0) { sip = .9; sound.play('purr', { x: p.x, y: p.y + 1.3, z: p.z, vol: .8, gap: 0 }); sound.play('sip', { x: p.x, y: p.y + 1.3, z: p.z, vol: .35, gap: 0 }); if (e === player) sound.play('heart', { vol: .8, gap: 0, pitch: .8 }); } } }
-        for (const [e] of c.kiss) { const p = c.rpos.get(e); if (!p) continue; const u = 1 + .18 * S(tint.t * 16); P.add({ x: p.x, y: p.y, z: p.z, color: 0xff4fa6, size: .42 * u, size2: .4 * u, life: .05, kind: 4 }); P.add({ x: p.x, y: p.y, z: p.z, color: 0xff8fc8, size: .5, size2: .3, life: .05, kind: 1, a: .45 }); if (Math.random() < dt * 34) hearts(p, 1, { size: .1, vy: .15, life: .55 }); light.addSource(p.x, p.y, p.z, [10, 4, 8]); }
+        for (const [e] of c.kiss) { const p = c.rpos.get(e); if (!p) continue; const u = 1 + .18 * S(tint.t * 16); P.add({ x: p.x, y: p.y, z: p.z, color: 0xff4fa6, size: .42 * u, size2: .4 * u, life: .05, kind: 4 }); P.add({ x: p.x, y: p.y, z: p.z, color: 0xff8fc8, size: .5, size2: .3, life: .05, kind: 1, a: .45 }); if (Math.random() < dt * 34) hearts(p, 1, { size: .1, vy: .15, life: .55 }); trail(e, p, dt); light.addSource(p.x, p.y, p.z, [13, 6, 11]); }
         for (const [e, D, r] of ecs.query('succubus', 'rpos')) {
           const cr = c.critter.get(e); if (!cr) continue; const d = Math.hypot(r.x - eye.position.x, r.y - eye.position.y, r.z - eye.position.z); let g = view.get(e); if (!g) { if (d > VIEW || made) continue; made = 1; g = make(e, D, r); } else if (d > VIEW * 1.25) { drop(e); continue; }
           const m = g.m, t = c.transform.get(e), b = c.body.get(e), V = crit.of(e), k = V && V.freeze > 0 ? 0 : 1; if (!t || !b) continue; g.near = d; g.style = D.style; t.pos.x += (r.x - t.pos.x) * k; t.pos.y += (r.y - t.pos.y) * k; t.pos.z += (r.z - t.pos.z) * k; const live = cr.state === 8 ? 0 : 1; b.vx = r.vx * live * k; b.vz = r.vz * live * k; b.vy = r.vy; b.face = cr.yaw; m.flash = V ? V.flash : 0;

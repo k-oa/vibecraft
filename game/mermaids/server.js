@@ -9,7 +9,7 @@ import { cellLiquid } from '../../shared/world/coords.js';
 import { ST } from '../critters/server.js';
 import { ACTS, A, SPLASH_AT, KISS_FROM, KISS_TO, SNATCH_AT, GIFT_AT, FLOAT, PEEK, SONG } from './shared.js';
 import { WANTS, bring } from './treasure.js';
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SHY = 3, FRIEND = 6;
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SHY = 3, FRIEND = 6, HOLD = 9;   // HOLD: seconds somebody without air holds on while a mermaid is on her way
 
 const mermaids = {
   name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'items', 'system:critters', 'system:players', 'system:survival', 'system:time', 'system:matter'],
@@ -90,15 +90,18 @@ const mermaids = {
     function toss(a, q, item, i = 0) { const T = .75, dx = q.x - a.x + rnd(-.3, .3) * i, dz = q.z - a.z + rnd(-.3, .3) * i, e = entities.spawn('treasure', a, { vel: { x: dx / T, y: (q.y + .6 - a.y) / T + 4.5 * T, z: dz / T }, components: { treasure: { item }, transient: {} } }); c.treasure.get(e).t = 0; return e; }
     function treasures(dt) { for (const [e, t] of [...c.treasure]) { const p = at(e), v = c.vel.get(e); if (!p) continue; t.t = (t.t || 0) + dt; const h = surf(p.x, p.y, p.z); if (h !== null && v && p.y < h) { v.y += (h - .1 - p.y) * 60 * dt; v.y *= 1 - 6 * dt; v.x *= 1 - 2 * dt; v.z *= 1 - 2 * dt; } if (t.t < .55) continue; for (const s of sessions) { const q = at(s.e); if (Math.hypot(q.x - p.x, q.y + .8 - p.y, q.z - p.z) < 1.6) { players.give(s, t.item, 1); s.say(`From the mermaid: ${items.byName.get(t.item)?.label || t.item}`); fx(5, p, s.e); entities.remove(e); break; } } } }
     // ---- a breath for who has none
-    function helper(s, q) { let best = null, bd = 60; for (const u of mind.values()) { if (u.m.dead || u.job?.k === 'save' || trust(u.H, s) < 0) continue; const d = dist(at(u.e), q); if (d < bd) { bd = d; best = u; } } return best; }
-    function drowning() {
-      if (!survival.on) return; for (const s of sessions) { const V = s.v, q = at(s.e); if (!V || !q || V.out > 0 || V.air <= 0 || V.air > 42 || !under(s) || world.cell(F(q.x), F(q.y + 1.55), F(q.z)) === 0 || s.saver && mind.has(s.saver.e) && s.saver.job?.k === 'save') continue;
-        let u = helper(s, q); if (!u && now > deepT && deep(q.x, q.y, q.z) >= 5 && chance(.6)) { deepT = now + 150; const t = pool(q, 8, 13, q.y); if (t) { const e = crit.add('mermaid', t.x, Math.max(t.y - 7, q.y - 3), t.z); u = adopt(e); u.lone = true; } else deepT = now + 4; } else if (!u) deepT = Math.max(deepT, now + 1);
-        if (!u) continue; s.saver = u; if (u.loot) giveBack(u); u.peek = false; const go = () => job(u, 'save', { s, step: 0 }); if (u.seat) plunge(u, go); else { u.hop = null; go(); } }
+    function helper(s, q) { let best = null, bd = 45; for (const u of mind.values()) { if (u.m.dead || u.job?.k === 'save' || trust(u.H, s) < 0) continue; const d = dist(at(u.e), q); if (d < bd) { bd = d; best = u; } } return best; }
+    /** he has no air left. true: a mermaid is on her way to him, he holds on for HOLD seconds at most; false: nobody is near enough, or she did not make it. Asked every tick (game/survival) */
+    function lifeline(s) {
+      if (now - (s.lifeT ?? -9) > 1) s.outT = now; s.lifeT = now; const w = s.saver; if (now - s.outT > HOLD && w?.job?.step !== 1) { s.saver = null; return false; } if (w) { if (mind.has(w.e) && !w.m.dead && (w.job?.k === 'save' || w.wait || w.hop)) return true; s.saver = null; }
+      const q = at(s.e); if (!q || !under(s)) return false;
+      let u = helper(s, q); if (!u && now > deepT && ![...homes.values()].some(H => trust(H, s) < 0) && deep(q.x, q.y, q.z) >= 5 && chance(.6)) { const t = pool(q, 8, 13, q.y); if (t) { deepT = now + 150; const e = crit.add('mermaid', t.x, Math.max(t.y - 7, q.y - 3), t.z); if (e !== null && e !== undefined) { u = adopt(e); u.lone = true; } } } if (!u) return false;
+      s.saver = u; if (u.loot) giveBack(u); u.peek = false; u.wait = null; s.say('No air left ... but something swims towards you'); const go = () => job(u, 'save', { s, step: 0 }); if (u.seat) plunge(u, go); else { u.hop = null; go(); } return true;
     }
+    survival.lifeline = lifeline;
     function save(u, p, J, dt) {
       const s = J.s, q = at(s.e), V = s.v; if (![...sessions].includes(s) || V.out > 0 || J.t > 25) { s.saver = null; rest(u); return; } const d = Math.hypot(p.x - q.x, p.z - q.z), dy = q.y - p.y;
-      if (J.step === 0) { if (d < 22 && under(s)) V.air = Math.max(V.air, 4); if (!under(s) && V.air > 45) { s.saver = null; rest(u); act(u, A.wave); return; } const a = Math.atan2(p.x - q.x, p.z - q.z), t = { x: q.x + Math.sin(a) * .7, z: q.z + Math.cos(a) * .7 }; u.go = { x: t.x, y: q.y, z: t.z, sp: 9.5 }; if (d < 1.15 && Math.abs(dy) < .6 || d < 1.6 && Math.abs(dy) < 1.6 && (J.stuck = (J.stuck || 0) + dt) > .4 || d < 4 && J.t > 9) { J.step = 1; J.t = 0; act(u, A.kiss, s.e + 1); fx(4, q, s.e); like(u.H, s, 2); } return; }
+      if (J.step === 0) { if (!under(s) && V.air > 12) { s.saver = null; rest(u); act(u, A.wave); return; } const a = Math.atan2(p.x - q.x, p.z - q.z), t = { x: q.x + Math.sin(a) * .7, z: q.z + Math.cos(a) * .7 }; u.go = { x: t.x, y: q.y, z: t.z, sp: 9.5 }; if (d < 1.15 && Math.abs(dy) < .6 || d < 1.6 && Math.abs(dy) < 1.6 && (J.stuck = (J.stuck || 0) + dt) > .4 ) { J.step = 1; J.t = 0; act(u, A.kiss, s.e + 1); fx(4, q, s.e); like(u.H, s, 2); } return; }
       if (J.step === 1) { const a = Math.atan2(p.x - q.x, p.z - q.z), k = Math.min(1, dt * 8); face(u, q); u.go = null; c.vel.get(u.e).y = 0; p.x += (q.x + Math.sin(a) * .66 - p.x) * k; p.z += (q.z + Math.cos(a) * .66 - p.z) * k; p.y += (q.y - p.y) * k; if (u.at > KISS_FROM) V.air = Math.min(100, Math.max(V.air, 4) + 130 * dt); if (u.at > KISS_TO + .15) { J.step = 2; J.t = 0; V.air = 100; s.say('The mermaid gave you her breath'); players.push(s, 0, 4.2, 0); } return; }
       face(u, q); if (under(s) && J.t < 3) { u.go = { x: q.x + Math.sin(u.m.yaw) * -.8, y: q.y - 1.1, z: q.z - Math.cos(u.m.yaw) * .8, sp: 6, look: true }; if ((J.up = (J.up || 0) - dt) < 0) { J.up = .5; players.push(s, 0, 3.4, 0); } } else { s.saver = null; rest(u); act(u, A.giggle); }
     }
@@ -172,7 +175,7 @@ const mermaids = {
       all: mind, homes, adopt, home, people, act, job, trust, like, edges, offer, giveBack, surf, robs: s => s.robbed,
       update(dt) {
         now += dt; for (const s of sessions) if (s.doused !== undefined && c.doused.has(s.e) && ((s.doused += dt) > 40 || matter.wet(s.e) < 45)) c.doused.delete(s.e);
-        treasures(dt); singing(dt); if ((secT += dt) >= .5) { trusting(secT); drowning(); secT = 0; if (++look % 6 === 0) dwell(); if (look % 10 === 0) away(); }
+        treasures(dt); singing(dt); if ((secT += dt) >= .5) { trusting(secT); secT = 0; if (++look % 6 === 0) dwell(); if (look % 10 === 0) away(); }
         for (const [e, m] of crit.all) if (m.k.name === 'mermaid' && !m.own) adopt(e);
         for (const [e, u] of [...mind]) {
           const p = at(e), m = u.m; if (!p || m.dead) continue; u.at += dt; if (u.act && ACTS[u.act][1] && u.at >= ACTS[u.act][1] && u.act !== A.foam) act(u, 0); if (u.wait && (u.wait.t -= dt) <= 0) { const f = u.wait.then; u.wait = null; f(); } if (u.hop) continue; if (m.stun > 0) { if (u.seat) plunge(u); continue; }

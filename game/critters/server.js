@@ -138,12 +138,12 @@ const critters = {
       if (cr.state === ST.move && d > 40 && Math.random() < .5) m.yaw = Math.atan2(q.x - p.x, q.z - p.z);   // drift back towards players
     }
     function step(p, m, v, dt) {   // axis by axis against the real block shapes; true when something was in the way sideways
-      const k = m.k; let hit = false;
+      const k = m.k; let hit = false; physics.noGlass = !!m.noGlass;   // balloon animals: the glass of the mimes is nothing to them (game/mimes)
       for (const [a, d] of [[0, v.x * dt], [2, v.z * dt], [1, v.y * dt]]) {
         if (!d) continue; min[0] = p.x - k.w; min[1] = p.y; min[2] = p.z - k.w; max[0] = p.x + k.w; max[1] = p.y + k.h; max[2] = p.z + k.w;
         const mv = physics.sweep(min, max, a, d); p[AX[a]] += mv; if (Math.abs(mv - d) > 1e-6) { if (a === 1) { if (d < 0) m.ground = true; v.y = 0; } else hit = true; }
       }
-      return hit;
+      physics.noGlass = false; return hit;
     }
     function move(e, m, p, cr, dt) {
       if (m.k.sky) { const v = c.vel.get(e), sp = m.dead ? 0 : m.sp, d = Math.atan2(Math.sin(m.yaw - cr.yaw), Math.cos(m.yaw - cr.yaw)); cr.yaw += Math.max(-.16 * dt, Math.min(.16 * dt, d)); v.x += (Math.sin(cr.yaw) * sp - v.x) * Math.min(1, dt * .8); v.z += (Math.cos(cr.yaw) * sp - v.z) * Math.min(1, dt * .8); v.y += ((m.dead ? -6 : Math.max(-1.1, Math.min(1.5, (m.ty - p.y) * .12)) + Math.sin(m.age * .5) * .3) - v.y) * Math.min(1, dt); p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt; return; }
