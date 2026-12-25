@@ -38,8 +38,10 @@ export class Feel {
 }
 
 /** an eye, in pixels: white w x h, iris iw x ih (upper part dark down to `split`), lash = the line over it, lid = heavy lid, slant = + inner
- *  corner low, rest / high = where the iris rests, hl, hl2 = glints (seen when sad) */
-const EYE = { w: 2, h: 2, iw: 1.4, ih: 2, lash: .8, lid: 0, slant: 0, rest: .15, high: .6, split: .5, hl: .55, hl2: 0 };
+ *  corner low, rest / high = where the iris rests, hl, hl2 = glints (seen when sad). Make-up and strange eyes, all off for most: wing = the line goes on past the outer corner, upwards;
+ *  shadow = height of the colour over the lash; under = the line below; slit = width of an upright pupil; heart = size of a heart for a pupil; night = 1: the white is black; glint = a light that is always there; ink = 1: lashes nearly black, whatever the hair.
+ *  love (in a row of `eyes`) = the numbers that change when face.love goes to 1: bigger eyes, and the heart in them beats */
+const EYE = { w: 2, h: 2, iw: 1.4, ih: 2, lash: .8, lid: 0, slant: 0, rest: .15, high: .6, split: .5, hl: .55, hl2: 0, wing: 0, shadow: 0, under: 0, slit: 0, heart: 0, night: 0, glint: 0, ink: 0 }, HEART = [[0, .4, 0, .25], [.6, 1, 0, .25], [0, 1, .25, .5], [.2, .8, .5, .75], [.4, .6, .75, 1]];
 const LASH = 0x2a1f2d, WHITE = 0xf6f4f2, MAX = 80, C = new THREE.Color(), rgb = n => { C.set(n); return [C.r, C.g, C.b]; };
 const shade = (c, k) => ((c >> 16 & 255) * k << 16) | ((c >> 8 & 255) * k << 8) | (c & 255) * k, blend = (a, b, t) => { const m = s => Math.round((a >> s & 255) * (1 - t) + (b >> s & 255) * t) << s; return m(16) | m(8) | m(0); };
 export class Face {
@@ -50,8 +52,8 @@ export class Face {
     // the rectangles lie on each other in the order they are drawn: no depth between them, only against the head and the hair
     const m = this.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.renderOrder = 1; m.name = 'face'; m.userData.face = true; parent.add(m);
     // the eye for every feeling: its own, or the one the feeling brings, unless the row of the eye says otherwise (sad: false = keeps its own; sad: {...} = changes to that one)
-    this.eyes = o.rows.map(r => { const own = { ...EYE, ...o.eye }, x = o.eye[r.id]; return !r.eye || x === false ? own : { ...own, ...r.eye, ...x }; }); const E = o.eye, K = this.K = { gap: (o.close ? 1.5 : 2) / 2, bottom: 6 + o.y };
-    const lit = o.iris, dark = E.dark ? LASH : shade(lit, .42); this.col = { white: rgb(WHITE), lit: rgb(E.dark ? shade(lit, .6) : lit), dark: rgb(dark), brow: rgb(shade(o.hair, .55)), hl: rgb(0xffffff), mouth: rgb(blend(shade(o.skin, .3), 0x4a1424, .6)), drop: rgb(0x9fd8ff) };
+    this.eyes = o.rows.map(r => { const own = { ...EYE, ...o.eye }, x = o.eye[r.id]; return !r.eye || x === false ? own : { ...own, ...r.eye, ...x }; }); this.love = 0; this.eyes2 = o.eye.love ? this.eyes.map(e => ({ ...e, ...o.eye.love })) : null; const E = o.eye, K = this.K = { gap: (o.close ? 1.5 : 2) / 2, bottom: 6 + o.y };
+    const lit = o.iris, dark = E.dark ? LASH : shade(lit, .42); this.col = { white: rgb(E.night ? 0x1c1220 : WHITE), slit: rgb(0x160c1a), heart: rgb(0xffd0ea), shadow: rgb(blend(o.skin, 0x8a2466, .6)), lit: rgb(E.dark ? shade(lit, .6) : lit), dark: rgb(dark), brow: rgb(E.ink ? blend(0x1e1020, o.hair, .14) : shade(o.hair, .55)), hl: rgb(0xffffff), mouth: rgb(blend(shade(o.skin, .3), 0x4a1424, .6)), drop: rgb(0x9fd8ff) };
   }
   /** a flat piece from x0 to x1 with sloping ends: t0, b0 = top and bottom at x0, t1, b1 at x1 (pixels from the top of the head) */
   slope(x0, x1, t0, t1, b0, b1, c, z = 4.03) {
@@ -61,7 +63,7 @@ export class Face {
   quad(x0, x1, t, b, c, z) { this.slope(x0, x1, t, t, b, b, c, z); }
   /** v: the numbers of a Feel */
   draw(v) {
-    const K = this.K, c = this.col, A = this.eyes[v.was ?? 0], B = this.eyes[v.now ?? 0], k = v.mix ?? 1; let E = B; if (k < 1 && A !== B) { E = this.E || (this.E = {}); for (const q in EYE) E[q] = A[q] + (B[q] - A[q]) * k * (2 - k); } const one = E.w < 1.5, TOP = K.bottom - E.h; this.n = 0;
+    const K = this.K, c = this.col, A = this.eyes[v.was ?? 0], B = this.eyes[v.now ?? 0], k = v.mix ?? 1; let E = B; if (k < 1 && A !== B) { E = this.E || (this.E = {}); for (const q in EYE) E[q] = A[q] + (B[q] - A[q]) * k * (2 - k); } if (this.eyes2 && this.love > .01) { const T = this.eyes2[v.now ?? 0], L = this.L || (this.L = {}), beat = 1 + .12 * Math.max(0, Math.sin((v.t || 0) * 7)) * this.love; for (const q in EYE) L[q] = E[q] + (T[q] - E[q]) * this.love; L.heart *= beat; E = L; } const one = E.w < 1.5, TOP = K.bottom - E.h; this.n = 0;
     const blush = Math.max(v.blush, this.o.blush ? .55 : 0); if (blush > .04) for (const s of [-1, 1]) { const col = rgb(blend(this.o.skin, 0xff5a7a, .55 * Math.min(1, blush))); this.quad(s * 2.75 - .75, s * 2.75 + .75, K.bottom + .12, K.bottom + .92, col); }
     for (const s of [-1, 1]) {
       const X = a => s * (K.gap + a);   // a: pixels from the inner corner outwards
@@ -79,7 +81,12 @@ export class Face {
         const mid = it + ih * E.split, hs = E.hl * v.shine, hx = clamp(out + iw * .5 + (s > 0 ? iw * .5 - hs - .08 : -iw * .5 + .08), 0, Math.max(0, W - hs)), hy = Math.max(it, Math.max(li, lo)) + .1; if (!one) cut(0, W, top, K.bottom, c.white);
         const a0 = Math.max(one ? -9 : 0, out), a1 = one ? out + iw : Math.min(W, out + iw), y0 = Math.max(top, it), y1 = Math.min(K.bottom, it + ih);
         cut(a0, a1, y0, mid, c.dark); cut(a0, a1, Math.max(top, mid), y1, c.lit);
+        const cx = (a0 + a1) / 2, cy = (y0 + y1) / 2; if (E.slit > .05) cut(cx - E.slit * ps / 2, cx + E.slit * ps / 2, y0 + ih * .08, y1 - ih * .08, c.slit); if (E.heart > .1) { const q = E.heart * ps; for (const [x0, x1, t, b] of HEART) cut(cx + (x0 - .5) * q, cx + (x1 - .5) * q, cy + (t - .5) * q, cy + (b - .5) * q, c.heart); }
+        if (E.glint > .05) { const q = E.glint, x = clamp(s > 0 ? a1 - q - .12 : a0 + .12, 0, W - q); const y = Math.max(y0, L(x), L(x + q)) + .14; cut(x, x + q, y, y + q, c.hl); }
         if (v.shine > .1) cut(hx, hx + hs, hy, hy + hs, c.hl); if (E.hl2 > .5 && v.shine > .1) { const x = clamp(hx + (s > 0 ? -.75 : .75), 0, W - .35); cut(x, x + .35, it + ih * .66, it + ih * .66 + .35, c.hl); }
+        if (E.shadow > .05) { const e = o1 + E.wing * .7, z = lo - E.wing * .4; this.slope(X(o0 + W * .1), X(o1), li - th - E.shadow * .45, lo - th - E.shadow, li, lo, c.shadow); if (E.wing > .05) this.slope(X(o1), X(e), lo - th - E.shadow, z - th - E.shadow * .3, lo, z, c.shadow); }
+        if (E.under > .05) this.slope(X(W * .3), X(o1), low - .02, low - .06, low + E.under * .5, low + E.under, c.brow);
+        if (E.wing > .05) this.slope(X(o1 - .02), X(o1 + E.wing), lo - th + .04, lo - th - E.wing * .62, lo + .06, lo - th - E.wing * .62 + .16, c.brow);
         // the one line over the eye
         this.slope(X(o0), X(o1), li - th + .04, lo - th + .04, li + .06, lo + .06, c.brow);
       }

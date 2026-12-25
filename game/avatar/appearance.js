@@ -41,7 +41,7 @@ export function randomAppearance(opts, rnd = Math.random) {
   const pick = l => l[Math.floor(rnd() * l.length)], idx = l => Math.floor(rnd() * l.length), P = opts.palettes;
   const gender = idx(opts.genders), outfit = opts.outfits.indexOf(pick(opts.outfits.filter(o => !o.mob)));
   return sanitize({
-    ...defaults(opts, gender), size: idx(opts.sizes), skin: pick(P.skin), eyes: idx(opts.eyes), eyeColor: pick(P.eyes), eyeY: idx([-1, 0, 1]) - 1,
+    ...defaults(opts, gender), size: idx(opts.sizes), skin: pick(P.skin), eyes: idx(opts.eyes.filter(e => !e.mob)), eyeColor: pick(P.eyes), eyeY: idx([-1, 0, 1]) - 1,
     cheeks: rnd() < .5 ? 1 : idx(opts.cheeks), hair: idx(opts.hair) % (opts.hair.length - 1), hairColor: pick(P.hair),
     hairAccent: rnd() < .6 ? 0 : idx(opts.hairAccents), accentColor: pick(P.hair), ears: rnd() < .5 ? 0 : idx(opts.ears), tail: rnd() < .6 ? 0 : idx(opts.tails),
     headwear: rnd() < .5 ? 0 : idx(opts.headwear), outfit, outfitColor: opts.outfits[outfit].colors[0], outfitAccent: opts.outfits[outfit].colors[1],
