@@ -33,7 +33,7 @@ export function installWidgets(ui) {
   const vc = $('vitals'), vg = vc.getContext('2d'), bc = $('breath'), bg = bc.getContext('2d'), px = (g, x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   // breath: six bubbles. The last one swells and trembles while its air is used, bursts into droplets, and only then is gone
   let air = 1, shownAir = 1, bubbling = false, seen = 6, last = 0; const pops = [];
-  const ball = (g, cx, cy, r, big) => { for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = Math.hypot(x + .5, y + .5); if (d > r) continue; const edge = d > r - 1.05, lit = x < -r * .15 && y < -r * .15 && !edge && x > -r * .8; px(g, Math.round(cx + x), Math.round(cy + y), edge ? (big ? '#bfe9ff' : '#4d9be6') : lit ? '#ffffff' : y > r * .3 ? '#5fb0f0' : '#8fd3ff'); } };
+  const ball = (g, cx, cy, r, big) => { for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = Math.hypot(x + .5, y + .5); if (d > r) continue; const edge = d > r - 1.05, lit = x < -r * .15 && y < -r * .15 && !edge && x > -r * .8; px(g, Math.round(cx + x), Math.round(cy + y), edge ? (big ? '#c7dcd0' : '#4d9be6') : lit ? '#ffffff' : y > r * .3 ? '#4d9be6' : '#8fd3ff'); } };
   function bubbles(now) {
     const dt = Math.min(.1, (now - last) / 1000), g = bg; last = now; shownAir += (air - shownAir) * Math.min(1, dt * (air > shownAir ? 9 : 5)); g.clearRect(0, 0, 60, 12); const n = shownAir * 6, whole = Math.ceil(n - .04);
     while (seen > whole && seen > 0) { seen--; pops.push({ i: seen, t: 0 }); ui.set('bubble', now); } if (whole > seen) seen = whole;
@@ -45,13 +45,13 @@ export function installWidgets(ui) {
     vc.style.display = v ? 'block' : 'none'; if (!v) return; vc.classList.toggle('quiet', v.felt > 1 && v.felt < 35 && Math.abs(v.exp) < .04 && v.spark < .05 && !v.buff);
     const g = vg, S = 30, m = 14.5; g.clearRect(0, 0, S, S); const pos = Math.max(0, Math.min(1, (v.felt + 30) / 100));   // -30 .. 70 degrees
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const dx = x - m, dy = y - m, d = Math.hypot(dx, dy); if (d > 14.4) continue; if (d > 13.2) { px(g, x, y, '#1a1626'); continue; }
+      const dx = x - m, dy = y - m, d = Math.hypot(dx, dy); if (d > 14.4) continue; if (d > 13.2) { px(g, x, y, '#2e222f'); continue; }
       const a = (Math.atan2(dx, -dy) / 2.3 + 1) / 2;   // 0..1 along the arc, open at the bottom
-      if (d > 9.4 && a >= 0 && a <= 1) { const lit = Math.abs(a - pos) < .07; px(g, x, y, a < .28 ? (lit ? '#8fd3ff' : '#4d65b4') : a < .68 ? (lit ? '#cddf6c' : '#1ebc73') : a < .84 ? (lit ? '#fbff86' : '#f79617') : (lit ? '#ff9d7a' : '#e83b3b')); }
+      if (d > 9.4 && a >= 0 && a <= 1) { const lit = Math.abs(a - pos) < .07; px(g, x, y, a < .28 ? (lit ? '#8fd3ff' : '#4d65b4') : a < .68 ? (lit ? '#cddf6c' : '#1ebc73') : a < .84 ? (lit ? '#fbff86' : '#f79617') : (lit ? '#fca790' : '#e83b3b')); }
       else px(g, x, y, d > 9.4 ? '#3e3546' : '#2e222fdd');
     }
     const a = (pos * 2 - 1) * 2.3, sx = Math.sin(a), sy = -Math.cos(a); for (let r = 0; r < 11; r += .5) px(g, Math.round(m + sx * r - .5), Math.round(m + sy * r - .5), r > 8 ? '#fff' : '#ffffffd0', r < 6 ? 2 : 1, r < 6 ? 2 : 1); px(g, 13, 13, '#c7dcd0', 4, 4);
-    const e = v.exp; if (Math.abs(e) > .04) { const n = Math.round(Math.abs(e) * 12); px(g, 9, 23, '#1a1626', 12, 4); px(g, 9, 24, e < 0 ? '#8fd3ff' : '#fb6b1d', n, 2); }   // how much of it you can still take
+    const e = v.exp; if (Math.abs(e) > .04) { const n = Math.round(Math.abs(e) * 12); px(g, 9, 23, '#2e222f', 12, 4); px(g, 9, 24, e < 0 ? '#8fd3ff' : '#fb6b1d', n, 2); }   // how much of it you can still take
     if (v.spark > .05) { const c = '#fbff86'; for (const [x, y, w] of [[15, 4, 3], [14, 5, 3], [13, 6, 3], [12, 7, 6], [15, 8, 2], [14, 9, 2], [13, 10, 2]]) px(g, x, y, c, w); }
     if (v.buff) px(g, 22, 22, v.buff > 0 ? '#e83b3b' : '#8ff8e2', 5, 5);
     vc.classList.toggle('bad', Math.abs(e) > .55 || v.spark > .3 || v.air < .4);

@@ -1,5 +1,5 @@
 // Coloured pixel signs for client/ui/glyphs.js, 14x14 and an ink outline of one pixel that is drawn around them. One letter = one pixel.
-export const PALETTE = { w: '#fff6df', s: '#c9d3d6', m: '#8d9ba3', M: '#5d6a75', b: '#5aa7e8', B: '#2c5f9e', y: '#ffd257', Y: '#d98f2b', r: '#ea5a45', R: '#a92a33', g: '#7cc653', G: '#3f7d3a', o: '#c0763f', O: '#8a4a30', p: '#f1ddb8', q: '#d9b98a', k: '#2a1820', c: '#a6ddff', f: '#f2b48a', F: '#d98a63', v: '#a884d8' };
+export const PALETTE = { w: '#ffffff', s: '#c7dcd0', m: '#9babb2', M: '#625565', b: '#4d9be6', B: '#4d65b4', y: '#f9c22b', Y: '#f79617', r: '#ea4f36', R: '#ae2334', g: '#91db69', G: '#239063', o: '#cd683d', O: '#9e4539', p: '#fdcbb0', q: '#e6904e', k: '#2e222f', c: '#8fd3ff', f: '#fca790', F: '#e6904e', v: '#a884f3' };   // Resurrect 64
 export const COLOUR = {
   menu: ['', '', '.wwwwwwwwwwww.', '.ssssssssssss.', '', '', '.wwwwwwwwwwww.', '.ssssssssssss.', '', '', '.wwwwwwwwwwww.', '.ssssssssssss.'],
   bag: ['.....OOOO.....', '....O....O....', '...oooooooo...', '..oooooooooo..', '..oooooooooo..', '.OoooooooooooO', '.OOOOOOOOOOOOO', '.OoooyyyyoooO.', '.OoooyYYyoooO.', '.oooooooooooo.', '.oOOOOOOOOOOo.', '.oOooooooooOo.', '.oOooooooooOo.', '..OOOOOOOOOO..'],

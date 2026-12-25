@@ -1,8 +1,8 @@
 // UI icons: 16x16 pixel outlines in one bright colour or two, after the hand-drawn graphics / social / wardrobe icons
-// (client/ui/icons/*.png). One character = one pixel, '.' = transparent. Colours are DB32's, like those three.
+// (client/ui/icons/*.png). One character = one pixel, '.' = transparent. Colours: Resurrect 64.
 //   icon('close')            -> '<img class="ic" ...>'      iconURL('close') -> data URL (or file URL)
 // Expression faces share one outline and only list their features, so they stay one family.
-const C = { y: '#fbf236', b: '#639bff', g: '#6abe30', r: '#ff5d6c', p: '#f78fc9', o: '#ff9a3d', w: '#ffffff', l: '#cbdbfc', v: '#b48cff', c: '#5fcde4', k: '#322a48', d: '#9a4a2c', n: '#e6904e', m: '#8a94b8', e: '#2f6b2a', h: '#b6ef6a', G: '#4b9a2c' };
+const C = { y: '#f9c22b', b: '#4d9be6', g: '#91db69', r: '#e83b3b', p: '#ed8099', o: '#fb6b1d', w: '#ffffff', l: '#c7dcd0', v: '#a884f3', c: '#30e1b9', k: '#323353', d: '#9e4539', n: '#e6904e', m: '#7f708a', e: '#165a4c', h: '#cddf6c', G: '#239063' };
 const FILES = { graphics: 1, social: 1, wardrobe: 1 };
 const G = {
   camera: ['', '', '', '', '.....bbbbbb.....', '...bb......bb...', '..b...yyyy...b..', '.b...y....y...b.', '.b...y.yy.y...b.', '..b...yyyy...b..', '...bb......bb...', '.....bbbbbb.....'],

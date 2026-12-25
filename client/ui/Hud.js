@@ -16,9 +16,9 @@ const HOW = { block: 'Tap to build. Hold to dig.', sword: 'Tap to strike. Hold f
 /** what a thing does in this world, from what it is made of (materials.json, blocks.json): [sign, words, colour] */
 function traits(t, def) {
   const p = t.props || {}, out = [], say = (g, text, col) => out.push([g, text, col]);
-  if (p.explosive) say('bomb', 'Explodes', '#ff8a5c'); if (def?.hot || p.hot) say('fire', 'Always hot', '#ff9a4d'); if (p.flammable) say('fire', 'Burns', '#ff9a4d'); if (p.extinguishes) say('drop', 'Puts out fire', '#7cc8ff');
-  if (p.melts) say('drop', 'Melts when warm', '#7cc8ff'); if (p.cooks) say('food', 'Can be cooked', '#ffb45c'); if (p.insulates) say('shield', 'Stops electricity', '#ffe06b'); else if (p.conducts) say('bolt', 'Carries electricity', '#ffe06b');
-  if (p.fuses) say('bolt', 'Lightning turns it to ' + p.fuses.into, '#ffe06b'); if (def && p.density) say(p.density < 1 ? 'float' : 'sink', p.density < 1 ? 'Floats' : 'Sinks', '#7cc8ff');
+  if (p.explosive) say('bomb', 'Explodes', '#f68181'); if (def?.hot || p.hot) say('fire', 'Always hot', '#f57d4a'); if (p.flammable) say('fire', 'Burns', '#f57d4a'); if (p.extinguishes) say('drop', 'Puts out fire', '#8fd3ff');
+  if (p.melts) say('drop', 'Melts when warm', '#8fd3ff'); if (p.cooks) say('food', 'Can be cooked', '#fbb954'); if (p.insulates) say('shield', 'Stops electricity', '#fbff86'); else if (p.conducts) say('bolt', 'Carries electricity', '#fbff86');
+  if (p.fuses) say('bolt', 'Lightning turns it to ' + p.fuses.into, '#fbff86'); if (def && p.density) say(p.density < 1 ? 'float' : 'sink', p.density < 1 ? 'Floats' : 'Sinks', '#8fd3ff');
   if (def && p.brittle) say('crack', 'Breaks when it falls'); if (def && p.support >= 5 && !p.brittle) say('bridge', `Holds a bridge of ${p.support} blocks`);
   return out;
 }

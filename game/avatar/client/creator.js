@@ -27,13 +27,13 @@ const CSS = `
 #creator .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #creator .chip{padding:8px 13px;cursor:pointer;display:flex;align-items:center;gap:6px}
 #creator .grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
-#creator .cell{background:#2c3142;padding:8px 3px 7px;text-align:center;cursor:pointer;font-size:var(--t);line-height:1.1;color:var(--dim);min-width:0}
+#creator .cell{background:#3e3546;padding:8px 3px 7px;text-align:center;cursor:pointer;font-size:var(--ts);line-height:1.1;color:var(--dim);min-width:0}
 #creator .cell.on{color:var(--ink)}
 #creator .cell img{width:64px;height:64px;display:block;margin:0 auto 2px}
 #creator .cell img:not([src]){opacity:0}
 #creator .cell img.doll{width:60px;height:120px;margin-top:-6px}
 #creator .hint{margin:8px 0 0;font-size:var(--t);color:var(--dim)}
-#creator .sw{width:34px;height:34px;cursor:pointer;box-shadow:inset 0 0 0 2px #0003}
+#creator .sw{width:34px;height:34px;cursor:pointer;box-shadow:inset 0 0 0 2px #2e222f33}
 #creator .sw.on{box-shadow:0 0 0 2px var(--panel),0 0 0 5px var(--acc)}
 #creator input[type=color]{width:38px;height:38px;border:none;background:none;padding:0;cursor:pointer}
 #creator input[type=color]::-webkit-color-swatch{border:2px dashed #fff9;}
@@ -42,7 +42,7 @@ const CSS = `
 #creator .seg b{padding:8px 16px;cursor:pointer;display:flex;align-items:center;gap:6px}
 #creator .cr-foot{display:flex;gap:8px;padding:10px}
 #creator .btn{flex:1;height:48px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:var(--t);cursor:pointer}
-#creator .btn.ok{background:#4d8a34;box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #84bd5c,inset 0 calc(var(--d)*-2) 0 #2f5a26}
+#creator .btn.ok{background:#239063;box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #1ebc73,inset 0 calc(var(--d)*-2) 0 #165a4c}
 #creator .cr-tool{position:absolute;left:12px;top:12px;bottom:12px;display:flex;gap:6px}
 #creator .cr-tool .row{flex-direction:column;flex-wrap:wrap;max-height:100%;align-content:flex-start}
 #creator .cr-tool .chip{padding:5px}

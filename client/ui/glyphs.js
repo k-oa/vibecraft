@@ -45,7 +45,7 @@ const urls = new Map(), svg = (box, inner, crisp = '') => `data:image/svg+xml,${
 const runs = (rows, ch, dx = 0, dy = 0) => { let d = ''; rows.forEach((r, y) => { for (const m of r.matchAll(new RegExp(ch + '+', 'g'))) d += `M${m.index + dx} ${y + dy}h${m[0].length}v1h-${m[0].length}z`; }); return d; };   // runs as one shape: sharp at any size
 export function glyphURL(name, style = 'pixel') {
   const key = style + name; let u = urls.get(key); if (u) return u; if (!G[name]) throw new Error('No glyph named ' + name);
-  if (style === 'colour') { const r = COLOUR[name], up = (16 - r.length) >> 1, solid = r.map(q => q.replace(/[^.]/g, '#')); u = svg('0 0 16 16', `<path fill="#2a1820" d="${runs(solid, '#', 0, up) + runs(solid, '#', 2, up) + runs(solid, '#', 1, up - 1) + runs(solid, '#', 1, up + 1)}"/>` + Object.entries(PALETTE).map(([ch, c]) => [c, runs(r, ch, 1, up)]).filter(([, d]) => d).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join(''), 'crisp'); }
+  if (style === 'colour') { const r = COLOUR[name], up = (16 - r.length) >> 1, solid = r.map(q => q.replace(/[^.]/g, '#')); u = svg('0 0 16 16', `<path fill="#2e222f" d="${runs(solid, '#', 0, up) + runs(solid, '#', 2, up) + runs(solid, '#', 1, up - 1) + runs(solid, '#', 1, up + 1)}"/>` + Object.entries(PALETTE).map(([ch, c]) => [c, runs(r, ch, 1, up)]).filter(([, d]) => d).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join(''), 'crisp'); }
   else if (style === 'pixel') u = svg('0 0 16 16', `<path d="${runs(G[name], '#')}"/>`, 'crisp'); else u = svg('0 0 256 256', (style === 'solid' ? SOLID : LINE)[name]);
   urls.set(key, u); return u;
 }

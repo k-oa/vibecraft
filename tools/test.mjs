@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Every check in one place, two or more tests at a time, all failures at the end (node tools/test.mjs --help).
+import { strangers } from './lib/resurrect64.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,6 +30,7 @@ const run = (args, env = {}) => new Promise(done => { const p = spawn(process.ex
   const glued = sources.flatMap(f => swallowed(fs.readFileSync(f, 'utf8')).map(([l, t]) => `${f}:${l}  ${t.slice(0, 140)}`)); if (glued.length) bad.push(['code behind a // comment never runs (a real note: write /* */)', glued.join('\n')]);
   if (fs.existsSync('tools/lib/lists.mjs')) { const l = await (await import('./lib/lists.mjs')).check(); if (l.length) bad.push(['lists that do not agree', l.join('\n')]); }
   for (const f of ['client/style.css']) { let d = 0, at = 0; fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => { for (const c of l) { if (c === '{' && !d++) at = i + 1; if (c === '}') d--; } }); if (d) bad.push(['a brace is missing: every style after it is ignored', `${f}: the rule that begins in line ${at} never ends`]); }
+  for (const f of ['client/style.css', 'game/avatar/client/creator.js', ...['Hud', 'widgets', 'glyphs', 'colouricons', 'icons'].map(n => `client/ui/${n}.js`)]) for (const w of strangers(fs.readFileSync(f, 'utf8'))) bad.push(['a colour outside Resurrect 64 (tools/lib/resurrect64.mjs)', `${f} ${w}`]);
   console.log(`${bad.length ? 'FAIL' : 'ok  '} ${sources.length} files: syntax, swallowed code, lists (${secs(t0)} s)`); }
 
 // ---- 2. which tests
