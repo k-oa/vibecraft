@@ -26,9 +26,7 @@ export default {
 
     events.on('release', () => { const m = c.model.get(player); if (m) of(m).rel = .42; });
     events.on('placing', (it, at) => { const m = c.model.get(player); if (at && m) { const s = of(m); s.put = 1e-4; s.putY = clamp((at.y + .5 - c.transform.get(player).pos.y - 1.2) * .5, -.9, .9); m.swing = 0; const b = c.body.get(player), p = c.transform.get(player).pos; if (b.face == null && c.view.get(player).cur > .8 && Math.hypot(at.x + .5 - p.x, at.z + .5 - p.z) > .6) b.face = s.face = Math.atan2(at.x + .5 - p.x, at.z + .5 - p.z); } });
-    // ---- sitting and looking: the buttons fade, the camera settles behind the shoulder and drifts a little; more petals, more music
-    // (sounds.js and drifting.js read view.calm). Dragging the view holds the drift for a while, moving ends it.
-    /** where to look from: room for the camera behind, as far a view as possible ahead, not too far from where one faces */
+    /** where to sit facing (the body only, the camera stays the player's): room for the camera behind, as far a view as possible ahead, not too far from where one faces */
     function vista(t) {
       const p = t.pos, y0 = p.y + 1.3; let best = null, bs = -1e9; const free = (dx, dy, dz, max, st) => { for (let d = .4; d < max; d += st) if (physics.pointSolid(p.x + dx * d, y0 + dy * d, p.z + dz * d)) return d; return max; };
       for (let i = 0; i < 16; i++) for (const pitch of [-.2, -.38, -.58]) {
@@ -38,15 +36,8 @@ export default {
       }
       return best;
     }
-    function calm(s, t, on, dt) {
-      const v = c.view.get(player); v.calm = clamp((v.calm || 0) + (on ? dt * .4 : -dt * 3), 0, 1); document.body.classList.toggle('calm', v.calm > .2);
-      if (on && !s.calmOn && v.first && c.emote.get(player)?.id !== SIT) { v.first = false; s.wasFirst = true; } s.calmOn = on; if (!on && s.wasFirst) { s.wasFirst = false; v.first = true; } if (!v.calm) { s.vy = null; s.T = 0; return; }
-      if (s.vy !== null && (Math.abs(wrap(v.yaw - s.vy)) > 1e-4 || Math.abs(v.pitch - s.vp2) > 1e-4)) s.held = 7; s.held = Math.max(0, (s.held || 0) - dt);
-      if (on && !s.held && !v.first) {   // (never while one looks through the eyes: a view that moves by itself makes people sick)
-        s.T = (s.T || 0) + dt; if (!((s.lookT = (s.lookT || 0) - dt) > 0) || s.T === dt) { s.lookT = 6; s.vista = vista(t); } const k = v.calm * Math.min(1, dt * .45), V = s.vista;
-        v.yaw += wrap(V.yaw + .3 * S(s.T * .07) - v.yaw) * k; v.pitch += (V.pitch + .03 * S(s.T * .05) - v.pitch) * k;
-      } s.vy = v.yaw; s.vp2 = v.pitch;
-    }
+    // ---- sitting and looking: more petals, more music (sounds.js and drifting.js read view.calm). The camera and the buttons stay the player's: nothing moves or hides by itself
+    const calm = (on, dt) => { const v = c.view.get(player); v.calm = clamp((v.calm || 0) + (on ? dt * .4 : -dt * 3), 0, 1); };
     let rising = null; const deathsRise = e => rising && rising.has(e);
     const CAMP = new Set(['magma', 'campfire'].map(n => registry.idOr(n, -1)));
     // ---- waiting
@@ -138,7 +129,7 @@ export default {
         a.add(q.clip, T, { id: q.clip, a: { doze, rim: q.on ? q.on.d / (m.dims.size / 12 * 1.8 / 32) : 0 } }); if (doze > .8) { m.asleep = .1; if ((s.z = (s.z || 0) - dt) < 0) { s.z = 1.9; P.add({ x: p.x, y: p.y + 1.3, z: p.z, vx: .12, vy: .45, color: 0xffffff, size: .14, size2: .3, life: 1.8, sway: .3, kind: 5, a: .9, fade: .5 }); } }
       }
       if (me) c.view.get(player).low = sm(s.sit) * m.dims.eye * .34;
-      if (me) calm(s, t, down && s.sit > .95 && s.sitT > 2.2, dt);
+      if (me) calm(down && s.sit > .95 && s.sitT > 2.2, dt);
       // the eyes find animals and people near by
       if ((s.poiT -= dt) < 0) { s.poiT = R(.8, 2.6); s.poi = null; if (Math.random() < .7) { let bd = 9; for (const [o, r] of c.rpos) { if (!c.critter.has(o)) continue; const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < bd && Math.abs(wrap(Math.atan2(r.x - p.x, r.z - p.z) - t.yaw)) < 1.4) { bd = d; s.poi = r; } } } }
       to('hy', s.poi && s.still > .6 && !s.g && s.sit < .5 ? clamp(wrap(Math.atan2(s.poi.x - p.x, s.poi.z - p.z) - t.yaw), -1.1, 1.1) : 0, 4); if (Math.abs(s.hy) > .01) a.add('gaze', 0, { id: 'poi', a: { y: s.hy * .7, body: .2 } });

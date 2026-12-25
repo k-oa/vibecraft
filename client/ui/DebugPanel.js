@@ -51,7 +51,7 @@ export class DebugPanel {
     row(qm, 'radius', 'How far you see', 250, 5000, 250, ' m'); row(qm, 'res', 'Sharpness', .5, 3, .25, 'x'); row(qm, 'antialias', 'Smooth edges'); row(qm, 'particles', 'Dust, sparks and splashes', 0, 1, .25, pc);
     row(qm, 'cloudShadows', 'Shadows of the clouds'); row(qm, 'sunFlare', 'Sun rays'); row(qm, 'airflow', 'Wind you can see'); row(qm, 'fancyLeaves', 'See-through leaves'); row(qm, 'variedTextures', 'Varied ground'); row(qm, 'farTrees', 'Trees in the distance'); row(qm, 'smooth', 'Soft distance');
     row(qm, 'smoothLight', 'Soft light'); row(qm, 'ao', 'Darker corners', 0, 1, .25, pc); row(qm, 'dynLight', 'Held torches light the world');
-    const ct = page('controls', 'touch', 'Controls'); row(ct, 'lookSpeed', 'How fast you turn', .5, 2, .1, v => Math.round(v * 100) + ' %'); row(ct, 'camFollow', 'Camera follows you'); row(ct, 'vibration', 'Vibration');
+    const ct = page('controls', 'touch', 'Controls'); row(ct, 'lookSpeed', 'How fast you turn', .5, 2, .1, v => Math.round(v * 100) + ' %'); row(ct, 'vibration', 'Vibration');
     const cm = more(ct); row(cm, 'targetButton', 'Button to lock on an enemy'); row(cm, 'ledgeClimb', 'Second jump climbs two blocks');
     const so = page('sound', 'sound', 'Sound'); row(so, 'volume', 'Volume', 0, 1, .1, pc); row(so, 'music', 'Music'); row(so, 'voice', 'Voices');
     const hp = page('help', 'help', 'Help'), act = (text, fn) => { const b = document.createElement('button'); b.className = 'btn2'; b.textContent = text; b.onclick = () => { this.close(); fn(); }; hp.append(b); };

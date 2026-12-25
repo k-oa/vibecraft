@@ -21,17 +21,17 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none}
 #info{left:50%;top:calc(12px + var(--st));transform:translateX(-50%);max-width:min(440px,calc(100vw - 300px))}#near{transform:translate(-50%,-100%);max-width:240px;font-size:14px}
 #info:empty,#near:empty{display:none}#info.in{animation:rise .2s ease-out}#near.in{animation:nope .22s ease-out}@keyframes nope{0%{margin-left:-7px}35%{margin-left:6px}70%{margin-left:-3px}100%{margin-left:0}}
 /* the right thumb: jump has its corner for good, whatever is in the hand; what the hand holds is the big button beside it, the low move (sneak, dodge) sits above */
-#jump{right:calc(20px + var(--sr));bottom:calc(20px + var(--sb));width:80px;height:80px;border-radius:50%}#jump .gl{width:48px;height:48px}
-#sneak,#dodge{right:calc(32px + var(--sr));bottom:calc(112px + var(--sb));width:56px;height:56px;border-radius:50%}#sneak.on{background:var(--ink);color:var(--bg)}
-#attack{display:none;right:calc(108px + var(--sr));bottom:calc(30px + var(--sb));width:88px;height:88px;border-radius:50%}#attack img{width:48px;height:48px;image-rendering:pixelated;pointer-events:none}#attack.on{display:flex}#attack.none img{opacity:.35;filter:grayscale(1)}
+#jump{right:calc(20px + var(--sr));bottom:calc(46px + var(--sb));width:80px;height:80px;border-radius:50%}#jump .gl{width:48px;height:48px}
+#sneak,#dodge{right:calc(32px + var(--sr));bottom:calc(138px + var(--sb));width:56px;height:56px;border-radius:50%}#sneak.on{background:var(--ink);color:var(--bg)}
+#attack{display:none;right:calc(108px + var(--sr));bottom:calc(56px + var(--sb));width:88px;height:88px;border-radius:50%}#attack img{width:48px;height:48px;image-rendering:pixelated;pointer-events:none}#attack.on{display:flex}#attack.none img{opacity:.35;filter:grayscale(1)}
 #attack em{position:absolute;right:16px;bottom:12px;font:800 15px Nunito,sans-serif;color:var(--ink);text-shadow:0 1px 2px #000}#attack:active img,#attack.held img{filter:drop-shadow(0 0 1px #14181f)}
 #dodge,#target{display:none}body.sword #dodge{display:flex}body.sword #sneak,body.air #sneak{display:none}
-#target{right:calc(100px + var(--sr));bottom:calc(126px + var(--sb));width:56px;height:56px;border-radius:50%}body.sword.lockbtn #target{display:flex}#target.on{background:var(--acc);color:var(--bg)}
-#down{display:none;right:calc(32px + var(--sr));bottom:calc(112px + var(--sb));width:56px;height:56px;border-radius:50%}body.fly #sneak,body.fly #dodge{display:none!important}
+#target{right:calc(100px + var(--sr));bottom:calc(152px + var(--sb));width:56px;height:56px;border-radius:50%}body.sword.lockbtn #target{display:flex}#target.on{background:var(--acc);color:var(--bg)}
+#down{display:none;right:calc(32px + var(--sr));bottom:calc(138px + var(--sb));width:56px;height:56px;border-radius:50%}body.fly #sneak,body.fly #dodge{display:none!important}
 /* the left thumb */
 #stickBase{display:none;width:144px;height:144px;border-radius:50%;box-shadow:inset 0 0 0 2px #fffaf04d;background:#14181f2e;align-items:center;justify-content:center;pointer-events:none;box-sizing:border-box}
 #knob{width:58px;height:58px;border-radius:50%;background:#fffaf0cc}
-#runLock{display:none;z-index:1;width:48px;height:48px;border-radius:50%;pointer-events:none;background:var(--glass);align-items:center;justify-content:center;transition:transform .12s,background .1s}#runLock.show{display:flex;animation:pop .14s ease-out}#runLock.over{background:var(--acc);color:var(--bg);transform:scale(1.2)}#runLock.on{background:var(--ink);color:var(--bg);pointer-events:auto}
+#runLock{display:none;z-index:1;width:34px;height:34px;border-radius:50%;pointer-events:none;background:var(--glass);align-items:center;justify-content:center;transition:transform .12s,background .1s}#runLock .gl{width:24px;height:24px}#runLock.show{display:flex;animation:pop .14s ease-out}#runLock.over{background:var(--acc);color:var(--bg);transform:scale(1.2)}#runLock.on{background:var(--ink);color:var(--bg);pointer-events:auto}
 /* hotbar: seven at a time; swipe it, or tap the two bars at its side, for the other seven */
 #bar{left:50%;bottom:calc(8px + var(--sb));transform:translateX(-50%);display:flex;gap:3px;padding:4px;border-radius:16px;background:var(--glass);box-sizing:border-box;touch-action:none}
 #bar .hs{position:relative;width:48px;height:48px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .16s cubic-bezier(.2,1.6,.4,1),background .1s}
@@ -142,6 +142,3 @@ input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#fff
 /* a full-screen menu is open (client/ui/widgets.js 'creator') */
 body.menu-open .u,body.menu-open #inv,body.menu-open #stats,body.menu-open #loading,body.menu-open .menu{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
-
-/* sitting and looking (game/player/client/life.js): everything but the world fades; a touch still works and brings it back by moving */
-body.calm .u:not(#radial) { opacity: 0 !important; transition: opacity 2.4s; }

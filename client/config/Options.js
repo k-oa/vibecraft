@@ -19,8 +19,8 @@ export const DEFAULTS = {
   clouds: true, cloudShadows: true, sunFlare: true, airflow: true,
   // controls: the target button next to the sword's (off: you aim by looking, moves still find the nearest enemy)
   targetButton: false,
-  // the camera: how far away it stands (pinching sets it), how fast a finger turns it, and whether it swings round behind you by itself while you walk
-  camDist: 4.5, lookSpeed: 1, camFollow: true,
+  // how fast a finger turns the camera
+  lookSpeed: 1,
   // sound (audio/Sound.js) and things in the air (game/ambience): particles = how many, 0..1
   volume: .7, music: true, voice: true, particles: 1, shake: true,
   // game/feel: slow motion on finishing blows, a wider view and streaks at speed, phone vibration (off until wanted)

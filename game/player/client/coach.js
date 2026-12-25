@@ -46,7 +46,7 @@ export default {
       again() { known = {}; keep(); for (const k in seen) { delete seen[k]; delete open[k]; } rest = 1; },
       show(id, at) { if (!id) return drop(); now = { id, held: true }; ui.set('hint', { id, ...(at ? { x: at[0], y: at[1] } : {}) }); },   // for pictures
       update(dt) {
-        const p = c.transform.get(player).pos, i = c.intent.get(player), b = c.body.get(player), v = c.view.get(player), busy = document.body.classList.contains('busy') || c.drawing.has(player) || c.mining.has(player) || v.calm > .1 || v.outside > 0;
+        const p = c.transform.get(player).pos, i = c.intent.get(player), b = c.body.get(player), v = c.view.get(player), busy = document.body.classList.contains('busy') || c.drawing.has(player) || c.mining.has(player) || v.outside > 0;
         if ((scan -= dt) <= 0) { scan = .2; spot = busy ? null : nearest(p); }
         const at = spot && !busy && !now && project(spot.x, spot.y + spot.up, spot.z), was = ui.get('prompt'); if (at) { if (!was || Math.abs(was.x - at[0]) + Math.abs(was.y - at[1]) > .001 || was.text !== spot.text) ui.set('prompt', { x: at[0], y: at[1], text: spot.text }); } else if (was) ui.set('prompt', null);
         if (!on || now?.held) return; if (busy) { if (now) drop(); return; }

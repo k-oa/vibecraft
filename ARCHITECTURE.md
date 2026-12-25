@@ -144,8 +144,8 @@ is its icon with thickness (`buildPixels`, grip and size in `PIXELS`).
 shapes drawn as rows of characters. After a change: `node tools/dev/vc.mjs flicker` and `... wardrobe headwear --head`.
 **Going down** is `game/survival/deaths.js`: one table entry per cause (`WAYS`), started by `plight.d` = cause + 16 * a die, so everybody sees the same
 fall; its clip (layer `FULL`) leaves nothing to the others, and `m.dead` tells the other systems to stay out. `m.soot` (0..1) blackens a character, `m.flash` whitens it.
-**Sitting**: `sitting.js` finds the ledge, the clips `sit.*` do the rest. `view.calm` (0..1) is the quiet
-view while seated: the HUD fades (`body.calm`), `vista()` picks an open angle, music and drifting petals thicken.
+**Sitting**: `sitting.js` finds the ledge, the clips `sit.*` do the rest. `view.calm` (0..1) while seated: music and
+drifting petals thicken; camera and HUD stay as they are.
 
 **Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'blockChanged' (x,y,z,id,oldId)` when the block itself changed, `'columnLoaded'`, `'columnUnloading'`,
 `'join'`, `'leave'`, `'unanchored'`, `'pickedUp'`, `'cooked'`, `'entitySpawned'`. Client: `'tool'` (selection changed),
@@ -903,7 +903,8 @@ thread, rebuilt when its blocks change).
 Right thumb: jump keeps its corner whatever is in the hand and shows what a press does now (ui `jumpDoes`: jump, up, glide, fold); the big button (`#attack`) uses what is in the hand (sword, bow, apple)
 and can be dragged to look; the low move (sneak, dodge) is above. Hotbar: seven slots at a time (`PAGE`), swipe or arrows for the rest. Bag and menu: `Hud.js`; settings: `DebugPanel.js` (`page`, `more`).
 `game/player/client/coach.js`: signs on what one can use (`tap.verb` in blocks.json) and one-time hints (a ghost thumb; learned ones are kept in localStorage; off with `?dev`, on with `&hints`).
-Camera: pinching moves it nearer, then into the eyes, then magnifies (option `camDist` keeps the distance); it swings round behind whoever walks sideways unless a finger holds it (`camFollow`, camera.js).
+Camera: only the player's finger turns it (the owner's rule: nothing takes the view or the buttons away, also not while sitting). Third person has one distance; pinching there is kept free for the map.
+Stick: appears where the thumb comes down and stays; the runner (sprint lock) stands outside its ring, only while one pushes straight forward, and wants the thumb to rest on it.
 Android's back closes the open window or opens the menu (`vibecraftBack`, client/main.js; Main.java). `SIDE=ui sh build.sh` builds a second app beside the installed one.
 Jump: a tap counts for 1/8 s (input.js) and .12 s after running off an edge (`rules.player.lateJump`, movement.js).
 

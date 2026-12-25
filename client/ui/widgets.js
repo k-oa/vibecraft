@@ -23,7 +23,7 @@ export function installWidgets(ui) {
   // hints: the ghost of a thumb. Those about a button make the button itself beat
   const hint = $('hint'), round = '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100"/></svg>', HINT = {
     walk: ['<s></s><u class="walk"></u>', 'Slide to walk', 80, .17, .54], look: ['<u class="look"></u>', 'Slide to look around', 40, .7, .5], dig: [round + '<u class="press"></u>', 'Hold to dig', 58], build: ['<u class="tap"></u>', 'Tap to build', 40],
-    zoom: ['<u class="p1"></u><u class="p2"></u>', 'Two fingers: closer or further', 72, .66, .46], glide: ['', 'Open the glider', 0, 0, 0, 'jump'], aim: ['', 'Hold to aim', 0, 0, 0, 'attack'],
+    zoom: ['<u class="p1"></u><u class="p2"></u>', 'Two fingers: look closer', 72, .66, .46], glide: ['', 'Open the glider', 0, 0, 0, 'jump'], aim: ['', 'Hold to aim', 0, 0, 0, 'attack'],
   }; let hinted = null;
   ui.on('hint', h => {
     if (hinted?.id !== h?.id) { document.querySelectorAll('.look-here').forEach(e => e.classList.remove('look-here')); if (h) { const [pic, text, y, , , btn] = HINT[h.id]; hint.innerHTML = `${pic}<span style="top:${y}px">${text}</span>`; if (btn) $(btn).classList.add('look-here'); } }
