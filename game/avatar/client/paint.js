@@ -71,7 +71,7 @@ export const OUTFIT_STYLE = {
   idol: { skirt: 'short', tiers: 2, bowBack: true }, witch: { skirt: 'knee', cape: 'A', capeLen: .7 },
   hero: { cape: 'B', pads: 'plate', padOne: true, skirt: 'short' }, demonlord: { cape: 'B', capeLen: 1.7, collar: 'high', pads: 'spike' }, priestess: { skirt: 'long', legSwing: .6, sleeves: true, stole: true }, receptionist: { skirt: 'knee', slim: true },
   samurai: { pads: 'sode', skirt: 'short', plates: true }, ninja: { scarf: true }, darkknight: { pads: 'spike', cape: 'B' }, pirate: { tails: 'A', collar: 'coat' },
-  bunny: { puff: 0xffffff, tails: 'A' }, gothic: { skirt: 'knee', tiers: 2, collar: 'lace' }, swim: {}, steampunk: { tails: 'A', gear: true, collar: 'coat' }, succubus: { wings: true }, succubus_suit: { wings: true, spikes: true }, succubus_gown: { wings: true, slit: true, legSwing: .75 }, mermaid: {}, kigurumi: { kigu: true }, blazer: { skirtFemale: 'short', collar: 'coat', plaid: true },
+  bunny: { puff: 0xffffff, tails: 'A' }, gothic: { skirt: 'knee', tiers: 2, collar: 'lace' }, swim: {}, steampunk: { tails: 'A', gear: true, collar: 'coat' }, succubus: { wings: true }, succubus_suit: { wings: true }, succubus_gown: { wings: true, slit: true, legSwing: .75 }, mermaid: {}, kigurumi: { kigu: true }, blazer: { skirtFemale: 'short', collar: 'coat', plaid: true },
 };
 const OUTFITS = {
   mime(P, d, A, B) {   // a sailor's stripes, high trousers on braces, white gloves, dancing shoes
@@ -246,7 +246,7 @@ const OUTFITS = {
       pants(P, d, A); for (const g of LEGS) P.rect(g, 'base', g === 'legL' ? 'left' : 'right', 1, 0, 1, S, B); boots(P, d, Math.round(S * .42), s, B);
     } else {
       F(1, ['ww....ww', 'aaw..waa', 'aalbblaa', 'aalaalaa', 'saabbaas'], pal); K(2, ['wwwwwwww', 'aabaabaa', 'aaabbaaa', 'saabbaas'], pal); for (const f of ['left', 'right']) { P.rect('body', 'base', f, 0, 2, 4, 4, A); P.rect('body', 'base', f, 0, 2, 4, 1, lace); P.rect('body', 'base', f, 0, 5, 4, 1, s); }
-      crest(P, 6, B, skin); F(S - 3, ['b......b', 'aa....aa', '.aawwaa.'], pal); K(S - 3, ['b......b', 'aaaaaaaa', 'saaaaaas'], pal); for (const f of ['left', 'right']) { P.rect('body', 'base', f, 0, S - 3, 4, 1, B); P.rect('body', 'base', f, 1, S - 2, 2, 1, A); } P.rect('body', 'base', 'bottom', 0, 0, 8, 4, A);
+      crest(P, 7, B, skin); F(S - 3, ['b......b', 'aa....aa', '.aawwaa.'], pal); K(S - 3, ['b......b', 'aaaaaaaa', 'saaaaaas'], pal); for (const f of ['left', 'right']) { P.rect('body', 'base', f, 0, S - 3, 4, 1, B); P.rect('body', 'base', f, 1, S - 2, 2, 1, A); } P.rect('body', 'base', 'bottom', 0, 0, 8, 4, A);
       P.band('body', 'outer', 0, 1, A); P.rect('body', 'outer', 'front', 3, 0, 2, 1, GOLD); P.px('body', 'base', 'front', 3, 1, B);   // a choker with a drop
       stockings(P, d, A, B, skin, sheer, 5);
     }
@@ -258,7 +258,7 @@ const OUTFITS = {
     P.art('body', 'base', 'front', 0, 0, ['bbbbbbbb', 'a..aa..a', 'a......a', 'a......a', 'aa....aa', 'laa..aal', '.laaaal.', '.aaaaaa.', '.alaala.', 'aaaaaaaa', 'saaaaaas', '.saaaas.'], pal); P.art('body', 'base', 'back', 0, 0, ['abbbbbba', 'a......a', 'b......b', '........', 'b......b', '.b....b.', '..abba..', '.laaaal.', 'aaaaaaaa', 'alaaaala', 'saaaaaas', 'saaaaaas'], pal);
     for (const f of ['left', 'right']) { P.rect('body', 'base', f, 0, 4, 4, 5, skin); P.rect('body', 'base', f, 0, S - 2, 4, 2, skin); P.rect('body', 'base', f, 0, S - 2, 4, 1, A); P.px('body', 'base', f, 1, 6, B); P.px('body', 'base', f, 2, 6, B); }
     for (const x of [1, 3, 4, 6]) P.px('body', 'outer', 'front', x, 0, GOLD); stockings(P, d, A, B, skin, A, 3);
-    for (const [a, n] of [['armL', S - 2], ['armR', d.segPx + 1]]) { P.all(a, 'base', skin); P.sides(a, 'base', S - n, n, A); P.band(a, 'base', S - n, 1, B); P.rect(a, 'base', 'front', 1, S - n + 1, 1, n - 2, l); P.rect(a, 'base', 'bottom', 0, 0, 4, 4, A); P.band(a, 'outer', S - 3, 1, GOLD); }
+    for (const [a, n] of [['armL', S - 2], ['armR', d.segPx + 1]]) { P.all(a, 'base', skin); P.sides(a, 'base', S - n, n, A); P.band(a, 'base', S - n, 1, B); P.rect(a, 'base', 'front', 1, S - n + 1, 1, n - 2, l); P.rect(a, 'base', 'bottom', 0, 0, 4, 4, A); }
   },
   /* a black gown without a back; one leg looks out of the slit up to the hip, sleeves of lace */
   succubus_gown(P, d, A, B, skin) {
