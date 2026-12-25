@@ -23,21 +23,20 @@ const CSS = `
 #creator .cr-tabs{display:flex;gap:4px;padding:10px 10px 8px}
 #creator .cr-tabs b{flex:1;min-width:0;padding:5px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:var(--t);cursor:pointer;white-space:nowrap}
 #creator .cr-body{flex:1;overflow:auto;padding:0 14px 12px;touch-action:pan-y;overscroll-behavior:contain}
-#creator h4{margin:14px 0 7px;font-size:var(--t);color:var(--dim)}
+#creator h4{margin:14px 0 7px;font-size:var(--t);color:var(--pDim)}
 #creator .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #creator .chip{padding:8px 13px;cursor:pointer;display:flex;align-items:center;gap:6px}
 #creator .grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
-#creator .cell{background:#3e3546;padding:8px 3px 7px;text-align:center;cursor:pointer;font-size:var(--ts);line-height:1.1;color:var(--dim);min-width:0}
-#creator .cell.on{color:var(--ink)}
+#creator .cell{background:var(--row);padding:8px 3px 7px;text-align:center;cursor:pointer;font-size:var(--ts);line-height:1.1;color:var(--dim);min-width:0}
 #creator .cell img{width:64px;height:64px;display:block;margin:0 auto 2px}
 #creator .cell img:not([src]){opacity:0}
 #creator .cell img.doll{width:60px;height:120px;margin-top:-6px}
-#creator .hint{margin:8px 0 0;font-size:var(--t);color:var(--dim)}
+#creator .hint{margin:8px 0 0;font-size:var(--t);color:var(--pDim)}
 #creator .sw{width:34px;height:34px;cursor:pointer;box-shadow:inset 0 0 0 2px #2e222f33}
 #creator .sw.on{box-shadow:0 0 0 2px var(--panel),0 0 0 5px var(--acc)}
 #creator input[type=color]{width:38px;height:38px;border:none;background:none;padding:0;cursor:pointer}
 #creator input[type=color]::-webkit-color-swatch{border:2px dashed #fff9;}
-#creator .lbl{display:flex;justify-content:space-between;font-size:var(--t);color:var(--dim)}
+#creator .lbl{display:flex;justify-content:space-between;font-size:var(--t);color:var(--pDim)}
 #creator .seg{display:flex;gap:6px;width:max-content}
 #creator .seg b{padding:8px 16px;cursor:pointer;display:flex;align-items:center;gap:6px}
 #creator .cr-foot{display:flex;gap:8px;padding:10px}

@@ -4,6 +4,7 @@
 import { FIELDS, FIELD_RAMPS, FIELD_ENDS, FIELD_RAMP_OF, biomeColour } from '../render/terrain/fieldColours.js';
 import { icon } from './icons.js';
 import { glyph, sample, setIconStyle, STYLES } from './glyphs.js';
+import { THEMES, setTheme, themeSample } from './themes.js';
 import { PRESETS } from '../config/Options.js';
 
 export class DebugPanel {
@@ -59,7 +60,7 @@ export class DebugPanel {
     const ct = page('controls', 'touch', 'Controls'); row(ct, 'lookSpeed', ['Camera sensitivity', 'How fast a swipe turns you'], .5, 2, .1, pc); row(ct, 'handButton', ['Use button', 'A big one for bow, blocks and tools']); row(ct, 'targetButton', ['Lock-on button', 'With the sword: the camera stays on one enemy']); row(ct, 'ledgeClimb', ['Ledge climb', 'A second jump pulls you up two blocks']); row(ct, 'vibration', ['Vibration', 'Short buzzes at landings and hits']);
     const itf = page('interface', 'layout', 'Interface'), looks = document.createElement('div'); itf.append(looks);
     const LOOKS = { buttonIcons: ['Buttons while playing', ['colour', 'pixel'], ['jump', 'sneak', 'dash', 'glide', 'up', 'run', 'bag']], iconStyle: ['Icons in menus', Object.keys(STYLES), ['bag', 'gear', 'person', 'search', 'fire', 'bolt', 'float']] };
-    const showLooks = () => { setIconStyle(O.iconStyle, O.buttonIcons); looks.innerHTML = Object.entries(LOOKS).map(([key, [title, list, signs]]) => `<h4>${title}</h4><div class="choice two">${list.map(k => `<button class="${O[key] === k ? 'on' : ''}" data-key="${key}" data-look="${k}">${STYLES[k]}<span class="six">${signs.map(n => sample(n, k)).join('')}</span></button>`).join('')}</div>`).join(''); };
+    const showLooks = () => { setIconStyle(O.iconStyle, O.buttonIcons); setTheme(O.theme); looks.innerHTML = `<h4>Theme</h4><div class="choice four">${Object.keys(THEMES).map(k => `<button class="${O.theme === k ? 'on' : ''}" data-key="theme" data-look="${k}">${themeSample(k)}${THEMES[k].name}</button>`).join('')}</div>` + Object.entries(LOOKS).map(([key, [title, list, signs]]) => `<h4>${title}</h4><div class="choice two">${list.map(k => `<button class="${O[key] === k ? 'on' : ''}" data-key="${key}" data-look="${k}">${STYLES[k]}<span class="six">${signs.map(n => sample(n, k)).join('')}</span></button>`).join('')}</div>`).join(''); };
     looks.onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; O[b.dataset.key] = b.dataset.look; options.save(); showLooks(); }; showLooks(); refresh.push(showLooks); row(itf, 'pixelFont', ['Pixel font', 'Fits the icons, harder to read']);
     const so = page('sound', 'sound', 'Sound'); row(so, 'volume', ['Master volume', 'Everything'], 0, 1, .1, pc); row(so, 'music', 'Music'); row(so, 'voice', ['Voices', 'You and everybody else']);
     const hp = page('help', 'help', 'Help'), act = (text, fn) => { const b = document.createElement('button'); b.className = 'btn2'; b.textContent = text; b.onclick = () => { this.close(); fn(); }; hp.append(b); };
