@@ -198,7 +198,6 @@ function outfitParts(m, A, S, id, os, app, male, hw) {
   if (os.satchel) A.hips.add(group(4.6, .4, -.4, pbox(2, 4, 4, b), pbox(2.4, 1.6, 4.4, lt(b, .25), 0, 1.3, 0), pbox(.6, 1, 1, GOLD, 1.2, .4, 0)));
   if (os.gear) { const g = group(-3, -2.6, 2.7); for (let i = 0; i < 4; i++) { const t = pbox(4, 1, .6, b); t.rotation.z = i * Math.PI / 4; g.add(t); } g.add(pbox(1.4, 1.4, .9, 0x9e4539)); A.body.add(g); }
   if (os.wings) batWings(m, A, S, a, b);
-  if (os.spikes) for (const k of ['armL', 'armR']) { const sd = k === 'armL' ? 1 : -1; for (const y of [-1.4, -3.2]) m.P[k].lower.add(pbox(1.2, .9, .9, GOLD, sd * (armW / 2 + .5), y, 0)); }
   if (os.slit) {   // a skirt in two lengths of cloth: the left leg is free up to the hip
     const L = Math.round(S * 1.02), cloth = (w, lace) => (f, x, y, fw, h) => f === 'top' ? dk(a, .3) : y === h - 1 ? b : lace && (y === h - 3 && x % 2) ? b : x % 3 === 2 ? dk(a, .16) : a;
     const back = tbox(9.4, L, 1, cloth(9, true), 0, 1.4, -2.3), front = tbox(5, L, 1, cloth(5, true), -2.2, 1.4, 2.35), side = tbox(1, L, 4.6, cloth(5), -4.5, 1.4, 0), hip = tbox(1, 3, 4.6, (f, x, y) => y === 2 ? b : a, 4.5, 1.4, 0); back.rotation.x = .07; front.rotation.x = -.05; side.rotation.z = -.06;
