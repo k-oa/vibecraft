@@ -8,9 +8,12 @@ one is then an entry in a table. `node tools/test.mjs` names the lines that go r
 | elements: fire, water, electricity, melting | `system:chemistry`, `system:matter` (`docs/CHEMISTRY.md`) | reactions.json, materials.json |
 | somebody is hurt | `system:harm` (`game/harm`) | harm.json |
 | something is thrown about | `system:push` (`game/push`) | critters.json `mass` |
+| what somebody is under for a while: charmed, held, stunned, soothed, in silk, safe | `system:status` (`game/status`) | status.json |
 | a tap on a block, food held out | `system:use` (`game/use`) | blocks.json `tap` |
 | which block is there, in the world or on a machine | `system:places` (`game/chemistry/places.js`), `matter.grids` | |
 | what hangs together | `flood` (`shared/world/coords.js`) | |
+| who hunts, hates, fears and likes whom | `system:relations` (`game/relations`) | relations.json |
+| which creatures appear, where, when, how many, how far apart | `system:spawner` (`game/spawner`) | spawn.json |
 | a creature with a will | `system:minds` (`game/critters/minds.js`) | critters.json |
 | what one sees and hears of it | `system:effects` (`game/effects`) | effects.json |
 | how a body moves | clips (`docs/ANIMATION.md`) | |
@@ -19,7 +22,7 @@ one is then an entry in a table. `node tools/test.mjs` names the lines that go r
 ## Harm
 ```js
 harm.hurt(e, 5, { kind: 'claw', from: p, by: session, kb: 6 });                    // anybody: a goblin, a player, a pane of glass
-harm.attack(e, session, { n: 2, kind: 'claw', thrown: push.away(p, q, 6, 3) });    // strikes at a player -> 'dodged' | 'missed' | 'hit'
+harm.attack(e, session, { n: 2, kind: 'claw', thrown: push.away(p, q, 6, 3) });    // strikes at a player -> 'dodged' | 'missed' | 'hit'. under: { silk: 2 } = what it puts him under
 ```
 - `kind` is a line in `harm.json`. An unknown one is an error. A new kind needs a `cause` (which way of falling clients show) and what a player reads when he wakes up.
 - Explosions, lightning, fire, shocks and falls arrive by themselves at every group that has numbers in its line. **Explosions and long falls do not hurt players**: `blast.player.most` and
@@ -29,6 +32,17 @@ harm.attack(e, session, { n: 2, kind: 'claw', thrown: push.away(p, q, 6, 3) }); 
 
 ## Pushes
 `push.push(e, { x, y, z })` for one, `push.wave(place => velocity or null)` for all in reach. Weight counts: what throws a sheep does not move a troll. What sticks, hangs or is anchored stays. A push hurts nobody.
+
+## Status
+```js
+status.apply(e, 'charmed', { by: her, secs: 4 });    // a player, a goblin, a sheep: he walks to her, hearts over his head, a player's screen turns pink, fire wakes him up
+status.stops(e, 'think');                            // the name of what keeps him from it, or null. Also 'anger' and 'harm'
+```
+- What each one stops, how long it lasts, what frees and what is sent to clients is a line in `status.json`. Whoever charms, stuns or protects somebody only says so. A cupid's arrow, a sleeping potion or a
+  frost trap would be one call and, if it does something new, one line.
+- `events.on('status', (e, name, { secs, by, again }) => ...)` and `'statusOff'` (e, name, why) for what a kind of creature makes of it (a goblin that hears the mermaids forgets the fight; a succubus whose victim is freed is dazed).
+- Burning, wet and electric are not here: they are elements (`docs/CHEMISTRY.md`). Neither is what only one creature does: that a succubus drinks is her own component (`drained`).
+- To try one: `/status charmed 10 goblin.nearest`.
 
 ## Using
 In blocks.json: `"tap": { "does": "switch", "but": ["tap"] }` (`but`: kinds of items in the hand that keep their own use). On the server:
@@ -41,9 +55,25 @@ It works on machines too, and the distance has been checked. `use.food(session)`
 `places.at(machine or 0, x, y, z)`, `next`, `middle`, `put`. Remember a block by its `tag`, never by its cell: a machine that grows renumbers them (`places.find(tag)`).
 
 ## Minds
-`minds.run(kind, dt, { before, led, stunned, burning, think })` is the loop: the dead do nothing, who is charmed is led, who is stunned waits. `minds.legs(GOBLIN)` walks (straight on, else a way, round
-corners, out of what it is caught in), `minds.nearest`, `face`, `still`, `speed`, `looks`; `rnd chance pick wrap dist toward ahead` are imported. `time.night(.3)` for all. A kind with `"person": true` can be charmed.
+`minds.run(kind, dt, { before, led, stunned, burning, think })` is the loop: the dead do nothing, who is charmed or held (`system:status`) does not think and is led by game/critters, who is stunned waits. `minds.legs(GOBLIN)` walks (straight on, else a way, round
+corners, out of what it is caught in), `minds.nearest`, `face`, `still`, `speed`, `looks`; `rnd chance pick wrap dist toward ahead` are imported. `time.night(.3)` for all. A kind that is a `person` (relations.json) is somebody a succubus wants.
 Trolls have their own way of walking (they tread leaves down and heave themselves up walls).
+
+## Relations
+```js
+rel.of(goblin, player);                              // { feel: 'hates', from: 'kind' }: what a feels about b. from: 'self' | 'group' | 'kind'
+rel.like(goblin, player); rel.turn('camp:3,4', player, 'hates', 60);      // one of them likes him, his camp does not for a minute
+```
+- Four feelings: `hunts`, `hates`, `fears`, `likes`. Three levels, the most personal wins: this one, its group (a camp, a rock with mermaids: `rel.join`), its kind (`relations.json`). So a goblin that likes
+  you stays out of it when its camp goes for you. One direction only: a chicken fears the fox, the fox hunts the chicken, that is two lines.
+- `"is"` gives words others can feel something about (`person`, `giant`, `danger`), `moods` holds lines for a mood (a hungry troll is `danger` and hunts players and all that is `small`).
+- It says who, not how: what a creature does about somebody it hates is its own mind. Ask `rel.all(e, 'hunts')`, never the name of a kind.
+- Players are remembered by name: who leaves and comes back is still a friend. It lasts as long as the server runs.
+- To look or to try: `/relation goblin.nearest`, `/relation goblin.nearest likes`.
+
+## Who appears where
+spawn.json: `rounds` (every few seconds round every player: goblins by night and at ruins, mimes by day, trolls in their lands), `nightly` (the succubus: the dice once a night), `homes` (camps, mermaid rocks). A new
+creature that appears by itself is a rule there and no code; if it needs more than its body, its module says `spawner.kind('troll', { make(spot) { ... } })`, and `home(landmark, key, rule, near)` for a place where some live.
 
 ## Effects
 `effects.play('hearts', e)` or `effects.at('gift', place)` on the server, `effects.show('stomp', place)` on a client. An entry says sound, particles, rings, marks, tremble, and what the drawing of an animal does.

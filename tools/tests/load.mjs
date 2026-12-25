@@ -29,7 +29,7 @@ export async function testServer(opts = {}) {
   const game = await loadModules('server'), res = await loadResources(game.resources, nodeReader);
   if (!opts.biomes) res.worldgen = { ...res.worldgen, biomes: null };   // mechanics tests run on the classic terrain
   if (opts.layeredSand) res.blocks = { ...res.blocks, layeredSand: true };   // sand in 8 levels is switched off in the game (blocks.json), its code is still tested
-  if (opts.animals !== false) { const have = new Set(res.critters.kinds.map(k => k.name)), extra = TEST_ANIMALS.kinds.filter(k => !have.has(k.name)); res.critters = { ...res.critters, kinds: [...res.critters.kinds, ...extra] }; }   // test bodies (animals.json)
+  if (opts.animals !== false) { const have = new Set(res.critters.kinds.map(k => k.name)), extra = TEST_ANIMALS.kinds.filter(k => !have.has(k.name)); res.critters = { ...res.critters, kinds: [...res.critters.kinds, ...extra] }; const [about, ...more] = res.spawn.rounds; res.spawn = { ...res.spawn, rounds: [{ ...about, rules: [...TEST_ANIMALS.spawn.filter(r => !opts.biomes || !r.classic), ...about.rules] }, ...more] }; }   // test bodies (animals.json)
   if (opts.patch) opts.patch(res);
   const server = await createServer(res, { game, onError: (where, err) => { err.message = where + ': ' + err.message; throw err; }, ...opts });
   return { server, res, game };

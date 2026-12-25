@@ -1,5 +1,9 @@
 {
- "_doc": "Animals that are not in the game any more but that mechanics tests use as plain bodies (a sheep a piston pushes, a deer an arrow hits). testServer (load.mjs) adds them after the game's own kinds.",
+ "_doc": "Animals that are not in the game any more but that mechanics tests use as plain bodies (a sheep a piston pushes, a deer an arrow hits). testServer (load.mjs) adds them after the game's own kinds, and `spawn` before the game's own rules (spawn.json; classic: only in a world without biomes).",
+ "spawn": [
+  { "kind": ["fish"], "in": "water" },
+  { "kind": ["sheep", "rabbit", "chicken"], "in": "land", "classic": true }
+ ],
  "kinds": [
   {
    "name": "sheep",

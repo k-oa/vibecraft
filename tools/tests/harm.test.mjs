@@ -1,7 +1,7 @@
 // One rule for all harm (game/harm): what hurts one hurts everybody the table has a line for, dodging and whirling save from every blow, and armour, blasts and falls are only numbers.
 import { check, arena } from './kit.mjs';
-const { ok, end } = check('harm'), { get, c, s, p, a, X, Y, Z, ticks, floor, reg, id, world, cl } = await arena(), harm = get('system:harm'), crit = get('system:critters'), sv = get('system:survival'), E = get('events'), matter = get('system:matter');
-floor(); sv.on = true; const K = harm.kinds, heal = () => { Object.assign(s.v, { hp: 10, grace: 0, out: 0, web: 0, exp: 0, burnT: 0 }); s.dodgeT = 0; s.whirl = 0; }, stand = (x = 0, z = 0) => { Object.assign(p, { x: X + x + .5, y: Y, z: Z + z + .5 }); heal(); }, lost = f => { heal(); f(); const n = 10 - s.v.hp; heal(); return n; };
+const { ok, end } = check('harm'), { get, c, s, p, a, X, Y, Z, ticks, floor, reg, id, world, cl, status } = await arena(), harm = get('system:harm'), crit = get('system:critters'), sv = get('system:survival'), E = get('events'), matter = get('system:matter');
+floor(); sv.on = true; const K = harm.kinds, heal = () => { Object.assign(s.v, { hp: 10, out: 0, exp: 0, burnT: 0 }); status.clear(s.e, 'safe'); s.dodgeT = 0; s.whirl = 0; }, stand = (x = 0, z = 0) => { Object.assign(p, { x: X + x + .5, y: Y, z: Z + z + .5 }); heal(); }, lost = f => { heal(); f(); const n = 10 - s.v.hp; heal(); return n; };
 const put = (name, x, z) => { const e = crit.add(name, X + x + .5, Y, Z + z + .5), m = crit.all.get(e); m.own = true; return e; }, hp = e => crit.all.get(e)?.hp ?? 0, clear = () => { for (const e of [...crit.all.keys()]) get('entities').remove(e); };
 stand();
 
@@ -14,10 +14,10 @@ ok(harm.hurt(999999, 5) === 0, 'what belongs to no group cannot be hurt');
 { const e = put('sheep', 3, 0), h = hp(e); ok(harm.hurt(e, 3, { from: p, kb: 4 }) === 3 && hp(e) === h - 3, 'a sheep loses what it is dealt'); ok(lost(() => harm.hurt(s.e, 3)) === 3, 'a player too'); clear(); }
 
 // ---- a strike at a player: dodged, missed, hit
-{ const e = put('sheep', 1, 0), perfect = []; E.on('perfectDodge', (_, w) => perfect.push(w)); const strike = who => harm.attack(who, s, { n: 2, push: [3, 2, 0], web: 2 });
-  ok(lost(() => ok(strike(e) === 'hit' && s.v.web === 2, 'nothing helps: hit, and the silk holds')) === 2, 'and it costs what it says'); s.v.web = 0;
+{ const e = put('sheep', 1, 0), perfect = []; E.on('perfectDodge', (_, w) => perfect.push(w)); const strike = who => harm.attack(who, s, { n: 2, push: [3, 2, 0], under: { silk: 2 } });
+  ok(lost(() => ok(strike(e) === 'hit' && status.left(s.e, 'silk') === 2, 'nothing helps: hit, and the silk holds')) === 2, 'and it costs what it says'); status.clear(s.e, 'silk');
   ok(lost(() => { s.dodgeT = .2; ok(strike(e) === 'dodged' && perfect.length === 1 && perfect[0] === e, 'dodged: whoever struck is dazed'); ok(strike(null) === 'dodged' && perfect.length === 1, 'an arrow has nobody to daze'); }) === 0, 'a dodge costs nothing');
-  ok(lost(() => { s.whirl = 1; ok(strike(e) === 'missed', 'a whirling sword lets nothing through'); }) === 0, 'neither does whirling'); ok(lost(() => { s.v.grace = 5; ok(strike(e) === 'missed', 'who has just woken up is left alone'); s.v.grace = 0; }) === 0, 'and it costs nothing'); clear(); }
+  ok(lost(() => { s.whirl = 1; ok(strike(e) === 'missed', 'a whirling sword lets nothing through'); }) === 0, 'neither does whirling'); ok(lost(() => { status.apply(s.e, 'safe', { secs: 5 }); ok(strike(e) === 'missed', 'who has just woken up is left alone'); status.clear(s.e, 'safe'); }) === 0, 'and it costs nothing'); clear(); }
 
 // ---- places: the same blast for everybody, by the numbers
 { const boom = () => E.emit('explosion', p.x + 2, Y + .5, p.z, 4), near = put('sheep', 3, 1), far = put('sheep', 9, 0), h = [hp(near), hp(far)];

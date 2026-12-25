@@ -11,20 +11,20 @@ export const rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.ran
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), toward = (p, q) => Math.atan2(q.x - p.x, q.z - p.z), ahead = (p, yaw, d) => ({ x: p.x + Math.sin(yaw) * d, y: p.y, z: p.z + Math.cos(yaw) * d });
 
 const minds = {
-  name: 'minds', order: 56.9, deps: ['ecs', 'sessions', 'world', 'physics', 'registry', 'system:critters', 'system:fire'],
-  create({ ecs, sessions, world, physics, registry, 'system:critters': crit, 'system:fire': fire }) {
+  name: 'minds', order: 56.9, deps: ['ecs', 'sessions', 'world', 'physics', 'registry', 'system:critters', 'system:fire', 'system:status'],
+  create({ ecs, sessions, world, physics, registry, 'system:critters': crit, 'system:fire': fire, 'system:status': status }) {
     const c = ecs.c, all = [];
     const face = (g, q) => { const p = c.pos.get(g.e); if (p && q) g.m.yaw = toward(p, q); }, still = g => { g.m.sp = 0; c.critter.get(g.e).state = ST.idle; };
     /** runs about in flames */
     const ablaze = (g, dt) => { g.m.sp = g.m.k.run; g.m.yaw += rnd(-1, 1) * dt * 8; };
     /**
-     * think(g, p, cr, dt) is only asked when it has a will of its own. Before that, each may be left out: before (every tick; true = nothing more today), led (somebody else moves it: component charm),
+     * think(g, p, cr, dt) is only asked when it has a will of its own. Before that, each may be left out: before (every tick; true = nothing more today), led (it has no will of its own: charmed, held; game/status), 
      * stunned (false: too big to be stunned), burning (it runs about in flames; false = it thinks all the same)
      */
     function run(kind, dt, { before, led, stunned, burning, think }) {
       for (const g of kind.values()) {
         const p = c.pos.get(g.e), cr = c.critter.get(g.e), m = g.m; if (!p || !cr || m.dead || before?.(g, p, cr, dt)) continue;
-        if (m.charmed) { led?.(g, p, cr, dt); continue; } if (m.stun > 0 && stunned !== false) { stunned?.(g, p, cr, dt); continue; }
+        const S = status.stops(g.e, 'think'); if (S === 'stunned') { if (stunned !== false) { stunned?.(g, p, cr, dt); continue; } } else if (S) { led?.(g, p, cr, dt); continue; }
         if (burning && fire.burns(g.e) && burning(g, p, cr, dt) !== false) { ablaze(g, dt); continue; }
         think(g, p, cr, dt);
       }

@@ -4,8 +4,8 @@ import { MOVES, M, DODGE, BODY, HEAD, ENERGY, blowOf, touches, onHead } from './
 import { SHAPE } from '../../shared/registry/BlockRegistry.js';
 
 const combat = {
-  name: 'combat', order: 59, deps: ['ecs', 'events', 'sessions', 'world', 'registry', 'system:critters', 'system:harm'],
-  create({ ecs, events, sessions, world, registry, 'system:critters': critters, 'system:harm': harm }) {
+  name: 'combat', order: 59, deps: ['ecs', 'events', 'sessions', 'world', 'registry', 'system:critters', 'system:harm', 'system:status'],
+  create({ ecs, events, sessions, world, registry, 'system:critters': critters, 'system:harm': harm, 'system:status': status }) {
     const c = ecs.c, armed = s => c.avatar.get(s.e)?.held === 'sword' && !(s.v && s.v.out > 0); let now = 0;
     /** the blade fills in fractions, what is sent are whole percents */
     const fill = (s, n) => { const f = c.fighter.get(s.e); if (!f) return; if (Math.floor(s.blade || 0) !== f.energy) s.blade = f.energy; s.blade = Math.min(100, s.blade + n * ENERGY); f.energy = Math.floor(s.blade); };
@@ -29,7 +29,7 @@ const combat = {
       for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (let k = 0; k <= 1 && n < 14; k++) { const x = X + i, y = Y + k, z = Z + j, id = world.id(x, y, z); if (!id || registry.shape[id] !== SHAPE.CROSS || registry.collision[id] || registry.def(id).eat || !touches({ ...mv, reach: mv.reach - .5 }, p, yaw, { x: x + .5, y, z: z + .5 }, .2, .8)) continue; world.set(x, y, z, 0); n++; }
     }
     sessions.on('dodge', s => { if (s.dodgeWait > 0 || !armed(s)) return; s.dodgeT = DODGE.iframes + .06; s.dodgeWait = DODGE.dur; });
-    events.on('perfectDodge', (s, e) => { s.rage = 2.2; fill(s, 20); critters.stun(e, 2.2); s.send('perfect', { id: e }); });
+    events.on('perfectDodge', (s, e) => { s.rage = 2.2; fill(s, 20); status.apply(e, 'stunned', { secs: 2.2 }); s.send('perfect', { id: e }); });
     return { update(dt) { now += dt; for (const s of sessions) { s.dodgeT = Math.max(0, (s.dodgeT || 0) - dt); s.dodgeWait = Math.max(0, (s.dodgeWait || 0) - dt); s.rage = Math.max(0, (s.rage || 0) - dt); s.blowT -= dt; s.whirl = Math.max(0, (s.whirl || 0) - dt); } } };
   },
 };

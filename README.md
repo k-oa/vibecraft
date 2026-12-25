@@ -136,7 +136,7 @@ shows a Debug button: flying, noclip, invincible, hitboxes, time and weather, pe
 music turns tense near a hungry troll and to drums in a fight. The last blow of a fight runs in slow motion. First person shows your own body in every move. Voices, slow motion, the effect of
 speed and phone vibration (off at first) are in the settings.
 
-**Making friends:** hold out an apple and goblins keep the peace; feed one and it comes along; spare one that gives up and it remembers. Goblins blow a horn when a troll comes, and fight it together.
+**Making friends:** hold out an apple and goblins keep the peace; feed one and it comes along; spare one that gives up and it remembers. One that likes you keeps out of it when you quarrel with its camp, and friends still know you when you leave and come back. Goblins blow a horn when a troll comes, and fight it together.
 Stand on the shoulders of a friendly troll for a moment and you sit down: the stick steers it, the sword button makes it strike, jump gets up.
 
 **The animation zoo**: `/zoo` (or Debug > Show) takes you to a hall where players, goblins, mimes, trolls, a succubus and a mermaid show every animation there is. Tap one: slower, faster, frame by frame, its bones, any animation on any body, several at once, or in first person. `/zoo` again takes you back. How they are made: `docs/ANIMATION.md`.

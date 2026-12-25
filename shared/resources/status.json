@@ -1,0 +1,9 @@
+{
+  "_doc": "What somebody can be under for a while (game/status), the same for players and creatures: a name -> what it does. stops: think (no will of his own, his feet do not obey him), anger (nobody is an enemy), harm (nothing hurts him). In this order one goes before the other when several stop the same. secs: how long when nobody says; most: never longer; adds: a second one makes it longer instead of starting again; not: whoever is under one of these does not get it. leads: he walks to whoever did it to him, this fast (blocks a second); tied: over when whoever did it is gone. slows: how fast he still walks (1 = as always). ends: what frees him: burns, shocked (electricity, lightning), fainted. cure: gone when he is healed or wakes up. tell: who hears of it: all (it is seen), self (only a player who has it), nobody. New ones at the end: messages carry their number.",
+  "charmed": { "stops": ["think"], "secs": 4, "leads": 1.6, "tied": true, "ends": ["burns", "shocked", "fainted"], "cure": true, "not": ["safe", "held"], "tell": "all" },
+  "held":    { "stops": ["think"], "secs": 0.5, "tied": true, "ends": ["burns", "shocked", "fainted"], "cure": true, "tell": "all" },
+  "stunned": { "stops": ["think"], "secs": 1, "cure": true, "tell": "self" },
+  "soothed": { "stops": ["anger"], "secs": 3, "not": ["charmed", "held"], "tell": "nobody" },
+  "silk":    { "slows": 0.4, "secs": 2, "adds": true, "most": 8, "cure": true, "not": ["safe"], "tell": "self" },
+  "safe":    { "stops": ["harm"], "secs": 5, "tell": "nobody" }
+}

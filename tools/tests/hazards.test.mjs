@@ -2,10 +2,10 @@
 import { check, testServer, fakeClient, shared, quick } from './kit.mjs';
 const { ok, end } = check('hazard');
 const { registry: reg } = await shared();
-const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), W = get('system:weather'), sv = get('system:survival'), id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
+const { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, status = get('system:status'), world = get('world'), W = get('system:weather'), sv = get('system:survival'), id = n => reg.id(n), ticks = n => { for (let i = 0; i < n; i++) server.tick(); };
 ticks(40); const s = [...get('sessions')][0], p = c.pos.get(s.e), a = c.avatar.get(s.e), vit = c.vitals.get(s.e), pl = c.plight.get(s.e), X = Math.floor(p.x), Z = Math.floor(p.z), H = get('terrain'), Y = H.height(X, Z) + 1;
 for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) { for (let y = Math.min(Y - 1, H.height(X + x, Z + z)); y < Y; y++) world.set(X + x, y, Z + z, id('stone')); for (let y = 0; y < 30; y++) world.set(X + x, Y + y, Z + z, 0); }
-const stand = (x = 0, z = 0) => { Object.assign(p, { x: X + x + .5, y: Y, z: Z + z + .5 }); a.ground = true; a.held = ''; Object.assign(s.v, { grace: 0, out: 0, hp: 10, exp: 0, calm: 0, air: 100 }); vit.hp = 10; pl.k = pl.d = 0; get('system:matter').setWet(s.e, 0); get('system:fire').putOut(s.e); s.joltT = 0; };
+const stand = (x = 0, z = 0) => { Object.assign(p, { x: X + x + .5, y: Y, z: Z + z + .5 }); a.ground = true; a.held = ''; Object.assign(s.v, { out: 0, hp: 10, exp: 0, calm: 0, air: 100 }); status.clear(s.e, 'safe'); vit.hp = 10; pl.k = pl.d = 0; get('system:matter').setWet(s.e, 0); get('system:fire').putOut(s.e); s.joltT = 0; };
 
 // ---- metal buildings draw the lightning, whatever the player holds, and it crackles first
 W.set('storm', true); stand(-9, -9); for (let y = 0; y < 6; y++) world.set(X + 8, Y + y, Z + 8, id('iron')); s.rod = 0;

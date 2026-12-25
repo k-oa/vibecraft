@@ -1,0 +1,11 @@
+{
+  "_doc": "Who feels what about whom (game/relations). kinds: the name of a kind in critters.json, or player -> what it is and what it feels. is: words others can feel something about (any word will do); every kind is its own name too, and what walks or hops and is half a block to two blocks high is \"small\" by itself. hunts (goes for them, to eat or to have them), hates (attacks them), fears (keeps away or runs), likes (lets them be): lists of names and words. A name says more than a word; hunts goes before hates before fears before likes. moods: the same lines, but only while it is in that mood (its own module says when). trust: how many points of liking a group needs before it counts (default 1). This is what everybody of a kind feels. A group (a camp, a rock with mermaids) and a single one learn to feel something else about somebody, and that goes before it. It has one direction: a sheep may fear a wolf that does not care about sheep.",
+  "kinds": {
+    "player": { "is": ["person"] },
+    "goblin": { "is": ["person"], "hates": ["player"], "fears": ["danger"], "likes": ["goblin"], "trust": 2 },
+    "troll": { "is": ["giant"], "moods": { "hungry": { "is": ["danger"], "hunts": ["player", "small"] }, "angry": { "is": ["danger"] } } },
+    "mime": { "is": ["person"], "likes": ["mime"] },
+    "succubus": { "hunts": ["person"] },
+    "mermaid": { "fears": ["player"], "likes": ["mermaid"], "trust": 3 }
+  }
+}

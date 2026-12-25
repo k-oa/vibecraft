@@ -1,5 +1,5 @@
 // Succubi (client): every one gets what a player has (transform, body, model), so the character system walks her. This file says which clip belongs to which act (client/anim/clips/succubus.js), draws the red haze,
-// the kiss on its way, what flows from him to her, and does to the player what her charm does: his feet walk to her (body.led), later nothing moves (body.stun), and the picture loses its colour.
+// the kiss on its way, what flows from him to her while she drinks, and takes the colour out of the picture of the player she holds. That his feet walk to her by themselves, and the hearts, are game/status.
 // The camera is never turned or shaken by it: pink edges and hearts say it instead.
 import { THREE } from '../../client/lib/three.js';
 import { disposeCharacter } from '../../client/render/models/character.js';
@@ -7,12 +7,12 @@ import { CLIPS, feelAt } from '../../client/anim/index.js';
 import { sm } from '../../client/anim/pose.js';
 import { faceCode } from '../../client/render/models/face.js';
 import { succubusModel } from './client/looks.js';
-import { ACTS, A, LURE_SPEED, KISS_AT, LEAP_AT, CLAW_AT, HOLD_OF, STYLES } from './shared.js';
+import { ACTS, A, KISS_AT, LEAP_AT, CLAW_AT, HOLD_OF, STYLES } from './shared.js';
 const VIEW = 72, S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (b - a), PINK = [0xff5fae, 0xff8fc8, 0xe0408a], HELL = [0x3a0d1c, 0x5a1226, 0x7a1f3a, 0x2a0a18], EMBER = [0xff9a2e, 0xff5a3c, 0xffd34d], LIFE = [0xffd0e6, 0xff8fc8, 0xffffff];
 
 const succubusView = {
-  name: 'succubusView', order: 67.3, deps: ['ecs', 'renderer', 'resources', 'sound', 'particles', 'player', 'events', 'replica', 'system:character', 'system:critterView', 'system:lighting', 'terrainRenderer', 'system:effects'],
-  create({ ecs, renderer, resources, sound, particles: P, player, events, replica, 'system:character': character, 'system:critterView': crit, 'system:lighting': light, terrainRenderer, 'system:effects': effects }) {
+  name: 'succubusView', order: 67.3, deps: ['ecs', 'renderer', 'resources', 'sound', 'particles', 'player', 'events', 'replica', 'system:character', 'system:critterView', 'system:lighting', 'terrainRenderer', 'system:effects', 'system:status'],
+  create({ ecs, renderer, resources, sound, particles: P, player, events, replica, 'system:character': character, 'system:critterView': crit, 'system:lighting': light, terrainRenderer, 'system:effects': effects, 'system:status': status }) {
     const c = ecs.c, opts = resources.appearance, face = faceCode(Object.fromEntries(opts.expressions.map((x, i) => [x.id, i]))), view = new Map(), cam = renderer.cam, local = id => id ? replica.toLocal.get(id - 1) : undefined, at = e => c.transform.get(e)?.pos || c.rpos.get(e) || c.pos.get(e);
     const drop = e => { const g = view.get(e); if (!g) return; view.delete(e); if (c.model.get(e) === g.m) { c.model.delete(e); c.transform.delete(e); c.body.delete(e); c.expression.delete(e); } if (g.m.baked) g.m.baked.tex.dispose(); disposeCharacter(g.m); };
     ecs.onRemove('succubus', drop);
@@ -57,7 +57,7 @@ const succubusView = {
     function flowing(dt) { for (let i = flow.length; i--;) { const f = flow[i], q = at(f.to); f.t += dt * 1.15; if (f.t >= 1 || !q) { flow.splice(i, 1); continue; } if (f.t < 0) continue; const u = sm(f.t), h = S(f.t * 3.1416), y = q.y + 1.35; P.add({ x: f.x + (q.x - f.x) * u + f.bx * h * .45, y: f.y + (y - f.y) * u + f.by * h * .35, z: f.z + (q.z - f.z) * u + f.bz * h * .45, color: LIFE[i % 3], size: .085, size2: .02, life: .24, kind: 1 }); } }
     // ---- clips
     character.direct((e, m, t, b, dt, an) => {
-      const C0 = c.charm.get(e); if (C0 && !m.dead && !m.succubus) { if (C0.k === 2) { const H = HOLD_OF[c.succubus.get(local(C0.by))?.act]; an.add(H ? H.his : 'drained', m.time, { a: { far: C0.grey / 100 } }); m.busy = 1; } else if (C0.k === 1) an.add('charmed', m.time); }
+      const K0 = c.drained.get(e); if (holds(K0) && !m.dead && !m.succubus) { const H = HOLD_OF[c.succubus.get(local(K0.by))?.act]; an.add(H ? H.his : 'drained', m.time, { a: { far: K0.grey / 100 } }); m.busy = 1; }
       const g = m.succubus; if (!g) return; const cr = c.critter.get(e), D = c.succubus.get(e), V = crit.of(e); if (!cr || !D) return; const tm = m.time + (D.look & 63), name = ACTS[g.act][0], go = sm((m.sp - .2) / 1.2);
       if (!name && b.ground) {   // she plays; whom the kiss has caught, she creeps up to
         const n = 'suc.' + (STYLES[D.style] || 'flirt'), run = sm((m.sp - 3) / 1.4); g.go = (g.go || 0) + (go - (g.go || 0)) * Math.min(1, dt * 8); if (g.go < .98) an.add(n, tm, { k: 1 - g.go }); if (g.go < .5) m.busy = 1; m.strideK = D.style ? 1.35 : 1.22; const u = m.phase / 6.2832; if (g.go > .02 && run < .98) an.add(n + '.walk', u * CLIPS.get(n + '.walk').dur, { k: g.go * (1 - run), a: { k: 1, sway: 1 - .65 * sm((m.sp - 1.5) / 1.2) } });   /* in a hurry the hips keep still */
@@ -66,23 +66,12 @@ const succubusView = {
       if (name) { const K = CLIPS.get(name); an.add(name, K.loop ? g.at : Math.min(g.at, K.dur - .001), { id: 'act', a: { sink: Math.min(1, -(b.vy || 0) / 4), low: q ? Math.max(-.25, Math.min(.75, t.pos.y + 1.55 - q.y - tall(local(w)))) : 0 } }); if (K.full) m.busy = 1; } if (V && V.dizzy > 0 && !name) an.add('dizzy', tm); if (c.burning.has(e) && cr.state !== 8) an.add('on.fire', tm);
     });
     const mood = (g, cr, V, e) => { const n = ACTS[g.act][0]; if (V && V.flash > .3) return 'neutral+shut'; if (!n && c.succubus.get(e)?.style === 1) return 'neutral'; /* he shall see the hearts */ if (c.burning.has(e) || V && V.zap > 0) return 'surprised'; if (n) return feelAt(CLIPS.get(n).feel, CLIPS.get(n).loop ? g.at % CLIPS.get(n).dur : g.at) || 'happy'; if (V && V.dizzy > 0) return 'tired'; if (cr.hp < 40) return 'angry'; const s = 'suc.' + (g.style & 4 ? 'hunter' : STYLES[g.style & 3] || 'queen'), K = CLIPS.get(s); return feelAt(K.feel, g.m.time % K.dur) || 'neutral'; };
-    // ---- the edges of the picture and its colour
-const veil = document.createElement('canvas'); veil.style.cssText = 'position:fixed;left:-4%;top:-4%;width:108%;height:108%;pointer-events:none;opacity:0;z-index:3;image-rendering:pixelated'; document.body.appendChild(veil);
-    /** the picture is seen through a heart: pink outside it, a bright line along its edge, in big pixels like everything else. Wider than high on a wide screen, so that it hides little */
-    function heart() {
-      const px = 5, W = veil.width = Math.max(60, Math.ceil(innerWidth * 1.08 / px)), H = veil.height = Math.max(40, Math.ceil(innerHeight * 1.08 / px)), g = veil.getContext('2d'), I = g.createImageData(W, H), d = I.data, sy = H * .395, sx = Math.min(W * .4, Math.max(H * .395, H * .6)), B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = (i + .5 - W / 2) / sx, y = (H * .54 - j - .5) / sy, f = x * x + y * y - 1 - Math.cbrt(x * x * y * y * y), k = (j * W + i) * 4, rim = f > -.05 && f < .05, a = rim ? .85 : f < 0 ? sm((f + .3) / .3) * .16 : .26 + .42 * sm(f / 1.5), q = rim ? a : (Math.floor(a * 9 + (B[(j & 3) * 4 + (i & 3)] + .5) / 16)) / 9; d[k] = rim ? 255 : 240; d[k + 1] = rim ? 150 : 74 + 26 * (f < 0); d[k + 2] = rim ? 205 : 152; d[k + 3] = 255 * q; }
-      g.putImageData(I, 0, 0);
-    }
-    let drawn = ''; let pink = 0, dull = 0, shownPink = -1, shownDull = -1, sip = 0, ours = false, beat = 0;
-    const canvas = renderer.R.domElement;
+    // ---- what it does to the player she holds, and to the colour of his picture (that he walks to her, and the heart he sees her through: game/status)
+    let dull = 0, shownDull = -1, sip = 0, turned = false; const canvas = renderer.R.domElement, holds = K => K && K.by > 0;
     function mine(dt) {
-      const C0 = c.charm.get(player), b = c.body.get(player), t = c.transform.get(player), v = c.view.get(player), her = C0 ? at(local(C0.by)) : null; if (!b || !t || !v) return;
-      if (C0 && C0.k === 1 && her && !(b.stun > 0)) { const dx = her.x - t.pos.x, dz = her.z - t.pos.z, d = Math.hypot(dx, dz) || 1, k = d < .8 ? 0 : LURE_SPEED / 4.4, s = S(v.yaw), o = C(v.yaw), x = dx / d * k, z = dz / d * k; b.led = { mx: x * o - z * s, mz: x * s + z * o, jump: false, down: false }; b.crouch = false; b.sprinting = false; ours = true; if ((beat -= dt) < 0) { beat = .75; sound.play('heart', { vol: .5, gap: 0 }); } }
-      else { if (b.led && ours) { b.led = null; ours = false; } if (C0 && C0.k === 2) { b.stun = Math.max(b.stun || 0, .15); b.vx = b.vz = 0; if (her) b.face = Math.atan2(her.x - t.pos.x, her.z - t.pos.z) + (HOLD_OF[c.succubus.get(local(C0.by))?.act]?.back ? Math.PI : 0); ours = true; } else if (ours) { b.face = null; ours = false; } }
-      if (C0 && Math.random() < dt * 5 && v.cur < .8) { const a = v.yaw + R(-.7, .7); P.add({ x: cam.position.x - S(a) * 1.6, y: cam.position.y + R(-.7, .2), z: cam.position.z - C(a) * 1.6, vy: .5, color: PINK[Math.random() * 3 | 0], size: .09, size2: .05, life: 1.2, kind: 4, a: .75, sway: .3, fade: .4 }); }
-      const hp = c.vitals.get(player)?.hp ?? 10, dead = (c.plight.get(player)?.d & 15) === 9; pink += ((C0 ? C0.k === 2 ? .75 : 1 : 0) - pink) * Math.min(1, dt * 4); dull += ((dead ? 1 : C0 && C0.k === 2 ? .15 + .8 * (1 - hp / 10) : 0) - dull) * Math.min(1, dt * (C0 || dead ? 3 : 1)); const a = Math.round(pink * 50) / 50, g = Math.round(dull * 25) / 25;
-      if (a > 0 && drawn !== innerWidth + 'x' + innerHeight) { drawn = innerWidth + 'x' + innerHeight; heart(); } if (a !== shownPink) { shownPink = a; veil.style.opacity = a; } if (a > 0) veil.style.transform = `scale(${(1 + .022 * Math.max(0, C0 ? S(Math.max(0, beat) / .75 * 3.1416) : 0)).toFixed(3)})`; if (g !== shownDull) { shownDull = g; canvas.style.filter = g > .02 ? `grayscale(${g})` : ''; }
+      const K = c.drained.get(player), b = c.body.get(player), t = c.transform.get(player), held = holds(K), her = held ? at(local(K.by)) : null; if (!b || !t) return;
+      if (her) { b.face = Math.atan2(her.x - t.pos.x, her.z - t.pos.z) + (HOLD_OF[c.succubus.get(local(K.by))?.act]?.back ? Math.PI : 0); turned = true; } else if (turned) { b.face = null; turned = false; } if (held) status.blush = .75;
+      const hp = c.vitals.get(player)?.hp ?? 10, dead = (c.plight.get(player)?.d & 15) === 9; dull += ((dead ? 1 : held ? .15 + .8 * (1 - hp / 10) : 0) - dull) * Math.min(1, dt * (held || dead ? 3 : 1)); const g = Math.round(dull * 25) / 25; if (g !== shownDull) { shownDull = g; canvas.style.filter = g > .02 ? `grayscale(${g})` : ''; }
     }
     let made = 0; const tint = { t: 0 };
     return {
@@ -90,8 +79,8 @@ const veil = document.createElement('canvas'); veil.style.cssText = 'position:fi
       update(dt) {
         made = 0; const eye = terrainRenderer.frozen || cam; mine(dt); flowing(dt); glows(dt); tint.t += dt;
         // colour goes, and comes back slowly
-        for (const [e, m] of c.model) { const K = c.charm.get(e); if (K) m.grey = (m.grey || 0) + (K.grey / 100 - (m.grey || 0)) * Math.min(1, dt * 4); else if (m.grey > 0 && !m.dead && c.critter.get(e)?.state !== 8 && !(c.plight.get(e)?.d)) { m.grey -= dt * .16; if (m.grey < .01) m.grey = 0; } }
-        for (const [e, K] of c.charm) { const p = at(e); if (!p || Math.hypot(p.x - cam.position.x, p.z - cam.position.z) > 50) continue; const first = e === player && c.view.get(player).cur < .8; if (K.k === 1 && !first && Math.random() < dt * 5) hearts({ x: p.x, y: p.y + 1.9, z: p.z }, 1, { vy: .5 }); if (K.k === 2) { const h = local(K.by); if (h !== undefined && Math.random() < dt * 20) flow.push({ x: p.x + R(-.2, .2), y: p.y + R(.6, 1.6), z: p.z + R(-.2, .2), to: h, t: 0, bx: R(-1, 1), by: R(-.4, 1), bz: R(-1, 1) }); if ((sip -= dt) < 0) { sip = .9; sound.play('purr', { x: p.x, y: p.y + 1.3, z: p.z, vol: .8, gap: 0 }); sound.play('sip', { x: p.x, y: p.y + 1.3, z: p.z, vol: .35, gap: 0 }); if (e === player) sound.play('heart', { vol: .8, gap: 0, pitch: .8 }); } } }
+        for (const [e, m] of c.model) { const K = c.drained.get(e); if (K) m.grey = (m.grey || 0) + (K.grey / 100 - (m.grey || 0)) * Math.min(1, dt * 4); else if (m.grey > 0 && !m.dead && c.critter.get(e)?.state !== 8 && !(c.plight.get(e)?.d)) { m.grey -= dt * .16; if (m.grey < .01) m.grey = 0; } }
+        for (const [e, K] of c.drained) { const p = at(e); if (!p || Math.hypot(p.x - cam.position.x, p.z - cam.position.z) > 50) continue; if (holds(K)) { const h = local(K.by); if (h !== undefined && Math.random() < dt * 20) flow.push({ x: p.x + R(-.2, .2), y: p.y + R(.6, 1.6), z: p.z + R(-.2, .2), to: h, t: 0, bx: R(-1, 1), by: R(-.4, 1), bz: R(-1, 1) }); if ((sip -= dt) < 0) { sip = .9; sound.play('purr', { x: p.x, y: p.y + 1.3, z: p.z, vol: .8, gap: 0 }); sound.play('sip', { x: p.x, y: p.y + 1.3, z: p.z, vol: .35, gap: 0 }); if (e === player) sound.play('heart', { vol: .8, gap: 0, pitch: .8 }); } } }
         for (const [e] of c.kiss) { const p = c.rpos.get(e); if (!p) continue; const u = 1 + .18 * S(tint.t * 16); P.add({ x: p.x, y: p.y, z: p.z, color: 0xff4fa6, size: .42 * u, size2: .4 * u, life: .05, kind: 4 }); P.add({ x: p.x, y: p.y, z: p.z, color: 0xff8fc8, size: .5, size2: .3, life: .05, kind: 1, a: .45 }); if (Math.random() < dt * 34) hearts(p, 1, { size: .1, vy: .15, life: .55 }); trail(e, p, dt); light.addSource(p.x, p.y, p.z, [13, 6, 11]); }
         for (const [e, D, r] of ecs.query('succubus', 'rpos')) {
           const cr = c.critter.get(e); if (!cr) continue; const d = Math.hypot(r.x - eye.position.x, r.y - eye.position.y, r.z - eye.position.z); let g = view.get(e); if (!g) { if (d > VIEW || made) continue; made = 1; g = make(e, D, r); } else if (d > VIEW * 1.25) { drop(e); continue; }

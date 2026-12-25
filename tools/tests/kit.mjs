@@ -20,7 +20,7 @@ export function pace() {
 
 /**
  * A server with one player, and an empty place at X, Y, Z (150 blocks up) to build in. Everything a test asks for by name comes with it:
- * server get c world reg items id ticks · cl s p a (the fake client, its session, position, avatar) · ph st ents (machines, structure, entities).
+ * server get c world reg items id ticks · cl s p a (the fake client, its session, position, avatar) · ph st ents status (machines, structure, entities, game/status).
  * Nothing disturbs: no hunger or heat, clear weather that stays, nothing falls for want of support, and the floor counts as natural ground.
  *   structure: true   what hangs in the air falls (off while the floor is laid)      bare: true   change nothing, only put the player there
  */
@@ -42,5 +42,5 @@ export async function arena({ structure = false, bare = false, ...options } = {}
   }
   /** a block by name at a place counted from the middle of the floor */
   const put = (x, y, z, block, state = 0) => world.set(X + x, Y + y, Z + z, typeof block === 'string' ? id(block) : block, state);
-  return { server, res, k, get, cl, c, world, reg, items: get('items').byName, id, ticks, s, p, a, X, Y, Z, st, ph: get('system:physicsWorld'), ents, floor, put };
+  return { server, res, k, get, cl, c, world, reg, items: get('items').byName, id, ticks, s, p, a, X, Y, Z, st, ph: get('system:physicsWorld'), status: get('system:status'), ents, floor, put };
 }

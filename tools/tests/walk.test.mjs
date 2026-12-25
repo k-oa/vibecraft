@@ -1,11 +1,11 @@
 // Goblins and trolls get about: out of pits, round walls, up ledges, under trees (node tools/tests/walk.test.mjs)
 import { check, testServer, fakeClient, shared } from './kit.mjs';
 const { ok, end } = check('walking');
-const { registry: reg } = await shared(), { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, world = get('world'), id = n => reg.id(n); void cl;
+const { registry: reg } = await shared(), { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c, status = get('system:status'), world = get('world'), id = n => reg.id(n); void cl;
 for (let i = 0; i < 40; i++) server.tick(); const s = [...get('sessions')][0], p = c.pos.get(s.e), crit = get('system:critters'), G = get('system:goblins'), T = get('system:trolls'), X = Math.round(p.x), Z = Math.round(p.z), Y = 150; get('system:structure').enabled = false; get('commands').run(s, '/time 12:00');
 const box = (x0, y0, z0, x1, y1, z1, n) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) world.set(X + x, Y + y, Z + z, n ? id(n) : 0); };
 const flat = () => { for (const [e] of [...c.critter]) get('entities').remove(e); box(-20, -4, -20, 20, -1, 20, 'stone'); box(-20, 0, -20, 20, 9, 20, null); };
-const stay = (x, y, z) => { Object.assign(p, { x: X + x + .5, y: Y + y, z: Z + z + .5 }); c.avatar.get(s.e).ground = true; Object.assign(s.v, { hp: 10, grace: 0, out: 0 }); }, at = e => { const q = c.pos.get(e); return q ? [q.x - X - .5, q.y - Y, q.z - Z - .5] : [99, 99, 99]; };
+const stay = (x, y, z) => { Object.assign(p, { x: X + x + .5, y: Y + y, z: Z + z + .5 }); c.avatar.get(s.e).ground = true; Object.assign(s.v, { hp: 10, out: 0 }); status.clear(s.e, 'safe'); }, at = e => { const q = c.pos.get(e); return q ? [q.x - X - .5, q.y - Y, q.z - Z - .5] : [99, 99, 99]; };
 const camp = { x: X, y: Y, z: Z + 60, plan: 0, people: new Set(), pop: 9, items: new Uint8Array(9), stash: null, party: 999, ball: null };
 /** a goblin at a with a club goes for the player at b: seconds until it is close, or null */
 function chase(a, b, most = 14, make = null) { const e = make ? make(a) : crit.add('goblin', X + a[0] + .5, Y + a[1] + .02, Z + a[2] + .5); const g = make ? null : G.adopt(e, camp, 1); if (g) { g.brave = 1; g.clumsy = false; } get('system:survival').on = true; for (let i = 0; i < 20 * most; i++) { stay(...b); if (g && g.mode !== 'fight' && !g.do) G.rouse(g, s); server.tick(); const q = at(e); if (Math.hypot(q[0] - b[0], q[2] - b[2]) < (make ? 4 : 2.2) && Math.abs(q[1] - b[1]) < 1.6) return i / 20; } return null; }
