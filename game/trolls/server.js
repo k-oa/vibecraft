@@ -14,9 +14,9 @@ import { rnd, chance, pick, wrap, dist, toward as to, ahead as front } from '../
 const LEGS = 62, SIGHT = 26;
 
 const trolls = {
-  name: 'trolls', order: 57.5, deps: ['ecs', 'events', 'sessions', 'terrain', 'world', 'physics', 'registry', 'entities', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:weather', 'system:status', 'system:relations'],
-  create({ ecs, events, sessions, terrain, world, physics, registry, entities, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:weather': weather, 'system:status': status, 'system:relations': rel }) {
-    const c = ecs.c, mind = new Map(), walker = minds.legs(TROLL).walker, rocks = []; let spawnT = 12, searched = false;
+  name: 'trolls', order: 57.5, deps: ['ecs', 'events', 'sessions', 'physics', 'entities', 'commands', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:use', 'system:minds', 'system:effects', 'system:time', 'system:weather', 'system:status', 'system:relations', 'system:spawner'],
+  create({ ecs, events, sessions, physics, entities, commands, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:use': use, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:weather': weather, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner }) {
+    const c = ecs.c, mind = new Map(), walker = minds.legs(TROLL).walker, rocks = []; let searched = false;
     const night = () => time.night(.27), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
     /** make the animal e a troll. wild: the sun turns it to stone */
     function adopt(e, { kind = Math.floor(Math.random() * 3), wild = false, stone = false, mood = MOOD.calm, temper = pick([0, 0, 1, 1, 2]) } = {}) {
@@ -186,13 +186,8 @@ const trolls = {
       const r = Math.random(), dark = night(); if (T.riders.size && !T.friend) return; if (r < (hun ? .7 : .42) && !(T.full > 0)) { T.wait = rnd(7, 14); const a = dist(p, T.home) > 26 ? to(p, T.home) : c.critter.get(T.e).yaw + rnd(-1.5, 1.5), g = front(p, a, rnd(6, 14)); T.stroll2 = g; }
       else if (hun) { act(T, pick([ACT.belly, ACT.sniff, ACT.belly])); say(T, SAY.belly); } else if (r < .58 || T.full > 0) act(T, ACT.sit, rnd(9, 18)); else if (r < (dark ? .62 : .7)) { act(T, ACT.sleep, rnd(16, 34)); say(T, SAY.sleep, 12); } else act(T, pick(play ? [ACT.dance, ACT.sniff, ACT.happy, ACT.pick] : [ACT.scratch, ACT.sniff, ACT.yawn, ACT.pick]));
     }
-    // ---- where they live: one now and then, never two close together. By day they stand about as stones
-    const HOME = [[/snow|tundra|ice|glacier|cold/, 2], [/alpine|stone|badlands|moor|steppe|volcano|canyon|salt/, 1], [/forest|taiga|swamp|jungle|vale|grove|birch|hills/, 0]];
-    function roam(s) {
-      const p = sessions.pos(s); if (terrain.under && terrain.under(p.x, p.y, p.z)) return; for (const T of mind.values()) if (dist(P(T), p) < 150) return; const a = Math.random() * 6.283, r = rnd(44, 66), x = Math.floor(p.x + Math.cos(a) * r), z = Math.floor(p.z + Math.sin(a) * r), b = terrain.biome && terrain.biome(x, z); if (!b || !world.isLoaded(x, z)) return;
-      const home = HOME.find(([n]) => n.test(b.name)), h = terrain.height(x, z); if (!home || h < terrain.SEA + 2) return; for (const [i, j] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) { if (Math.abs(terrain.height(x + i, z + j) - h) > 1) return; for (let y = 2; y < 6; y++) if (solid(x + i, h + y, z + j)) return; }
-      const e = crit.add('troll', x + .5, h + 1.1, z + .5); if (e !== null) adopt(e, { kind: home[1], wild: true, stone: !night() && !terrain.under?.(x, h, z) });
-    }
+    // ---- where they live: spawn.json. By day they stand about as stones
+    spawner.kind('troll', { make({ x, y, z, variant, cave }) { const e = crit.add('troll', x, y, z); if (e !== null) adopt(e, { kind: KINDS.indexOf(variant), wild: true, stone: !night() && !cave }); return e; } });
     const WORDS = [...KINDS, ...TEMPERS, 'stone', 'angry', 'friend'];
     commands.thing('troll', { usage: '/troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]', help: 'stone = one that sleeps as a stone until night', make(s, i, a) {
       const kind = a.map(x => KINDS.indexOf(x)).find(i => i >= 0), bad = a.find(x => !WORDS.includes(x)); if (bad) throw new Error('usage: /troll [forest|rock|frost] [hungry|neutral|playful] [stone|angry|friend]'); const p = sessions.pos(s), v = c.avatar.get(s.e).yaw; let q = null;
@@ -204,7 +199,7 @@ const trolls = {
     return {
       all: mind, adopt, anger, act, petrify, topple, take, temper, walker, rocks,
       update(dt) {
-        searched = false; if ((spawnT -= dt) <= 0) { spawnT = 9; for (const s of sessions) if (survival.on && terrain.biome && chance(night() ? .3 : .12)) roam(s); }
+        searched = false;
         for (const e of minds.strays('troll')) adopt(e); if (rocks.length) flyRocks(dt);
         minds.run(mind, dt, { stunned: false, think(T, p, cr) {
           const m = T.m; T.t += dt; T.left += dt; T.stabT -= dt; T.full = Math.max(0, (T.full || 0) - dt); T.leg = Math.max(0, T.leg - dt * 1.2); if (T.riders.size) T.left = 0; else { T.felt = 0; T.wonder = false; if (T.climbs && (T.climbT += dt) > 90) T.climbs = 0; } if (T.sayT > 0 && (T.sayT -= dt) <= 0) say(T, 0, 0);

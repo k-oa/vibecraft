@@ -32,6 +32,7 @@ export const MODULES = [
   'tnt',           // explosions
   'critters',      // ambient animals
   'relations',     // who hunts, hates, fears and likes whom: kinds, groups, single ones (relations.json)
+  'spawner',       // which creatures appear by themselves, where and when (spawn.json)
   'ambience',      // what you see and hear around you: particles, footprints, splashes, under water, sounds
   'goblins',       // camps, spears, bows and pebbles: the goblins' minds and looks
   'trolls',        // big ones that can be climbed

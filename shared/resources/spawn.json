@@ -1,0 +1,23 @@
+{
+  "_doc": "Which creatures appear by themselves, where, when, how many and how far apart (game/spawner). most: how many live in the world at most, perPlayer: around each player, biters: how many without a home that bite. rounds: every `every` seconds, for each player with this chance, a place is chosen between away[0] and away[1] blocks from him, and each rule is asked in turn whether its kind would appear there; the last one that says yes wins. crowd: this round stops when the world is full (most, perPlayer). A rule: kind = a name of critters.json, a list, {name: weight}, or \"biome\" = one of the biome's own list (biomes.json critters); chance = 0..1, or {day, night, landmark} (landmark: at one of `landmarks`, by day); when = day or night; in = water, land (whatever is not water) or wild (dry land in the open where the biome lets people live: not \"nogoblins\", not a cave); survival: only when survival is on; group = up to so many; atMost = of this kind in the whole world; pause = seconds after one has come; apart = none when one is this close to the player; biomes = [[words in the name of a biome, variant], ...], elsewhere never; flat = the ground is even for 2 blocks round about and free this many blocks up. nightly: once a night the dice say whether (chance) and at which second one comes to a player (hour: [seconds, share of a whole day]); no place found: tried again after `again` seconds; away; near = {people: within so many blocks, away} (or it comes to a person near by), free = never closer to him than this. homes: at every such landmark within `within` blocks of a player there live people[0]..people[1] of them; again = seconds until a lost one is replaced (goblins) or the place is lived in again (mermaids).",
+  "most": 70,
+  "perPlayer": 16,
+  "biters": 5,
+  "rounds": [
+    { "name": "about", "every": 0.4, "away": [22, 58], "crowd": true, "rules": [
+      { "kind": "biome" },
+      { "kind": "goblin", "in": "wild", "survival": true, "group": 3, "chance": { "night": 0.2, "landmark": 0.16 }, "landmarks": ["camp", "ruin", "watchtower", "desert_ruin", "broken_bridge", "aqueduct", "castle"] },
+      { "kind": "mime", "in": "wild", "when": "day", "group": 2, "chance": 0.025, "atMost": 2, "pause": 90 }
+    ] },
+    { "name": "trolls", "every": 9, "away": [44, 66], "chance": { "night": 0.3, "day": 0.12 }, "rules": [
+      { "kind": "troll", "in": "land", "survival": true, "apart": 150, "flat": 5, "biomes": [["snow|tundra|ice|glacier|cold", "frost"], ["alpine|stone|badlands|moor|steppe|volcano|canyon|salt", "rock"], ["forest|taiga|swamp|jungle|vale|grove|birch|hills", "forest"]] }
+    ] }
+  ],
+  "nightly": [
+    { "kind": "succubus", "survival": true, "chance": 0.5, "hour": [15, 0.22], "again": 20, "apart": 140, "away": [13, 21], "near": { "people": 46, "away": [8, 15] }, "free": 11 }
+  ],
+  "homes": [
+    { "kind": "goblin", "landmark": "goblin_camp", "every": 1, "within": 72, "loaded": 12, "people": [6, 8], "again": 240 },
+    { "kind": "mermaid", "landmark": "mermaid_rock", "every": 3, "within": 72, "loaded": 10, "people": [2, 3], "again": 600 }
+  ]
+}

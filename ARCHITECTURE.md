@@ -46,7 +46,7 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 | `game/modules.js` | **The list of modules = the game.** Server and clients load the same list. |
 | `game/<m>/module.js` | Shared declarations: `requires`, `sides`, `messages`, `components`, `cellStates`, `resources` |
 | `game/<m>/server.js`, `client.js` | `{ systems: [...] }` (+ `services` on the client). Bigger modules keep files in a folder (`game/player/client/`) |
-| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `materials.json`, `reactions.json`, `entities.json` (prefabs), `appearance.json` (character options), `biomes.json`, `critters.json`, `weather.json`, `sky.json`, `worldgen.json`, `rules.json`, `server.json` |
+| `shared/resources/` | **Data.** `blocks.json`, `liquids.json`, `items.json`, `materials.json`, `reactions.json`, `entities.json` (prefabs), `appearance.json` (character options), `biomes.json`, `critters.json` (what a creature is), `spawn.json` (who appears where and when), `relations.json` (who hunts, hates, fears, likes whom), `status.json` (charmed, stunned, safe...), `weather.json`, `sky.json`, `worldgen.json`, `rules.json`, `server.json` |
 | `shared/registry/` | `BlockRegistry` (typed arrays for hot loops + resolved material props), `LiquidRegistry`, `ItemRegistry`, `MaterialRegistry`, `PrefabRegistry`, `content.js` (registers all of them) |
 | `shared/ecs/` | `Ecs` (component stores with add/remove hooks, `query`), `EventBus`, `Scheduler` (errors isolated per system), `Container` (DI), `installSystems` (dependency-sorted) |
 | `shared/net/` | `codec.js` (schema-driven binary encoding), `Schema.js` (GameSchema from the modules), `Transport.js` (transports, `Endpoint`) |
@@ -216,7 +216,7 @@ Protocol (the core and the first modules; the others declare theirs in module.js
 
 ## 6. Simulation rules (server)
 
-- **One rule for everybody** (`docs/RULES.md`): who is hurt (`game/harm`), thrown (`game/push`), what he is under for a while: charmed, stunned, safe (`game/status`), tapped (`game/use`), which block is where (`system:places`), who thinks (`system:minds`) and what is seen of it (`game/effects`)
+- **One rule for everybody** (`docs/RULES.md`): who is hurt (`game/harm`), thrown (`game/push`), what he is under for a while: charmed, stunned, safe (`game/status`), tapped (`game/use`), which block is where (`system:places`), who thinks (`system:minds`) and what is seen of it (`game/effects`), who hunts, hates, fears and likes whom (`game/relations`), who appears where and when (`game/spawner`)
   is decided in one place each, with its numbers in shared/resources. Whoever causes something only says what.
 - **Three kinds of timing**, all on the physics tick (20/s, independent of the client's frame rate):
   - fixed steps for things that move continuously (fluids every `rules.fluids.tickSeconds`, arrows, apples)
@@ -742,7 +742,7 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 - **Body and mind are apart.** Health, collisions and being hurt belong to the animal (`game/critters`, kind `goblin`). `game/goblins/server.js`
   adopts every goblin (`m.own`), so critters skips its own brain and only moves the body. Modes: idle (one job at a time: sit, eat, sleep,
   stroll, dance, chat in pairs), alert, fight. Component `goblin {look, weapon, act, say}` is all a client needs.
-- **Camps** are the landmark `goblin_camp` (`shared/worldgen/goblincamp.js`: the blocks, and the beds, seats and fire the server uses).
+- **Camps** (which landmark, how many live there, when a lost one is replaced: spawn.json `homes`) are the landmark `goblin_camp` (`shared/worldgen/goblincamp.js`: the blocks, and the beds, seats and fire the server uses).
   `Terrain.goblinCamp` picks the flattest of five places in a cell; `biomes.json` `landmarks.camps` is how many cells try.
   The stash is an entity (`stash {items}`, a count per weapon kind); a dead goblin's weapon is an entity too (`loot`).
 - **Looks** come from the seed `look` (odd = female): an ordinary appearance record on the players' character model, so hair, skirts and chest
@@ -762,7 +762,7 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 - **Room and heat** (`server.js`): `apart` pushes goblins off each other (whoever has a seat or bed keeps it), `spare`/`clear` pick free places,
   `wary` steers around flames, hot blocks and burning weapons; about one in twelve is `clumsy` and does not look.
 - **Sword moves**: the clips of group `sword` (`client/anim/clips/hands.js`); `game/combat/poses.js` says which one and which second, and draws the ghosts behind it.
-**Friendship** (`bonds.js`): gifts and mercy count up `trust` per player and camp (peace while an apple is in the hand, one that follows, a welcome in the camp), a blow ends it. It also holds
+**Friendship** (`bonds.js`): gifts and mercy count up trust per player and camp (`game/relations`: the camp is the group `camp:<key>`, one that likes you itself stays out of its camp's fights) (peace while an apple is in the hand, one that follows, a welcome in the camp), a blow ends it. It also holds
 what goblins feel about each other (comfort, joining a dance, waving back) and what they do about a troll (horn, all together or run).
 
 ## 8. Where to change what
@@ -997,7 +997,7 @@ them like goblins (`m.own`; `m.sure` = its mind looks where it goes, `m.guard(n,
   `view.soft` (camera follows softly) and `view.solid` (the camera does not go into a troll) are read by camera.js. Being shaken off is worked out by the client.
 - A friend can be steered: `driving` in ride.js sends `troll_steer`, `T.steered` in server.js walks and strikes. Trolls also fight goblins (`T.prey`, `opt.src`).
 - Weight decides about knockback (`game/critters/server.js`, `push.kind('creature')`): a push is divided by `mass`, and one too weak for the body does nothing. A move's `push` says up to which mass it throws freely.
-- Wild ones (`roam`) appear rarely in forests, mountains and snow; daylight makes them stone (status `safe`: cannot be hurt) until dusk. `/troll` makes ones that stay awake.
+- Wild ones appear rarely in forests, mountains and snow (spawn.json); daylight makes them stone (status `safe`: cannot be hurt) until dusk. `/troll` makes ones that stay awake.
 
 ## Mimes (`game/mimes`)
 
@@ -1028,7 +1028,7 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
 
 ## Mermaids (`game/mermaids`)
 - **Rocks** are the landmark `mermaid_rock` (`make_rock` in `rust/src/terrain.rs` finds open water 4 to 13 deep, `shared/worldgen/mermaidrock.js` has the blocks, `biomes.json` `landmarks.rocks` how many). Seats are looked for in the world (`edges`), so a rock somebody built works too.
-- A **home** (one rock) holds who lives there and how far they trust each player: below 3 shy, from 3 curious, from 6 friends; `foe` for two minutes after a blow. **Rescue**: survival asks `survival.lifeline(s)` every tick once `air` is 0 and lets the player drown only if it says false; it says true while a mermaid has the job `save` for him (`s.saver`), for `HOLD` = 9 s at most. What a mermaid is doing is her `job`.
+- A **home** (one rock) holds who lives there and how far they trust each player: below 3 shy, from 3 curious, from 6 friends (points of the group `rock:<key>` in `game/relations`); they fear whoever has struck one for two minutes. **Rescue**: survival asks `survival.lifeline(s)` every tick once `air` is 0 and lets the player drown only if it says false; it says true while a mermaid has the job `save` for him (`s.saver`), for `HOLD` = 9 s at most. What a mermaid is doing is her `job`.
 - They swim by their own physics (`drive`, called through `m.drive`), sit on a seat, or fly along a curve (`hop`).
 - What they like and bring: `treasure.js`. Stolen things: component `robbed` on the player (not in his hand just now); counted things really leave the inventory and always come back. `doused`: his torch is out until he is dry.
 - The song puts every creature in reach under the status `soothed`: goblins, trolls, mimes, animals and succubi each say what they do then (event `status`).

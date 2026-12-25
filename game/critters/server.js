@@ -14,7 +14,7 @@ import minds, { rnd } from './minds.js';
 const critters = {
   name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'carry', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire', 'system:harm', 'system:push', 'system:use', 'system:effects', 'system:status'],
   create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, carry, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire, 'system:harm': harm, 'system:push': push, 'system:use': use, 'system:effects': effects, 'system:status': status }) {
-    const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, belt = { x: 0, y: 0, z: 0, top: 0, slope: false }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let spawnT = 0, frame = 0;
+    const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, belt = { x: 0, y: 0, z: 0, top: 0, slope: false }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let frame = 0;
     const water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
     const night = () => time.night();
     function floorAt(x, y, z, down = 24) { let h = Math.floor(y); for (let i = 0; i < down; i++, h--) if (solid(x, h, z) || water(x, h, z)) return h + 1; return -1; }
@@ -33,22 +33,6 @@ const critters = {
       const a = Math.random() * 6.283, r = rnd(95, 140), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = skyAt(x, z) + rnd(...K[WH].alt), yaw = Math.atan2(p.x - x, p.z - z) + rnd(-.7, .7), v = Math.floor(Math.random() * 3); for (let i = 0, n = Math.random() < .4 ? 2 : 1; i < n; i++) { const e = add('skywhale', x + i * 11, Math.min(225, y - i * 5), z + i * 9, v), m = mind.get(e); m.yaw = yaw; c.critter.get(e).yaw = yaw; c.critter.get(e).state = ST.move; m.sp = K[WH].speed; m.ty = c.pos.get(e).y; m.t = rnd(8, 20); }
     }
     const skyAt = (x, z) => { let h = 0; for (const [i, j] of [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]]) { const X = Math.floor(x + i), Z = Math.floor(z + j), t = terrain.roofAt && terrain.roofAt(X, Z); h = Math.max(h, terrain.height(X, Z), t ? t.top : 0); } return Math.max(h, terrain.SEA + 12); };
-    let mimeT = 0;
-    function trySpawn(s) {
-      const p = sessions.pos(s), a = Math.random() * 6.283, r = rnd(cfg.near, cfg.far), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, X = Math.floor(x), Z = Math.floor(z); if (!world.isLoaded(X, Z)) return;
-      const cave = terrain.under && terrain.under(p.x, p.y, p.z), hall = cave && terrain.caves.at(X, Z); if (cave && !hall) return; const h = hall ? hall.f : terrain.height(X, Z), b = hall ? hall.b : terrain.biome && terrain.biome(X, Z), level = hall ? terrain.caves.waterLevel : terrain.SEA; let name;
-      if (h < level - 3) name = b?.snow || b?.temp < -9 ? null : Math.random() < .8 ? 'fish' : 'jellyfish'; else if (b) { if (!b.critters?.length) return; name = b.critters[Math.floor(Math.random() * b.critters.length)]; } else name = ['sheep', 'rabbit', 'bird', 'butterfly', 'chicken'][Math.random() * 5 | 0];
-      if (!cave && survival.on && b && !b.nogoblins && h > terrain.SEA + 1) { const L = terrain.landmark && terrain.landmarkCell && terrain.landmark(Math.floor(X / terrain.landmarkCell), Math.floor(Z / terrain.landmarkCell)); if (Math.random() < (night() ? .2 : L && ['camp', 'ruin', 'watchtower', 'desert_ruin', 'broken_bridge', 'aqueduct', 'castle'].includes(L.name) ? .16 : 0)) name = 'goblin'; }
-      if (!cave && b && !b.nogoblins && h > terrain.SEA + 1 && !night() && Math.random() < .025 && !(performance.now() < mimeT)) { let q = 0; for (const [, m] of mind) if (m.k.name === 'mime') q++; if (q < 2) { name = 'mime'; mimeT = performance.now() + 9e4; } }   // mimes: somewhere in the daylight, now and then
-      const k = name && K[byName.get(name)]; if (!k || (k.day && !cave && night())) return; if (k.bite) { let q = 0; for (const [, m] of mind) if (m.k.bite && !m.camp) q++; if (q >= 5) return; }
-      const n = Math.ceil(Math.random() * (k.group || 1)), variant = k.move === 'swim' || name === 'skyfish' ? Math.floor(Math.random() * k.variants) : undefined;
-      for (let i = 0; i < n; i++) {
-        const gx = x + rnd(-2.5, 2.5), gz = z + rnd(-2.5, 2.5); let y;
-        if (k.move === 'swim') { y = rnd((hall ? h : terrain.height(Math.floor(gx), Math.floor(gz))) + 1.5, level - .5); if (!water(gx, y, gz)) continue; }
-        else { y = hall ? floorAt(gx, h + 5, gz, 14) : floorAt(gx, Math.min(p.y + 30, h + 14), gz, 60); if (y < 0 || Math.abs(y - p.y) > 60 || (water(gx, y - 1, gz) && k.move !== 'float' && k.move !== 'fly') || solid(gx, y + .5, gz)) continue; if (k.alt) y += rnd(...k.alt); }
-        add(name, gx, y, gz, variant);
-      }
-    }
     const scare = (x, y, z, r) => { for (const [e, m] of mind) { const p = c.pos.get(e); if (p && Math.hypot(p.x - x, p.y - y, p.z - z) < r) flee(e, m, p, x, z); } };
     function flee(e, m, p, x, z, quiet) { const cr = c.critter.get(e); if (m.k.sky || m.own || m.hp <= 0) return; if (cr.state !== ST.flee && !quiet) effects.play('startled', e); cr.state = ST.flee; m.t = rnd(1.6, 3); m.yaw = Math.atan2(p.x - x, p.z - z) + rnd(-.5, .5); m.friend = null; if (m.k.alt) m.ty = p.y + 5; }
     /* what somebody has been put under (game/status): a longer daze ends a strike before it falls, a song (mermaids) every hunt */
@@ -216,7 +200,6 @@ const critters = {
       place(e, x, y, z) { const m = mind.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !p) return; Object.assign(p, { x, y, z }); v.x = v.y = v.z = 0; m.ty = m.k.alt ? y + m.k.alt[0] : y; m.keep = 6; m.sp = 0; m.was = false; const cr = c.critter.get(e); if (cr.state !== ST.dead) cr.state = ST.idle; events.emit('mobPlaced', e, p); }, all: mind, kindOf: e => mind.get(e)?.k,
       update(dt) {
         frame++; const n = [...sessions].length;
-        if ((spawnT += dt) > .4 && n) { spawnT = 0; if (mind.size < Math.min(cfg.max, cfg.perPlayer * n)) for (const s of sessions) trySpawn(s); }
         if ((whaleT -= dt) <= 0 && n) { whaleT = 14; for (const s of sessions) if (terrain.biomeAt) whales(s); }
         arrows(); for (const s of sessions) if (s.turn > 0) s.turn -= dt;
         for (const [e, m] of mind) {

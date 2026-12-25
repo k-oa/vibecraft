@@ -12,6 +12,8 @@ one is then an entry in a table. `node tools/test.mjs` names the lines that go r
 | a tap on a block, food held out | `system:use` (`game/use`) | blocks.json `tap` |
 | which block is there, in the world or on a machine | `system:places` (`game/chemistry/places.js`), `matter.grids` | |
 | what hangs together | `flood` (`shared/world/coords.js`) | |
+| who hunts, hates, fears and likes whom | `system:relations` (`game/relations`) | relations.json |
+| which creatures appear, where, when, how many, how far apart | `system:spawner` (`game/spawner`) | spawn.json |
 | a creature with a will | `system:minds` (`game/critters/minds.js`) | critters.json |
 | what one sees and hears of it | `system:effects` (`game/effects`) | effects.json |
 | how a body moves | clips (`docs/ANIMATION.md`) | |
@@ -54,8 +56,24 @@ It works on machines too, and the distance has been checked. `use.food(session)`
 
 ## Minds
 `minds.run(kind, dt, { before, led, stunned, burning, think })` is the loop: the dead do nothing, who is charmed or held (`system:status`) does not think and is led by game/critters, who is stunned waits. `minds.legs(GOBLIN)` walks (straight on, else a way, round
-corners, out of what it is caught in), `minds.nearest`, `face`, `still`, `speed`, `looks`; `rnd chance pick wrap dist toward ahead` are imported. `time.night(.3)` for all. A kind with `"person": true` is somebody a succubus wants.
+corners, out of what it is caught in), `minds.nearest`, `face`, `still`, `speed`, `looks`; `rnd chance pick wrap dist toward ahead` are imported. `time.night(.3)` for all. A kind that is a `person` (relations.json) is somebody a succubus wants.
 Trolls have their own way of walking (they tread leaves down and heave themselves up walls).
+
+## Relations
+```js
+rel.of(goblin, player);                              // { feel: 'hates', from: 'kind' }: what a feels about b. from: 'self' | 'group' | 'kind'
+rel.like(goblin, player); rel.turn('camp:3,4', player, 'hates', 60);      // one of them likes him, his camp does not for a minute
+```
+- Four feelings: `hunts`, `hates`, `fears`, `likes`. Three levels, the most personal wins: this one, its group (a camp, a rock with mermaids: `rel.join`), its kind (`relations.json`). So a goblin that likes
+  you stays out of it when its camp goes for you. One direction only: a chicken fears the fox, the fox hunts the chicken, that is two lines.
+- `"is"` gives words others can feel something about (`person`, `giant`, `danger`), `moods` holds lines for a mood (a hungry troll is `danger` and hunts players and all that is `small`).
+- It says who, not how: what a creature does about somebody it hates is its own mind. Ask `rel.all(e, 'hunts')`, never the name of a kind.
+- Players are remembered by name: who leaves and comes back is still a friend. It lasts as long as the server runs.
+- To look or to try: `/relation goblin.nearest`, `/relation goblin.nearest likes`.
+
+## Who appears where
+spawn.json: `rounds` (every few seconds round every player: goblins by night and at ruins, mimes by day, trolls in their lands), `nightly` (the succubus: the dice once a night), `homes` (camps, mermaid rocks). A new
+creature that appears by itself is a rule there and no code; if it needs more than its body, its module says `spawner.kind('troll', { make(spot) { ... } })`, and `home(landmark, key, rule, near)` for a place where some live.
 
 ## Effects
 `effects.play('hearts', e)` or `effects.at('gift', place)` on the server, `effects.show('stomp', place)` on a client. An entry says sound, particles, rings, marks, tremble, and what the drawing of an animal does.
