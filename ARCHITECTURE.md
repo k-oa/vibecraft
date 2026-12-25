@@ -989,7 +989,7 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
 ## Succubi (`game/succubi`)
 - One mind with modes: `arrive idle hunt leap perch glide smoke lure drain sated leave` (`server.js`, described at its top). Numbers: `shared.js`. She is an animal of kind `succubus`.
 - **Charm** is the component `charm {by, k, grey}` on the victim: k 1 walks to her, 2 is being drained. Goblins and mimes stop thinking while `m.charmed`; a player's client sets `body.led` (an intent that replaces his own) and then `body.stun`. `grey` takes the colour out of the model (`greyObject` in `Lighting.js`) and, for the player himself, out of the picture. The pink heart over the picture is drawn in `client.js` (`heart`).
-- **How she looks doing it**: `STYLES` (how she carries herself when calm; hunting she is always `suc.hunter`) and `HOLDS` (how she holds a victim: her act, his clip, how far apart, back or front) in `shared.js`. The first of each is what she does by herself, the others are there for the command.
+- **How she looks doing it**: `STYLES` (`suc.flirt` always, `suc.hunter` in the mode `lure`: her kiss has caught him, she creeps up to him) and `HOLDS` (how she holds a victim: her act, his clip, how far apart, back or front) in `shared.js`. The first hold is what she does by herself, the others are there for the command.
 - What frees a victim: `critterHurt` on her (not by the one she holds), fire on either, lightning near by. What she drank from players is given back when she dies.
 - `goblins.bonds.rally(of, foe)`: the goblins near by go at whoever holds one of them.
 

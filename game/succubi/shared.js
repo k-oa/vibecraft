@@ -12,6 +12,6 @@ export const KISS = { speed: 9, far: 17, r: .55 }, CLAW = 2.3;
 /** how she holds him: her act, his clip, how far apart they stand, whether he has his back to her. The first is what she does; the others wait for /succubus dip, behind, lift */
 export const HOLDS = { face: { act: A.drain, his: 'drained', near: .6 }, dip: { act: A['drain.dip'], his: 'drained.dip', near: .56 }, behind: { act: A['drain.behind'], his: 'drained.behind', near: .42, back: true }, lift: { act: A['drain.lift'], his: 'drained.lift', near: .62 } };
 export const HOLD_OF = Object.fromEntries(Object.values(HOLDS).map(h => [h.act, h]));
-/** how she carries herself while nobody is there to hunt (component succubus.style; + 4 = she is hunting) */
-export const STYLES = ['queen', 'dancer', 'flirt'];
+/** how she carries herself (component succubus.style): she plays with everybody (flirt), until one is caught by her kiss (hunter). Each is a pair of clips, suc.* and suc.*.walk */
+export const STYLES = ['flirt', 'hunter'];
 export const HUMANS = new Set(['goblin', 'mime']);

@@ -5,7 +5,7 @@
 export default {
   name: 'succubi', requires: ['core', 'player', 'critters', 'entities', 'physics', 'survival', 'combat', 'time', 'weather', 'fire', 'avatar', 'chemistry', 'goblins', 'mimes'], sides: ['server', 'client'],
   components: {
-    succubus: { sync: 'all', fields: { look: 'u32', act: 'u8', n: 'u8', who: 'u32', style: 'u8' } },   // look: seed; act: shared.js, n counts up whenever one begins; who: entity + 1 she is busy with; style: how she carries herself
+    succubus: { sync: 'all', fields: { look: 'u32', act: 'u8', n: 'u8', who: 'u32', style: 'u8' } },   // look: seed; act: shared.js, n counts up whenever one begins; who: entity + 1 she is busy with; style: how she carries herself (STYLES)
     charm: { sync: 'all', fields: { by: 'u32', k: 'u8', grey: 'u8' } },                   // on her victims. by: entity + 1 of her; k: 1 walks to her, 2 is being drained; grey: how much is gone, 0..100
     kiss: { sync: 'all', fields: { by: 'u32' } },                                          // a kiss on its way
   },

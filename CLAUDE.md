@@ -46,7 +46,7 @@ errors() report() replay() place(report,segment) measure() watch('troll',{side,d
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
 Console commands (`/help`; how they work: `server/services/Commands.js`), always `/verb thing`: a place says where it is (`/river /desert /goblin_camp /entrance`), a mob appears (`/goblin 3`; `/list goblin` = which there are), and all of them work wherever a
 command wants a position or mobs: `/tp river /go goblin /kill goblin 20`. Sums: `/fill me me+20 stone /tp me+0,20,0 /kill mobs-troll me.y`. Pipes: `/goblin 3 + me /go river` (new ones), `/goblin.1 + me /go river` (the nearest; `.3` = the nearest three), `/list goblin /go me` (all). `/go` lists places, `/spawn` mobs. Useful: `/fly /god /time 12:00
-/weather storm now /testriver /chem fire|wet|dry|shock /hitbox /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /succubus corset|suit|gown queen|dancer|flirt face|dip|behind|lift kiss|leap|smoke|claw /mermaid friend|shy splash|steal|tug|sing /go mermaid_rock /biome /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
+/weather storm now /testriver /chem fire|wet|dry|shock /hitbox /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /succubus corset|suit|gown face|dip|behind|lift kiss|leap|smoke|claw /mermaid friend|shy splash|steal|tug|sing /go mermaid_rock /biome /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
 
 ## Test
 ```
