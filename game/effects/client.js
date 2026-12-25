@@ -28,7 +28,7 @@ const effects = {
       for (const o of E.mark || []) decals.add({ ...o.p, ...spot(o, at) });
       if (E.quake) quake(at, E.quake * k); if (E.shake) events.emit('shake', Math.max(0, E.shake[0] * (1 - near(at) / E.shake[1]))); if (E.flash) events.emit('flash', E.flash.color, Math.max(0, E.flash.k * (1 - near(at) / E.flash.far)), E.flash.speed); if (E.crack) events.emit('crack', at.x, at.y, at.z, E.crack);
       if (at.view && E.body) for (const [n, q] of Object.entries(E.body)) at.view[n] = typeof q === 'number' ? Math.max(at.view[n] || 0, q) : q; if (at.cry && E.cry) at.cry(...E.cry);
-      if (E.mine && e === player) { const m = E.mine; if (m.flash) events.emit('flash', ...m.flash); if (m.face) events.emit('face', ...m.face); const b = m.stun && c.body.get(player); if (b) b.stun = Math.max(b.stun || 0, m.stun); }
+      if (E.mine && e === player) { const m = E.mine; if (m.flash) events.emit('flash', ...m.flash); if (m.face) events.emit('face', ...m.face); }
       for (const f of code.get(name) || []) f(at, { e, v });
     }
     const local = id => replica.toLocal.get(id);

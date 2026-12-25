@@ -15,7 +15,7 @@ const survivalView = {
       state: st,
       update(dt) {
         const v = c.vitals.get(player), t = c.transform.get(player), b = c.body.get(player); if (!v || !t || !b) return;
-        const zone = terrain.zone ? terrain.zone(t.pos.x, t.pos.y + .5, t.pos.z) : null; b.grav = zone && zone.gravity || 1; b.web = v.web / 10;
+        const zone = terrain.zone ? terrain.zone(t.pos.x, t.pos.y + .5, t.pos.z) : null; b.grav = zone && zone.gravity || 1;
         // the cold makes you slow, the heat too: down to 70 % speed
         const e = Math.max(0, Math.abs(v.exp) - 40) / 60; b.weak = e * .3;
         const key = [v.felt, v.exp, v.air, v.spark, v.buff, v.hp].join(); if (key !== shown) { shown = key; ui.set('vitals', { felt: v.felt, exp: v.exp / 100, air: v.air / 100, spark: v.spark / 100, buff: v.buff, hp: v.hp }); if (v.hp < (st.hp ?? 10)) { events.emit('flash', [.9, .15, .2], .3, 2.6); sound.play('hurt', { gap: 0 }); } st.hp = v.hp; }

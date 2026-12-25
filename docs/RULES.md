@@ -8,6 +8,7 @@ one is then an entry in a table. `node tools/test.mjs` names the lines that go r
 | elements: fire, water, electricity, melting | `system:chemistry`, `system:matter` (`docs/CHEMISTRY.md`) | reactions.json, materials.json |
 | somebody is hurt | `system:harm` (`game/harm`) | harm.json |
 | something is thrown about | `system:push` (`game/push`) | critters.json `mass` |
+| what somebody is under for a while: charmed, held, stunned, soothed, in silk, safe | `system:status` (`game/status`) | status.json |
 | a tap on a block, food held out | `system:use` (`game/use`) | blocks.json `tap` |
 | which block is there, in the world or on a machine | `system:places` (`game/chemistry/places.js`), `matter.grids` | |
 | what hangs together | `flood` (`shared/world/coords.js`) | |
@@ -19,7 +20,7 @@ one is then an entry in a table. `node tools/test.mjs` names the lines that go r
 ## Harm
 ```js
 harm.hurt(e, 5, { kind: 'claw', from: p, by: session, kb: 6 });                    // anybody: a goblin, a player, a pane of glass
-harm.attack(e, session, { n: 2, kind: 'claw', thrown: push.away(p, q, 6, 3) });    // strikes at a player -> 'dodged' | 'missed' | 'hit'
+harm.attack(e, session, { n: 2, kind: 'claw', thrown: push.away(p, q, 6, 3) });    // strikes at a player -> 'dodged' | 'missed' | 'hit'. under: { silk: 2 } = what it puts him under
 ```
 - `kind` is a line in `harm.json`. An unknown one is an error. A new kind needs a `cause` (which way of falling clients show) and what a player reads when he wakes up.
 - Explosions, lightning, fire, shocks and falls arrive by themselves at every group that has numbers in its line. **Explosions and long falls do not hurt players**: `blast.player.most` and
@@ -29,6 +30,17 @@ harm.attack(e, session, { n: 2, kind: 'claw', thrown: push.away(p, q, 6, 3) }); 
 
 ## Pushes
 `push.push(e, { x, y, z })` for one, `push.wave(place => velocity or null)` for all in reach. Weight counts: what throws a sheep does not move a troll. What sticks, hangs or is anchored stays. A push hurts nobody.
+
+## Status
+```js
+status.apply(e, 'charmed', { by: her, secs: 4 });    // a player, a goblin, a sheep: he walks to her, hearts over his head, a player's screen turns pink, fire wakes him up
+status.stops(e, 'think');                            // the name of what keeps him from it, or null. Also 'anger' and 'harm'
+```
+- What each one stops, how long it lasts, what frees and what is sent to clients is a line in `status.json`. Whoever charms, stuns or protects somebody only says so. A cupid's arrow, a sleeping potion or a
+  frost trap would be one call and, if it does something new, one line.
+- `events.on('status', (e, name, { secs, by, again }) => ...)` and `'statusOff'` (e, name, why) for what a kind of creature makes of it (a goblin that hears the mermaids forgets the fight; a succubus whose victim is freed is dazed).
+- Burning, wet and electric are not here: they are elements (`docs/CHEMISTRY.md`). Neither is what only one creature does: that a succubus drinks is her own component (`drained`).
+- To try one: `/status charmed 10 goblin.nearest`.
 
 ## Using
 In blocks.json: `"tap": { "does": "switch", "but": ["tap"] }` (`but`: kinds of items in the hand that keep their own use). On the server:
@@ -41,8 +53,8 @@ It works on machines too, and the distance has been checked. `use.food(session)`
 `places.at(machine or 0, x, y, z)`, `next`, `middle`, `put`. Remember a block by its `tag`, never by its cell: a machine that grows renumbers them (`places.find(tag)`).
 
 ## Minds
-`minds.run(kind, dt, { before, led, stunned, burning, think })` is the loop: the dead do nothing, who is charmed is led, who is stunned waits. `minds.legs(GOBLIN)` walks (straight on, else a way, round
-corners, out of what it is caught in), `minds.nearest`, `face`, `still`, `speed`, `looks`; `rnd chance pick wrap dist toward ahead` are imported. `time.night(.3)` for all. A kind with `"person": true` can be charmed.
+`minds.run(kind, dt, { before, led, stunned, burning, think })` is the loop: the dead do nothing, who is charmed or held (`system:status`) does not think and is led by game/critters, who is stunned waits. `minds.legs(GOBLIN)` walks (straight on, else a way, round
+corners, out of what it is caught in), `minds.nearest`, `face`, `still`, `speed`, `looks`; `rnd chance pick wrap dist toward ahead` are imported. `time.night(.3)` for all. A kind with `"person": true` is somebody a succubus wants.
 Trolls have their own way of walking (they tread leaves down and heave themselves up walls).
 
 ## Effects

@@ -12,7 +12,7 @@ import { rnd, pick, chance, dist } from '../critters/minds.js';
 import { TEMPER, MOOD, ACT as TROLL } from '../trolls/shared.js';
 const HER = { mood: MOOD.angry, temper: -1, act: -1 };   // game/succubi: a foe like an angry troll
 
-export function bonds({ c, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm }) {
+export function bonds({ c, status, crit, harm, use, effects, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm }) {
   let now = 0; const held = s => c.avatar.get(s.e)?.held, foe = s => (s.goblinFoe || 0) > now, trust = (g, s) => g.bond === s ? 9 : g.camp?.trust?.get(s) || 0, alive = g => g && !g.m.dead && g.m.hp > 0, near = (g, r) => { const p = c.pos.get(g.e); return [...mind.values()].filter(o => o !== g && alive(o) && dist(c.pos.get(o.e), p) < r); };
   const B = {
     trust,
@@ -41,16 +41,16 @@ export function bonds({ c, crit, harm, use, effects, mind, sessions, players, sa
     // ---- trolls
     /** looks round for one now and then; true when it now has other things on its mind */
     watch(g, p, dt) {
-      if (!c.troll || g.mode === 'troll' || g.mode === 'yield' || (g.trollT = (g.trollT ?? rnd(0, .8)) - dt) > 0) return false; g.trollT = .8; let e = null, bd = g.job?.k === 'sleep' && g.job.there ? 7 : 18; for (const [i, D] of c.troll) { const m = crit.all.get(i), q = c.pos.get(i); if (!m || m.hp <= 0 || m.proof || !q || Math.abs(q.y - p.y) > 8) continue; const d = dist(p, q); if (d < bd) { bd = d; e = i; } void D; } if (e === null) return false;
+      if (!c.troll || g.mode === 'troll' || g.mode === 'yield' || (g.trollT = (g.trollT ?? rnd(0, .8)) - dt) > 0) return false; g.trollT = .8; let e = null, bd = g.job?.k === 'sleep' && g.job.there ? 7 : 18; for (const [i, D] of c.troll) { const m = crit.all.get(i), q = c.pos.get(i); if (!m || m.hp <= 0 || status.stops(i, 'harm') || !q || Math.abs(q.y - p.y) > 8) continue; const d = dist(p, q); if (d < bd) { bd = d; e = i; } void D; } if (e === null) return false;
       const D = c.troll.get(e), wild = D.mood === MOOD.angry || D.temper === TEMPER.hungry; if (!wild) { if (g.mode === 'idle' && !g.do && bd < 12 && !(g.stareT > now)) { g.stareT = now + rnd(14, 30); face(g, c.pos.get(e)); g.job = null; play(g, bd < 6 ? 'cower' : pick(['look', 'point'])); say(g, S.alert, 1.6); } return false; }
       const all = [g, ...near(g, 24)].filter(o => ['idle', 'fight', 'alert'].includes(o.mode)), armed = all.filter(o => kind(c.goblin.get(o.e).weapon)), gang = armed.length >= 3; let i = 0; say(g, S.horn, 2.4); face(g, c.pos.get(e));
       for (const o of all) { o.mode = 'troll'; o.foe = e; o.job = o.do = null; o.next = null; o.gang = gang && (o.brave > .2 || !!kind(c.goblin.get(o.e).weapon)); o.ring = i++ / all.length * 6.283; o.cool = rnd(.6, 2.2); o.wait = o === g ? 1.4 : rnd(.3, 1); o.back = 0; } return true;
     },
     /** somebody (foe) has hold of `of`, one of them: everybody near by goes at her. of itself, once it is free, too */
-    rally(of, foe) { const p = c.pos.get(foe); if (!p) return; let i = 0; for (const o of mind.values()) if (alive(o) && !o.m.charmed && !['troll', 'yield'].includes(o.mode) && dist(c.pos.get(o.e), p) < 20) { o.mode = 'troll'; o.foe = foe; o.job = o.do = null; o.next = null; o.gang = true; o.ring = i++ * 2.4; o.cool = rnd(.3, 1); o.wait = o.e === of ? .8 : rnd(.2, .7); o.back = 0; say(o, pick([S.angry, S.alert, S.horn]), 1.6); } },
+    rally(of, foe) { const p = c.pos.get(foe); if (!p) return; let i = 0; for (const o of mind.values()) if (alive(o) && !status.captive(o.e) && !['troll', 'yield'].includes(o.mode) && dist(c.pos.get(o.e), p) < 20) { o.mode = 'troll'; o.foe = foe; o.job = o.do = null; o.next = null; o.gang = true; o.ring = i++ * 2.4; o.cool = rnd(.3, 1); o.wait = o.e === of ? .8 : rnd(.2, .7); o.back = 0; say(o, pick([S.angry, S.alert, S.horn]), 1.6); } },
     facing(g, p, cr, dt) {   // the shock is short when it is close already
       const e = g.foe, m = crit.all.get(e), q = c.pos.get(e), D = c.troll.get(e) || c.succubus && c.succubus.has(e) && HER; if (!m || !q || !D || m.hp <= 0 || m.dead) { const won = !!q; calm(g); g.notice = 6; g.job = null; if (won && g.gang) { play(g, pick(['joy', 'cartwheel', 'flex', 'spinaround'])); g.next = pick(['laugh', 'clap', 'joy']); say(g, pick([S.star, S.laugh, S.music]), 3); } return; }
-      const d = dist(p, q), G = c.goblin.get(g.e), W = WEAPONS[kind(G.weapon)], a = Math.atan2(p.x - q.x, p.z - q.z), run = g.m.k.run; if (m.proof || d > 34 || D.mood !== MOOD.angry && D.temper !== TEMPER.hungry && !g.gang) { calm(g); say(g, S.what, 1.4); return; }
+      const d = dist(p, q), G = c.goblin.get(g.e), W = WEAPONS[kind(G.weapon)], a = Math.atan2(p.x - q.x, p.z - q.z), run = g.m.k.run; if (status.stops(g.foe, 'harm') || d > 34 || D.mood !== MOOD.angry && D.temper !== TEMPER.hungry && !g.gang) { calm(g); say(g, S.what, 1.4); return; }
       if (g.wait > 0) { g.wait -= dt * (d < 8 ? 2.6 : 1); cr.state = ST.idle; g.m.sp = 0; face(g, q); act(g, ACT.alert); return; } g.cool -= dt; g.back -= dt;
       if (!g.gang || g.m.hp < g.m.k.hp * .3) {   // away from here
         if (d > 19) { cr.state = ST.idle; g.m.sp = 0; act(g, gest('cower')); face(g, q); if ((g.calmT = (g.calmT || 0) + dt) > 9) { g.calmT = 0; calm(g); g.trollT = 4; } return; } cr.state = ST.hunt; act(g, 0); if (!drift(g, p, a + Math.sin(now * 2 + g.ring) * .35, run * 1.1, dt)) { cr.state = ST.idle; act(g, gest('cower')); face(g, q); return; } if (chance(dt * .4)) say(g, pick([S.skull, S.tear, S.alert]), 1.3); return;

@@ -3,7 +3,7 @@
 // the shared Wind service, so it pushes gliders and walkers (predicted) and balloons (server) alike.
 export default {
   name: 'weather',
-  requires: ['core', 'push', 'player', 'chemistry', 'fire', 'electricity'],
+  requires: ['core', 'status', 'push', 'player', 'chemistry', 'fire', 'electricity'],
   sides: ['server', 'client'],
   resources: ['weather'],
   messages: {
@@ -12,6 +12,6 @@ export default {
     lightning: { dir: 's2c', fields: { x: 'f32', y: 'f32', z: 'f32' } },
     crackle: { dir: 's2c', fields: { x: 'f32', y: 'f32', z: 'f32', t: 'f32' } },   // metal that is about to be struck
     // something happened to the player's body: kind 1 = electric shock (stunned for `t` seconds)
-    jolt: { dir: 's2c', fields: { kind: 'u8', t: 'f32' } },
+    jolt: { dir: 's2c', fields: {} },
   },
 };

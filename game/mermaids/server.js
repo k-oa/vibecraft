@@ -13,8 +13,8 @@ import { WANTS, bring } from './treasure.js';
 const SHY = 3, FRIEND = 6, HOLD = 9;   // HOLD: seconds somebody without air holds on while a mermaid is on her way
 
 const mermaids = {
-  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'items', 'system:critters', 'system:players', 'system:push', 'system:survival', 'system:minds', 'system:effects', 'system:time', 'system:matter'],
-  create({ ecs, entities, events, sessions, world, physics, commands, terrain, items, 'system:critters': crit, 'system:players': players, 'system:push': push, 'system:survival': survival, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:matter': matter }) {
+  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'items', 'system:critters', 'system:players', 'system:push', 'system:survival', 'system:minds', 'system:effects', 'system:time', 'system:matter', 'system:status'],
+  create({ ecs, entities, events, sessions, world, physics, commands, terrain, items, 'system:critters': crit, 'system:players': players, 'system:push': push, 'system:survival': survival, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:matter': matter, 'system:status': status }) {
     const c = ecs.c, mind = new Map(), homes = new Map(), F = Math.floor, at = e => c.pos.get(e);
     const night = () => time.night(.32), fx = (name, p, id) => effects.at(name, p, { id });
     const wet = (x, y, z) => cellLiquid(world.cell(F(x), F(y), F(z))), solid = (x, y, z) => physics.solidCell(F(x), F(y), F(z)); let now = 0, look = 0, deepT = 0;
@@ -102,7 +102,7 @@ const mermaids = {
     survival.lifeline = lifeline;
     function save(u, p, J, dt) {
       const s = J.s, q = at(s.e), V = s.v; if (![...sessions].includes(s) || V.out > 0 || J.t > 25) { s.saver = null; rest(u); return; } const d = Math.hypot(p.x - q.x, p.z - q.z), dy = q.y - p.y;
-      if (J.step === 0) { if (!under(s) && V.air > 12) { s.saver = null; rest(u); act(u, A.wave); return; } const a = Math.atan2(p.x - q.x, p.z - q.z), t = { x: q.x + Math.sin(a) * .7, z: q.z + Math.cos(a) * .7 }; u.go = { x: t.x, y: q.y, z: t.z, sp: 9.5 }; if (d < 1.15 && Math.abs(dy) < .6 || d < 1.6 && Math.abs(dy) < 1.6 && (J.stuck = (J.stuck || 0) + dt) > .4 ) { J.step = 1; J.t = 0; act(u, A.kiss, s.e + 1); fx('breath', q, s.e); like(u.H, s, 2); } return; }
+      if (J.step === 0) { if (!under(s) && V.air > 12) { s.saver = null; rest(u); act(u, A.wave); return; } const a = Math.atan2(p.x - q.x, p.z - q.z), t = { x: q.x + Math.sin(a) * .7, z: q.z + Math.cos(a) * .7 }; u.go = { x: t.x, y: q.y, z: t.z, sp: 9.5 }; if (d < 1.15 && Math.abs(dy) < .6 || d < 1.6 && Math.abs(dy) < 1.6 && (J.stuck = (J.stuck || 0) + dt) > .4 ) { J.step = 1; J.t = 0; act(u, A.kiss, s.e + 1); fx('breath', q, s.e); status.apply(s.e, 'stunned', { secs: 2 }); like(u.H, s, 2); } return; }
       if (J.step === 1) { const a = Math.atan2(p.x - q.x, p.z - q.z), k = Math.min(1, dt * 8); face(u, q); u.go = null; c.vel.get(u.e).y = 0; p.x += (q.x + Math.sin(a) * .66 - p.x) * k; p.z += (q.z + Math.cos(a) * .66 - p.z) * k; p.y += (q.y - p.y) * k; if (u.at > KISS_FROM) V.air = Math.min(100, Math.max(V.air, 4) + 130 * dt); if (u.at > KISS_TO + .15) { J.step = 2; J.t = 0; V.air = 100; s.say('The mermaid gave you her breath'); push.push(s.e, { x: 0, y: 4.2, z: 0 }); } return; }
       face(u, q); if (under(s) && J.t < 3) { u.go = { x: q.x + Math.sin(u.m.yaw) * -.8, y: q.y - 1.1, z: q.z - Math.cos(u.m.yaw) * .8, sp: 6, look: true }; if ((J.up = (J.up || 0) - dt) < 0) { J.up = .5; push.push(s.e, { x: 0, y: 3.4, z: 0 }); } } else { s.saver = null; rest(u); act(u, A.giggle); }
     }
@@ -160,7 +160,7 @@ const mermaids = {
     function trusting(dt) { for (const H of homes.values()) { if (!H.who.size) continue; for (const s of sessions) { const q = at(s.e); if (!q || trust(H, s) < 0) continue; let d = 99; for (const u of H.who) d = Math.min(d, dist(at(u.e) || q, q)); if (d < 18 && speed(s) < 3.2 && held(s) !== 'sword') like(H, s, (d < 11 ? .11 : .06) * dt, 4.5); } } }
     // ---- the song
     function singing(dt) {
-      for (const H of homes.values()) { if (!H.who.size) continue; if (H.song > 0) { H.song -= dt; const l = [...H.who].filter(u => u.seat && u.act === A.sing); if (!l.length && H.song < 13) H.song = 0; if (l.length && (H.lull = (H.lull || 0) - dt) < 0) { H.lull = 1; events.emit('soothe', at(l[0].e), SONG, l[0].e); } if (H.song <= 0) { H.song = 0; H.songT = rnd(35, 75); for (const u of H.who) if (u.act === A.sing) act(u, 0); } continue; } if ((H.songT -= dt) > 0) continue; H.songT = 8; if ([...H.who].some(u => u.seat && (!u.act || u.act === A.comb || u.act === A.shy))) H.song = rnd(15, 22); }
+      for (const H of homes.values()) { if (!H.who.size) continue; if (H.song > 0) { H.song -= dt; const l = [...H.who].filter(u => u.seat && u.act === A.sing); if (!l.length && H.song < 13) H.song = 0; if (l.length && (H.lull = (H.lull || 0) - dt) < 0) { H.lull = 1; const p = at(l[0].e); for (const e of crit.all.keys()) { const q = at(e); if (q && dist(p, q) <= SONG) status.apply(e, 'soothed', { by: l[0].e }); } } if (H.song <= 0) { H.song = 0; H.songT = rnd(35, 75); for (const u of H.who) if (u.act === A.sing) act(u, 0); } continue; } if ((H.songT -= dt) > 0) continue; H.songT = 8; if ([...H.who].some(u => u.seat && (!u.act || u.act === A.comb || u.act === A.shy))) H.song = rnd(15, 22); }
     }
     // ---- where they live
     function dwell() {

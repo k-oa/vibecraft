@@ -216,7 +216,7 @@ Protocol (the core and the first modules; the others declare theirs in module.js
 
 ## 6. Simulation rules (server)
 
-- **One rule for everybody** (`docs/RULES.md`): who is hurt (`game/harm`), thrown (`game/push`), tapped (`game/use`), which block is where (`system:places`), who thinks (`system:minds`) and what is seen of it (`game/effects`)
+- **One rule for everybody** (`docs/RULES.md`): who is hurt (`game/harm`), thrown (`game/push`), what he is under for a while: charmed, stunned, safe (`game/status`), tapped (`game/use`), which block is where (`system:places`), who thinks (`system:minds`) and what is seen of it (`game/effects`)
   is decided in one place each, with its numbers in shared/resources. Whoever causes something only says what.
 - **Three kinds of timing**, all on the physics tick (20/s, independent of the client's frame rate):
   - fixed steps for things that move continuously (fluids every `rules.fluids.tickSeconds`, arrows, apples)
@@ -714,7 +714,7 @@ or near an entrance, and skips the surface from below. The occlusion worker only
 light, outfit, eaten plants), exposure, breath, sparks → component `vitals` (owner only) and `plight` (everyone: shivering, ice, sparks).
 Faint → `faint` message → 3.5 s of falling over (deaths.js) → back to the last safe place. Lightning hurts by distance, flames and hot blocks set
 you alight (`V.burn`, half a heart per second). What costs hearts comes through `system:harm`; survival says what a player makes of it (`harm.group('player', ...)`).
-Movement (`movement.js`): `sticky` and `mire` blocks, `b.web`, `b.weak`, `b.grav` (low gravity).
+Movement (`movement.js`): `sticky` and `mire` blocks, `b.slowed` (status, e.g. silk), `b.weak`, `b.grav` (low gravity).
 
 **Ground feel** (`blocks.json` `slip`, `bounce`, `slow`, `hot`, `thorns` → typed arrays in BlockRegistry → `movement.js`): predicted, no server work. Bodies feel `slip` and `bounce` too (game/physics).
 
@@ -997,7 +997,7 @@ them like goblins (`m.own`; `m.sure` = its mind looks where it goes, `m.guard(n,
   `view.soft` (camera follows softly) and `view.solid` (the camera does not go into a troll) are read by camera.js. Being shaken off is worked out by the client.
 - A friend can be steered: `driving` in ride.js sends `troll_steer`, `T.steered` in server.js walks and strikes. Trolls also fight goblins (`T.prey`, `opt.src`).
 - Weight decides about knockback (`game/critters/server.js`, `push.kind('creature')`): a push is divided by `mass`, and one too weak for the body does nothing. A move's `push` says up to which mass it throws freely.
-- Wild ones (`roam`) appear rarely in forests, mountains and snow; daylight makes them stone (`m.proof`: cannot be hurt) until dusk. `/troll` makes ones that stay awake.
+- Wild ones (`roam`) appear rarely in forests, mountains and snow; daylight makes them stone (status `safe`: cannot be hurt) until dusk. `/troll` makes ones that stay awake.
 
 ## Mimes (`game/mimes`)
 
@@ -1021,7 +1021,7 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
 
 ## Succubi (`game/succubi`)
 - One mind with modes: `arrive idle hunt leap perch glide smoke lure drain sated leave` (`server.js`, described at its top). Numbers: `shared.js`. She is an animal of kind `succubus`.
-- **Charm** is the component `charm {by, k, grey}` on the victim: k 1 walks to her, 2 is being drained. Goblins and mimes stop thinking while `m.charmed`; a player's client sets `body.led` (an intent that replaces his own) and then `body.stun`. `grey` takes the colour out of the model (`greyObject` in `Lighting.js`) and, for the player himself, out of the picture. The pink heart over the picture is drawn in `client.js` (`heart`).
+- **Charm** is the status `charmed` (`game/status`, status.json) with her as `by`: who is under it has no will of his own and walks to her, whatever he is; creatures are led by `led` in game/critters/server.js, a player by his client (`game/status/client.js`: `body.led`, an intent that replaces his own; the heart-shaped picture). When she has him it is the status `held`, and the component `drained {by, grey}` says who drinks and how much is gone: `grey` takes the colour out of the model (`greyObject` in `Lighting.js`); `by` 0 = she is done with him. What frees him stands in status.json (`ends`); she hears of it by `statusOff`.
 - **How she looks doing it**: `STYLES` (`suc.flirt` always, `suc.hunter` in the mode `lure`: her kiss has caught him, she creeps up to him) and `HOLDS` (how she holds a victim: her act, his clip, how far apart, back or front) in `shared.js`. The first hold is what she does by herself, the others are there for the command.
 - What frees a victim: `critterHurt` on her (not by the one she holds), fire on either, lightning near by. What she drank from players is given back when she dies.
 - `goblins.bonds.rally(of, foe)`: the goblins near by go at whoever holds one of them.
@@ -1031,7 +1031,7 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
 - A **home** (one rock) holds who lives there and how far they trust each player: below 3 shy, from 3 curious, from 6 friends; `foe` for two minutes after a blow. **Rescue**: survival asks `survival.lifeline(s)` every tick once `air` is 0 and lets the player drown only if it says false; it says true while a mermaid has the job `save` for him (`s.saver`), for `HOLD` = 9 s at most. What a mermaid is doing is her `job`.
 - They swim by their own physics (`drive`, called through `m.drive`), sit on a seat, or fly along a curve (`hop`).
 - What they like and bring: `treasure.js`. Stolen things: component `robbed` on the player (not in his hand just now); counted things really leave the inventory and always come back. `doused`: his torch is out until he is dry.
-- The song is the event `soothe(pos, radius)`: goblins, trolls, mimes, animals and succubi listen to it.
+- The song puts every creature in reach under the status `soothed`: goblins, trolls, mimes, animals and succubi each say what they do then (event `status`).
 
 ## Arms and joints (`client/render/models/arms.js`, `character.js`)
 
