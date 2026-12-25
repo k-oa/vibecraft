@@ -35,7 +35,8 @@ const reach = (x, y, z, L1, L2, knee) => { const d0 = Math.hypot(x, y, z) || .01
 const wrap = a => Math.atan2(S(a), C(a));
 
 /** pose -> joints. at: {x, y, z, yaw, scale}: where the body stands in the world (for grips) */
-export function wear(b, p, at) {
+export function wear(b, p, at) { joints(b, p, at); if (b.m && b.m.extra) b.m.extra(p); }   // extra: wings, a long tail, a fish tail: parts not everybody has (game/avatar/client/parts.js, game/mermaids/client/looks.js)
+function joints(b, p, at) {
   const r = b.rest, sp = p.spin, F = b.kL;
   // ---- the whole body
   E.set(p.rx, p.ry, p.rz); qh.setFromEuler(E); const down = p.air < 1 ? rest(b, p, qh) : 0, y = mix(mix(down, b.H, p.air), p.seat * PX * F, p.seatK) + p.y * F;

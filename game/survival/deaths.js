@@ -9,7 +9,7 @@ const S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (b - a);
 const up = (T, a, b) => sm((T - a) / (b - a));                                             // softly from 0 to 1 between a and b
 const FIRE = [0xfff2b0, 0xffd34d, 0xff9a2e, 0xf0531f], SMOKE = [0x4a4650, 0x6b6672, 0x8b8792];
 
-const CLIP = ['', 'down.cold', 'down.heat', 'down.drown', 'down.sand', 'down.blow', 'down.bolt', 'down.fire', 'gone'];
+const CLIP = ['', 'down.cold', 'down.heat', 'down.drown', 'down.sand', 'down.blow', 'down.bolt', 'down.fire', 'gone', 'down.drained', 'down.blow'];
 // what is heard and seen of it. (m, T, die, w): w = world of effects {puff(rate, opts), at(second), sound, land, stars, ...}
 const FX = {
   2(m, T, die, w) { if (die % 2) { if (w.at(2.0)) w.land(-1); } else { if (w.at(1.5)) w.sound('thud', { vol: .5 }); if (w.at(2.17)) w.land(1); } if (T < 2.6) w.puff(12, { y: 1.75, r: .3, color: 0x8fd3ff, size: .07, life: .6, g: 9, vy: 1.4 }); if (T > .9) w.stars(T); },
@@ -17,6 +17,7 @@ const FX = {
   4(m, T, die, w) { if (T < 2.8) w.puff(18 * (1 - up(T, .9, 1.7)) + 4, { y: .1, r: .6, color: [0xd8b878, 0xc49f5c, 0xe8cf96], size: .12, size2: .05, life: .5, g: 9, vy: 2.2, lit: true }); if (w.at(.1) || w.at(.6) || w.at(1.1) || w.at(1.7)) w.sound('dig', { mat: 'sand', vol: .8, pitch: .7 }); if (w.at(2.6)) w.sound('bubble', { vol: .8, pitch: .6 }); },
   5(m, T, die, w) { const v = die % 3; if (v === 0 && w.at(.58)) w.land(-1); if (v === 1 && w.at(1.17)) w.land(1); if (v === 2) { if (w.at(.6)) w.sound('thud', { vol: .5 }); if (w.at(1.7)) w.land(0); } if (T > (v ? 1.2 : .6)) w.stars(T); },
   6(m, T, die, w) { const on = T < .95, z = on && S(T * 60) > 0; m.soot = z ? 0 : up(T, 0, .3); m.flash = z ? .7 : 0; if (on) w.sparks(); else w.puff(T < 2.4 ? 22 : 9, { y: 1.5, r: .3, color: SMOKE, size: .16, size2: .55, life: 1.5, vy: 1.1, kind: 2, a: .55, wind: .4, sway: .2 }); if (w.at(1.65)) w.land(die % 2 ? 1 : -1); },
+  9(m, T, die, w) { m.grey = 1; if (w.at(.6)) w.sound('thud', { vol: .5 }); if (w.at(1.25)) w.land(1); if (T < 1.4) w.puff(10, { y: 1.4, r: .3, color: [0xff5fae, 0xc7285a, 0x9a97a0], size: .1, size2: .04, life: 1, vy: .9, kind: 1, sway: .4 }); },
   7(m, T, die, w) { m.soot = up(T, .4, 1.6); if (T < 1.9) w.flames(1 - up(T, 1.2, 1.9) * .6); if (T > 1) w.puff(20, { y: 1, r: .45, color: SMOKE, size: .16, size2: .6, life: 1.4, vy: 1.2, kind: 2, a: .5, wind: .4, sway: .2 }); if (w.at(1.68)) w.land(1); if (w.at(2)) w.sound('fizz', { vol: .7 }); },
 };
 
@@ -36,7 +37,7 @@ export default {
     }
     character.direct((e, m, t, b, dt, an) => {
       const pl = c.plight.get(e), d = pl ? pl.d : 0; let s = now.get(e);
-      if (!d) { if (s) { now.delete(e); m.dead = false; m.hips.scale.setScalar(1); m.soot = 0; up2.set(e, { T: 0, first: s.first, len: 3 }); if (e === player) { const v = c.view.get(e); v.pull = 0; v.pitch = -.35; } } const w = up2.get(e); if (w) rise(e, m, t, b, dt, w, an); return; }
+      if (!d) { if (s) { now.delete(e); m.dead = false; m.hips.scale.setScalar(1); m.soot = 0; m.grey = 0; up2.set(e, { T: 0, first: s.first, len: 3 }); if (e === player) { const v = c.view.get(e); v.pull = 0; v.pitch = -.35; } } const w = up2.get(e); if (w) rise(e, m, t, b, dt, w, an); return; }
       up2.delete(e);
       if (!s) { now.set(e, s = { T: 0, last: -1, d }); if (e === player) { const v = c.view.get(e); s.first = v.first; v.first = false; } }
       s.last = s.T; s.T += dt; m.dead = true; const T = s.T, p = t.pos, kind = d & 15, far = Math.hypot(p.x - cam.position.x, p.z - cam.position.z) > 60; b.face = null;

@@ -5,7 +5,7 @@
   "treeLine": {"alt": 104, "warm": 40, "fade": 24, "water": 1.6, "waterReach": 9},
   "ground": {"rock": 0.92, "snowRock": 0.86, "scree": 0.68, "patchy": 0.3},
   "strata": {"period": 23, "beds": [["limestone", 0, 2], ["granite", 9, 1], ["limestone", 15, 1]], "depth": 28, "tilt": 16},
-  "landmarks": {"cell": 64, "camps": 0.5},
+  "landmarks": {"cell": 64, "camps": 0.5, "rocks": 0.24},
   "caveCell": 165,
   "caveWater": 9,
   "caveEntrances": {"cell": 190, "chance": 0.92, "shafts": 0.5},

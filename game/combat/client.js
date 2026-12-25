@@ -15,7 +15,7 @@ const combat = {
   create({ ecs, net, player, events, hotbar, ui, resources, 'system:critterView': view, particles: P, decals, sound, renderer, flight, physics, 'system:lighting': light, replica, movement }) {
     const c = ecs.c, K = resources.critters.kinds, cam = renderer.cam, acts = new Map(), trails = trailPool(renderer), mark = reticle(renderer), ghost = ghosts(renderer, THREE);
     const S = { held: false, first: false, cur: null, want: 0, combo: 0, comboT: 0, down: false, charge: 0, full: false, lock: null, dodge: null, wait: 0, rage: 0, stop: 0, slam: false, energy: 0 };
-    const tr = () => c.transform.get(player), body = () => c.body.get(player), able = () => S.held && !flight.isFlying && !c.climb.has(player) && !body().ride && !(body().stun > 0) && !body().cling;
+    const tr = () => c.transform.get(player), body = () => c.body.get(player), able = () => S.held && !flight.isFlying && !c.climb.has(player) && !body().ride && !(body().stun > 0) && !body().led && !body().cling;
     const alive = e => { const cr = c.critter.get(e); return cr && c.rpos.has(e) && cr.hp > 0 && cr.state !== 8; };
     /** where the stick points in the world (or null) */
     function stick() { const i = c.intent.get(player), y = c.view.get(player).yaw; if (Math.hypot(i.mx, i.mz) < .25) return null; const s = Math.sin(y), co = Math.cos(y); return Math.atan2(i.mx * co + i.mz * s, -i.mx * s + i.mz * co); }
@@ -78,7 +78,7 @@ const combat = {
     net.on('swing_play', m => { const e = replica.local(m.entity), mv = MOVES[m.move]; if (e === undefined || !mv) return; acts.set(e, { i: m.move, mv, t: m.move === M.slam ? .02 : 0, yaw: m.yaw }); trail(e, mv, m.yaw); const p = c.transform.get(e)?.pos; if (p) sound.play('swing', { x: p.x, y: p.y, z: p.z }); });
     net.on('perfect', m => { S.rage = 1.9; S.wait = 0; events.emit('flash', [.56, .97, .89], .32, 3); sound.play('perfect', { gap: 0 }); const e = replica.local(m.id); if (e !== undefined && alive(e) && S.lock === null) { S.lock = e; S.auto = true; } ui.say('Flurry!'); });
     events.on('attack', (k, q) => { if (!S.held) return; if (k === 'tap') attack(); else if (k === 'press') api.press(); else if (k === 'down') { S.down = true; S.charge = .25; } else if (k === 'up') api.release(); else if (k === 'dodge') dodge(); else if (k === 'target') api.target(); else if (k === 'jump' && api.jump()) q.used = true; });
-    events.on('tool', () => { const h = hotbar.current()?.kind === 'sword', v = c.view.get(player); if (h === S.held) return; S.held = h; if (h) { S.first = v.first; v.first = false; } else { if (S.first) v.first = true; Object.assign(S, { lock: null, cur: null, charge: 0, down: false, dodge: null, slam: false }); body().face = null; body().drive = null; body().heavy = body().noHop = false; acts.delete(player); } });
+    events.on('tool', () => { const h = hotbar.current()?.kind === 'sword' && c.robbed?.get(player)?.item !== 'sword', v = c.view.get(player); if (h === S.held) return; S.held = h; if (h) { S.first = v.first; v.first = false; } else { if (S.first) v.first = true; Object.assign(S, { lock: null, cur: null, charge: 0, down: false, dodge: null, slam: false }); body().face = null; body().drive = null; body().heavy = body().noHop = false; acts.delete(player); } });
     /** the whirlwind: dust and light are drawn into a turning funnel that grows */
     function storm(cur, t, dt) {
       const k = Math.min(1, cur.t / 1.2) * (cur.t < 3.1 ? 1 : 0); light.addSource(t.pos.x, t.pos.y + 1.4, t.pos.z, [11, 8, 15]); if (!k) return;

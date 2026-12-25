@@ -9,6 +9,7 @@
 // Paraglider (physics in shared/physics/movement.js): while it is open the camera goes to third person (like an emote or
 // the bow) and comes back to first person when it closes; the stamina wheel shows while gliding or refilling.
 
+// b.led: somebody else's will moves the legs, an intent like the player's own (game/succubi)
 const STILL = { mx: 0, mz: 0, jump: false, down: false };   // stunned (electric shock: b.stun seconds, set by game/weather)
 const STEP_EASE = 18;   // 1/s: how fast the camera catches up after a step (Minecraft eases its camera similarly)
 
@@ -45,7 +46,7 @@ export default {
     return {
       update(dt) {
         if (dt < 5e-4) return;   // a frame without time: nothing would press the feet on the ground
-        const t = c.transform.get(player), b = c.body.get(player), i = b.stun > 0 ? (b.stun -= dt, STILL) : c.intent.get(player), v = c.view.get(player);
+        const t = c.transform.get(player), b = c.body.get(player), i = b.stun > 0 ? (b.stun -= dt, STILL) : b.led || c.intent.get(player), v = c.view.get(player);
         b.pitch = v.pitch;   // swimming goes where you look
         if (flight.isFlying) { fly(t.pos, b, i, v.yaw, dt); b.stamina = 1; b.tired = b.sprinting = false; }
         else if (!c.climb.has(player) && !b.ride) { movement.step(t.pos, b, i, v.yaw, dt, hooks); sting(t.pos, b, dt); }   // climb.js drives the position while climbing, game/trolls/client/ride.js on a troll

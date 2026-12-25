@@ -326,6 +326,7 @@ const goblins = {
     }
     /** nobody left: run, look back, hide behind the hands */
     function flee(g, p, cr, dt) { const s = g.target, q = s && [...sessions].includes(s) && sessions.pos(s); if ((g.fleeT -= dt) < 0 || !q || !survival.on) { calm(g); return; } const d = dist(p, q); if (d > 13) { cr.state = ST.idle; g.m.sp = 0; act(g, gest('cower')); face(g, q); return; } cr.state = ST.hunt; act(g, 0); if (!drift(g, p, Math.atan2(p.x - q.x, p.z - q.z) + Math.sin(g.fleeT * 2.2) * .35, g.m.k.run * 1.12, dt)) { cr.state = ST.idle; act(g, gest('cower')); face(g, q); return; } if (chance(dt * .5)) say(g, S.tear, 1.2); }
+    events.on('soothe', (p, r) => { for (const g of mind.values()) { const q = c.pos.get(g.e); if (!q || g.m.dead || g.m.charmed || dist(p, q) > r) continue; if (['fight', 'alert', 'troll', 'flee'].includes(g.mode)) { calm(g); say(g, S.music, 2.4); g.notice = 6; } g.notice = Math.max(g.notice, 2.5); g.trollT = Math.max(g.trollT || 0, 3); } });
     function calm(g) { g.mode = 'idle'; g.target = null; g.do = null; g.job = null; g.next = null; act(g, 0); g.notice = 1.5; if (g.camp) { const a = Math.random() * 6.283; g.job = { k: 'stroll', t: 2, x: g.camp.x + .5 + Math.cos(a) * 4, z: g.camp.z + .5 + Math.sin(a) * 4 }; } }
     /** is somebody close enough to be noticed? sleepers only hear those who come very near, and who dances is welcome as long as the dance lasts */
     function notice(g, p) {
@@ -357,7 +358,7 @@ const goblins = {
         fly(); balls(); for (const s of sessions) if (s.shotT > 0) s.shotT -= dt;
         for (const [e, g] of mind) {
           const p = c.pos.get(e), cr = c.critter.get(e), m = g.m; if (!p || !cr || m.dead) continue; if (g.sayT > 0 && (g.sayT -= dt) <= 0) G_(g).say = 0; g.pal = (g.pal || 0) - dt;
-          if (g.zap > 0) { g.zap -= dt; act(g, gest('shock')); if (g.zap <= 0) { act(g, 0); play(g, 'trip', 1.1); } continue; } if (m.stun > 0) { if (G_(g).act) act(g, 0); continue; }
+          if (g.zap > 0) { g.zap -= dt; act(g, gest('shock')); if (g.zap <= 0) { act(g, 0); play(g, 'trip', 1.1); } continue; } if (m.stun > 0 || m.charmed) { if (G_(g).act) act(g, 0); if (m.charmed) { g.do = null; g.job = null; g.next = null; } continue; }
           if (B.watch(g, p, dt)) act(g, 0); if (g.hear > 0 && (g.hear -= dt) <= 0 && g.mode === 'idle' && !B.peace(g, g.hearOf)) rouse(g, g.hearOf, true); if (g.mode === 'idle' && (g.notice -= dt) < 0) { g.notice = .3; notice(g, p); }
           if (g.scared > 0) { g.scared -= dt; if (g.mode === 'idle' && m.hp < m.k.hp * .7) { m.hp += dt * .7; const h = Math.round(m.hp / m.k.hp * 100); if (h !== cr.hp) cr.hp = h; } }   // catching its breath
           if (g.ouch > 0) g.ouch -= dt; if (g.noway > 0) { g.noway -= dt; if (g.mode === 'idle' && g.job && (g.job.x !== undefined && !g.job.there || g.want)) { g.want = null; g.job = { k: 'solo', g: pick(['look', 'scratch', 'shrug']), t: rnd(2, 4) }; } } apart(g, p, dt);

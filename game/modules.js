@@ -30,6 +30,8 @@ export const MODULES = [
   'goblins',       // camps, spears, bows and pebbles: the goblins' minds and looks
   'trolls',        // big ones that can be climbed
   'mimes',         // silent performers; their invisible glass is solid
+  'succubi',       // come at night out of a red haze: a kiss that leads you, and they drink your life
+  'mermaids',      // sing on the rocks, play tricks, trade treasures, save who drowns
   'combat',        // the sword: combos, charged spins, dodges, targeting
   'survival',      // heat, cold, breath, quicksand, sparks: the thermometer
   'avatar',        // character appearance, creator, expressions

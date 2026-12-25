@@ -7,7 +7,7 @@ const zoo = {
     let at = null; const from = new Map(), { length } = plan(); events.on('join', s => { if (at) s.send('zoo_place', at); }); events.on('leave', s => { from.delete(s); due.delete(s); });
     function site(p) {
       let best = null; const X = Math.floor(p.x), Z = Math.floor(p.z);
-      for (let i = -96; i <= 96; i += 16) for (let j = -160; j <= 64; j += 16) { let lo = 1e9, hi = -1e9, ok = true; for (let x = -HALF; ok && x <= HALF; x += 5) for (let z = 0; z <= length; z += 4) { if (!world.isLoaded(X + i + x, Z + j + z)) { ok = false; break; } const h = terrain.height(X + i + x, Z + j + z); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (!ok) continue; const s = hi - lo + (lo <= terrain.SEA ? 40 : 0) + Math.hypot(i, j) * .02; if (!best || s < best.s) best = { s, x: X + i, y: Math.max(hi, terrain.SEA) + 1, z: Z + j }; }
+      for (let i = -96; i <= 96; i += 16) for (let j = -160; j <= 64; j += 8) { let lo = 1e9, hi = -1e9, ok = [-HALF, HALF].every(x => [0, length].every(z => world.isLoaded(X + i + x, Z + j + z))); for (let x = -HALF; ok && x <= HALF; x += 5) for (let z = 0; z <= length; z += 4) { if (!world.isLoaded(X + i + x, Z + j + z)) { ok = false; break; } const h = terrain.height(X + i + x, Z + j + z); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (!ok) continue; const s = hi - lo + (lo <= terrain.SEA ? 40 : 0) + Math.hypot(i, j) * .02; if (!best || s < best.s) best = { s, x: X + i, y: Math.max(hi, terrain.SEA) + 1, z: Z + j }; }
       if (!best) throw new Error('no place for it is loaded yet, try again in a moment'); return best;
     }
     function build(p) {

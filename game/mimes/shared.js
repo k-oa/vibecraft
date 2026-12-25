@@ -57,7 +57,7 @@ export function panes(g, p, e) {
 export function solidGlass(physics, c, at) {
   const other = physics.extraBoxes, none = [];
   physics.extraBoxes = (lo, hi) => {
-    let out = other ? other(lo, hi) : none; if (!other) none.length = 0; if (!c.glass.size) return out;
+    let out = other ? other(lo, hi) : none; if (!other) none.length = 0; if (!c.glass.size || physics.noGlass) return out;
     for (const [e, g] of c.glass) { const p = at(e); if (!p || p.x + 2 < lo[0] || p.x - 2 > hi[0] || p.z + 2 < lo[2] || p.z - 2 > hi[2]) continue; for (const b of panes(g, p, e)) if (b[0] <= hi[0] && b[3] >= lo[0] && b[1] <= hi[1] && b[4] >= lo[1] && b[2] <= hi[2] && b[5] >= lo[2]) out.push(b); }
     return out;
   };

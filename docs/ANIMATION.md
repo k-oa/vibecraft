@@ -22,7 +22,7 @@ mimes, trolls, deaths     a.play('wave')               (metres and angles)      
 | File (`client/anim/`) | What it does |
 |---|---|
 | `clip.js` | The list of clips, the layers, helpers for time (`ramp`, `on`, `snap`, `bump`, `drop`, `keyed` ...) |
-| `clips/*.js` | The clips: `move`, `gestures` (moods, greetings, dances, sitting), `hands` (things, sword, bow), `camp` (goblins, trolls, going down), `mime` |
+| `clips/*.js` | The clips: `move`, `gestures` (moods, greetings, dances, sitting), `hands` (things, sword, bow), `camp` (goblins, trolls, going down), `mime`, `succubus` (and what she does to others), `mermaid` |
 | `pose.js` | The `Pen`: every word a clip can write a pose with, explained at the top of the file |
 | `animator.js`, `fade.js` | Mixes clips on one body: who owns which arm, changing over |
 | `body.js` | Puts a pose on a body: sizes, feet on the floor, hands at their points, nothing through head or chest |
@@ -66,6 +66,12 @@ goes down, `pitch(-1.57)` and it lies on its back. `loop: true` must end where i
 **A hand that touches something** is a place, not an angle: `p.rh(x, y, z)` on the head, `p.hand(side, x, y, z)` before the body, `p.knee(...)`, `p.grip(side, point)` in the world. Angles put arms through heads.
 
 **A first-person clip.** `fp('dance.twist', (f, t, a) => { f.both(.34, -.2, -.5); })` in `fp.js`, with the same name. Without one, `edges` lets the hands go up and down at the edges of the screen whenever the clip lifts them. That is always safe; write your own when hands *do* something.
+
+**Wings and tails.** Not everybody has them, so they are words of the pose that a body may ignore: `p.wings(open, up, wrap)` (1 spread, -1 folded at the back; up: a beat goes from .7 to -.5; wrap 1: closed round somebody in front), `p.coil(k)` (the tail winds round what stands in front), `p.lash(a)` (it swings out straight to a side). The model wears them in `m.extra(p)`: `limbs` in `game/avatar/client/parts.js` for bat wings and the demon tail, `game/mermaids/client/looks.js` for the fish tail. They set where a joint rests; `secondary` swings it from there. Whoever jumps opens the wings without any clip.
+
+**The succubus is a cat.** Hips wiggle before a leap, paws bat, the head tilts and holds still. No sharp bends: elbows under 75 and knees under 80 degrees in everything she shows for long (`clips.test.mjs` measures it). A hand at a point close to the body (`p.hand`) bends the elbow far more than it looks in the numbers: use angles for arms that should stay long.
+
+**A body without legs.** The fish tail takes its bend from the legs of the pose: the thighs say where it starts, the knees how far it bends. Dances, sitting and swimming therefore work on a mermaid without a clip of their own.
 
 **A prop.** A thing that belongs to an act is never a child of the body. Make its look in `game/mimes/client/props.js` and say in the clip where it is **on the stage**: `p.prop('umbrella', {x, y, z, a})`. The stage is a spot in the world with a direction, so he may turn, lean and walk off, and the thing stays.
 If others can use it, it is an entity: a line in `PROP` (`game/mimes/shared.js`) with the places to use it from (`slots`) and which act each is for. The server finds a free place, walks the mime there and lets the thing fade some seconds after the last one has left.

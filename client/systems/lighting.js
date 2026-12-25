@@ -4,7 +4,7 @@
 //   system:lighting.addSource(x, y, z, [r, g, b], owner)   (game/player: held torches; game/physics: glowing blocks of machines, owner = the machine)
 // (Apples and arrows tint themselves in their own systems; torches and fire are fullbright.)
 import { THREE } from '../lib/three.js';
-import { tintObject } from '../render/lighting/Lighting.js';
+import { tintObject, greyObject } from '../render/lighting/Lighting.js';
 
 export default {
   name: 'lighting', order: 95, deps: ['ecs', 'lighting', 'terrainRenderer', 'renderer', 'options'],
@@ -23,7 +23,7 @@ export default {
         lighting.update(dt);
         terrainRenderer.dyn.update(src, cam.position, options.values.dynLight, own.some(o => o >= 0));   // machines are large: their light reaches further
         [src0, src] = [src, src0]; [own0, own] = [own, own0]; src.length = own.length = 0;
-        for (const [e, m] of c.model) { const t = c.transform.get(e); if (t && !c.studio.has(e)) { lighting.lightColor(t.pos.x, t.pos.y + 1.2, t.pos.z, col); const w = m.wetness || 0, so = m.soot || 0; if (so) { col.r *= 1 - .74 * so; col.g *= 1 - .77 * so; col.b *= 1 - .76 * so; } if (w) { col.r *= 1 - .3 * w; col.g *= 1 - .22 * w; col.b *= 1 - .14 * w; } if (m.flash > 0) { const f = Math.min(1, m.flash * 1.3); col.r += (2.6 - col.r) * f; col.g += (2.4 - col.g) * f; col.b += (2.4 - col.b) * f; } tintObject(m.root, col); } }   // wet clothes are darker (game/weather)
+        for (const [e, m] of c.model) { const t = c.transform.get(e); if (t && !c.studio.has(e)) { lighting.lightColor(t.pos.x, t.pos.y + 1.2, t.pos.z, col); const w = m.wetness || 0, so = m.soot || 0; if (so) { col.r *= 1 - .74 * so; col.g *= 1 - .77 * so; col.b *= 1 - .76 * so; } if (w) { col.r *= 1 - .3 * w; col.g *= 1 - .22 * w; col.b *= 1 - .14 * w; } if (m.flash > 0) { const f = Math.min(1, m.flash * 1.3); col.r += (2.6 - col.r) * f; col.g += (2.4 - col.g) * f; col.b += (2.4 - col.b) * f; } tintObject(m.root, col); if (m.grey > 0 || m.greyed) { greyObject(m.root, m.grey || 0); m.greyed = m.grey > 0; } } }   // wet clothes are darker (game/weather)
       },
     };
   },

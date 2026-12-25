@@ -620,7 +620,7 @@ lens ghosts are optional.
 
 **Airflow strings** (`game/weather/airflow.js`): up to 58 ribbons in one draw call, moved by the `Wind` service itself. Number, speed
 and opacity follow the wind's speed; updrafts are warm coloured; natural wind only shows under open sky. A string asks for the wind ten times a second, not every frame: each question looks for fire below, block by block. Hair, capes and
-skirts feel the same wind (`secondary` in `game/avatar/client/models.js`).
+skirts feel the same wind (`secondary` in `game/avatar/client/models.js`). Models with `m.soft` (the succubus) have chest and hair on weights that hang in the world (`game/avatar/client/soft.js`): every bend, turn and leap of a clip moves them, no clip has to say so.
 
 ## 7d. Biomes, weather in the world, ambience
 
@@ -1001,7 +1001,7 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
   `solidGlass(physics, c, at)` puts them on top of `physics.extraBoxes`, so players (client) and everything the server moves are stopped by the same boxes. `through` = first pane on a line. The camera ignores glass (`b.glass`).
 - Glass is an entity `mime_glass` with component `glass {k (0 wall, 1 box, 2 a door that is open: solid only once it is shut and becomes 0), q (quarter turns), hp}`; `M.put` makes one. It is axis-aligned, stops nobody who already stands in it, goes away by itself, and breaks by
   `strike`: swords (event `blow`, from game/combat), arrows (`shots`), explosions, bodies with `mass` of 4 or more (`heavy`). Event `glassBroke`. How long each kind stands: `LIFE` (shared.js).
-- **Glass is cover**: `system:critters`.`cover(a, b)` (set by the mimes module) says whether a pane is between two points. Sword blows, blows of goblins and animals and the mime's own mallet ask it and then hurt nobody behind it; the pane takes the blow.
+- **Glass is cover**: `system:critters`.`cover(a, b)` (set by the mimes module) says whether a pane is between two points. Sword blows, blows of goblins and animals and the mime's own mallet ask it and then hurt nobody behind it; the pane takes the blow. Only balloon animals pass: `m.noGlass` makes the critters' `step` set `physics.noGlass` while it moves them, and `solidGlass` then adds nothing.
 - `balloons.js`: the balloon animals, the only things a mime makes that can be seen. Act `twist` (`cross` chooses it while its target is boxed, behind glass, high up or far away) makes one at `BEAT.twist`; `petOf(look, n)` tells server and client which. Bodies are animals `balloon_*` (critters.json: 1 hp, rubber),
   adopted (`m.own`); `WAYS` says how each fights (warning, reach, blow), at most `MOST` for a mime. `critterDied` -> `pop` (pushes players, light animals and things); mime gone, calm or survival off -> `letGo`. Message `mime_fx`: 4 = the air goes out, 10 + colour = pop.
   They are square, see-through boxes without a face: boxes with 8th number 2 go to the mesh `rubber` (critters/client.js), sorted from far to near every frame; in the mime's hands the same boxes are single meshes (`solid`, props.js).
@@ -1013,6 +1013,20 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
 - `client/glass.js`: a pane is drawn only while something touches it (`touch`) or when it has cracks; one shader, pixels of 1/16. `against` in client.js finds who is at a pane (sound, light, the player's own hands on it).
 - They are silent: no voice, no speech bubbles. The things that are not there may make a sound.
 - White paint (`cheeks`: mime, tear) is painted by `whiten` (paint.js); lids and brows then take the colour of the paint (`WHITED`, models.js).
+
+## Succubi (`game/succubi`)
+- One mind with modes: `arrive idle hunt leap perch glide smoke lure drain sated leave` (`server.js`, described at its top). Numbers: `shared.js`. She is an animal of kind `succubus`.
+- **Charm** is the component `charm {by, k, grey}` on the victim: k 1 walks to her, 2 is being drained. Goblins and mimes stop thinking while `m.charmed`; a player's client sets `body.led` (an intent that replaces his own) and then `body.stun`. `grey` takes the colour out of the model (`greyObject` in `Lighting.js`) and, for the player himself, out of the picture. The pink heart over the picture is drawn in `client.js` (`heart`).
+- **How she looks doing it**: `STYLES` (`suc.flirt` always, `suc.hunter` in the mode `lure`: her kiss has caught him, she creeps up to him) and `HOLDS` (how she holds a victim: her act, his clip, how far apart, back or front) in `shared.js`. The first hold is what she does by herself, the others are there for the command.
+- What frees a victim: `critterHurt` on her (not by the one she holds), fire on either, lightning near by. What she drank from players is given back when she dies.
+- `goblins.bonds.rally(of, foe)`: the goblins near by go at whoever holds one of them.
+
+## Mermaids (`game/mermaids`)
+- **Rocks** are the landmark `mermaid_rock` (`make_rock` in `rust/src/terrain.rs` finds open water 4 to 13 deep, `shared/worldgen/mermaidrock.js` has the blocks, `biomes.json` `landmarks.rocks` how many). Seats are looked for in the world (`edges`), so a rock somebody built works too.
+- A **home** (one rock) holds who lives there and how far they trust each player: below 3 shy, from 3 curious, from 6 friends; `foe` for two minutes after a blow. **Rescue**: survival asks `survival.lifeline(s)` every tick once `air` is 0 and lets the player drown only if it says false; it says true while a mermaid has the job `save` for him (`s.saver`), for `HOLD` = 9 s at most. What a mermaid is doing is her `job`.
+- They swim by their own physics (`drive`, called through `m.drive`), sit on a seat, or fly along a curve (`hop`).
+- What they like and bring: `treasure.js`. Stolen things: component `robbed` on the player (not in his hand just now); counted things really leave the inventory and always come back. `doused`: his torch is out until he is dry.
+- The song is the event `soothe(pos, radius)`: goblins, trolls, mimes, animals and succubi listen to it.
 
 ## Arms and joints (`client/render/models/arms.js`, `character.js`)
 

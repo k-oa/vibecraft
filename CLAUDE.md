@@ -47,7 +47,7 @@ errors() report() replay() place(report,segment) measure() watch('troll',{side,d
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
 Console commands (`/help`; how they work: `server/services/Commands.js`), always `/verb thing`: a place says where it is (`/river /desert /goblin_camp /entrance`), a mob appears (`/goblin 3`; `/list goblin` = which there are), and all of them work wherever a
 command wants a position or mobs: `/tp river /go goblin /kill goblin 20`. Sums: `/fill me me+20 stone /tp me+0,20,0 /kill mobs-troll me.y`. Pipes: `/goblin 3 + me /go river` (new ones), `/goblin.1 + me /go river` (the nearest; `.3` = the nearest three), `/list goblin /go me` (all). `/go` lists places, `/spawn` mobs. Useful: `/fly /god /time 12:00
-/weather storm now /testriver /chem fire|wet|dry|shock /hitbox /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /biome /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
+/weather storm now /testriver /chem fire|wet|dry|shock /hitbox /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /succubus corset|suit|gown face|dip|behind|lift kiss|leap|smoke|claw /mermaid friend|shy splash|steal|tug|sing /go mermaid_rock /biome /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
 
 ## Test
 ```
@@ -79,6 +79,9 @@ A new test: `import { check, arena } from './kit.mjs'` (server, player and an em
 - Whoever is sent to blocks that were built this very moment falls through them: his client has to get them first (game/zoo/server.js, `due`).
 - Java: anonymous classes only, no lambdas (dx cannot translate them).
 - Poses are not filtered (animator.js only melts changes from clip to clip, and the `cuts` a clip names): write curves as they should look, a shaky one shows.
+- Wings, a long tail and a fish tail are part of the pose (`p.wings`, `p.coil`, `p.lash`; `m.extra` of the model wears them). A mermaid's tail does what the legs of a clip do, so any clip works on her.
+- Whoever is led by somebody else (`m.charmed`, component `charm`) has no mind of his own: a new kind of person needs that check at the start of its loop, and its name in `HUMANS` (game/succubi/shared.js).
+- `m.drive` of an animal replaces the physics of game/critters for it (mermaids: out of the water, onto a rock).
 - Do not redraw a movement that exists while changing something else (`docs/ANIMATION.md`, "Before you change a movement that exists"). Players, goblins and mimes share one walk; they differ by `GAITS`.
 - Goblins melt their parts into one mesh (`bake`, looks.js): anything that moves by itself must be in `nodes` or be skipped there, as the face is.
 - Terrain must stay the same on every side: `genPacked` and `fill` agree (caves.test.mjs), and a column may follow only from the seed and its place, never from what was asked before.

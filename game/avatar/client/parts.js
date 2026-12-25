@@ -53,7 +53,7 @@ const swing = (m, obj, o = {}) => { m.secondary.push({ kind: 'swing', obj, base:
 /** a hanging chain of pixel boxes that bends (capes, scarves, long tails of cloth) */
 function chain(m, parent, n, make, o) { let p = parent; for (let i = 0; i < n; i++) { const s = make(i); p.add(swing(m, s, typeof o === 'function' ? o(i) : o)); p = s; } return p; }
 
-export { pbox, tbox, vox, group, swing, lambert };
+export { pbox, tbox, vox, group, swing, chain, lambert };
 export function buildParts(m, app, opts) {
   turn = 0; const A = m.attach, S = m.dims.size, style = HAIR[opts.hair[app.hair].id], H = app.hairColor, outfit = opts.outfits[app.outfit].id, os = OUTFIT_STYLE[outfit] || {}, male = opts.genders[app.gender].id === 'male';
   const hw = opts.headwear[app.headwear].id, covered = hw === 'hood' || hw === 'veil' || (os.kigu && hw === 'none');   // a hood hides the hair behind the head
@@ -95,7 +95,7 @@ function tails(m, A, S, id, fur, app) {
   if (id === 'none') return; const DT = mix(app.outfitAccent, 0x3a1430, .35);   // the demon's
   const T = { fox: { seg: [[2, 3], [3, 3], [4, 3], [3, 3]], start: 1.05, curl: .22, k: 30, wag: .12, col: i => i === 3 ? 0xfff3e0 : fur }, cat: { seg: [[1, 3], [1, 3], [1, 3], [1, 3], [1, 2]], start: 1.3, curl: .36, k: 45, wag: .2, col: () => fur }, demon: { seg: [[1.6, 3], [1.3, 3], [1.1, 3], [1, 3], [.9, 3], [.8, 2]], start: .75, curl: .4, k: 44, wag: .13, col: () => DT } }[id];
   const root = group(0, -S * .12 + 1, -2.2); root.rotation.x = T.start; A.hips.add(root);
-  const end = chain(m, root, T.seg.length, i => { const [w, l] = T.seg[i], c = T.col(i), b = tbox(w, l, w, (f, x, y) => f === 'side' ? dk(c, .12) : c, 0, i ? -T.seg[i - 1][1] : 0, 0); b.rotation.x = i ? T.curl : 0; return b; }, i => ({ drag: .4, k: T.k, c: 5, wag: T.wag, phase: i * .7 }));
+  const from = m.secondary.length, end = chain(m, root, T.seg.length, i => { const [w, l] = T.seg[i], c = T.col(i), b = tbox(w, l, w, (f, x, y) => f === 'side' ? dk(c, .12) : c, 0, i ? -T.seg[i - 1][1] : 0, 0); b.rotation.x = i ? T.curl : 0; return b; }, i => ({ drag: .4, k: T.k, c: 5, wag: T.wag, phase: i * .7 })); m.tail = m.secondary.slice(from);
   if (id === 'demon') end.add(vox(['..c..', '.ccc.', 'cclcc', 'cclcc', 'ccccc', '.ccc.', '..c..'], 1, { c: lt(DT, .12), l: lt(DT, .32) }, 0, -1.4, 0));   // a spade at its end
 }
 
@@ -120,6 +120,9 @@ function headwear(m, A, hw, app) {
     for (const s of [-1, 1]) { const w = vox(['...gg...', 'g.gllg.g', 'ggbggbgg', 'oooooooo'], .9, G, s * 4.75, 7.5, 0, { up: true }); w.rotation.y = s * Math.PI / 2; h.add(w); }
   }
   if (hw === 'horns') for (const s of [-1, 1]) { const g = group(s * 3.6, 7.6, 1); g.rotation.z = -s * .75; g.add(pbox(2, 2, 2, 0x45293f, 0, 1, 0)); const n = group(0, 2, 0); n.rotation.z = s * .55; n.add(pbox(1.6, 2, 1.6, 0x6b3e52, 0, 1, 0)); const t = group(0, 2, 0); t.rotation.z = s * .6; t.add(pbox(1, 2, 1, 0xe0b8a0, 0, 1, 0)); n.add(t); g.add(n); h.add(g); }
+  if (hw === 'temptress') for (const s of [-1, 1]) {   // horns that sweep back over the head and turn up at the tips, ringed at the root
+    const g = group(s * 3.1, 7.7, 2.2); g.rotation.set(-.5, 0, -s * .42); let p = g; [[2.2, 2, 0, 0x2e222f], [1.9, 2, -.42, 0x45293f], [1.6, 2, -.5, 0x7a3045], [1.2, 2, .12, 0xa8455a], [.8, 1.8, .62, 0xf0b8a8]].forEach(([w, l, r, k], i) => { const n = group(0, i ? 2 : 0, 0); n.rotation.set(r, 0, i === 3 ? -s * .22 : i ? s * .07 : 0); n.add(pbox(w, l + .5, w, k, 0, l / 2, 0)); if (i && i < 3) n.add(pbox(w + .35, .5, w + .35, dk(k, .25), 0, .25, 0)); p.add(n); p = n; }); h.add(g);
+  }
   if (hw === 'tricorn') {   // the brim is turned up all round: two sides meet in a point at the front
     h.add(pbox(9.2, 3.4, 9.2, HC, 0, 9.8, 0), pbox(8, .8, 8, lt(C, .1), 0, 11.8, 0), pbox(12.4, .9, 11.6, dk(C, .12), 0, 8.5, 0));
     for (const [r, x, z, w, k] of [[.5, 3.3, 6, 7.6, 3.4], [-.5, -3.3, 6, 7.6, 3.4], [Math.PI / 2 - .06, 6.5, -.8, 10.4, 2.7], [-Math.PI / 2 + .06, -6.5, -.8, 10.4, 2.7], [Math.PI, 0, -6.1, 13, 4.3]]) { const b = group(x, 8.4, z, pbox(w, k, .9, HC, 0, k / 2, 0), pbox(w + .6, .8, 1.3, AC, 0, k, 0)); b.rotation.set(0, r, 0); h.add(b); }
@@ -194,15 +197,37 @@ function outfitParts(m, A, S, id, os, app, male, hw) {
   if (os.bowBack) { const g = group(0, -S * .62, -2.9); for (const s of [-1, 1]) { const w = pbox(4, 3, 1.2, b, s * 2.4, 0, 0); w.rotation.z = s * .25; g.add(w); } g.add(pbox(2, 2, 1.6, GOLD)); A.body.add(g); }
   if (os.satchel) A.hips.add(group(4.6, .4, -.4, pbox(2, 4, 4, b), pbox(2.4, 1.6, 4.4, lt(b, .25), 0, 1.3, 0), pbox(.6, 1, 1, GOLD, 1.2, .4, 0)));
   if (os.gear) { const g = group(-3, -2.6, 2.7); for (let i = 0; i < 4; i++) { const t = pbox(4, 1, .6, b); t.rotation.z = i * Math.PI / 4; g.add(t); } g.add(pbox(1.4, 1.4, .9, 0x9e4539)); A.body.add(g); }
-  if (os.wings) for (const s of [-1, 1]) {
-    const shape = ['bb......', 'abbb....', 'aaabbb..', 'aaaaabbb', '.aaaaaab', '..aa.aab', '..a...ab', '.......b'], wing = group(s * 1.4, -S * .2, -2.6);
-    const p = vox(shape, .7, { b: dk(a, .1), a: b }, s * 4, 5, 0, { flip: s < 0 }); wing.rotation.set(0, s * .38, 0); wing.scale.setScalar(1.5); wing.add(p); A.body.add(swing(m, wing, { drag: .2, k: 40, wag: .22 * s }));
+  if (os.wings) batWings(m, A, S, a, b);
+  if (os.slit) {   // a skirt in two lengths of cloth: the left leg is free up to the hip
+    const L = Math.round(S * 1.02), cloth = (w, lace) => (f, x, y, fw, h) => f === 'top' ? dk(a, .3) : y === h - 1 ? b : lace && (y === h - 3 && x % 2) ? b : x % 3 === 2 ? dk(a, .16) : a;
+    const back = tbox(9.4, L, 1, cloth(9, true), 0, 1.4, -2.3), front = tbox(5, L, 1, cloth(5, true), -2.2, 1.4, 2.35), side = tbox(1, L, 4.6, cloth(5), -4.5, 1.4, 0), hip = tbox(1, 3, 4.6, (f, x, y) => y === 2 ? b : a, 4.5, 1.4, 0); back.rotation.x = .07; front.rotation.x = -.05; side.rotation.z = -.06;
+    for (const [o, ph] of [[back, 0], [front, 1.3], [side, 2.1]]) A.hips.add(swing(m, o, { drag: .3, k: 46, c: 6, cloth: .55, phase: ph })); A.hips.add(hip, pbox(9.8, 1, 5.4, b, 0, 1.3, 0));
   }
   if (os.kigu) {   // animal onesie: a hood with round ears and sleepy eyes, spines down the back, a stubby tail
     if (hw === 'none') { hood(A.head, a, b); for (const s of [-1, 1]) A.head.add(pbox(3, 3, 1.6, a, s * 3.6, 11, .6), pbox(1.6, 1.6, .4, b, s * 3.6, 10.8, 1.5), pbox(1.4, 1.4, .5, 0x2e222f, s * 2.4, 9.4, 5.3), pbox(.6, .6, .6, WHITE, s * 2.4 + .3, 9.8, 5.4)); for (const [y, z] of [[10.8, -3], [7, -6.3]]) A.head.add(pbox(1.2, 2, 2, b, 0, y, z)); }
     A.body.add(pbox(1.2, 2, 1.6, b, 0, -2, -2.9), pbox(1.2, 2, 1.6, b, 0, -5.4, -2.9)); const t = tbox(3, 5, 3, (f, x, y) => y === 4 ? b : a, 0, .6, -2.4); t.rotation.x = 1; A.hips.add(swing(m, t, { drag: .4, wag: .16, k: 40 }));
   }
 }
+
+/** Bat wings with an elbow: m.wings = [{ s, arm, hand }], both hinges turn about y (arm: + = back, hand: + = folded in). They swing by themselves (base = how they are held; whoever acts with them
+ *  moves the base: game/succubi/client.js) */
+export function batWings(m, A, S, a, b, k = 1) {
+  const bone = dk(a, .05), skin = mix(b, a, .28), web = mix(b, a, .5), pal = { b: bone, m: skin, f: bone, w: web, c: 0xf3e6cc }, last = () => m.secondary[m.secondary.length - 1]; m.wings = [];
+  for (const s of [-1, 1]) {
+    const arm = group(s * 1.3, -S * .17, -2.5), hand = group(s * 6.6, 3.1, 0), flip = { flip: s < 0 };
+    arm.add(vox(['.....bb', '...bbbb', '.bbbmmm', 'bbmmmmm', 'bmmmwmm', 'bmmwmmm', '.mmwmmm', '.mwmmmm', '..wmmmm', '...m.mm'], .7, pal, s * 3.4, 4.4, 0, flip));
+    hand.add(vox(['c.........', 'bb........', 'bmbb......', 'fmmmbb....', 'fmmfmmbb..', 'fmmfmmmmb.', 'fmmmfmmmfb', 'fmmmfmmmmf', '.mmmfwmmmf', '.wmmmfwm.f', '.w.mmf.w.f', '...w.f...f', '.....f....'], .6, pal, s * 4.6, 2, 0, flip)); arm.add(hand);
+    arm.rotation.set(0, s * .5, -s * .06); hand.rotation.set(0, s * .62, -s * .12); arm.scale.setScalar(k); A.body.add(swing(m, arm, { drag: .22, k: 44, c: 7, wag: .1 * s })); const w = { s, arm: last() }; swing(m, hand, { drag: .3, k: 38, c: 6, wag: .16 * s, phase: .8 }); w.hand = last(); m.wings.push(w);
+  }
+  m.extra = p => limbs(m, p); return m.wings;
+}
+/** wings and tail as the pose has them (Pen.wings, coil, lash). Who jumps or falls opens them, whatever clip that is */
+function limbs(m, p) {
+  const go = clamp(p.wing + (m.dead ? 0 : (m.air || 0) * .8) * (1 - p.wrap), -1, 1), tk = m.tk ?? 9, beat = p.wingUp + (tk < .5 && m.air > .1 ? .6 * Math.cos(tk * 11) * (1 - tk * 2) : 0), to = (rest, open, shut, round) => fmix(go > 0 ? fmix(rest, open, go) : fmix(rest, shut, -go), round, p.wrap);
+  for (const w of m.wings) { const s = w.s, B = w.arm.base, H = w.hand.base; B[1] = s * to(.5, -.06, 1.2, -1.02); B[2] = s * (to(-.06, .2, -.34, -.04) + beat * .8); H[1] = s * to(.62, -.1, .3, -1.35); H[2] = s * (to(-.12, .06, -.4, -.12) + beat * .55); }
+  if (m.tail) m.tail.forEach((o, i) => { const b = o.b0 || (o.b0 = [...o.base]), L = Math.min(1, Math.abs(p.lash)), k = p.coil; o.base[0] = fmix(fmix(b[0], i ? 0 : -1.35, L), i ? .12 : -1.1, k); o.base[1] = p.lash * (i ? .2 : .7) + k * (i ? .95 : 1.1); });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), fmix = (a, b, k) => a + (b - a) * k;
 
 // Chest, built the way Wildfire's Female Gender mod does it: each side is a solid 4-px-wide box whose TOP FRONT EDGE is
 // hinged on the torso's front, and whose depth goes back INTO the torso. Size only turns it around that hinge, so the

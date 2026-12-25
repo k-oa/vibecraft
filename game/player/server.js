@@ -46,7 +46,7 @@ const players = {
       world.set(x, y, z, left ? id : 0, left); if (id) events.emit('broke', s, x, y, z, id);
     });
     sessions.on('place', (s, m) => {
-      const it = items.get(m.item); if (!it || it.kind !== 'block') return;
+      const it = items.get(m.item); if (!it || it.kind !== 'block' || s.robbed === it.name) return;
       if (!validator.canReach(s, m.hit.x, m.hit.y, m.hit.z) || !validator.canUse(s, it)) return;
       const ch = resolvePlacement(registry, world, m.hit, it.block, m.look, shapes);
       if (!ch || ch.y < 0 || ch.y >= world.H || blocksPlayer(ch.x, ch.y, ch.z, ch.add ? it.block : ch.id, ch.add || ch.state)) return;   // of small blocks only the new piece counts: one may stand on or against the others
@@ -57,7 +57,7 @@ const players = {
       const it = items.get(m.item); if (!it || !it.action || !validator.canUse(s, it)) return;
       if (m.hit && !validator.canReach(s, m.hit.x, m.hit.y, m.hit.z)) return;
       if (m.liquidHit && !validator.canReach(s, m.liquidHit.x, m.liquidHit.y, m.liquidHit.z)) return;
-      const fn = actions.get(it.action); if (!fn) return s.say(`Nothing handles "${it.action}" (module missing?)`);
+      if (s.robbed === it.name) return s.say('Somebody has taken it out of your hand'); const fn = actions.get(it.action); if (!fn) return s.say(`Nothing handles "${it.action}" (module missing?)`);
       if (it.consumes && !Inv.count(c.inventory.get(s.e), it.consumes)) return s.say(`You have no ${items.byName.get(it.consumes)?.label || it.consumes}`);
       fn(s, m, it);
     });

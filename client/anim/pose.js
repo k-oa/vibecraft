@@ -18,6 +18,8 @@
 //   shrug(side, x, y, z)                 a shoulder leaves its place (pixels): reach and weight
 //   squash(s)                            + = flatter and wider, - = longer
 //   air(k)  seat(y)                      k: how far the body has left the ground;  seat: hips at a height (pixels)
+//   wings(open, up, wrap)                bodies that have them: open 1 = spread wide, -1 = folded at the back; up: raised (a beat goes from .7 to -.5); wrap 1 = closed round somebody in front
+//   coil(k)  lash(a)                     a long tail: wound round what stands in front;  swung out straight to a side
 //   item(tilt)  twirl(a)  toss(h, t)     the thing in the hand: against the forearm, round the finger, thrown up
 //
 // NOBODY HAS TO KEEP FEET ON THE FLOOR. Whatever a clip does to legs and trunk, the body is set down on its lowest point: feet, a knee, the seat, the back, the head
@@ -27,7 +29,7 @@ export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a,
 /** the parts of a body a clip can use. armR, armL and legs have one owner at a time; the others add up */
 export const PARTS = ['armR', 'armL', 'legs', 'spine', 'head', 'body', 'item'];
 const NUM = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'spin', 'ux', 'uy', 'uz', 'nx', 'ny', 'nz', 'ns', 'Rx', 'Ry', 'Rz', 'Re', 'Rf', 'Rsx', 'Rsy', 'Rsz', 'Lx', 'Ly', 'Lz', 'Le', 'Lf', 'Lsx', 'Lsy', 'Lsz',
-  'rt', 'ro', 'rk', 'rf', 'lt', 'lo', 'lk', 'lf', 'air', 'seat', 'seatK', 'sq', 'item', 'itemK', 'twirl', 'toss', 'tossT', 'jaw', 'tail', 'point', 'pointK', 'pull'];
+  'rt', 'ro', 'rk', 'rf', 'lt', 'lo', 'lk', 'lf', 'air', 'seat', 'seatK', 'sq', 'item', 'itemK', 'twirl', 'toss', 'tossT', 'jaw', 'tail', 'point', 'pointK', 'pull', 'wing', 'wingUp', 'wrap', 'coil', 'lash'];
 export function newPose() { const p = { holds: [], feet: [], props: [], fx: [] }; for (const n of NUM) p[n] = 0; return p; }
 export function clearPose(p) { for (const n of NUM) p[n] = 0; p.Rz = -.06; p.Lz = .06; p.Re = p.Le = -.1; p.holds.length = p.feet.length = p.props.length = p.fx.length = 0; return p; }
 const DOWN = [.75, -1, -.2];
@@ -71,6 +73,8 @@ export class Pen {
   shrug(s, x, y, z) { if (this.mirror) { s = -s; x = -x; } const p = this.p, r = s < 0, w = this.g(r ? 'armR' : 'armL', 1); if (r) { p.Rsx += x * w; p.Rsy += y * w; p.Rsz += z * w; } else { p.Lsx += x * w; p.Lsy += y * w; p.Lsz += z * w; } }
   nod(d) { this.p.ns += d * this.g('head', 1); }
   squash(s) { this.p.sq += s * this.g('body', 1); }
+  wings(open, up = 0, wrap = 0) { const p = this.p, w = this.g('body', 1); p.wing += open * w; p.wingUp += up * w; p.wrap = mix(p.wrap, wrap, w); }
+  coil(k) { this.p.coil += k * this.g('body', 1); } lash(a) { this.p.lash += a * (this.mirror ? -1 : 1) * this.g('body', 1); }
   air(k = 1) { const w = this.gate.body; this.p.air = mix(this.p.air, 1, clamp(k) * w); }
   land(k = 1) { this.p.air = mix(this.p.air, 0, clamp(k) * this.gate.body); this.p.seatK *= 1 - clamp(k) * this.gate.body; }
   seat(y, k = 1) { const w = this.g('body', k), p = this.p; p.seat = p.seatK > .001 ? mix(p.seat, y, w) : y; p.seatK = mix(p.seatK, 1, w); }

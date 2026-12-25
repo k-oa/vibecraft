@@ -136,7 +136,7 @@ export default {
     const seg = (field, items) => `<div class="seg">${items.map(([v, l]) => `<b class="${work[field] === v ? 'on' : ''}" data-f="${field}" data-v="${v}">${l}</b>`).join('')}</div>`;
     const colors = (field, palette) => `<div class="row">${palette.map(col => `<div class="sw${work[field] === col ? ' on' : ''}" style="background:${hex(col)}" data-f="${field}" data-v="${col}"></div>`).join('')}<input type="color" data-color="${field}" value="${hex(work[field])}"></div>`;
     const slider = (field, label) => `<div class="lbl"><span>${label}</span><span>${work[field]}%</span></div><input type="range" min="0" max="100" data-range="${field}" value="${work[field]}">`;
-    const grid = (field, list, img) => `<div class="grid ${img}">${list.map((x, i) => `<div class="cell${work[field] === i ? ' on' : ''}" data-f="${field}" data-v="${i}">${img ? thumbHTML(sanitize({ ...work, [field]: i, ...(field === 'outfit' ? wearing(i) : {}) }, opts), img) : ''}${x.label}</div>`).join('')}</div>`;
+    const grid = (field, list, img) => `<div class="grid ${img}">${list.map((x, i) => x.mob ? '' : `<div class="cell${work[field] === i ? ' on' : ''}" data-f="${field}" data-v="${i}">${img ? thumbHTML(sanitize({ ...work, [field]: i, ...(field === 'outfit' ? wearing(i) : {}) }, opts), img) : ''}${x.label}</div>`).join('')}</div>`;
     const TABS = {
       body: () => `<h4>Body</h4>${seg('gender', opts.genders.map((g, i) => [i, icon(g.icon) + g.label]))}
         <h4>Height</h4><div class="lbl"><span>${opts.sizes.join(' · ')} px</span><span>${opts.sizes[work.size]} px</span></div><input type="range" min="0" max="${opts.sizes.length - 1}" step="1" data-range="size" value="${work.size}">

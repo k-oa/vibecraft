@@ -216,6 +216,57 @@
    ],
    "balloon": true,
    "turn": 10
+  },
+  {
+   "name": "succubus",
+   "props": {
+    "flammable": {
+     "spread": 0.06
+    }
+   },
+   "label": "Succubus",
+   "move": "walk",
+   "w": 0.3,
+   "h": 1.8,
+   "speed": 1.2,
+   "run": 5.4,
+   "turn": 11,
+   "vaults": true,
+   "group": 1,
+   "variants": 1,
+   "hp": 46,
+   "voice": [
+    0,
+    ""
+   ],
+   "head": [
+    0,
+    1.6,
+    0.27
+   ]
+  },
+  {
+   "name": "mermaid",
+   "props": {},
+   "label": "Mermaid",
+   "move": "swim",
+   "w": 0.32,
+   "h": 1.6,
+   "speed": 1.8,
+   "run": 6.2,
+   "turn": 6,
+   "group": 1,
+   "variants": 1,
+   "hp": 40,
+   "voice": [
+    0,
+    ""
+   ],
+   "head": [
+    0,
+    1.45,
+    0.27
+   ]
   }
  ]
 }

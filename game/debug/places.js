@@ -2,7 +2,7 @@
 //   places(terrain, registry) -> { names: {above, below, structures, also}, find(name, {x, z}) -> {x, y, z, label} (a spot to stand on) or null }
 const FAR = 40000, DIRS = [[24, 0], [-24, 0], [0, 24], [0, -24]];
 export function places(terrain, registry) {
-  const C = terrain.caves; if (!C) return null; const solid = (x, y, z) => registry.collision[terrain.gen(x, y, z)], biome = new Map([...terrain.biomes, ...C.list].map(b => [b.name, b])), marks = new Set(['goblin_camp']);
+  const C = terrain.caves; if (!C) return null; const solid = (x, y, z) => registry.collision[terrain.gen(x, y, z)], biome = new Map([...terrain.biomes, ...C.list].map(b => [b.name, b])), marks = new Set(['goblin_camp', 'mermaid_rock']);
   const up = (x, y, z, most = 60) => { let h = y; while (h < y + most && (solid(x, h, z) || solid(x, h + 1, z))) h++; return h; }, spot = (x, y, z, label) => ({ x: x + .5, y, z: z + .5, label });
   const near = (list, p) => list.reduce((a, b) => !a || Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a, null);
   /** the points around p, from near to far, until f finds something */

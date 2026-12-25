@@ -96,6 +96,19 @@ const CLEAR = new THREE.Color(), PARTS = Lighting.newParts();
 const DEFAULT_DIR = new THREE.Vector3(.4, 1, .6);
 
 /** multiply every mesh colour under `root` by `col` (materials are cloned once per mesh so shared ones stay untouched) */
+/** takes the colour out of somebody, 0 = as he is, 1 = grey (who a succubus drinks from: game/succubi). Works on the materials tintObject made, which belong to this body alone */
+export function greyObject(root, k) {
+  root.traverse(o => {
+    if (!o.material || o.userData.noTint || o.userData.tintOf !== o.material) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      let u = m.userData.grey; if (!u) {
+        if (k <= 0) continue; u = m.userData.grey = { value: 0 }; const was = m.onBeforeCompile;
+        m.onBeforeCompile = (s, r) => { if (was) was.call(m, s, r); s.uniforms.grey = u; s.fragmentShader = 'uniform float grey;\n' + s.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(dot(gl_FragColor.rgb, vec3(.3, .59, .11))) * .92, grey);\n#include <dithering_fragment>'); };
+        m.customProgramCacheKey = () => 'grey'; m.needsUpdate = true;
+      } u.value = k;
+    }
+  });
+}
 export function tintObject(root, col) {
   root.traverse(o => {
     if (!o.material || o.userData.noTint) return;
