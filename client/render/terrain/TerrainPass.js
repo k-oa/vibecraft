@@ -4,7 +4,7 @@
 //
 // Lighting (Minecraft's, with RGB block light):
 //   - full-detail chunks carry per-corner sky light, block light (r,g,b) and AO (lit records, 24 bytes per quad); far LOD
-//     records are flat (12 bytes) and get open sky light
+//     records are flat (12 bytes) with marks in their free bits: corner shade, plants, shade under trees (rust/src/far.rs)
 //   - fragment: brightness curve f/(4-3f) per channel (Minecraft's lightmap), sky * sun + block, the "brightness"
 //     (gamma) setting, Minecraft's 4% ambient floor; times face shade and AO (0.4 + 0.2 * ao)
 //   - dynamic light (held torches): a box of BFS'd light levels around the camera (render/lighting/DynamicLight.js),
@@ -42,7 +42,7 @@ uniform float waterTile; flat out vec3 flw;   // water: which way it runs and ho
 flat out int fl, axo; flat out ivec3 hc;   // tile flags, axis, world cell of the quad's plane (x/z in-plane parts added per pixel)
 out vec2 v; flat out float l; out mediump float s; out float d; out vec3 wp; flat out vec3 nrm;
 out vec2 dbK; flat out vec3 dbQ; flat out int dbId;
-out mediump vec4 lv; out mediump float ao;
+out mediump vec4 lv; out mediump float ao;${lit ? '' : ' flat out int mk;'}
 void main(){
   int tag = qa.w, ax = (tag >> 9) & 3; bool pos = (tag & 2048) != 0;
   int c = gl_VertexID;
@@ -51,8 +51,8 @@ void main(){
   if (!pos) k = k.yx;
   vec3 U = ax == 0 ? vec3(0., 1., 0.) : ax == 1 ? vec3(0., 0., 1.) : vec3(1., 0., 0.);
   vec3 V = ax == 0 ? vec3(0., 0., 1.) : ax == 1 ? vec3(1., 0., 0.) : vec3(0., 1., 0.);
-  vec3 O = vec3(qa.xyz) * .125, P;
-  fl = (tag >> 12) & 15; axo = ax;
+  ${lit ? 'vec3 O = vec3(qa.xyz) * .125, P; vec2 wh = vec2(qb) * .125;' : 'vec3 O = vec3(qa.xyz >> 3), P; vec2 wh = vec2(qb >> 3); mk = (qb.x & 3) | (qb.y & 3) << 2 | (qa.x & 7) << 4;   /* far land: whole blocks, and marks in the bits below (rust/src/far.rs, Marks) */'}
+  fl = (tag >> 12) & 15; axo = ax; vec2 grow = vec2(0.);
   if (ax == 3) {   // plant plane: from the origin along (sign(w), 0, 1) * |w|, up by h
     float wq = float(qb.x) * .125;
     float lens = clamp(length(feet) - 1.6, 0., 2.8), duck = lens > .3 ? smoothstep(lens * .55, lens, length(O + vec3(sign(wq) * .5, .4, .5) + origin)) : 1.;   // third person: plants right in front of the camera duck away, and those between it and the player
@@ -67,7 +67,9 @@ void main(){
     v = k; s = (.97 + .05 * k.y) * (1. + smoothstep(.15, .95, wv) * (.1 + .3 * min(breeze, 1.)) * (.35 + .65 * k.y)); nrm = vec3(0., 1., 0.);
     hc = ivec3(floor(O.x), floor(O.y), floor(O.z)) + ivec3(wo.x, 0, wo.y);
   } else {
-    P = O + U * (float(qb.x) * .125 * k.x) + V * (float(qb.y) * .125 * k.y);
+    P = O + U * (wh.x * k.x) + V * (wh.y * k.y);
+    /* every face reaches a hair (under a pixel) past its edges: where a long one lies against several short ones their edges round differently, and the sky would shine through */
+    if (abs(float(tag & 511) - waterTile) > .5) { grow = (k * 2. - 1.) * min(length(P + origin) * .0007, 4.); P += U * grow.x + V * grow.y; }
     ${lit ? `if ((qd.y & 16384u) != 0u) { P = O + U * k.x + V * k.y; int q = int(k.x) + 2 * int(k.y); P.y = O.y + float((q < 2 ? qb.x >> (8 * q) : qb.y >> (8 * (q - 2))) & 255) / 120. - .5; }   /* water that is not level: heights of the corners (lib/quads.rs) */` : ''}
     v = ax == 0 ? P.zy : ax == 1 ? P.zx : P.xy;
     ${lit ? `if ((fl & 4) != 0 && breeze > 0.) {   // leaves: the crown heaves with the gusts (the same shift for the same place, so blocks stay together)
@@ -87,8 +89,8 @@ void main(){
   lv = vec4(float(rgb & 31u), float((rgb >> 5) & 31u), float((rgb >> 10) & 31u), float(sk)) * .5;
   ao = float((qd.y >> uint(5 + 2 * ci)) & 3u); flw = vec3(0.);
   /* water has one light for a whole piece: what little shade a bank throws would show the pieces, so it only darkens where it is really dark */
-  if (abs(l - waterTile) < .5) { uint q = (qd.y >> 5u) & 255u; float an = float(q & 31u) * .19635, sp = float(q >> 5u); flw = vec3(cos(an), sin(an), sp) * vec3(sp, sp, 1.); ao = 3.; lv.a = min(15., lv.a * 1.5); }` : 'flw = vec3(0.); lv = vec4(0., 0., 0., 15.); ao = 3.;'}
-  dbK = k * vec2(qb) * .125; dbQ = vec3(vec2(qb) * .125, lodSc); dbId = qbase + gl_InstanceID;   // debug views
+  if (abs(l - waterTile) < .5) { uint q = (qd.y >> 5u) & 255u; float an = float(q & 31u) * .19635, sp = float(q >> 5u); flw = vec3(cos(an), sin(an), sp) * vec3(sp, sp, 1.); ao = 3.; lv.a = min(15., lv.a * 1.5); }` : 'flw = vec3(0.); lv = vec4(0., 0., 0., 15. - float(qa.y & 7)); ao = 3.;'}
+  dbK = k * wh + grow; dbQ = vec3(wh, lodSc); dbId = qbase + gl_InstanceID;   // debug views
   vec3 w = P + origin; wp = w;
   d = length((view * vec4(w, 0.)).xyz);
   gl_Position = viewProj * vec4(w, 1.);
@@ -108,7 +110,7 @@ uniform sampler2D tg0, tg1, tintK; uniform vec2 tg0o, tg1o; uniform float tg0s, 
 vec3 tintAt(vec3 q, float side) { vec2 u = (q.xz - tg0o) / tg0s; float h = .5 / 256.; if (u.x > .01 && u.y > .01 && u.x < .99 && u.y < .99) return texture(tg0, vec2(clamp(u.x, h, 1. - h) * .5 + side * .5, u.y)).rgb; u = clamp((q.xz - tg1o) / tg1s, vec2(h), vec2(1. - h)); return texture(tg1, vec2(u.x * .5 + side * .5, u.y)).rgb; }
 vec3 fieldAt(vec3 q) { vec2 u = (q.xz - fd0o) / fd0s; if (u.x > 0. && u.y > 0. && u.x < 1. && u.y < 1.) return texture(fd0, u).rgb; u = (q.xz - fd1o) / fd1s; return texture(fd1, u).rgb; }
 in vec2 v; flat in float l; in mediump float s; in float d; in vec3 wp; flat in vec3 nrm;
-in mediump vec4 lv; in mediump float ao; out vec4 o;
+in mediump vec4 lv; in mediump float ao; out vec4 o;${lit ? '' : ' flat in int mk;'}
 flat in int fl, axo; flat in ivec3 hc; flat in vec3 flw; uniform float rotOn, fade, lodF;   // fade: how much of a mesh is there while levels of detail change (below 0: on its way out); lodF: where the next level begins
 float bayer(vec2 p) { ivec2 q = ivec2(p) & 3; int i = q.x + q.y * 4; return (float(int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)[i]) + .5) / 16.; }
 // The pattern on water: a net of bright crests that wanders by itself, drawn in the 16 pixels of a block. It is a function of the place in the world alone and repeats every 64
@@ -187,6 +189,9 @@ void main(){
     vec2 tk = texelFetch(tintK, ivec2(int(l) & 511, 0), 0).rg; int kind = int(tk.r * 255. + .5);
     if (kind > 0 && (kind != 2 || (c.g > c.r * 1.04 && c.g > c.b))) { float lu = dot(c, vec3(.299, .587, .114)); c = tintAt(wp, kind == 3 ? 1. : 0.) * (lu / max(tk.g, .05)); }
   }
+  ${lit ? '' : `if ((mk >> 4) > 0 && axo == 1) {   /* plants, which far land has none of: the blocks that would have one are painted in the colour of plants, more of them the flatter one looks; too small to tell apart, their share of the colour */
+    int q = mk >> 4; float up = abs(normalize(wp).y), p = q == 1 ? .07 : q == 2 ? .18 : q == 3 ? .34 : .55, cov = 1. - exp(-p * .5 * (1. + .7 * sqrt(1. - up * up) / max(up, .12))), px = max(length(gx), length(gy)); vec2 cf = floor(inV);
+    float one = float(hsh(ivec3(cf, 77) + hc) & 1023u) / 1023. < cov ? 1. : 0.; c = mix(c, tgOn > .5 ? tintAt(wp, 0.) * .62 : c * .62, mix(one, cov, smoothstep(.35, 1.1, px)) * .85); }`}
   bool isW = abs(l - waterTile) < .5, water = isW && (alpha < 1. || nrm.y > .5);   // far water is opaque but looks the same
   if (isW && axo != 1 && under <= 0. && dot(nrm, wp) > 0.) discard;   // the far side of a waterfall, from inside: it would show as a dark strip through the water
   float foam = 0.;
@@ -197,8 +202,10 @@ void main(){
     vec3 w = n > .965 ? vec3(.70, .92, 1.) : n > .84 ? vec3(.36, .74, .97) : n > .45 ? vec3(.27, .62, .92) : vec3(.235, .56, .875); c = mix(w, vec3(.28, .635, .925), far);
     if (foamO.z > .5 && d < 60. && under <= 0. && (axo == 1 ? nrm.y > .5 : flw.z > .5)) { foam = foamAt(p, (p - p0).yx, axo == 1 ? wp.y + camY : wy, run, waveT); c = foam > 1.5 ? vec3(.95, .985, 1.) : foam > .5 ? vec3(.66, .88, .99) : c; foam *= .5 * (1. - smoothstep(40., 60., d)); }
   }
-  if (alpha >= 1. && axo != 3) c *= mix(.5, 1., c4.a);   // leaf holes with fancy leaves off (or far LOD): a darker leaf colour
-  mediump vec3 bl = lv.rgb; float near1 = ${lit ? 'smoothstep(.5, .92, d / lodF)' : '1.'}, sky = lv.a > 6. ? mix(lv.a, 15., near1) : lv.a, aoN = mix(ao, 2.75, near1);   // corner shading and shade fade out before the far level, which has none, takes over
+  if (alpha >= 1. && axo != 3) c *= mix(.35, 1., c4.a);   // leaf holes with fancy leaves off (or far LOD): a darker leaf colour
+  mediump vec3 bl = lv.rgb; float sky = lv.a, aoN = ao;
+  ${lit ? '' : `/* far land has the corner shade of real chunks too: along every edge that meets something higher (or the ground), within the last block */
+  { vec4 e = clamp(vec4(dbK, dbQ.xy - dbK), 0., 1.); if ((mk & 1) != 0) aoN = min(aoN, 1. + 2. * e.x); if ((mk & 2) != 0) aoN = min(aoN, 1. + 2. * e.z); if ((mk & 4) != 0) aoN = min(aoN, 1. + 2. * e.y); if ((mk & 8) != 0) aoN = min(aoN, 1. + 2. * e.w); }`}
   ${lit ? `if (dynOn > 0.) {
     vec3 q = wp + nrm * .5 - dynOrigin;
     if (all(greaterThan(q, vec3(0.))) && all(lessThan(q, vec3(dynSize)))) bl = max(bl, dynAt(q) * 15.9375);   // 255/16
@@ -217,6 +224,8 @@ void main(){
   L = mix(L, vec3(.75), .04); if (under > 0.) L = max(L, (vec3(.34, .5, .56) + .3 * L) * under * min(1., dot(skyAmb, vec3(.5)) + .15));   // water scatters light: the depths stay readable
   if ((fl & 8) != 0) { float lu = max(c.r, max(c.g, c.b)), e = smoothstep(.22, .72, lu) * (.9 + .1 * sin(waveT * 1.4 + float(hc.x + hc.y + hc.z) * .9)); L = max(L, vec3(.3 + e * .95)); }   // blocks that shine by themselves: their bright pixels ignore the dark
   if (dbg != 0) {   // debug views: replace the texture colour, keep the lighting so shapes still read
+    if (dbg == 8) { o = vec4(floor(meshId / 256.) / 255., mod(meshId, 256.) / 255., 1., 1.); return; }   /* which mesh */
+    if (dbg == 4) { float q = min(d * 16., 65535.); o = vec4(floor(q / 256.) / 255., mod(floor(q), 256.) / 255., clamp(log2(dbQ.z) + 1., 1., 8.) / 8., 1.); return; }   /* tools/dev/lod.mjs: how far away, and at which scale */
     bool single = dbQ.x <= dbQ.z + .01 && dbQ.y <= dbQ.z + .01;   // one block face (one LOD cell at this scale)
     vec3 g = single ? vec3(.55) : hue(fract(sin(float(dbId) * 12.9898 + meshId * 78.233) * 43758.5453));
     c = (dbg & 1) != 0 ? lodCol(dbQ.z) * ((dbg & 2) != 0 && single ? .55 : 1.) : g;
@@ -406,7 +415,7 @@ export class TerrainPass {
       const lit = it.lit ? 1 : 0, P = this.progs[lit];
       if (lit !== this.curLit) { gl.useProgram(P.p); gl.bindVertexArray(lit ? this.vao : this.vaoFlat); this.curLit = lit; }
       gl.uniform3f(P.u.origin, it.ox - cp.x, -cp.y, it.oz - cp.z); gl.uniform2i(P.u.wo, it.ox, it.oz); gl.uniform1f(P.u.fade, it.fade ?? 1);
-      if (this.debugView) { gl.uniform1f(P.u.lodSc, it.sc || 1); gl.uniform1f(P.u.meshId, (it.id2 || 0) % 997); }
+      if (this.debugView) { gl.uniform1f(P.u.lodSc, it.sc || 1); gl.uniform1f(P.u.meshId, this.debugView === 8 ? it.id2 & 65535 : (it.id2 || 0) % 997); }
       gl.bindBuffer(gl.ARRAY_BUFFER, it.buf);
       const r = it.ranges, stride = lit ? 24 : 12;
       for (let i = 0; i < r.length; i += 2) {

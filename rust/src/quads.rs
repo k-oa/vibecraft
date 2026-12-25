@@ -10,17 +10,19 @@ struct Group { p: Vec<i16>, n: usize, plane: Option<f64> }
 pub struct Mesh { pub p: Vec<i16>, pub gr: [f32; 18], pub bb: [f64; 6], pub tr: bool, pub lit: bool, pub cave: bool, pub sec: i32 }
 const EMPTY: [f64; 6] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
 /// cur: the light part of the next quad
-pub struct Quads { g: [Group; 12], bb: [[f64; 6]; 2], pub cur: [i16; 6], pub lit: bool, pub flags: Vec<u8>, pub out: Vec<Mesh> }
+pub struct Quads { g: [Group; 12], bb: [[f64; 6]; 2], pub cur: [i16; 6], pub lit: bool, pub flags: Vec<u8>, pub out: Vec<Mesh>, last: usize }
 impl Quads {
-    pub fn new() -> Quads { Quads { g: Default::default(), bb: [EMPTY; 2], cur: [0; 6], lit: true, flags: vec![0; 512], out: vec![] } }
+    pub fn new() -> Quads { Quads { g: Default::default(), bb: [EMPTY; 2], cur: [0; 6], lit: true, flags: vec![0; 512], out: vec![], last: 0 } }
     /// o: origin in blocks, w, h: edge lengths, t: tile, d: axis, s: looks along the axis (+) or against it, tr: see-through pass, back: the other diagonal of a plant
     #[inline]
     pub fn quad(&mut self, o: [f64; 3], w: f64, h: f64, t: u16, d: usize, s: bool, tr: bool, back: bool) {
-        let g = &mut self.g[if tr { 6 } else { 0 } + if d == 3 { 2 } else { d * 2 + !s as usize }]; let f = |v: f64| round(v * 8.0) as i32 as i16; let tag = (t as i32 | (d as i32) << 9 | if s { 2048 } else { 0 } | (self.flags[t as usize] as i32) << 12) as i16;
+        self.last = if tr { 6 } else { 0 } + if d == 3 { 2 } else { d * 2 + !s as usize }; let g = &mut self.g[self.last]; let f = |v: f64| round(v * 8.0) as i32 as i16; let tag = (t as i32 | (d as i32) << 9 | if s { 2048 } else { 0 } | (self.flags[t as usize] as i32) << 12) as i16;
         g.p.extend_from_slice(&[f(o[0]), f(o[1]), f(o[2]), tag, if back { -f(w) } else { f(w) }, f(h)]); if self.lit { g.p.extend_from_slice(&self.cur); } g.n += 1;
         let e = match d { 0 => [0.0, w, h], 1 => [h, 0.0, w], 2 => [w, h, 0.0], _ => [if back { -w } else { w }, h, w] }; let pl = o[if d == 3 { 1 } else { d }]; g.plane = Some(match g.plane { None => pl, Some(q) => if s || d == 3 { if pl < q { pl } else { q } } else if pl > q { pl } else { q } });
         let bb = &mut self.bb[tr as usize]; for k in 0..3 { let (a, b) = (o[k], o[k] + e[k]); let (a, b) = if b < a { (b, a) } else { (a, b) }; if a < bb[k] { bb[k] = a; } if b > bb[k + 3] { bb[k + 3] = b; } }
     }
+    /// far land only: marks in the three lowest bits of x, y, z, w, h of the quad just made (whole blocks leave them free; far.rs, Marks)
+    #[inline] pub fn mark(&mut self, m: [i16; 5]) { let k = self.last; let p = &mut self.g[k].p; let b = p.len() - 6; for (i, v) in m.iter().enumerate() { p[b + if i < 3 { i } else { i + 1 }] |= v; } }
     /// one block of water whose corners (ku + 2 kv) stand at h, in blocks above o (-.5 .. 1.5)
     pub fn slant(&mut self, o: [f64; 3], d: usize, s: bool, t: u16, h: [f64; 4]) {
         self.quad(o, 1.0, 1.0, t, d, s, true, false); let g = &mut self.g[6 + d * 2 + !s as usize]; let b = g.p.len() - 12; let e = |v: f64| round((v + 0.5) * 120.0 + 1e-3).min(255.0).max(0.0) as i32; let bb = &mut self.bb[1];
