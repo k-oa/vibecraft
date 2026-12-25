@@ -17,7 +17,7 @@ export const CAST = {
   mime: (seed, scene, opts) => person(mimeModel(seed * 2654435769 >>> 0, opts, scene)),
   succubus: (seed, scene, opts) => person(succubusModel(seed, opts, scene)),
   /** (lift: the hall has no water, so she floats) */
-  mermaid: (seed, scene, opts) => { const b = person(mermaidModel(seed * 2654435769 >>> 0, opts, scene)), after = b.after; return { ...b, lift: .75, after(T, p) { after(T, p); b.m.comb(b.anim?.names?.includes('mer.comb') ?? false); for (const o of b.m.secondary) if (o.kind === 'swing') o.obj.rotation.set(...o.base); } }; },
+  mermaid: (seed, scene, opts) => { const b = person(mermaidModel(seed * 2654435769 >>> 0, opts, scene)), after = b.after; return { ...b, lift: .5, after(T, p) { after(T, p); b.m.comb(b.anim?.names?.includes('mer.comb') ?? false); for (const o of b.m.secondary) if (o.kind === 'swing') o.obj.rotation.set(...o.base); } }; },
   troll(seed, scene) { const b = buildTroll(seed * 7 + 6, scene); b.spots.forEach(s => { if (s) s.visible = false; }); b.J.club.rotation.x = .9; return { root: b.root, body: b.body, height: 4.3, troll: b, after(T, p) { b.J.jaw.rotation.x = .04 + p.jaw * .62; for (let i = 0; i < 5; i++) b.J['tail' + i].rotation.set(i ? .02 : -.75, (p.tail * .5 + Math.sin(T * .9 - i * .7) * .1) * (.5 + i * .15), 0); }, gone: () => b.dispose() }; },
 };
 export function castOf(who, seed, scene, opts, mine) {

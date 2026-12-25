@@ -49,7 +49,14 @@ const succubusView = {
     });
     const mood = (g, cr, V, e) => { const n = ACTS[g.act][0]; if (V && V.flash > .3) return 'neutral+shut'; if (c.burning.has(e) || V && V.zap > 0) return 'surprised'; if (n) return feelAt(CLIPS.get(n).feel, CLIPS.get(n).loop ? g.at % CLIPS.get(n).dur : g.at) || 'happy'; if (V && V.dizzy > 0) return 'tired'; return cr.hp < 40 ? 'angry' : 'happy'; };
     // ---- the edges of the picture and its colour
-    const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:3;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,95,174,.30) 78%,rgba(224,64,138,.62) 100%)'; document.body.appendChild(veil); let pink = 0, dull = 0, shownPink = -1, shownDull = -1, sip = 0, ours = false, beat = 0;
+const veil = document.createElement('canvas'); veil.style.cssText = 'position:fixed;left:-4%;top:-4%;width:108%;height:108%;pointer-events:none;opacity:0;z-index:3;image-rendering:pixelated'; document.body.appendChild(veil);
+    /** the picture is seen through a heart: pink outside it, a bright line along its edge, in big pixels like everything else. Wider than high on a wide screen, so that it hides little */
+    function heart() {
+      const px = 5, W = veil.width = Math.max(60, Math.ceil(innerWidth * 1.08 / px)), H = veil.height = Math.max(40, Math.ceil(innerHeight * 1.08 / px)), g = veil.getContext('2d'), I = g.createImageData(W, H), d = I.data, sy = H * .395, sx = Math.min(W * .4, Math.max(H * .395, H * .6)), B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = (i + .5 - W / 2) / sx, y = (H * .54 - j - .5) / sy, f = x * x + y * y - 1 - Math.cbrt(x * x * y * y * y), k = (j * W + i) * 4, rim = f > -.05 && f < .05, a = rim ? .85 : f < 0 ? sm((f + .3) / .3) * .16 : .26 + .42 * sm(f / 1.5), q = rim ? a : (Math.floor(a * 9 + (B[(j & 3) * 4 + (i & 3)] + .5) / 16)) / 9; d[k] = rim ? 255 : 240; d[k + 1] = rim ? 150 : 74 + 26 * (f < 0); d[k + 2] = rim ? 205 : 152; d[k + 3] = 255 * q; }
+      g.putImageData(I, 0, 0);
+    }
+    let drawn = ''; let pink = 0, dull = 0, shownPink = -1, shownDull = -1, sip = 0, ours = false, beat = 0;
     const canvas = renderer.R.domElement;
     function mine(dt) {
       const C0 = c.charm.get(player), b = c.body.get(player), t = c.transform.get(player), v = c.view.get(player), her = C0 ? at(local(C0.by)) : null; if (!b || !t || !v) return;
@@ -57,7 +64,7 @@ const succubusView = {
       else { if (b.led && ours) { b.led = null; ours = false; } if (C0 && C0.k === 2) { b.stun = Math.max(b.stun || 0, .15); b.vx = b.vz = 0; if (her) b.face = Math.atan2(her.x - t.pos.x, her.z - t.pos.z); ours = true; } else if (ours) { b.face = null; ours = false; } }
       if (C0 && Math.random() < dt * 5 && v.cur < .8) { const a = v.yaw + R(-.7, .7); P.add({ x: cam.position.x - S(a) * 1.6, y: cam.position.y + R(-.7, .2), z: cam.position.z - C(a) * 1.6, vy: .5, color: PINK[Math.random() * 3 | 0], size: .09, size2: .05, life: 1.2, kind: 4, a: .75, sway: .3, fade: .4 }); }
       const hp = c.vitals.get(player)?.hp ?? 10, dead = (c.plight.get(player)?.d & 15) === 9; pink += ((C0 ? C0.k === 2 ? .75 : 1 : 0) - pink) * Math.min(1, dt * 4); dull += ((dead ? 1 : C0 && C0.k === 2 ? .15 + .8 * (1 - hp / 10) : 0) - dull) * Math.min(1, dt * (C0 || dead ? 3 : 1)); const a = Math.round(pink * 50) / 50, g = Math.round(dull * 25) / 25;
-      if (a !== shownPink) { shownPink = a; veil.style.opacity = a; } if (g !== shownDull) { shownDull = g; canvas.style.filter = g > .02 ? `grayscale(${g})` : ''; }
+      if (a > 0 && drawn !== innerWidth + 'x' + innerHeight) { drawn = innerWidth + 'x' + innerHeight; heart(); } if (a !== shownPink) { shownPink = a; veil.style.opacity = a; } if (a > 0) veil.style.transform = `scale(${(1 + .022 * Math.max(0, C0 ? S(Math.max(0, beat) / .75 * 3.1416) : 0)).toFixed(3)})`; if (g !== shownDull) { shownDull = g; canvas.style.filter = g > .02 ? `grayscale(${g})` : ''; }
     }
     let made = 0; const tint = { t: 0 };
     return {
