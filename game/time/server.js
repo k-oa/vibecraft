@@ -28,6 +28,8 @@ const time = {
     });
     return {
       get t() { return t; }, get cycle() { return cycle; },
+      /** is it night? from: the share of the day (noon = 0, midnight = .5) from which on it counts: the later, the darker it has to be */
+      night: (from = .29) => !!cycle && t / cycle > from && t / cycle < 1 - from,
       update(dt) { if (cycle) t = (t + dt) % cycle; if ((sinceSync += dt) > 10) sync(); },
     };
   },

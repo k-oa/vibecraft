@@ -8,14 +8,15 @@
 //   ground and perch; swimmers stay in water; floaters drift with the wind.
 import { cellLiquid } from '../../shared/world/coords.js';
 import { BODY, HEAD, headOf } from '../combat/shared.js';
-export const ST = { idle: 0, move: 1, flee: 2, follow: 3, rest: 4, happy: 5, hunt: 6, wind: 7, dead: 8 };
+import { ST } from './states.js';
+import minds, { rnd } from './minds.js';
 
 const critters = {
   name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'carry', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire', 'system:harm', 'system:push', 'system:use'],
   create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, carry, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire, 'system:harm': harm, 'system:push': push, 'system:use': use }) {
     const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, belt = { x: 0, y: 0, z: 0, top: 0, slope: false }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let spawnT = 0, frame = 0;
-    const rnd = (a, b) => a + Math.random() * (b - a), water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
-    const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; };
+    const water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
+    const night = () => time.night();
     function floorAt(x, y, z, down = 24) { let h = Math.floor(y); for (let i = 0; i < down; i++, h--) if (solid(x, h, z) || water(x, h, z)) return h + 1; return -1; }
     function add(name, x, y, z, variant) {
       const i = byName.get(name), k = K[i]; if (i === undefined) return null;
@@ -224,4 +225,4 @@ const critters = {
     return api;
   },
 };
-export default { systems: [critters] };
+export default { systems: [critters, minds] };

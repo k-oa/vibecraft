@@ -6,16 +6,17 @@
 // What one of them is doing is a JOB: { k, t, ... } (rest, swim, hide, peek, splash, steal, tug, trade, save, follow, flee); on the rock (`seat`) she combs, sings, naps. Swimming is drive(): her own physics, because a fish of
 // game/critters never looks out of the water; a leap (onto the rock, off it, for fun) is a curve through the air (`hop`).
 import { cellLiquid } from '../../shared/world/coords.js';
-import { ST } from '../critters/server.js';
+import { ST } from '../critters/states.js';
+import { rnd, chance, pick, wrap, dist } from '../critters/minds.js';
 import { ACTS, A, SPLASH_AT, KISS_FROM, KISS_TO, SNATCH_AT, GIFT_AT, FLOAT, PEEK, SONG } from './shared.js';
 import { WANTS, bring } from './treasure.js';
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SHY = 3, FRIEND = 6, HOLD = 9;   // HOLD: seconds somebody without air holds on while a mermaid is on her way
+const SHY = 3, FRIEND = 6, HOLD = 9;   // HOLD: seconds somebody without air holds on while a mermaid is on her way
 
 const mermaids = {
-  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'items', 'system:critters', 'system:players', 'system:push', 'system:survival', 'system:time', 'system:matter'],
-  create({ ecs, entities, events, sessions, world, physics, commands, terrain, items, 'system:critters': crit, 'system:players': players, 'system:push': push, 'system:survival': survival, 'system:time': time, 'system:matter': matter }) {
-    const c = ecs.c, mind = new Map(), homes = new Map(), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)], F = Math.floor, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), at = e => c.pos.get(e);
-    const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .32 && u < .68; }, fx = (n, p, id = 0) => sessions.broadcast('mermaid_fx', { fx: n, x: p.x, y: p.y, z: p.z, id });
+  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'items', 'system:critters', 'system:players', 'system:push', 'system:survival', 'system:minds', 'system:time', 'system:matter'],
+  create({ ecs, entities, events, sessions, world, physics, commands, terrain, items, 'system:critters': crit, 'system:players': players, 'system:push': push, 'system:survival': survival, 'system:minds': minds, 'system:time': time, 'system:matter': matter }) {
+    const c = ecs.c, mind = new Map(), homes = new Map(), F = Math.floor, at = e => c.pos.get(e);
+    const night = () => time.night(.32), fx = (n, p, id = 0) => sessions.broadcast('mermaid_fx', { fx: n, x: p.x, y: p.y, z: p.z, id });
     const wet = (x, y, z) => cellLiquid(world.cell(F(x), F(y), F(z))), solid = (x, y, z) => physics.solidCell(F(x), F(y), F(z)); let now = 0, look = 0, deepT = 0;
     /** height of the water surface over (or at) a point, null where there is none */
     function surf(x, y, z) { let h = F(y); if (!wet(x, h, z)) { if (wet(x, h - 1, z)) h--; else if (wet(x, h - 2, z)) h -= 2; else return null; } while (h < y + 40 && wet(x, h + 1, z)) h++; return h + .97; }
@@ -37,7 +38,7 @@ const mermaids = {
       const u = { e, m, H, act: 0, at: 0, job: null, seat: null, hop: null, v: { x: 0, y: 0, z: 0 }, go: null, loot: null, trickT: rnd(12, 30), breath: 0, side: chance(.5) ? 1 : -1, fun: rnd(4, 12) }; H.who.add(u); mind.set(e, u); m.drive = dt => drive(u, dt); rest(u); return u;
     }
     ecs.onRemove('mermaid', e => { const u = mind.get(e); if (!u) return; if (u.loot) giveBack(u, true); free(u); u.H.who.delete(u); mind.delete(e); });
-    const free = u => { if (u.seat) { u.seat.by = null; u.seat = null; const d = D(u); if (d) d.seat = 0; } }, face = (u, q) => { const p = at(u.e); u.m.yaw = Math.atan2(q.x - p.x, q.z - p.z); }, foot = u => surf(at(u.e).x, at(u.e).y, at(u.e).z);
+    const free = u => { if (u.seat) { u.seat.by = null; u.seat = null; const d = D(u); if (d) d.seat = 0; } }, face = minds.face, foot = u => surf(at(u.e).x, at(u.e).y, at(u.e).z);
     function job(u, k, o = {}) { u.job = { k, t: 0, ...o }; u.go = null; if (u.act && ![A.none].includes(u.act)) act(u, 0); }
     function rest(u) { job(u, 'rest', { d: rnd(8, 26) }); u.want = null; }
     /** through the air to q in a curve h high */
@@ -62,8 +63,8 @@ const mermaids = {
     function turn(u, cr, dt, k) { const to = u.m.look ?? u.m.yaw; cr.yaw += wrap(to - cr.yaw) * Math.min(1, dt * k); }
     const swim = (u, q, y, sp, look = false) => { u.go = { x: q.x, y, z: q.z, sp, look }; return dist(at(u.e), q) < .7 && Math.abs(at(u.e).y - y) < .7; };
     // ---- who is there
-    const speed = s => { const v = c.vel.get(s.e); return v ? Math.hypot(v.x, v.z) : 0; }, held = s => c.avatar.get(s.e)?.held || '', under = s => { const p = at(s.e); return !!wet(p.x, p.y + 1.55, p.z); }, afloat = s => { const p = at(s.e); return !!wet(p.x, p.y + .5, p.z) && !c.avatar.get(s.e)?.ground; };
-    function guest(p, r) { let b = null; for (const s of sessions) { const q = at(s.e); if (!q || s.v?.out > 0) continue; const d = dist(p, q); if (d < r && Math.abs(q.y - p.y) < 14 && (!b || d < b.d)) b = { s, q, d }; } return b; }
+    const speed = minds.speed, held = s => c.avatar.get(s.e)?.held || '', under = s => { const p = at(s.e); return !!wet(p.x, p.y + 1.55, p.z); }, afloat = s => { const p = at(s.e); return !!wet(p.x, p.y + .5, p.z) && !c.avatar.get(s.e)?.ground; };
+    const guest = (p, r) => minds.nearest(p, r, s => !(s.v?.out > 0), 14);
     const loud = v => v.d < 9 && speed(v.s) > 3.6 && !afloat(v.s) || held(v.s) === 'sword' && v.d < 9;
     // ---- what is done to them
     events.on('critterHurt', (e, by) => { const u = mind.get(e); if (!u) return; const p = at(e); if (u.loot) giveBack(u); if (by) { u.H.trust.set(by, 0); const was = (u.H.foe.get(by) || 0) > now; u.H.foe.set(by, now + 120); if (!was) by.say('The mermaids do not trust you any more'); } for (const o of u.H.who) if (!o.m.dead) flee(o, by && at(by.e) || p); });
@@ -176,13 +177,14 @@ const mermaids = {
       update(dt) {
         now += dt; for (const s of sessions) if (s.doused !== undefined && c.doused.has(s.e) && ((s.doused += dt) > 40 || matter.wet(s.e) < 45)) c.doused.delete(s.e);
         treasures(dt); singing(dt); if ((secT += dt) >= .5) { trusting(secT); secT = 0; if (++look % 6 === 0) dwell(); if (look % 10 === 0) away(); }
-        for (const [e, m] of crit.all) if (m.k.name === 'mermaid' && !m.own) adopt(e);
-        for (const [e, u] of [...mind]) {
-          const p = at(e), m = u.m; if (!p || m.dead) continue; u.at += dt; if (u.act && ACTS[u.act][1] && u.at >= ACTS[u.act][1] && u.act !== A.foam) act(u, 0); if (u.wait && (u.wait.t -= dt) <= 0) { const f = u.wait.then; u.wait = null; f(); } if (u.hop) continue; if (m.stun > 0) { if (u.seat) plunge(u); continue; }
+        for (const e of minds.strays('mermaid')) adopt(e);
+        minds.run(mind, dt, { before(u) {
+          u.at += dt; if (u.act && ACTS[u.act][1] && u.at >= ACTS[u.act][1] && u.act !== A.foam) act(u, 0); if (u.wait && (u.wait.t -= dt) <= 0) { const f = u.wait.then; u.wait = null; f(); } return !!u.hop;
+         }, stunned(u) { if (u.seat) plunge(u); }, think(u, p) {
           const J = u.job; J.t += dt; const k = J.k; if (k !== 'peek') u.peek = false; if (!u.seat && !u.wait) u.m.look = undefined;
           if (k === 'rest') resting(u, p, J, dt); else if (k === 'swim') swimming(u, p, J, dt); else if (k === 'hide') hiding(u, p, J); else if (k === 'peek') peeking(u, p, J, dt); else if (k === 'splash') splash(u, p, J); else if (k === 'steal') steal(u, p, J, dt); else if (k === 'tug') tug(u, p, J, dt); else if (k === 'trade') trade(u, p, J, dt); else if (k === 'save') save(u, p, J, dt);
           else if (k === 'giggle') { u.go = u.seat ? null : { x: p.x, y: (foot(u) ?? p.y) - FLOAT, z: p.z, sp: 1, look: true }; if (J.s && at(J.s.e)) { if (u.seat) u.m.look = Math.atan2(at(J.s.e).x - p.x, at(J.s.e).z - p.z); else face(u, at(J.s.e)); } if (J.t > J.d) { if (J.gone && !u.seat) { act(u, A.dive); job(u, 'hide', { d: rnd(2.5, 5), sp: 4, q: pool(p, 4, 9) }); u.act = 0; act(u, A.dive); } else rest(u); } } else rest(u);
-        }
+        } });
       },
     };
   },

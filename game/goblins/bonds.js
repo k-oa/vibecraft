@@ -7,11 +7,12 @@
 //   trolls     a troll near by: the first to see it blows the horn. An angry or hungry one is attacked if enough of them are armed (blows on the legs bring it
 //              down, just as yours do), else they run (mode 'troll'); a peaceful one is only watched from a distance
 import { ACT, BARE, BOW, WEAPONS, kind, gest, S } from './shared.js';
-import { ST } from '../critters/server.js';
+import { ST } from '../critters/states.js';
+import { rnd, pick, chance, dist } from '../critters/minds.js';
 import { TEMPER, MOOD, ACT as TROLL } from '../trolls/shared.js';
 const HER = { mood: MOOD.angry, temper: -1, act: -1 };   // game/succubi: a foe like an angry troll
 
-export function bonds({ c, crit, harm, use, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm, dist, rnd, pick, chance }) {
+export function bonds({ c, crit, harm, use, mind, sessions, players, say, play, act, face, go, drift, hold, drop, start, calm }) {
   let now = 0; const held = s => c.avatar.get(s.e)?.held, foe = s => (s.goblinFoe || 0) > now, trust = (g, s) => g.bond === s ? 9 : g.camp?.trust?.get(s) || 0, alive = g => g && !g.m.dead && g.m.hp > 0, near = (g, r) => { const p = c.pos.get(g.e); return [...mind.values()].filter(o => o !== g && alive(o) && dist(c.pos.get(o.e), p) < r); };
   const B = {
     trust,

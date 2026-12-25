@@ -9,23 +9,23 @@
 //   sated, leave    she has had one, or the sun comes: laughs, haze, gone
 // Her victims are players, goblins and mimes: `T` = { e, s (a player's session) or m (an animal) }. While one is charmed or drained his own mind is off (m.charmed; players: client.js).
 // What frees: any harm that reaches her (not from the one she holds), fire on either of them, lightning near by. What she took goes back when she dies.
-import { ST } from '../critters/server.js';
-import { makeWalker, GOBLIN } from '../trolls/path.js';
-import { ACTS, A, KISS_AT, CLAW_AT, LEAP_AT, LURE, LURE_SPEED, DRAIN, KISS, CLAW, HOLDS, STYLES, HUMANS } from './shared.js';
+import { ST } from '../critters/states.js';
+import { GOBLIN } from '../critters/path.js';
+import { rnd, chance, pick, wrap, dist } from '../critters/minds.js';
+import { ACTS, A, KISS_AT, CLAW_AT, LEAP_AT, LURE, LURE_SPEED, DRAIN, KISS, CLAW, HOLDS, STYLES } from './shared.js';
 import { OUTFITS } from './outfits.js';
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const succubi = {
-  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:survival', 'system:harm', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter'],
-  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins }) {
-    const c = ecs.c, mind = new Map(), kisses = new Map(), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)], dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), walker = makeWalker({ world, physics, registry }, GOBLIN);
-    const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .3 && u < .7; }, fx = (n, p, id = 0) => sessions.broadcast('succubus_fx', { fx: n, x: p.x, y: p.y, z: p.z, id }), at = e => c.pos.get(e);
+  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:survival', 'system:harm', 'system:minds', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter'],
+  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:minds': minds, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins }) {
+    const c = ecs.c, mind = new Map(), kisses = new Map(), legs = minds.legs(GOBLIN, { most: 700 }), walker = legs.walker;
+    const night = () => time.night(.3), fx = (n, p, id = 0) => sessions.broadcast('succubus_fx', { fx: n, x: p.x, y: p.y, z: p.z, id }), at = e => c.pos.get(e);
     let now = 0, searches = 0, dark = false;
     // ---- her victims
     const alive = T => !!T && (T.s ? [...sessions].includes(T.s) && survival.on && !survival.busy(T.s) && !c.abilities.get(T.e)?.fly && !c.abilities.get(T.e)?.god : crit.all.has(T.e) && T.m.hp > 0 && !T.m.dead && !T.m.proof && !(T.m.lift !== undefined));
     const chest = T => { const p = at(T.e); return { x: p.x, y: p.y + (T.s ? 1.2 : T.m.k.h * .65), z: p.z }; }, head = p => ({ x: p.x, y: p.y + 1.5, z: p.z });
     /** everybody a succubus could want: { e, s, m } */
-    function* people() { for (const s of sessions) if (at(s.e)) yield { e: s.e, s }; for (const [e, m] of crit.all) if (HUMANS.has(m.k.name)) yield { e, m }; }
+    function* people() { for (const s of sessions) if (at(s.e)) yield { e: s.e, s }; for (const [e, m] of crit.all) if (m.k.person) yield { e, m }; }
     const free = T => alive(T) && !c.charm.has(T.e), clear = (p, q) => { const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), n = Math.ceil(d / .4); for (let i = 1; i < n; i++) if (physics.pointSolid(p.x + (q.x - p.x) * i / n, p.y + (q.y - p.y) * i / n, p.z + (q.z - p.z) * i / n)) return false; return !crit.cover?.(p, q); };
     function prey(u, p) { let best = null, bs = 1e9; for (const T of people()) { if (!free(T)) continue; const q = at(T.e), d = dist(p, q); if (d > (T.s ? 30 : 22) || Math.abs(q.y - p.y) > 12) continue; const w = d * (T.s ? .75 : 1) + (u.prey?.e === T.e ? -5 : 0); if (w < bs) { bs = w; best = T; } } return best; }
     /** how much life is left, 0..1 */
@@ -43,7 +43,7 @@ const succubi = {
     const D = u => c.succubus.get(u.e);
     function act(u, a, who = 0) { const d = D(u); if (!d) return; if (u.act === a && !ACTS[a][1]) { if (d.who !== who) d.who = who; return; } u.act = a; u.at = 0; u.done = false; d.act = a; d.who = who; d.n = d.n + 1 & 255; }
     function go(u, mode) { if (u.mode === 'gone') return; if (['lure', 'drain'].includes(u.mode) && !['lure', 'drain'].includes(mode)) letGo(u); u.mode = mode; u.t = 0; u.m.look = undefined; u.nav = null; if (!['leap', 'glide'].includes(mode)) u.m.lift = undefined; if (['hunt', 'idle'].includes(mode)) act(u, 0); }
-    const face = (u, q) => { const p = at(u.e); u.m.yaw = Math.atan2(q.x - p.x, q.z - p.z); u.m.look = undefined; }, still = u => { u.m.sp = 0; c.critter.get(u.e).state = ST.idle; };
+    const face = (u, q) => { const p = at(u.e); u.m.yaw = Math.atan2(q.x - p.x, q.z - p.z); u.m.look = undefined; }, still = minds.still;
     function leave(u) { if (u.mode === 'leave' || u.mode === 'gone') return; go(u, 'leave'); u.m.proof = true; still(u); act(u, A.leave); }
     /** walks to t; true when there (or when there is no way) */
     function walk(u, p, t, sp, dt, near) {
@@ -162,17 +162,18 @@ const succubi = {
       all: mind, vanish, swipe, spawn, adopt, go, leave, act, blow, charm, alive, people, letGo,
       update(dt) {
         now += dt; searches = 0; hours(dt); kissing(dt);
-        for (const [e, m] of crit.all) if (m.k.name === 'succubus' && !m.own) adopt(e);
-        for (const [e, u] of [...mind]) {
-          const p = at(e), cr = c.critter.get(e), m = u.m; if (!p || !cr) continue; u.t += dt; u.at += dt; if (m.dead || u.mode === 'gone') continue;
-          if (u.dawn !== undefined && !u.called && (u.dawn -= dt) < 0 && u.mode !== 'leave') { leave(u); continue; }
-          if (u.mode === 'arrive') { still(u); if (u.t > 2) { m.proof = false; go(u, 'hunt'); u.prey = null; } continue; } if (u.mode === 'leave') { still(u); if (u.t > 1.5) entities.remove(e); continue; } if (u.mode === 'sated') { still(u); if (u.t > 1.9) leave(u); continue; }
-          if (u.mode === 'sit') { still(u); act(u, A.sit); if ((u.calm -= dt) < 0) go(u, 'hunt'); continue; }
+        for (const e of minds.strays('succubus')) adopt(e);
+        minds.run(mind, dt, { before(u) {
+          const e = u.e, m = u.m; u.t += dt; u.at += dt; if (u.mode === 'gone') return true;
+          if (u.dawn !== undefined && !u.called && (u.dawn -= dt) < 0 && u.mode !== 'leave') { leave(u); return true; }
+          if (u.mode === 'arrive') { still(u); if (u.t > 2) { m.proof = false; go(u, 'hunt'); u.prey = null; } return true; } if (u.mode === 'leave') { still(u); if (u.t > 1.5) entities.remove(e); return true; } if (u.mode === 'sated') { still(u); if (u.t > 1.9) leave(u); return true; }
+          if (u.mode === 'sit') { still(u); act(u, A.sit); if ((u.calm -= dt) < 0) go(u, 'hunt'); return true; }
           { const w = STYLES.indexOf(u.mode === 'lure' ? 'hunter' : 'flirt'), d = D(u); if (d.style !== w) d.style = w; }
-          if (m.stun > 0) { if (u.v) free1(u); if (u.act) act(u, 0); continue; }
+          return false;
+         }, stunned(u) { if (u.v) free1(u); if (u.act) act(u, 0); }, think(u, p, cr) {
           if (u.mode === 'leap') leaping(u, p, cr, dt); else if (u.mode === 'perch') { still(u); const q = u.prey && alive(u.prey) && at(u.prey.e); if (q) face(u, q); if (u.act === A.kiss) { if (!u.done && u.at > KISS_AT) { u.done = true; blow(u, p); } if (u.at > 1.1) glide(u); } else if (u.t > u.wait) { if (!q) go(u, 'hunt'); else if (u.kissT < 2 && clear(head(p), chest(u.prey))) { u.kissT = rnd(5, 8); act(u, A.kiss, u.prey.e + 1); } else glide(u); } } else if (u.mode === 'glide') gliding(u, p, cr, dt);
           else if (u.mode === 'smoke') smoking(u, p); else if (u.mode === 'lure') luring(u, p, cr, dt); else if (u.mode === 'drain') draining(u, p, cr, dt); else if (u.mode === 'hunt') hunt(u, p, cr, dt); else idle(u, p, cr, dt);
-        }
+        } });
       },
     };
   },

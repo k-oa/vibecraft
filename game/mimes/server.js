@@ -14,17 +14,18 @@
 import { balloonAnimals } from './balloons.js';
 import { ACTS, A, NAMES, BEAT, LAST, LIFE, MOST, petOf, gest, kindOf, solidGlass, panes, through, BOX, isFemale, PROP, KP, NEEDS, LINGER, FLOOR, floorY, slotAt, balloonAt } from './shared.js';
 import { GESTURES } from '../../client/anim/clips/gestures.js';
-import { makeWalker, GOBLIN } from '../trolls/path.js';
-import { ST } from '../critters/server.js';
+import { GOBLIN } from '../critters/path.js';
+import { ST } from '../critters/states.js';
+import { rnd, chance, pick, wrap, dist } from '../critters/minds.js';
 import { touches } from '../combat/shared.js';
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SEE = 13, NUMBERS = [['wall', 3], ['box', 2.5], ['rope', 2], ['ladder', 2], ['flower', 2], ['balloon', 2], ['dog', 2], ['chair', 1.6], ['lean', 1.4], ['lift', 1.6], ['stairs', 1.6], ['heart', 1.2], ['hush', .7], ['floor', 2.2]], QUIET = ['look', 'scratch', 'stretch', 'sneeze', 'yawn', 'nod', 'shrug'];
+const SEE = 13, NUMBERS = [['wall', 3], ['box', 2.5], ['rope', 2], ['ladder', 2], ['flower', 2], ['balloon', 2], ['dog', 2], ['chair', 1.6], ['lean', 1.4], ['lift', 1.6], ['stairs', 1.6], ['heart', 1.2], ['hush', .7], ['floor', 2.2]], QUIET = ['look', 'scratch', 'stretch', 'sneeze', 'yawn', 'nod', 'shrug'];
 
 const mimes = {
-  name: 'mimes', order: 57.5, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'system:critters', 'system:survival', 'system:harm', 'system:push', 'system:use', 'system:time', 'system:weather', 'system:fire', 'system:physicsWorld', 'system:goblins', 'wind'],
-  create({ ecs, entities, events, sessions, world, registry, physics, commands, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:push': push, 'system:use': hands, 'system:time': time, 'system:weather': weather, 'system:fire': fire, 'system:goblins': goblins, wind }) {
-    const c = ecs.c, mind = new Map(), glass = new Map(), props = new Map(), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)], dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), air = { x: 0, y: 0, z: 0 };
-    const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; }, fall = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z)), gale = p => { wind.at(p.x, p.y + 1, p.z, air); return Math.hypot(air.x, air.z); };
-    const walker = makeWalker({ world, physics, registry }, GOBLIN); let now = 0, searches = 0;
+  name: 'mimes', order: 57.5, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'system:critters', 'system:survival', 'system:harm', 'system:push', 'system:use', 'system:minds', 'system:time', 'system:weather', 'system:fire', 'system:physicsWorld', 'system:goblins', 'wind'],
+  create({ ecs, entities, events, sessions, world, registry, physics, commands, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:push': push, 'system:use': hands, 'system:minds': minds, 'system:time': time, 'system:weather': weather, 'system:fire': fire, 'system:goblins': goblins, wind }) {
+    const c = ecs.c, mind = new Map(), glass = new Map(), props = new Map(), air = { x: 0, y: 0, z: 0 };
+    const night = () => time.night(), fall = p => weather.state.fallAt(p.x, p.y, p.z) > .25 && ['rain', 'snow'].includes(weather.state.local(p.x, p.y, p.z)), gale = p => { wind.at(p.x, p.y + 1, p.z, air); return Math.hypot(air.x, air.z); };
+    const legs = minds.legs(GOBLIN), walker = legs.walker; let now = 0, searches = 0;
     // ---- glass
     solidGlass(physics, c, e => c.pos.get(e));
     /** k: 0 a wall, 1 a box; q: quarter turns; life: seconds */
@@ -64,7 +65,7 @@ const mimes = {
     function say(g, name, d, who = 0) { const D = M_(g), id = name in A ? A[name] : gest(name); if (D.act === id && g.act === id && ACTS[name]?.loop && D.who === who) { g.d = Math.max(g.d, d ?? 0); return; } g.act = id; g.name = name; g.t = 0; g.d = d ?? ACTS[name]?.dur ?? GESTURES[name]?.dur ?? 3; if (g.use && PROP[g.use.k].slots[g.use.i][3] !== name) letGo(g); D.prop = g.use ? g.use.e + 1 : 0; D.slot = g.use ? g.use.i : 0; D.act = id; D.who = who; D.n = D.n + 1 & 255; g.beat = 0; if (name !== 'shield' && name !== 'wall' && name !== 'box') clearGlass(g); }
     function clearGlass(g) { if (g.glass !== null) { if (c.glass.has(g.glass)) entities.remove(g.glass); g.glass = null; } }
     function stop(g) { if (g.mode === 'cross' && g.name === 'shield') g.glass = null; clearGlass(g);   /* in a fight the pane stays where it is */ letGo(g); g.goal = null; if (g.air) { g.air = null; g.m.lift = undefined; } const D = M_(g); if (D?.act) { D.act = 0; D.who = 0; } g.act = 0; g.name = ''; g.d = 0; g.t = 0; }
-    const face = (g, q) => { const p = c.pos.get(g.e); g.m.yaw = Math.atan2(q.x - p.x, q.z - p.z); }, square = g => { const q = Math.round(g.m.yaw / (Math.PI / 2)); g.m.yaw = q * Math.PI / 2; return q & 3; };
+    const { face, still, speed, looks } = minds, square = g => { const q = Math.round(g.m.yaw / (Math.PI / 2)); g.m.yaw = q * Math.PI / 2; return q & 3; };
     /** its own real pane, half a block in front of the hands */
     function pane(g, life) { const p = c.pos.get(g.e), q = square(g), x = p.x + Math.sin(g.m.yaw) * .78, z = p.z + Math.cos(g.m.yaw) * .78; clearGlass(g); if (room(x, p.y, z, .1)) g.glass = put(0, x, p.y, z, q, life, g.e); }
     function part(g) { const o = g.pal; g.pal = null; g.pair = null; if (o && o.pal === g) { o.pal = null; o.pair = null; if (o.mode === 'idle') stop(o); } if (g.mode === 'idle') stop(g); }
@@ -97,7 +98,7 @@ const mimes = {
       return false;
     }
     function visiting(g, p, dt) { const V = g.visit; if (!c.glass.has(V.e) || (V.t += dt) > 9) { g.visit = null; g.glassOf = null; return; } if (!go(g, p, V, g.m.k.speed * 1.2, dt, .22)) return; p.x = V.x; p.z = V.z; g.m.yaw = V.yaw; still(g); g.visit = null; g.walk = null; say(g, 'wall', Math.min(LAST.wall, Math.max(3, glass.get(V.e).t - .3))); }
-    // ---- getting about: straight on, else along a searched way (../trolls/path.js)
+    // ---- getting about: straight on, else along a searched way (system:minds legs)
     function go(g, p, t, sp, dt, near = .5) {
       const m = g.m, cr = c.critter.get(g.e), d = dist(p, t); if (d < near) { m.sp = 0; cr.state = ST.idle; return true; } let N = g.nav; if (N) N.t -= dt;
       if (!N || N.t <= 0 && m.was) { const y = t.y ?? p.y; if (d < 24 && walker.straight(p, { x: t.x, y, z: t.z })) N = g.nav = { t: .35, pts: [] }; else if (searches < 1) { searches++; const f = walker.find(p, { x: t.x, y, z: t.z }, Math.max(near, .8), 700); N = g.nav = { t: 1.4, pts: f ? f.pts : [], i: 1, none: !f || !f.pts.length }; } else if (!N) return false; }
@@ -105,10 +106,9 @@ const mimes = {
       m.yaw = Math.atan2(q.x - p.x, q.z - p.z); m.sp = Math.min(sp, Math.max(.8, d * 4)); cr.state = ST.move;
       const l = g.last || (g.last = { x: p.x, z: p.z, t: 0 }); if ((l.t += dt) > .9) { if (Math.hypot(p.x - l.x, p.z - l.z) < sp * .2) { g.nav = null; g.jam = (g.jam || 0) + 1; if (g.jam > 2) { g.jam = 0; g.last = null; m.sp = 0; return true; } } else g.jam = 0; g.last = null; } return false;
     }
-    const still = g => { g.m.sp = 0; c.critter.get(g.e).state = ST.idle; };
     /** the nearest player who is awake and not flying: {s, q, d} */
-    function guest(p, r) { let b = null; for (const s of sessions) { const q = sessions.pos(s); if (!q || c.abilities.get(s.e)?.fly) continue; const d = dist(p, q); if (d < r && Math.abs(q.y - p.y) < 6 && (!b || d < b.d)) b = { s, q, d }; } return b; }
-    const looks = (s, q, p, w = .75) => Math.abs(wrap(Math.atan2(p.x - q.x, p.z - q.z) - (c.avatar.get(s.e)?.yaw ?? 0))) < w, speed = s => { const v = c.vel.get(s.e); return v ? Math.hypot(v.x, v.z) : 0; }, anim = s => c.avatar.get(s.e)?.anim ?? -1;
+    const guest = (p, r) => minds.nearest(p, r, s => !c.abilities.get(s.e)?.fly);
+    const anim = s => c.avatar.get(s.e)?.anim ?? -1;
     const real = s => survival.on && !survival.busy(s) && !c.abilities.get(s.e)?.fly;
 
     // ---- what happens to them
@@ -246,14 +246,16 @@ const mimes = {
     return {
       all: mind, glass, props, pets, adopt, put, say, perform, stop,
       update(dt) {
-        now += dt; searches = 0; for (const [e, m] of crit.all) if (m.k.name === 'mime' && !m.own) adopt(e); for (const s of sessions) if (s.boxed > 0) s.boxed -= dt;
+        now += dt; searches = 0; for (const e of minds.strays('mime')) adopt(e); for (const s of sessions) if (s.boxed > 0) s.boxed -= dt;
         for (const [e, w] of glass) if ((w.t -= dt) <= 0) entities.remove(e); for (const [e, w] of [...props]) { if (w.by.some(o => o && !o.gone && mind.has(o.e))) w.t = Math.max(w.t, LINGER); else if ((w.t -= dt) <= 0) { entities.remove(e); continue; } const q = c.mimeprop.get(e), l = Math.min(LINGER, Math.ceil(w.t)); if (q && q.left !== l) q.left = l; } shots(); balloons(); heavy(); pets.update(dt);
-        for (const [e, g] of mind) {
-          const p = c.pos.get(e), cr = c.critter.get(e), m = g.m; if (!p || !cr || m.dead) continue; g.t += dt; m.look = undefined; if (g.lost > 0 && g.mode !== 'cross') g.lost -= dt; 
-          if (m.charmed) { if (g.pal) part(g); if (g.act || g.use) stop(g); g.mode = 'idle'; g.goal = g.visit = g.walk = g.copying = null; continue; } if (m.stun > 0) continue; if (fire.burns(e)) { if (g.pal) part(g); if (g.act) stop(g); cr.state = ST.move; m.sp = m.k.run; m.yaw += rnd(-1, 1) * dt * 8; continue; }
-          if (['flinch', 'nono', 'sob', 'cower', 'shock', 'point', 'heart', 'plop'].includes(g.name) && g.mode !== 'cross') { still(g); if (g.t > g.d) stop(g); continue; }
+        minds.run(mind, dt, {
+         before(g) { g.t += dt; g.m.look = undefined; if (g.lost > 0 && g.mode !== 'cross') g.lost -= dt; },
+         led(g) { if (g.pal) part(g); if (g.act || g.use) stop(g); g.mode = 'idle'; g.goal = g.visit = g.walk = g.copying = null; }, burning(g, p, cr) { if (g.pal) part(g); if (g.act) stop(g); cr.state = ST.move; },
+         think(g, p, cr) {
+          if (['flinch', 'nono', 'sob', 'cower', 'shock', 'point', 'heart', 'plop'].includes(g.name) && g.mode !== 'cross') { still(g); if (g.t > g.d) stop(g); return; }
           if (g.mode === 'idle' && !g.set) { g.windy = gale(p) > 6.1 && !under(p) ? g.windy + dt : Math.min(0, g.windy); if (g.windy > 1.6) takeOff(g); } if (g.mode === 'fly') flying(g, p, cr, dt); else if (g.set) building(g, p, dt); else if (g.mode === 'cross') cross(g, p, cr, dt); else if (g.mode === 'friend') friend(g, p, cr, dt); else idle(g, p, cr, dt);
-        }
+         },
+        });
       },
     };
   },

@@ -1,13 +1,14 @@
 // Balloon animals (server): the one thing a mime makes that can be seen. When it has a moment to itself in a fight (you sit in its box, stand on it, are behind glass or far away) it blows up
 // a long balloon and twists it into a dog, a rabbit, a giraffe or a bird, three at most. They go for whoever it is cross with, each in its own way, have 1 hp and pop: that gives everybody
 // around a push. Bodies are animals (critters.json: balloon_*, of rubber); glass that its mime has put up does not stop them: they go right through it, and so do their blows. Without the mime that made them, or once it is not cross any more, the air goes out of them.
-import { ST } from '../critters/server.js';
+import { ST } from '../critters/states.js';
+import { rnd, dist } from '../critters/minds.js';
 import { PETS, MOST } from './shared.js';
 // near: how close it goes; wind: seconds of warning; reach, dmg, kb: the blow; rest: seconds until the next one
 const WAYS = { balloon_dog: { near: 1.3, wind: .4, reach: 1.55, dmg: 1, kb: 4, rest: 1.2 }, balloon_rabbit: { near: 3, wind: .36, reach: .9, dmg: 1, kb: 5, rest: 1.5 }, balloon_giraffe: { near: 2, wind: .62, reach: 2.6, dmg: 2, kb: 7, rest: 2.1 }, balloon_bird: { near: 3.2, wind: .42, reach: 1, dmg: 1, kb: 4, rest: 2.4 } };
 
 export function balloonAnimals({ c, crit, events, sessions, survival, harm, push, entities, go, fx }) {
-  const all = new Map(), rnd = (a, b) => a + Math.random() * (b - a), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), of = g => { let n = 0; for (const b of all.values()) if (b.owner === g && !b.out) n++; return n; };
+  const all = new Map(), of = g => { let n = 0; for (const b of all.values()) if (b.owner === g && !b.out) n++; return n; };
   /** one more for mime g: kind (index in PETS), colour. Returns the entity or null */
   function make(g, kind, colour, x, y, z) { if (of(g) >= MOST) return null; const e = crit.add(PETS[kind], x, y, z, colour), m = crit.all.get(e); m.own = m.sure = m.noGlass = true; m.yaw = g.m.yaw; c.critter.get(e).yaw = g.m.yaw; m.ty = y + 1; c.vel.get(e).y = 3; all.set(e, { e, m, owner: g, way: WAYS[PETS[kind]], t: 0, phase: 'born', rest: rnd(.3, 1), side: Math.random() < .5 ? 1 : -1, a: rnd(0, 6.28) }); return e; }
   events.on('critterDied', (e, k, p) => { const b = all.get(e); if (b) pop(b, p); });
