@@ -9,7 +9,7 @@
 // it back into the world as blocks.
 export default {
   name: 'physics',
-  requires: ['core', 'player', 'entities', 'chemistry', 'fire', 'structure'],
+  requires: ['core', 'push', 'player', 'entities', 'chemistry', 'fire', 'structure'],
   sides: ['server', 'client'],
   messages: {
     // a block of a grid (local cell coordinates): break it, place against its face, use an item on it

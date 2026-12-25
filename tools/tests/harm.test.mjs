@@ -35,4 +35,5 @@ ok(harm.hurt(999999, 5) === 0, 'what belongs to no group cannot be hurt');
 
 // ---- the last harm decides how one falls
 { stand(); const n = cl.of('faint').length; harm.hurt(s.e, 10, { kind: 'bolt' }); ticks(1); ok(cl.of('faint').length === n + 1 && cl.of('faint').at(-1).kind === K.bolt.cause, 'lightning is its own way to fall'); }
+{ clear(); stand(); const G = get('system:goblins'), e = crit.add('goblin', X + 4, Y, Z); ticks(3); const g = G.all.get(e); g.mode = 'fight'; g.target = s; harm.hurt(s.e, 10, { kind: 'arrow' }); ok(g.mode === 'idle' && g.notice === 12, 'and goblins cheer when somebody is knocked out, by whatever blow'); clear(); }
 end();

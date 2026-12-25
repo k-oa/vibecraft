@@ -82,7 +82,7 @@ const trolls = {
     });
 
     // ---- blows
-    const struck = (T, s, dmg, dx, dz, k, up) => { const d = Math.hypot(dx, dz) || 1; return harm.attack(T.e, s, { n: dmg, kind: 'troll', push: [dx / d * k, up, dz / d * k], quiet: true }) === 'hit'; };
+    const struck = (T, s, dmg, dx, dz, k, up) => { const d = Math.hypot(dx, dz) || 1; return harm.attack(T.e, s, { n: dmg, kind: 'troll', thrown: { x: dx / d * k, y: up, z: dz / d * k }, quiet: true }) === 'hit'; };
     const front = (p, yaw, d) => ({ x: p.x + Math.sin(yaw) * d, y: p.y, z: p.z + Math.cos(yaw) * d });
     function strike(T) {
       const p = P(T), a = T.act, yaw = c.critter.get(T.e).yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);

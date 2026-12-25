@@ -3,7 +3,7 @@
 // (catch her, or wait: you always get it back), a tug at the feet. They like things from the land and dive for a treasure in return (treasure.js). Who has no breath left under water gets a kiss, and with it air: he holds on for nine seconds while she is on her way.
 // Their bodies are animals of kind 'mermaid' (game/critters: health, being hurt); here are their minds and how they swim (server.js), their looks (client/looks.js), what one sees and hears (client.js).
 export default {
-  name: 'mermaids', requires: ['core', 'player', 'critters', 'entities', 'physics', 'survival', 'combat', 'time', 'weather', 'chemistry', 'avatar', 'goblins', 'succubi'], sides: ['server', 'client'],
+  name: 'mermaids', requires: ['core', 'push', 'player', 'critters', 'entities', 'physics', 'survival', 'combat', 'time', 'weather', 'chemistry', 'avatar', 'goblins', 'succubi'], sides: ['server', 'client'],
   components: {
     mermaid: { sync: 'all', fields: { look: 'u32', act: 'u8', n: 'u8', who: 'u32', seat: 'u8', thing: 'str' } },   // look: seed; act: shared.js, n counts up whenever one begins; who: entity + 1 she is busy with; seat: 1 = sits on a rock; thing: what she holds
     treasure: { sync: 'all', fields: { item: 'str' } },   // something she has brought up

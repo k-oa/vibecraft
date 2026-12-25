@@ -1,8 +1,8 @@
 // Harm (server). See module.js.
 const harm = {
-  name: 'harm', order: 36, deps: ['ecs', 'events', 'sessions', 'resources', 'system:players', 'system:matter', 'system:fire'],
-  create({ ecs, events, sessions, resources, 'system:players': players, 'system:matter': matter, 'system:fire': fire }) {
-    const K = resources.harm.kinds, c = ecs.c, groups = new Map();
+  name: 'harm', order: 36, deps: ['events', 'sessions', 'resources', 'system:push', 'system:matter', 'system:fire'],
+  create({ events, sessions, resources, 'system:push': push, 'system:matter': matter, 'system:fire': fire }) {
+    const K = resources.harm.kinds, groups = new Map();
     const known = kind => { if (!K[kind]) throw new Error(`No harm of kind "${kind}" (shared/resources/harm.json)`); return K[kind]; };
     const groupOf = e => { for (const G of groups.values()) if (G.has(e)) return G; return null; };
     /** the share that gets through what it is made of, wears and holds: 1 = all of it */
@@ -17,12 +17,12 @@ const harm = {
     /** is he just dodging? Whoever struck at him (who: an entity, null for a thing that flies) stands there dazed. quiet: without the stars */
     function evades(who, s, quiet = false) { if (!(s.dodgeT > 0)) return false; if (who !== null) { if (!quiet) sessions.broadcast('critter_fx', { id: who, fx: 6 }); events.emit('perfectDodge', s, who); } return true; }
     /**
-     * somebody (who: entity, or null: a thing that flies) strikes at a player who is within its reach. n half hearts, kind, push [x, y, z], web: seconds in silk, heat: it burns.
+     * somebody (who: entity, or null: a thing that flies) strikes at a player who is within its reach. n half hearts, kind, thrown {x, y, z} (system:push), web: seconds in silk, heat: it burns.
      * -> 'dodged' | 'missed' (whirls with the sword, has fainted or just woken up) | 'hit'
      */
-    function attack(who, s, { n = 0, kind = 'blow', push = null, web = 0, heat = 0, quiet = false } = {}) {
+    function attack(who, s, { n = 0, kind = 'blow', thrown = null, web = 0, heat = 0, quiet = false } = {}) {
       if (evades(who, s, quiet)) return 'dodged'; const P = groups.get('player'); if (P.busy(s) || s.whirl > 0) return 'missed';
-      if (push) players.push(s, push[0], push[1], push[2]); if (web) P.web(s, web); if (n) hurt(s.e, n, { kind, src: who ?? undefined }); if (heat) P.scorch(s, heat); return 'hit';
+      if (thrown) push.push(s.e, thrown); if (web) P.web(s, web); if (n) hurt(s.e, n, { kind, src: who ?? undefined }); if (heat) P.scorch(s, heat); return 'hit';
     }
     /** something landed with this speed (blocks a second, downwards) */
     function fell(e, speed) { const N = K.fall[groupOf(e)?.name]; if (N && speed > N.safe) hurt(e, (speed - N.from) * N.each, { kind: 'fall' }); }
@@ -46,7 +46,6 @@ const harm = {
       if (has('fire')) events.on('burns', (e, sec) => { if (!G.has(e)) return; const N = K.fire[name]; if (!N.every) hurt(e, N.each * sec, { kind: 'fire' }); else if (G.burning(e, sec, N.every)) hurt(e, N.each, { kind: 'fire' }); });
       return G;
     }
-    void c;
     return { hurt, attack, evades, fell, group, groupOf, through, kinds: K };
   },
 };

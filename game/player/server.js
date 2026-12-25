@@ -7,9 +7,11 @@ import { inWorld } from '../../shared/world/coords.js';
 
 const players = {
   name: 'players', order: 5,
-  deps: ['ecs', 'events', 'sessions', 'validator', 'world', 'registry', 'items', 'shapes', 'rules', 'actions'],
-  create({ ecs, events, sessions, validator, world, registry, items, shapes, rules, actions }) {
+  deps: ['ecs', 'events', 'sessions', 'validator', 'world', 'registry', 'items', 'shapes', 'rules', 'actions', 'system:push'],
+  create({ ecs, events, sessions, validator, world, registry, items, shapes, rules, actions, 'system:push': push }) {
     const c = ecs.c, P = rules.player;
+    // a player moves himself, so a push is sent to him: he adds it to his own speed
+    push.kind('player', { mid: .8, has: e => c.player.has(e), *all() { for (const s of sessions) yield s.e; }, take(e, v) { const s = sessions.get(c.owner.get(e).session); s.send('correct', { set: false, x: 0, y: 0, z: 0, vx: v.x, vy: v.y, vz: v.z }); return true; } });
     events.on('join', s => {
       c.player.set(s.e, { name: s.name });
       c.avatar.set(s.e, { yaw: 0, ground: true, anim: -1, held: '', face: 0, glide: false, cling: false });
@@ -28,7 +30,7 @@ const players = {
       // the glider: the server keeps its own stamina count (update below); gliding without stamina is not shown and the
       // player is pulled down
       a.glide = m.glide && validator.acceptGlide(s, s.stamina);
-      if (m.glide && !a.glide && s.cheatT <= 0) { s.cheatT = 1; s.send('correct', { set: false, x: 0, y: 0, z: 0, vx: 0, vy: -10, vz: 0 }); }
+      if (m.glide && !a.glide && s.cheatT <= 0) { s.cheatT = 1; push.push(s.e, { x: 0, y: -10, z: 0 }); }
     });
     // would a block with this shape at (x,y,z) overlap any player?
     function blocksPlayer(x, y, z, id, state) {
@@ -84,9 +86,8 @@ const players = {
       inventory: s => c.inventory.get(s.e),
       give(s, name, n = 1) { Inv.add(c.inventory.get(s.e), name, n); },
       take(s, name, n = 1) { return Inv.take(c.inventory.get(s.e), name, n); },
-      /** move a player from the server: teleport (set) or push (add velocity) */
+      /** move a player from the server (a push: system:push) */
       teleport(s, x, y, z) { if (!inWorld(x, y, z)) return false; const p = c.pos.get(s.e); p.x = x; p.y = y; p.z = z; s.send('correct', { set: true, x, y, z, vx: 0, vy: 0, vz: 0 }); },
-      push(s, vx, vy, vz) { s.send('correct', { set: false, x: 0, y: 0, z: 0, vx, vy, vz }); },
     };
   },
 };

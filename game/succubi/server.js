@@ -16,8 +16,8 @@ import { OUTFITS } from './outfits.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const succubi = {
-  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:players', 'system:survival', 'system:harm', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter'],
-  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:harm': harm, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins }) {
+  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'system:critters', 'system:survival', 'system:harm', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter'],
+  create({ ecs, entities, events, sessions, world, registry, physics, commands, terrain, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins }) {
     const c = ecs.c, mind = new Map(), kisses = new Map(), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)], dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), walker = makeWalker({ world, physics, registry }, GOBLIN);
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .3 && u < .7; }, fx = (n, p, id = 0) => sessions.broadcast('succubus_fx', { fx: n, x: p.x, y: p.y, z: p.z, id }), at = e => c.pos.get(e);
     let now = 0, searches = 0, dark = false;
@@ -80,7 +80,7 @@ const succubi = {
     // ---- the claws: before her. pounce = out of the air: that throws him off his feet
     function claw(u, p, pounce) {
       for (const T of [...people()]) { if (!alive(T) || c.charm.has(T.e)) continue; const q = at(T.e), d = dist(p, q); if (d > CLAW || Math.abs(q.y - p.y) > 1.5 || d > .5 && Math.abs(wrap(Math.atan2(q.x - p.x, q.z - p.z) - u.m.yaw)) > 1.2 || !clear(head(p), chest(T))) continue; const k = 1 / (d || 1), f = pounce ? 3.6 : 2.4;
-        if (T.s) { if (harm.attack(u.e, T.s, { n: 2, kind: 'claw', push: [(q.x - p.x) * k * f, pounce ? 3.2 : 1.8, (q.z - p.z) * k * f], quiet: true }) !== 'hit') continue; } else harm.hurt(T.e, 6, { from: p, kb: 4, up: pounce ? 3 : 2, stun: pounce ? 1.2 : .5, kind: 'claw', src: u.e }); if (pounce) fx(4, q, T.e); }
+        if (T.s) { if (harm.attack(u.e, T.s, { n: 2, kind: 'claw', thrown: { x: (q.x - p.x) * k * f, y: pounce ? 3.2 : 1.8, z: (q.z - p.z) * k * f }, quiet: true }) !== 'hit') continue; } else harm.hurt(T.e, 6, { from: p, kb: 4, up: pounce ? 3 : 2, stun: pounce ? 1.2 : .5, kind: 'claw', src: u.e }); if (pounce) fx(4, q, T.e); }
       fx(3, { x: p.x, y: p.y, z: p.z }, u.e);
     }
     // ---- the rose smoke: gone here, there behind him

@@ -12,8 +12,8 @@ import { WANTS, bring } from './treasure.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SHY = 3, FRIEND = 6, HOLD = 9;   // HOLD: seconds somebody without air holds on while a mermaid is on her way
 
 const mermaids = {
-  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'items', 'system:critters', 'system:players', 'system:survival', 'system:time', 'system:matter'],
-  create({ ecs, entities, events, sessions, world, physics, commands, terrain, items, 'system:critters': crit, 'system:players': players, 'system:survival': survival, 'system:time': time, 'system:matter': matter }) {
+  name: 'mermaids', order: 57.8, deps: ['ecs', 'entities', 'events', 'sessions', 'world', 'registry', 'physics', 'commands', 'terrain', 'items', 'system:critters', 'system:players', 'system:push', 'system:survival', 'system:time', 'system:matter'],
+  create({ ecs, entities, events, sessions, world, physics, commands, terrain, items, 'system:critters': crit, 'system:players': players, 'system:push': push, 'system:survival': survival, 'system:time': time, 'system:matter': matter }) {
     const c = ecs.c, mind = new Map(), homes = new Map(), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p, pick = l => l[Math.floor(Math.random() * l.length)], F = Math.floor, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), at = e => c.pos.get(e);
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .32 && u < .68; }, fx = (n, p, id = 0) => sessions.broadcast('mermaid_fx', { fx: n, x: p.x, y: p.y, z: p.z, id });
     const wet = (x, y, z) => cellLiquid(world.cell(F(x), F(y), F(z))), solid = (x, y, z) => physics.solidCell(F(x), F(y), F(z)); let now = 0, look = 0, deepT = 0;
@@ -102,8 +102,8 @@ const mermaids = {
     function save(u, p, J, dt) {
       const s = J.s, q = at(s.e), V = s.v; if (![...sessions].includes(s) || V.out > 0 || J.t > 25) { s.saver = null; rest(u); return; } const d = Math.hypot(p.x - q.x, p.z - q.z), dy = q.y - p.y;
       if (J.step === 0) { if (!under(s) && V.air > 12) { s.saver = null; rest(u); act(u, A.wave); return; } const a = Math.atan2(p.x - q.x, p.z - q.z), t = { x: q.x + Math.sin(a) * .7, z: q.z + Math.cos(a) * .7 }; u.go = { x: t.x, y: q.y, z: t.z, sp: 9.5 }; if (d < 1.15 && Math.abs(dy) < .6 || d < 1.6 && Math.abs(dy) < 1.6 && (J.stuck = (J.stuck || 0) + dt) > .4 ) { J.step = 1; J.t = 0; act(u, A.kiss, s.e + 1); fx(4, q, s.e); like(u.H, s, 2); } return; }
-      if (J.step === 1) { const a = Math.atan2(p.x - q.x, p.z - q.z), k = Math.min(1, dt * 8); face(u, q); u.go = null; c.vel.get(u.e).y = 0; p.x += (q.x + Math.sin(a) * .66 - p.x) * k; p.z += (q.z + Math.cos(a) * .66 - p.z) * k; p.y += (q.y - p.y) * k; if (u.at > KISS_FROM) V.air = Math.min(100, Math.max(V.air, 4) + 130 * dt); if (u.at > KISS_TO + .15) { J.step = 2; J.t = 0; V.air = 100; s.say('The mermaid gave you her breath'); players.push(s, 0, 4.2, 0); } return; }
-      face(u, q); if (under(s) && J.t < 3) { u.go = { x: q.x + Math.sin(u.m.yaw) * -.8, y: q.y - 1.1, z: q.z - Math.cos(u.m.yaw) * .8, sp: 6, look: true }; if ((J.up = (J.up || 0) - dt) < 0) { J.up = .5; players.push(s, 0, 3.4, 0); } } else { s.saver = null; rest(u); act(u, A.giggle); }
+      if (J.step === 1) { const a = Math.atan2(p.x - q.x, p.z - q.z), k = Math.min(1, dt * 8); face(u, q); u.go = null; c.vel.get(u.e).y = 0; p.x += (q.x + Math.sin(a) * .66 - p.x) * k; p.z += (q.z + Math.cos(a) * .66 - p.z) * k; p.y += (q.y - p.y) * k; if (u.at > KISS_FROM) V.air = Math.min(100, Math.max(V.air, 4) + 130 * dt); if (u.at > KISS_TO + .15) { J.step = 2; J.t = 0; V.air = 100; s.say('The mermaid gave you her breath'); push.push(s.e, { x: 0, y: 4.2, z: 0 }); } return; }
+      face(u, q); if (under(s) && J.t < 3) { u.go = { x: q.x + Math.sin(u.m.yaw) * -.8, y: q.y - 1.1, z: q.z - Math.cos(u.m.yaw) * .8, sp: 6, look: true }; if ((J.up = (J.up || 0) - dt) < 0) { J.up = .5; push.push(s.e, { x: 0, y: 3.4, z: 0 }); } } else { s.saver = null; rest(u); act(u, A.giggle); }
     }
     // ---- tricks
     function trick(u, p, v) {
@@ -112,7 +112,7 @@ const mermaids = {
     function splash(u, p, J) {
       const s = J.s, q = at(s.e), d = dist(p, q); if (J.t > 9 || ![...sessions].includes(s)) return rest(u);
       if (J.step === 0) { if (u.seat) { J.step = 1; face(u, q); act(u, A.splash, s.e + 1); return; } const a = Math.atan2(p.x - q.x, p.z - q.z), t = { x: q.x + Math.sin(a) * 2.6, z: q.z + Math.cos(a) * 2.6 }, top = foot(u) ?? p.y; if (!wet(t.x, top - .8, t.z)) { const e = pool(q, 1.6, 4.4, q.y); if (e) { t.x = e.x; t.z = e.z; } } if (swim(u, t, top - FLOAT, 5) || d < 3.4 && J.t > .6) { J.step = 1; u.go = null; face(u, q); act(u, A.splash, s.e + 1); } return; }
-      face(u, q); if (!u.done && u.at > SPLASH_AT) { u.done = true; fx(1, { x: p.x + Math.sin(u.m.yaw), y: foot(u) ?? p.y, z: p.z + Math.cos(u.m.yaw) }, s.e); if (d < 6.5) { matter.setWet(s.e, 100); c.doused.set(s.e, { on: 1 }); s.doused = 0; if (survival.on) players.push(s, Math.sin(u.m.yaw) * 2.4, 2, Math.cos(u.m.yaw) * 2.4); like(u.H, s, .3, 7); } } if (u.act !== A.splash) { act(u, A.giggle); job2(u, s); }
+      face(u, q); if (!u.done && u.at > SPLASH_AT) { u.done = true; fx(1, { x: p.x + Math.sin(u.m.yaw), y: foot(u) ?? p.y, z: p.z + Math.cos(u.m.yaw) }, s.e); if (d < 6.5) { matter.setWet(s.e, 100); c.doused.set(s.e, { on: 1 }); s.doused = 0; if (survival.on) push.push(s.e, { x: Math.sin(u.m.yaw) * 2.4, y: 2, z: Math.cos(u.m.yaw) * 2.4 }); like(u.H, s, .3, 7); } } if (u.act !== A.splash) { act(u, A.giggle); job2(u, s); }
     }
     /** laughs, and is gone */
     const job2 = (u, s) => { u.job = { k: 'giggle', t: 0, d: 1.8, s, gone: true }; };
@@ -127,7 +127,7 @@ const mermaids = {
     function tug(u, p, J, dt) {
       const s = J.s, q = at(s.e); if (![...sessions].includes(s) || J.step < 2 && (!afloat(s) || s.v.air < 60 || survival.busy(s)) || J.t > 9) return rest(u);
       if (J.step === 0) { u.go = { x: q.x, y: q.y - 2.1, z: q.z, sp: 7 }; if (dist(p, q) < .7 && Math.abs(p.y - q.y + 2.1) < .8 || dist(p, q) < .8 && J.t > 3) { J.step = 1; J.t = 0; act(u, A.tug, s.e + 1); fx(2, q, s.e); } return; }
-      if (J.step === 1) { u.go = { x: q.x, y: q.y - 2, z: q.z, sp: 6, look: true }; if ((J.pull = (J.pull || 0) - dt) < 0) { J.pull = .3; players.push(s, 0, -2.6, 0); } if (J.t > 1.25 || s.v.air < 60) { J.step = 2; J.t = 0; act(u, 0); players.push(s, 0, 5, 0); const t = pool(q, 1.4, 2.6, q.y); J.q = t; } return; }
+      if (J.step === 1) { u.go = { x: q.x, y: q.y - 2, z: q.z, sp: 6, look: true }; if ((J.pull = (J.pull || 0) - dt) < 0) { J.pull = .3; push.push(s.e, { x: 0, y: -2.6, z: 0 }); } if (J.t > 1.25 || s.v.air < 60) { J.step = 2; J.t = 0; act(u, 0); push.push(s.e, { x: 0, y: 5, z: 0 }); const t = pool(q, 1.4, 2.6, q.y); J.q = t; } return; }
       const t = J.q; if (J.t < 2.5 && t && !swim(u, t, t.y - FLOAT, 6)) return; u.go = null; face(u, q); act(u, A.giggle); like(u.H, s, .5, 7); job2(u, s);
     }
     // ---- on the rock and round about

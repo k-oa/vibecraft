@@ -258,7 +258,7 @@ const goblins = {
       for (const [e, b] of shots) {
         const p = c.pos.get(e), v = c.vel.get(e); if (!p || !v || c.stuck.has(e) || Math.hypot(v.x, v.y, v.z) < 4.5) { shots.delete(e); continue; } let hit = null; const n = Math.max(1, Math.ceil(Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) / .2));
         for (const s of sessions) { const q = sessions.pos(s); if (survival.busy(s) || !survival.on) continue; for (let i = 0; i <= n && !hit; i++) { const x = b.x + (p.x - b.x) * i / n, y = b.y + (p.y - b.y) * i / n, z = b.z + (p.z - b.z) * i / n; if (Math.abs(x - q.x) < .38 && Math.abs(z - q.z) < .38 && y > q.y && y < q.y + 1.75) hit = s; } }
-        b.x = p.x; b.y = p.y; b.z = p.z; if (!hit) continue; const d = Math.hypot(v.x, v.z) || 1; if (harm.attack(null, hit, { n: b.dmg, kind: 'arrow', push: [v.x / d * 3.2, 2.2, v.z / d * 3.2], heat: fire.burns(e) ? 22 : 0 }) !== 'hit') continue; shots.delete(e); entities.remove(e);
+        b.x = p.x; b.y = p.y; b.z = p.z; if (!hit) continue; const d = Math.hypot(v.x, v.z) || 1; if (harm.attack(null, hit, { n: b.dmg, kind: 'arrow', thrown: { x: v.x / d * 3.2, y: 2.2, z: v.z / d * 3.2 }, heat: fire.burns(e) ? 22 : 0 }) !== 'hit') continue; shots.delete(e); entities.remove(e);
       }
     }
     /** the moment of a blow */
@@ -267,7 +267,7 @@ const goblins = {
       if (lit) { const x = Math.floor(p.x + Math.sin(f) * 2.1), z = Math.floor(p.z + Math.cos(f) * 2.1); for (let y = Math.floor(p.y) + 1; y >= Math.floor(p.y) - 1; y--) if (chance(.2) && fire.ignite(x, y, z, 2)) break; }
       for (const s of sessions) {
         const q = sessions.pos(s), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > reach || Math.abs(q.y - p.y) > 1.9 || (d > .8 && Math.abs(wrap(Math.atan2(dx, dz) - f)) > (W.move === 'swing' ? 1.15 : .8)) || crit.cover?.({ x: p.x, y: p.y + .8, z: p.z }, { x: q.x, y: q.y + 1, z: q.z })) continue;
-        if (harm.attack(g.e, s, { n: dmg, push: [dx / (d || 1) * W.kb, 3.2 + W.kb * .12, dz / (d || 1) * W.kb], heat: lit ? 26 : 0 }) === 'dodged') { g.cool = 2.4; g.do = null; }
+        if (harm.attack(g.e, s, { n: dmg, thrown: { x: dx / (d || 1) * W.kb, y: 3.2 + W.kb * .12, z: dz / (d || 1) * W.kb }, heat: lit ? 26 : 0 }) === 'dodged') { g.cool = 2.4; g.do = null; }
       }
     }
     /** the nearest weapon lying about (a burning one is left to burn) */
@@ -280,7 +280,7 @@ const goblins = {
       if (a.k === 'loot' && at(.35) && c.loot.has(a.e)) { hold(g, c.loot.get(a.e).k | (fire.burns(a.e) ? LIT : 0)); entities.remove(a.e); }
       if (a.k === 'light' && at(.45) && kind(G.weapon) && WEAPONS[kind(G.weapon)].burns) hold(g, G.weapon | LIT);
       if (a.k === 'throw' && at(.26) && q) throwAt(g, p, s, 'pebble', 13, 14, 1, .4);
-      if (a.k === 'cast' && at(.42) && q) { const d = dist(p, q); if (d < 9.5 && visible(p, q) && harm.attack(null, s, { n: 1, push: [(p.x - q.x) / d * (4 + d * 1.1), 4, (p.z - q.z) / d * (4 + d * 1.1)] }) === 'hit') { a.hooked = true; say(g, S.fish, 1.4); } }
+      if (a.k === 'cast' && at(.42) && q) { const d = dist(p, q); if (d < 9.5 && visible(p, q) && harm.attack(null, s, { n: 1, thrown: { x: (p.x - q.x) / d * (4 + d * 1.1), y: 4, z: (p.z - q.z) / d * (4 + d * 1.1) } }) === 'hit') { a.hooked = true; say(g, S.fish, 1.4); } }
       if (a.t < a.d) return; g.do = null; act(g, 0);
       if (a.k === 'alert') { g.mode = 'fight'; g.cool = rnd(.1, .7); }
       else if (a.k === 'play' && g.after) { g.job = g.after; g.after = null; }

@@ -4,8 +4,8 @@
 import { cellId, cellLiquid } from '../../shared/world/coords.js';
 
 const tnt = {
-  name: 'tnt', order: 53, deps: ['ecs', 'world', 'registry', 'events', 'entities', 'sessions', 'rules', 'system:chemistry', 'system:matter', 'system:fire', 'system:physicsWorld', 'system:players'],
-  create({ ecs, world, registry, events, entities, sessions, rules, 'system:chemistry': chemistry, 'system:matter': matter, 'system:fire': fire, 'system:physicsWorld': physics, 'system:players': players }) {
+  name: 'tnt', order: 53, deps: ['ecs', 'world', 'registry', 'events', 'entities', 'sessions', 'rules', 'system:chemistry', 'system:matter', 'system:fire', 'system:push'],
+  create({ ecs, world, registry, events, entities, sessions, rules, 'system:chemistry': chemistry, 'system:matter': matter, 'system:fire': fire, 'system:push': push }) {
     const c = ecs.c, R = rules.tnt, explosive = id => registry.props(id).explosive || null;
     const hop = () => ({ x: (Math.random() - .5) * 1.2, y: 4, z: (Math.random() - .5) * 1.2 });
     /** a target of any kind (system:chemistry) leaves its place as a hissing entity */
@@ -29,10 +29,8 @@ const tnt = {
         matter.grids.near(x, y, z, power, b => { if (explosive(b.id)) return launch(chemistry.gridAt(b), .12 + b.d * .09, { x: (b.x - x) * 2.2, y: 5, z: (b.z - z) * 2.2 }); if (b.d + registry.hardness[b.id] * R.resist + Math.random() * .9 < power) matter.grids.put(b.e, b.k, null); });
         fire.flash(x, y, z, power * 1.2, R.burn);
       }
-      const throwAt = (p, k) => { const dx = p.x - x, dy = p.y - y + .4, dz = p.z - z, d = Math.hypot(dx, dy, dz) || .1, f = Math.max(0, 1 - d / (power * 2.4)) * k; return f > 0 ? { x: dx / d * f, y: (dy / d * .6 + .55) * f, z: dz / d * f } : null; };
-      for (const s of sessions) { const p = sessions.pos(s), v = throwAt({ x: p.x, y: p.y + .8, z: p.z }, R.throwPlayers); if (v) players.push(s, v.x, v.y, v.z); }
-      for (const [, b] of physics.bodies) { const t = b.body.translation(), v = throwAt(t, R.throwBodies); if (v) { const m = b.body.mass(); b.body.applyImpulse({ x: v.x * m, y: v.y * m, z: v.z * m }, true); } }
-      for (const [e, p, v0] of ecs.query('pos', 'vel')) { if (!c.prefab.has(e) || c.grid.has(e) || c.rigid.has(e)) continue; const v = throwAt(p, R.throwBodies); if (v) { v0.x += v.x; v0.y += v.y; v0.z += v.z; } }
+      // everybody and everything is thrown away from it and up, less further out
+      push.wave((p, mid, kind) => { const dx = p.x - x, dy = p.y + mid - y + .4, dz = p.z - z, d = Math.hypot(dx, dy, dz) || .1, f = Math.max(0, 1 - d / (power * 2.4)) * (kind === 'player' ? R.throwPlayers : R.throwBodies); return f > 0 ? { x: dx / d * f, y: (dy / d * .6 + .55) * f, z: dz / d * f } : null; });
       events.emit('explosion', x, y, z, power);
       sessions.broadcast('explosion', { x, y, z, power, wet, ids: new Uint16Array(ids) });
     }

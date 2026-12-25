@@ -41,8 +41,8 @@ const S = 16, AXES = [{ x: 0, y: 1, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 0, 
 
 const physicsWorld = {
   name: 'physicsWorld', order: 52,
-  deps: ['ecs', 'world', 'registry', 'shapes', 'rules', 'events', 'entities', 'sessions', 'wind', 'current', 'carry', 'system:structure', 'system:players', 'items', 'validator', 'actions', 'cellStates', 'physics', 'system:matter'],
-  create({ ecs, world, registry, shapes, rules, events, entities, sessions, wind, current, carry, 'system:structure': structure, 'system:players': players, items, validator, actions, cellStates, physics, 'system:matter': matter }) {
+  deps: ['ecs', 'world', 'registry', 'shapes', 'rules', 'events', 'entities', 'sessions', 'wind', 'current', 'carry', 'system:structure', 'system:players', 'items', 'validator', 'actions', 'cellStates', 'physics', 'system:matter', 'system:push'],
+  create({ ecs, world, registry, shapes, rules, events, entities, sessions, wind, current, carry, 'system:structure': structure, 'system:players': players, items, validator, actions, cellStates, physics, 'system:matter': matter, 'system:push': push }) {
     const P = rules.physics, c = ecs.c, G = P.gravity;
     const rw = new RAPIER.World({ x: 0, y: -G, z: 0 });
     rw.timestep = 1 / (20 * P.substeps); rw.integrationParameters.numSolverIterations = P.solverIterations;
@@ -150,6 +150,7 @@ const physicsWorld = {
     });
 
     // ---- bodies ---------------------------------------------------------------------------------------------------
+    push.kind('machine', { has: e => bodies.has(e), all: () => bodies.keys(), spot: e => bodies.get(e).body.translation(), take(e, v) { const b = bodies.get(e).body, m = b.mass(); b.applyImpulse({ x: v.x * m, y: v.y * m, z: v.z * m }, true); return true; } });
     const bodies = new Map();   // entity -> {kind, body, colliders, r (bounding radius), ...}
     const byHandle = new Map(); // rapier body handle -> entity
     const tmp = { x: 0, y: 0, z: 0 };

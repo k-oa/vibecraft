@@ -4,7 +4,7 @@
 const hit = { x: 'i32', y: 'i32', z: 'i32', face: 'u8', px: 'f32', py: 'f32', pz: 'f32', prev: 'i32[]', sub: 'u8' };   // sub = the small piece of the cell under the finger (pieces.js)
 export default {
   name: 'player',
-  requires: ['core'],
+  requires: ['core', 'push'],
   sides: ['server', 'client'],
   messages: {
     // own movement, predicted by the client (~20/s); the server validates it (server/anticheat/Validator.js)

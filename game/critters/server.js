@@ -11,8 +11,8 @@ import { BODY, HEAD, headOf } from '../combat/shared.js';
 export const ST = { idle: 0, move: 1, flee: 2, follow: 3, rest: 4, happy: 5, hunt: 6, wind: 7, dead: 8 };
 
 const critters = {
-  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'carry', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire', 'system:harm'],
-  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, carry, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire, 'system:harm': harm }) {
+  name: 'critters', order: 58, deps: ['ecs', 'world', 'terrain', 'physics', 'sessions', 'entities', 'events', 'resources', 'registry', 'wind', 'current', 'carry', 'commands', 'system:players', 'system:time', 'system:survival', 'items', 'materials', 'system:matter', 'system:fire', 'system:harm', 'system:push'],
+  create({ ecs, world, terrain, physics, sessions, entities, events, resources, registry, wind, current, carry, commands, 'system:players': players, 'system:time': time, 'system:survival': survival, items, materials, 'system:matter': matter, 'system:fire': fire, 'system:harm': harm, 'system:push': push }) {
     const cfg = resources.critters, K = cfg.kinds, byName = new Map(K.map((k, i) => [k.name, i])), c = ecs.c, mind = new Map(), min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'], air = { x: 0, y: 0, z: 0 }, belt = { x: 0, y: 0, z: 0, top: 0, slope: false }, made = K.map(k => materials.props({ material: k.material || 'flesh', props: k.props })); let spawnT = 0, frame = 0;
     const rnd = (a, b) => a + Math.random() * (b - a), water = (x, y, z) => cellLiquid(world.cell(Math.floor(x), Math.floor(y), Math.floor(z))), solid = (x, y, z) => physics.solidCell(Math.floor(x), Math.floor(y), Math.floor(z));
     const night = () => { if (!time.cycle) return false; const u = time.t / time.cycle; return u > .29 && u < .71; };
@@ -52,17 +52,26 @@ const critters = {
     function flee(e, m, p, x, z, quiet) { const cr = c.critter.get(e); if (m.k.sky || m.own || m.hp <= 0) return; if (cr.state !== ST.flee && !quiet) sessions.broadcast('critter_fx', { id: e, fx: 2 }); cr.state = ST.flee; m.t = rnd(1.6, 3); m.yaw = Math.atan2(p.x - x, p.z - z) + rnd(-.5, .5); m.friend = null; if (m.k.alt) m.ty = p.y + 5; }
     events.on('soothe', (p, r) => { for (const [e, m] of mind) { const q = c.pos.get(e), cr = c.critter.get(e); if (!q || m.own || m.hp <= 0 || Math.hypot(q.x - p.x, q.z - p.z) > r) continue; if ([ST.hunt, ST.wind, ST.flee].includes(cr.state)) { cr.state = ST.idle; m.sp = 0; m.t = 3; m.wind = 0; } m.bite = Math.max(m.bite || 0, 3); m.lulled = 3; } });   // a mermaid sings (game/mermaids)
     events.on('explosion', (x, y, z, pw) => scare(x, y, z, pw * 6)); events.on('lightning', (x, y, z) => scare(x, y, z, 22));
+    /** how heavy a kind is (critters.json mass). strong: up to which weight a body is thrown like a light one */
+    const heft = (k, strong) => { const w = k.mass || 1; return strong && w <= strong ? Math.min(1.8, w) : w; };
+    push.kind('creature', {
+      has: e => mind.has(e), all: () => mind.keys(),
+      take(e, v, { knock = 0, strong = 0, stun = 0 }) {
+        const m = mind.get(e), u = c.vel.get(e), w = heft(m.k, strong); if (!m || !u) return false; if (knock ? knock / w < 1 : w > 1 && Math.hypot(v.x, v.y, v.z) / w < 1) return false;   // too weak for something so heavy: it does not budge
+        if (knock) { u.x = v.x / w; u.z = v.z / w; if (w < 3) u.y = Math.max(u.y, v.y); } else { if (m.k.sky || m.dead) return false; u.x += v.x / w; u.y = Math.max(u.y, v.y / w); u.z += v.z / w; }
+        if (stun) m.stun = Math.max(m.stun, stun); return true;
+      },
+    });
     /**
      * How an animal takes harm (harm.hurt). opt: {from: {x, z} (knockback away from it), kb, up, by: session, src: entity, kind, silent: life ebbs away unseen, the last bit stays}
      * head: true = it was struck on the head (shown to everybody; the caller did the sum), push: up to which mass a body is thrown like a light one
      * -> the damage done (0 = none: just hurt, dead or proof against it)
      */
     function take(e, n, opt) {
-      const from = opt.from || null, m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e), v = c.vel.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; if (m.proof) { if (opt.by) sessions.broadcast('critter_fx', { id: e, fx: 9 }); return 0; } if (m.guard) n = m.guard(n, opt); const k = m.k, dot = opt.kind === 'fire'; if (dot && !matter.props(e)?.flammable) return 0;
+      const from = opt.from || null, m = mind.get(e), cr = c.critter.get(e), p = c.pos.get(e); if (!m || !cr || !p || m.hp <= 0) return 0; if (m.proof) { if (opt.by) sessions.broadcast('critter_fx', { id: e, fx: 9 }); return 0; } if (m.guard) n = m.guard(n, opt); const k = m.k, dot = opt.kind === 'fire'; if (dot && !matter.props(e)?.flammable) return 0;
       if (opt.silent) { m.hp = Math.max(.01, m.hp - n); cr.hp = Math.max(1, Math.round(m.hp / (k.hp || 10) * 100)); return n; }
-      m.hp -= n; cr.hp = Math.max(0, Math.round(m.hp / (k.hp || 10) * 100)); if (m.hp > 0 && !cr.hp) cr.hp = 1; const weight = k.mass || 1, mass = opt.push && weight <= opt.push ? Math.min(1.8, weight) : weight;
-      if (from && opt.kb && Math.abs(opt.kb) / mass >= 1) {   // too weak for something so heavy: it does not budge
-        const d = Math.hypot(p.x - from.x, p.z - from.z) || 1; v.x = (p.x - from.x) / d * opt.kb / mass; v.z = (p.z - from.z) / d * opt.kb / mass; if (mass < 3) v.y = Math.max(v.y, opt.up ?? 2.4); }
+      m.hp -= n; cr.hp = Math.max(0, Math.round(m.hp / (k.hp || 10) * 100)); if (m.hp > 0 && !cr.hp) cr.hp = 1; const mass = heft(k, opt.push);
+      if (from && opt.kb) push.push(e, push.away(from, p, opt.kb, opt.up ?? 2.4), { knock: Math.abs(opt.kb), strong: opt.push });
       if (!dot) { m.stun = Math.max(m.stun, mass > 3 ? .08 : opt.stun ?? .3); if (mass <= 3 || opt.heavy) m.wind = 0; }
       sessions.broadcast('critter_fx', { id: e, fx: opt.head ? 7 : 4 }); m.friend = null; m.age2 = 0;
       if (m.hp <= 0) { cr.state = ST.dead; m.dead = m.own ? .9 : .55; m.sp = 0; events.emit('critterDied', e, k, p, opt.by || null); return n; }
@@ -90,7 +99,7 @@ const critters = {
       const k = m.k; cr.state = ST.hunt; m.bite = 1.3 + Math.random() * .7; sessions.broadcast('critter_fx', { id: e, fx: 3 }); m.lunge = .12; const v = c.vel.get(e); v.x = Math.sin(cr.yaw) * 5; v.z = Math.cos(cr.yaw) * 5;
       for (const s of sessions) {
         const q = sessions.pos(s), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > k.w + 1.75 || Math.abs(q.y - p.y) > 1.9 || (d > .8 && Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - cr.yaw), Math.cos(Math.atan2(dx, dz) - cr.yaw))) > 1.1) || api.cover?.({ x: p.x, y: p.y + k.h * .6, z: p.z }, { x: q.x, y: q.y + 1, z: q.z })) continue;
-        const f = 4 + k.bite * 1.6; if (harm.attack(e, s, { n: k.bite, web: k.web, push: [dx / (d || 1) * f, 3.4, dz / (d || 1) * f] }) === 'dodged') m.bite = 2.4;
+        const f = 4 + k.bite * 1.6; if (harm.attack(e, s, { n: k.bite, web: k.web, thrown: push.away(p, q, f, 3.4) }) === 'dodged') m.bite = 2.4;
       }
     }
     harm.group('creature', {
