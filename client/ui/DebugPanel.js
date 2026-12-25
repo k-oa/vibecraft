@@ -4,7 +4,7 @@
 import { FIELDS, FIELD_RAMPS, FIELD_ENDS, FIELD_RAMP_OF, biomeColour } from '../render/terrain/fieldColours.js';
 import { icon } from './icons.js';
 import { glyph, sample, setIconStyle, STYLES } from './glyphs.js';
-import { THEMES, setTheme, themeSample } from './themes.js';
+import { THEMES, PAPER_NAMES, setTheme, setBelt, themeSample } from './themes.js';
 import { PRESETS } from '../config/Options.js';
 
 export class DebugPanel {
@@ -21,7 +21,7 @@ export class DebugPanel {
     M.onclick = e => { const b = e.target.closest('.rail [data-page]'); if (b) turnTo(b.dataset.page); else if (e.target === M || e.target.closest('.x')) this.close(); };
     // the whole row under the mouse or the last touched one lights up: which switch belongs to which name
     let hot = null; const light = e => { const r = e.target.closest?.('.page label, .page summary, .page .btn2'); if (r === hot) return; hot?.classList.remove('hot'); hot = r; r?.classList.add('hot'); }; pages.addEventListener('pointerover', light); pages.addEventListener('pointerdown', light); pages.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hot?.classList.remove('hot'); hot = null; } });
-    this.open = (id = 'picture') => { DM.classList.remove('open'); turnTo(id); for (const f of this.fresh) f(); M.classList.add('open'); document.body.classList.add('busy'); }; this.close = () => { M.classList.remove('open'); document.body.classList.remove('busy'); };
+    this.open = (id = 'picture') => { DM.classList.remove('open'); this.skin?.(null); turnTo(id); for (const f of this.fresh) f(); M.classList.add('open'); document.body.classList.add('busy'); }; this.close = () => { M.classList.remove('open'); document.body.classList.remove('busy'); };
     DB.onclick = () => { DM.classList.toggle('open'); this.refresh(); };
     renderer.R.domElement.addEventListener('pointerdown', () => { DM.classList.remove('open'); });   // a tap on the world closes it
     const section = (ic, title, open = false, box = DM) => { const d = document.createElement('details'); d.open = open; d.innerHTML = `<summary>${icon(ic)}${title}</summary><div class="in"></div>`; box.append(d); return d.lastChild; };
@@ -60,8 +60,8 @@ export class DebugPanel {
     const ct = page('controls', 'touch', 'Controls'); row(ct, 'lookSpeed', ['Camera sensitivity', 'How fast a swipe turns you'], .5, 2, .1, pc); row(ct, 'handButton', ['Use button', 'A big one for bow, blocks and tools']); row(ct, 'targetButton', ['Lock-on button', 'With the sword: the camera stays on one enemy']); row(ct, 'ledgeClimb', ['Ledge climb', 'A second jump pulls you up two blocks']); row(ct, 'vibration', ['Vibration', 'Short buzzes at landings and hits']);
     const itf = page('interface', 'layout', 'Interface'), looks = document.createElement('div'); itf.append(looks);
     const LOOKS = { buttonIcons: ['Buttons while playing', ['colour', 'pixel'], ['jump', 'sneak', 'dash', 'glide', 'up', 'run', 'bag']], iconStyle: ['Icons in menus', Object.keys(STYLES), ['bag', 'gear', 'person', 'search', 'fire', 'bolt', 'float']] };
-    const showLooks = () => { setIconStyle(O.iconStyle, O.buttonIcons); setTheme(O.theme); looks.innerHTML = `<h4>Theme</h4><div class="choice four">${Object.keys(THEMES).map(k => `<button class="${O.theme === k ? 'on' : ''}" data-key="theme" data-look="${k}">${themeSample(k)}${THEMES[k].name}</button>`).join('')}</div>` + Object.entries(LOOKS).map(([key, [title, list, signs]]) => `<h4>${title}</h4><div class="choice two">${list.map(k => `<button class="${O[key] === k ? 'on' : ''}" data-key="${key}" data-look="${k}">${STYLES[k]}<span class="six">${signs.map(n => sample(n, k)).join('')}</span></button>`).join('')}</div>`).join(''); };
-    looks.onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; O[b.dataset.key] = b.dataset.look; options.save(); showLooks(); }; showLooks(); refresh.push(showLooks); row(itf, 'pixelFont', ['Pixel font', 'Fits the icons, harder to read']);
+    const showLooks = () => { setIconStyle(O.iconStyle, O.buttonIcons); setTheme(O.theme); setBelt(O.belt); looks.innerHTML = [['Paper', PAPER_NAMES], ['Other materials', Object.keys(THEMES).filter(k => !PAPER_NAMES.includes(k))]].map(([title, list]) => `<h4>${title}</h4><div class="choice four">${list.map(k => `<button class="${O.theme === k ? 'on' : ''}" data-key="theme" data-look="${k}">${themeSample(k)}${THEMES[k].name}</button>`).join('')}</div>`).join('') + Object.entries(LOOKS).map(([key, [title, list, signs]]) => `<h4>${title}</h4><div class="choice two">${list.map(k => `<button class="${O[key] === k ? 'on' : ''}" data-key="${key}" data-look="${k}">${STYLES[k]}<span class="six">${signs.map(n => sample(n, k)).join('')}</span></button>`).join('')}</div>`).join(''); };
+    looks.onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; O[b.dataset.key] = b.dataset.look; options.save(); showLooks(); }; showLooks(); refresh.push(showLooks); row(itf, 'tabThemes', ['Own material for each place', 'Machines on blueprint, clothes in a wardrobe']); row(itf, 'belt', ['Belt hotbar', 'Leather pouches instead of plain glass']); row(itf, 'candle', ['Candlelight', 'Light pages get darker at night']); row(itf, 'pixelFont', ['Pixel font', 'Fits the icons, harder to read']);
     const so = page('sound', 'sound', 'Sound'); row(so, 'volume', ['Master volume', 'Everything'], 0, 1, .1, pc); row(so, 'music', 'Music'); row(so, 'voice', ['Voices', 'You and everybody else']);
     const hp = page('help', 'help', 'Help'), act = (text, fn) => { const b = document.createElement('button'); b.className = 'btn2'; b.textContent = text; b.onclick = () => { this.close(); fn(); }; hp.append(b); };
     act('Show hints again', () => this.hintsAgain?.()); act('Report a problem', () => this.openReport?.()); act('Speed test (about a minute)', () => this.measure?.()); act('Console', () => this.openConsole?.());
@@ -101,6 +101,7 @@ export class DebugPanel {
   refresh() { for (const f of this.fresh) f(); }
   setDebug(on) { this.options.values.debug = on; this.options.save(); this.apply(); if (!on) this.debugMenu.classList.remove('open'); }
   apply() {
+    setBelt(this.options.values.belt);
     document.documentElement.dataset.font = this.options.values.pixelFont ? 'pixel' : 'smooth';
     this.debugBtn.style.display = this.options.values.debug ? 'flex' : 'none';
     document.getElementById('stats').style.display = this.options.values.stats ? 'block' : 'none';

@@ -76,11 +76,11 @@ export class Hud {
   }
   about() {
     const t = this.items.get(this.shown ?? this.hotbar.current().id), def = t.kind === 'block' ? this.views.reg.def(t.block) : null, L = traits(t, def);
-    return `${this.views.iconHTML(t).replace('<img', '<img class="pic"')}<h4>${t.label}</h4><div class="how">${t.how || def?.how || HOW[t.kind] || ''}</div><ul>${L.map(([g, text, col]) => `<li${col ? ` style="--t2:${col}"` : ''}>${glyph(g)}${text}</li>`).join('')}${def && t.props.density ? pips(t.props.density) : ''}</ul>`;
+    return `<div class="card">${this.views.iconHTML(t).replace('<img', '<img class="pic"')}</div><h4>${t.label}</h4><div class="how">${t.how || def?.how || HOW[t.kind] || ''}</div><ul>${L.map(([g, text, col]) => `<li${col ? ` style="--t2:${col}"` : ''}>${glyph(g)}${text}</li>`).join('')}${def && t.props.density ? pips(t.props.density) : ''}</ul>`;
   }
   pane(top = false) { const p = this.panel.querySelector('.pane'), y = p.scrollTop; p.innerHTML = this.things(); p.scrollTop = top ? 0 : y; }
   render(top = false) {
-    const words = this.tab === 'menu'; this.panel.className = words ? 'menu-list' : 'bag'; document.body.classList.toggle('bag', !words);
+    const words = this.tab === 'menu'; this.panel.className = words ? 'menu-list' : 'bag'; document.body.classList.toggle('bag', !words); this.skin?.(words ? null : this.cat);
     if (words) {
       this.panel.innerHTML = `<div class="words">${[['play', 'back', 'Back to the game'], ['creator', 'person', 'Character'], ['moods', 'wave', 'Emotes'], ['settings', 'gear', 'Settings'], ['report', 'report', 'Report a problem']].map(([k, g, l]) => `<b data-go="${k}">${glyph(g)}${l}</b>`).join('')}${this.where ? `<p>${this.where}</p>` : ''}</div>`
         + (this.moods ? `<div class="moods">${(this.ui.get('emotes') || []).map((e, i) => `<b data-e="${i}">${icon(e.icon)}${e.label}</b>`).join('')}</div>` : '');
@@ -96,5 +96,5 @@ export class Hud {
   }
   /** 'items' = the bag, 'menu' = the menu, 'social' = the menu with the emotes open */
   open(tab) { this.tab = tab === 'social' ? 'menu' : tab === 'craft' ? 'items' : tab; this.moods = tab === 'social'; this.find = ''; this.shown = this.hotbar.current().id; this.panel.innerHTML = ''; this.render(); this.panel.style.display = 'block'; document.body.classList.add('busy'); this.events.emit('panel', tab); }
-  close() { this.panel.style.display = 'none'; document.activeElement?.blur?.(); document.body.classList.remove('busy', 'bag'); }
+  close() { this.panel.style.display = 'none'; this.skin?.(null); document.activeElement?.blur?.(); document.body.classList.remove('busy', 'bag'); }
 }

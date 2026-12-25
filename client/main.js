@@ -17,6 +17,7 @@ import { Courses } from '../shared/physics/Courses.js';
 import { connect, showError } from './net/connect.js';
 import { deviceName } from './net/lan.js';
 import { Options } from './config/Options.js';
+import { setTheme, TAB_THEMES, candle } from './ui/themes.js';
 import { ClientWorld } from './world/ClientWorld.js';
 import { Replica } from './world/Replica.js';
 import { CellStateMirror } from './world/CellStateMirror.js';
@@ -101,6 +102,7 @@ async function start() {
   else if (net.mode === 'lan-guest') k.get('ui').say(`Joined ${net.host.name}'s world`);
   const hud = new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui', 'options'])); k.get('debugPanel').onApply = () => hud.renderBar();
   hud.onGo = go => { if (go === 'settings') k.get('debugPanel').open(); else if (go === 'report') k.get('debugPanel').openReport(); };
+  const skin = tab => { const O = k.get('options').values; setTheme(O.tabThemes && TAB_THEMES[tab] || O.theme); candle(O.candle ? Math.max(0, Math.min(1, (.12 - k.get('sky').sun[1]) * 5)) : 0); }; hud.skin = skin; k.get('debugPanel').skin = skin; k.get('ui').on('creator', on => skin(on ? 'creator' : null));   // what the windows are made of, and the evening on light pages (ui/themes.js)
   hud.where = { 'lan-host': 'Friends on the same Wi-Fi can join: they only have to start VibeCraft.', 'lan-guest': `You are in ${net.host?.name}'s world.`, server: 'You are on a server.' }[net.mode] || '';
   k.get('debugPanel').hintsAgain = () => k.get('system:coach').again();
   // Android's back (platform/android Main.java): away with whatever covers the world, otherwise the menu
