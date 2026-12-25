@@ -18,7 +18,7 @@ pub struct Ground { rock: f64, snow_rock: f64, scree: f64, patchy: f64 }
 pub struct Strata { period: i32, depth: i32, tilt: f64, beds: Vec<(u8, i32, i32)> }
 pub struct TreeLine { alt: f64, warm: f64, fade: f64, water: f64, reach: f64 }
 /// everything that only a world with biomes has
-pub struct Modern { pub relief: Relief, pub biomes: Vec<Biome>, by_class: Vec<Vec<u16>>, lapse: f64, biome_cell: f64, body_depth: i32, ground: Ground, strata: Option<Strata>, tree_line: Option<TreeLine>, bands: Vec<u8>, land_cell: i32, camps: f64, camp: [i32; 2], pub oak: i32, lat: Vec<(i32, i32, f32)>, steeps: Vec<(i32, i32, f64, [[f64; 4]; 5])>, pub sky: bool, trees: Map<(i32, i32), Option<Thing>>, camp_at: Map<(i32, i32), Option<Thing>> }
+pub struct Modern { pub relief: Relief, pub biomes: Vec<Biome>, by_class: Vec<Vec<u16>>, lapse: f64, biome_cell: f64, body_depth: i32, ground: Ground, strata: Option<Strata>, tree_line: Option<TreeLine>, bands: Vec<u8>, pub land_cell: i32, camps: f64, camp: [i32; 2], pub oak: i32, lat: Vec<(i32, i32, f32)>, steeps: Vec<(i32, i32, f64, [[f64; 4]; 5])>, pub sky: bool, trees: Map<(i32, i32), Option<Thing>>, camp_at: Map<(i32, i32), Option<Thing>> }
 
 /// what kind of place a column is, in the order of Terrain.js CLASSES
 #[derive(Clone, Copy)]
@@ -229,6 +229,11 @@ impl Gen {
         // grass is thicker in patches; every flower has its own drifts: broad patches of one colour, almost nothing in between
         let mut r = n.hash(x + 91711, z - 31337); if r > b.plant_max { return 0; } let thick = 0.25 + 1.5 * step(0.35, 0.7, n.at(xf / 19.0 + 311.7, zf / 19.0 - 97.3));
         for (i, p) in b.plants.iter().enumerate() { let i = i as f64; let k = p.p * if p.grass { thick } else { 0.06 + 5.9 * step(0.6, 0.74, n.at(xf / 27.0 + i * 91.7, zf / 27.0 - i * 57.3)) }; if r < k { return p.id; } r -= k; } 0
+    }
+    /// how many of the columns around a place carry a plant (far land paints them on), when it shows the block s
+    pub fn plant_share(&mut self, x: i32, z: i32, h: i32, s: u8) -> f32 {
+        let l = self.looks(x, z); let (n, stone) = (self.no, self.b.stone); let b = &self.modern.as_ref().unwrap().biomes[l]; if h > 170 || b.plants.is_empty() || s == stone || s == b.cliff && s != b.top { return 0.0; }
+        let thick = 0.25 + 1.5 * step(0.35, 0.7, n.at(x as f64 / 19.0 + 311.7, z as f64 / 19.0 - 97.3)); b.plants.iter().filter(|p| !self.aqua[p.id as usize]).map(|p| if p.grass { p.p * thick } else { p.p }).sum::<f64>().min(1.0) as f32
     }
     /// the plant on top of the ground (0 = none); under water only plants that live there
     fn plant_at(&mut self, x: i32, z: i32, h: i32) -> u8 {

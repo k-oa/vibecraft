@@ -19,6 +19,8 @@ export class Recorder {
     for (const t of Object.keys(KINDS)) addEventListener(t, e => this.touch(t, e), { capture: true, passive: true });
     addEventListener('error', e => this.note('error', e.message + ' ' + (e.error && e.error.stack || e.filename + ':' + e.lineno))); addEventListener('unhandledrejection', e => this.note('error', String(e.reason && e.reason.stack || e.reason)));
     const ce = console.error; console.error = (...a) => { this.note('error', a.map(x => x && x.stack || String(x)).join(' ')); ce.apply(console, a); };
+    // what held the page up (Chrome tells which script, if it was one): a stall may lie outside the game's own frame
+    try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.blockingDuration > 150 && !globalThis.vibecraft?.paused) this.note('held up', `${Math.round(e.duration)} ms: ` + (e.scripts.filter(q => q.duration > 20).slice(0, 4).map(q => `${Math.round(q.duration)} ms ${q.invoker} ${q.sourceFunctionName} ${q.sourceURL.split('/').pop()}:${q.sourceCharPosition}`).join(', ') || 'no script')); }).observe({ type: 'long-animation-frame' }); } catch { /* an older browser */ }
     ev.on('note', (kind, text) => this.note(kind, text));   // any system can write a line into the report: events.emit('note', kind, text)
     ev.on('tool', () => this.note('item', g('hotbar').current().name || g('hotbar').current().label)); ev.on('panel', t => this.note('panel', t));
     net.on('say', m => this.note('say', m.text)); net.on('command_result', m => this.note('result', m.text)); net.on('faint', m => this.note('died', m.kind)); net.on('correct', () => this.note('corrected', ''));
@@ -78,7 +80,7 @@ export class Recorder {
   }
 }
 
-/** /measure and the button: half a minute, then a report file with the numbers */
+/** /measure and the button: about a minute, then a report file with the numbers */
 export async function measureSpeed(k, opts = {}) {
   const say = t => k.get('ui').say(t), m = await measure(k, { say, ...opts }), rec = k.get('recorder'); say(inShort(m)); const line = await rec.send('Measured: ' + inShort(m), { measure: m }); k.get('console').print?.(line); return m;
 }

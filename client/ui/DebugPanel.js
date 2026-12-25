@@ -20,7 +20,7 @@ export class DebugPanel {
       i.type = range ? 'range' : 'checkbox'; if (range) l.className = 'rng';
       if (range) { i.min = min; i.max = max; i.step = step; i.value = O[key]; } else i.checked = key === 'chunk' ? O.chunk === 16 : O[key];
       const show = () => { t.innerHTML = range ? `${text}<b>${typeof unit === 'function' ? unit(O[key]) : O[key] + unit}</b>` : text; };   /* unit: a suffix, or a function that names the value */ show(); l.append(t, i); box.append(l); refresh.push(() => { if (range) i.value = O[key]; else i.checked = key === 'chunk' ? O.chunk === 16 : O[key]; show(); });
-      i.oninput = () => { O[key] = range ? +i.value : key === 'chunk' ? (i.checked ? 16 : 32) : i.checked; show(); if (/^d\d+$/.test(key)) { O.lodPreset = 'custom'; this.showPresets(); } };
+      i.oninput = () => { const to = range ? +i.value : key === 'chunk' ? (i.checked ? 16 : 32) : i.checked; if (O.lodPreset !== 'custom' && (/^d\d+$/.test(key) || key in PRESETS.midrange.set)) { options.choose('custom'); refresh.forEach(f => f()); } O[key] = to; if (range) i.value = to; else i.checked = key === 'chunk' ? to === 16 : to; show(); };
       i.onchange = () => {
         options.save();
         if (key === 'antialias') return renderer.bump();
@@ -37,11 +37,11 @@ export class DebugPanel {
     const pre = document.createElement('div'); q.append(pre);
     const showPresets = () => {
       const d = sc => this.options.lodDistance(sc);
-      pre.innerHTML = '<div class="btns">' + [...Object.entries(PRESETS), ...(O.lodPreset === 'custom' ? [['custom', { label: 'Custom' }]] : [])].map(([k, p]) => `<button class="btn2${O.lodPreset === k ? ' on' : ''}" data-p="${k}">${p.label}</button>`).join('')
-        + `</div><p>Full detail to ${d(2)} m, then ${[4, 8, 16, 32, 64].map(sc => sc + 'x: ' + d(sc)).join(', ')} m</p>`;
+      pre.innerHTML = '<div class="btns">' + [...Object.entries(PRESETS), ['custom', { label: 'Custom' }]].map(([k, p]) => `<button class="btn2${O.lodPreset === k ? ' on' : ''}" style="flex:1 1 40%" data-p="${k}">${p.label}</button>`).join('')
+        + `</div><p>Real chunks to ${d(2)} m, less where no trees stand. Then cells of 2 blocks to ${d(4)} m, 4 to ${d(8)} m, 8 to ${d(16)} m</p>`;
     };
-    pre.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; O.lodPreset = b.dataset.p; options.save(); showPresets(); this.terrain.lodDirty = true; net.send('sync_radius', { r: options.syncRadius() }); };
-    showPresets(); this.showPresets = showPresets;
+    pre.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; options.choose(b.dataset.p); for (const f of refresh) f(); this.terrain.lodDirty = true; this.apply(); net.send('sync_radius', { r: options.syncRadius() }); };
+    showPresets(); this.showPresets = showPresets; refresh.push(showPresets);
     row(q, 'radius', 'Draw distance', 250, 5000, 250, ' m'); row(q, 'res', 'Max pixel ratio', .5, 3, .25, 'x'); row(q, 'antialias', 'Antialiasing');
     const sk = section('graphics', 'Sky and weather', true);
     row(sk, 'clouds', '3D clouds'); row(sk, 'cloudShadows', 'Cloud shadows'); row(sk, 'sunFlare', 'Sun rays and lens ghosts'); row(sk, 'airflow', 'Airflow strings');
@@ -54,7 +54,7 @@ export class DebugPanel {
     const lk = section('leaf', 'World looks');
     row(lk, 'fancyLeaves', 'See-through leaves'); row(lk, 'variedTextures', 'Turn textures per block'); row(lk, 'farTrees', 'Trees in the distance'); row(lk, 'smooth', 'Smooth distant textures');
     const hp = section('console', 'Help', true), act = (text, fn) => { const b = document.createElement('button'); b.className = 'btn2'; b.style.cssText = 'width:100%;margin-bottom:6px'; b.textContent = text; b.onclick = () => { M.classList.remove('open'); fn(); }; hp.append(b); };
-    act('Report a problem', () => this.openReport?.()); act('Measure speed (half a minute)', () => this.measure?.()); act('Open console', () => this.openConsole?.());
+    act('Report a problem', () => this.openReport?.()); act('Measure speed (about a minute)', () => this.measure?.()); act('Open console', () => this.openConsole?.());
     // ---- the Debug menu
     this.sections = new Map(); this.section = name => { let b = this.sections.get(name); if (!b) this.sections.set(name, b = section({ Player: 'run', Show: 'target', 'Time and weather': 'graphics' }[name] || 'gear', name, true, DM)); return b; };
     for (const n of ['Player', 'Show', 'Time and weather']) this.section(n); row(this.section('Player'), 'flySpeed', 'Flying speed', 4, 80, 2, ' m/s'); const pf = section('gear', 'Performance', false, DM);
