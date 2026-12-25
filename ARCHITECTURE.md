@@ -200,22 +200,24 @@ adds the difference of `shift`. World blocks are never taken along by a machine'
 
 Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
 time 3 → weather 3 → debugCommands 4 → physicsCommands 4 → currents 4.5 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → matter 34 → chemistry 35 → updraft 41 → attachments 46 → structure 48 → glue 51.9 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → fire 55.5 → rotation 55.55 → shock 55.6 → lifetimes 56 →
-pickups 57 → critters 58 → apples 60 → bow 65 → **replication 900**.
+liquidItems 31 → matter 34 → places 34.5 → chemistry 35 → (push, effects, harm, use: no tick of their own) → updraft 41 → attachments 46 → structure 48 → glue 51.9 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → fire 55.5 → rotation 55.55 → shock 55.6 → lifetimes 56 →
+minds 56.9 → goblins 57 → pickups 57 → mimes, trolls 57.5 → succubi 57.7 → mermaids 57.8 → critters 58 → apples 60 → bow 65 → **replication 900**.
 
 Client frame: input 1 → debugCommands 2 → sky 3 → weather 3 → creator 4 → currents 17 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
 entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → gridView 61 → wheelBlocks 61 → rotorView 61.5 → torches 62 → tntView 62 → critterView 62 → lightning 63 → tools 64 →
 arrowView 65 → emote 66 → mimeView 67.2 → remotePlayers 68 → avatars 69 → life 69.5 → character 70 → faces 71 → secondary 72 → glider 72.5 → goblinThings 73 → aim 79 → camera 80 → airflow 82 → building 84 → feet 85 → waterFx 85.5 → drifting 85.7 → air 86 → zoom 86 → viewmodel 87 →
 outline 88 → sounds 89 → debugDraw 89 → **terrain 90** → heldLight 94 → **lighting 95** → **render 100**.
 
-Protocol today (29 messages, 18 replicated components, 2 layers):
+Protocol (the core and the first modules; the others declare theirs in module.js):
 `hello` `welcome` `kick` (handshake, fixed ids) · core: `sync_radius` `command` `command_result` `say` `column_edits`
 `blocks` `cell_states` `entities` · player: `player_state` `break` `place` `action` `interact` `emote` `emote_play`
-`correct` · time: `time` · weather: `weather` `lightning` `jolt` `crackle` · tnt: `explosion` · critters: `critter_fx` · avatar: `set_appearance` · physics: `grid_break` `grid_place` `grid_use`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
+`correct` · time: `time` · weather: `weather` `lightning` `jolt` `crackle` · tnt: `explosion` · effects: `effect` `effect_at` · use: `use_block` · avatar: `set_appearance` · physics: `grid_break` `grid_place` `grid_use`. Components: `prefab` `pos` `vel` (core), `player` `avatar`
 `inventory` `abilities` (player), `stuck` (entities), `cooked` `wet` `burning` `charged` (chemistry), `fallingBlock` (structure), `rot` `grid` `gridState` `wheels` (physics), `appearance` (avatar), `primed` (tnt), `critter` (critters). Layers: `fire`, `charge`, `weak`.
 
 ## 6. Simulation rules (server)
 
+- **One rule for everybody** (`docs/RULES.md`): who is hurt (`game/harm`), thrown (`game/push`), tapped (`game/use`), which block is where (`system:places`), who thinks (`system:minds`) and what is seen of it (`game/effects`)
+  is decided in one place each, with its numbers in shared/resources. Whoever causes something only says what.
 - **Three kinds of timing**, all on the physics tick (20/s, independent of the client's frame rate):
   - fixed steps for things that move continuously (fluids every `rules.fluids.tickSeconds`, arrows, apples)
   - **scheduled ticks** (`server/systems/scheduler.js`): `schedule(kind, x, y, z, seconds)` runs a handler at a cell later;
@@ -296,13 +298,13 @@ Protocol today (29 messages, 18 replicated components, 2 layers):
 - **Levers, buttons, weak current** (`game/switches`): the same metal carries two strengths. Strong = `charge` (waves, shocks). Weak = layer `weak`, same number format: worked out afresh from all switches
   that are on when a switch, a conductor or a machine near them changes, so it is a state and ends at once. It uses `shock.around(place, fn, dry)`, the contact rules of the strong one, without water and bodies; it never
   hurts. Pistons, `electric_lamp` (swaps with `electric_lamp_on`, blocks.json "lamp") and TNT (reaction event `weak`) take either. Something new that reacts: ask `cellStates.layer('weak')` as well as `charge`, on machines
-  `grids.get(e, 'weak', k)`. Drawn red where there is no strong current (`chargeView`, arcs `hot`). Shape `switch`: state bits 0-2 = the face it sits on, 8 = on, 16 = lies along x. "tap" in blocks.json = event a tap sends. Test: `switches.test.mjs`.
+  `grids.get(e, 'weak', k)`. Drawn red where there is no strong current (`chargeView`, arcs `hot`). Shape `switch`: state bits 0-2 = the face it sits on, 8 = on, 16 = lies along x. "tap" in blocks.json = what a tap does (`game/use`). Test: `switches.test.mjs`.
 - **Windmill** (`game/windmill`, rotor `windmill`): whatever blocks hang on its four turning sides, up to 6 out in its plane (168 at most), are its sails; the shape is not checked. Tapped (with anything but a
   block or the wrench) they become a grid with one block more, `windmill_hub`, which keeps them together and is drawn as the four sides. In the world that grid is kinematic and turned by the server (`hinge`; it
   looks where the edge of the sails goes and stops before it hits something); on a machine it hangs on a joint with a motor. `rotation.drives` asks it for its torque. Every
   block has a worth from the density of its material (`catches`, 1 = cotton, planks .5, iron .05): the sum n gives Create's 1 turn a minute for 8 and 16 for 128, times the wind (1 = fresh); strength goes with n and
   the wind too, so power grows with its square. Closed rooms leave `indoors`. Blocks can be attached while it turns (`ph.placing` asks; the hub's cell is kept without the grid's `shift`). Tapped again it turns upright and its blocks go back (`finish`). `ghost` in blocks.json: no collider, cannot be tapped. Test: `windmill.test.mjs`.
-- **Hand crank** (rotor `crank`, `crankHand` in game/rotation/client.js): message `crank` = this player holds on (until they tap it again, attack or are further away than `crank.reach`). It pulls towards a speed like a motor.
+- **Hand crank** (rotor `crank`, `crankHand` in game/rotation/client.js): `tap` in blocks.json, message `use_block` (`game/use`) = this player holds on (until they tap it again, attack or are further away than `crank.reach`). It pulls towards a speed like a motor.
 - **Rotation** (`game/rotation`; `rules.json` "rotation"): blocks with `"rotor"`. What turns together (cogs, above) has one speed: torques count r times, masses and loads r x r. The torque of a wheel is the sum over the 8
   cells around its axle: water there drags the paddle towards its own speed (`current`), and what the automaton moved from such a cell into the one below
   (`system:fluids`.`fell`, counted only for cells that ask) pushes by its weight. Overshot, undershot, stuck or drowned wheels follow from that. Generators call `shock.feed` again
@@ -689,8 +691,8 @@ The seed is random on every start (`newSeed`), `?seed=N` / `--seed N` fixes it; 
 
 **Combat** (`game/combat`): `shared.js` holds the moves (timing, arc, reach, damage, hit-stop, trail). The client starts a move in the frame of the press,
 buffers early presses, finds the hits itself and shows them at once; the server checks weapon, timing and distance, then calls
-`system:critters.hurt(entity, damage, from, {kb, up, by, kind})`, the one way to damage an animal. `strike()` is the moment a hunter hits: a
-player whose `dodgeT` runs is missed and gets `perfect`. Hearts: `vitals.hp` in game/survival. There is no screen shake in combat on purpose.
+`harm.hurt(entity, damage, {from, kb, up, by, kind})`, the one way to hurt anybody (`docs/RULES.md`). `harm.attack` is the moment somebody hits a player: one
+whose `dodgeT` runs is missed and gets `perfect`. Hearts: `vitals.hp` in game/survival. There is no screen shake in combat on purpose.
 
 **Glow**: tiles of blocks that emit light 6 or more get tile flag 8 (BlockRegistry) and their bright pixels ignore darkness in the terrain shader.
 
@@ -711,7 +713,7 @@ or near an entrance, and skips the surface from below. The occlusion worker only
 **Survival** (`game/survival`, `survival.json`): the server works out the felt temperature (biome, height, hour, weather, wetness, shade, fire, held
 light, outfit, eaten plants), exposure, breath, sparks → component `vitals` (owner only) and `plight` (everyone: shivering, ice, sparks).
 Faint → `faint` message → 3.5 s of falling over (deaths.js) → back to the last safe place. Lightning hurts by distance, flames and hot blocks set
-you alight (`V.burn`, half a heart per second). `system:survival` offers `hurt(s, n, cause)`, `web` to other systems (hunters in `game/critters`).
+you alight (`V.burn`, half a heart per second). What costs hearts comes through `system:harm`; survival says what a player makes of it (`harm.group('player', ...)`).
 Movement (`movement.js`): `sticky` and `mire` blocks, `b.web`, `b.weak`, `b.grav` (low gravity).
 
 **Ground feel** (`blocks.json` `slip`, `bounce`, `slow`, `hot`, `thorns` → typed arrays in BlockRegistry → `movement.js`): predicted, no server work. Bodies feel `slip` and `bounce` too (game/physics).
@@ -751,7 +753,7 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
   Kinds and numbers are the `WEAPONS` table in `shared.js` (a new weapon = a row there, a model in `client/things.js`, a stance in `client.js`).
 - **Weapons obey chemistry** (twice a second): wood catches fire from flames, embers and lava, burns down and is gone; rain and water put it
   out; a burning weapon sets you alight; metal (the pan) draws a shock; a shock makes a goblin drop what it holds; a chicken leg roasts.
-- **Getting about** (server.js `go`, `nav`, `drift`, `jammed`): straight on where that is possible, else along a way searched with the trolls' walker (`game/trolls/path.js`, measures
+- **Getting about** (server.js `go`, `drift`, over `minds.legs`): straight on where that is possible, else along a way that is searched for (`game/critters/path.js`, measures
   `GOBLIN`: one block wide, vaults two up; fire costs extra). `go` = to a place, `drift` = roughly that way (circling, fleeing) but only where there is ground. No way at all sets `noway`: then
   they throw stones and jeer, or do something else. Never set `m.sp` with a bare `m.yaw` against the world: that is how they got stuck. Check with `tools/dev/walkers.mjs` (`meter`) and `walk.test.mjs`.
 - `PLANS` (`goblincamp.js`): four kinds (hides, war,
@@ -769,6 +771,9 @@ what goblins feel about each other (comfort, joining a dance, waving back) and w
 |---|---|
 | Add a feature / system | a module: `game/<name>/module.js` + `server.js` and/or `client.js`, one line in `game/modules.js` (`docs/MODULES.md`) |
 | Add a block | `shared/resources/blocks.json` with a `material` (+ a tile in `tiles` and a painter in `client/render/textures/painters.js` for a new texture). It appears in the inventory automatically. |
+| Change what hurts, how much, add armour | `shared/resources/harm.json`, material property `resists` (`docs/RULES.md`) |
+| Make a block do something when tapped | `tap` in blocks.json and `use.block(name, ...)` in a server system (`docs/RULES.md`) |
+| Change a sound or particles of a moment | `shared/resources/effects.json` |
 | Add a block shape | a file in `shared/world/shapes/` and a line in its `index.js` |
 | How far a slimeball reaches, how fast it pulls | `rules.json` "glue" |
 | Which cogs mesh, where a tapped one goes | `shared/world/rotors.js` |
@@ -983,7 +988,7 @@ them like goblins (`m.own`; `m.sure` = its mind looks where it goes, `m.guard(n,
   `troll.say` = speech bubble (`TSAY`, pictures in `client/render/models/bubble.js`, shared with goblins).
 - `server.js`: `hunt` (hungry), `fight`, `calm`, `ridden`. In its hand: `take` / `drop`, `troll.held`; `troll_wriggle` counts up to `WRIGGLE`. Boulders (`hurl`, `flyRocks`) fly by the same
   numbers on both sides (`ROCK`). Blows from the ground add up in `T.leg` until it topples (`LEGS`). Stabs: `troll_stab`; the client says which glowing spot it hit, the server checks who, how often and which one shows.
-- `path.js`: finding a way for a body 3 wide and 4 high. A* over places where the whole body fits; every column is one 32-bit number, so a hopeless search takes about 5 ms; at most one search a tick.
+- `game/critters/path.js`: finding a way for a body 3 wide and 4 high. A* over places where the whole body fits; every column is one 32-bit number, so a hopeless search takes about 5 ms; at most one search a tick.
   `walk` goes straight where it can, cuts corners, and `unstick` looks again, backs out sideways, then moves to the nearest free place. `trample` removes what it walks through (material property `crumples`).
 - `client/model.js`: joints, each one merged mesh of boxes with a colour per pixel. `solids` are the boxes one can climb: big masses only, no hair. `spots` are the glowing places.
 - `client/ride.js`: climbing. The solids form one smooth distance field; the climber is a point on it, remembered in the space of a body part, so any pose carries
@@ -991,7 +996,7 @@ them like goblins (`m.own`; `m.sure` = its mind looks where it goes, `m.guard(n,
   driven by how the hold is accelerated. `b.ride` switches the normal movement off; `avatar.cling` shows it to the others, whose holds are found on this side too.
   `view.soft` (camera follows softly) and `view.solid` (the camera does not go into a troll) are read by camera.js. Being shaken off is worked out by the client.
 - A friend can be steered: `driving` in ride.js sends `troll_steer`, `T.steered` in server.js walks and strikes. Trolls also fight goblins (`T.prey`, `opt.src`).
-- Weight decides about knockback (`critters/server.js` `hurt`): a push is divided by `mass`, and one too weak for the body does nothing. A move's `push` says up to which mass it throws freely.
+- Weight decides about knockback (`game/critters/server.js`, `push.kind('creature')`): a push is divided by `mass`, and one too weak for the body does nothing. A move's `push` says up to which mass it throws freely.
 - Wild ones (`roam`) appear rarely in forests, mountains and snow; daylight makes them stone (`m.proof`: cannot be hurt) until dusk. `/troll` makes ones that stay awake.
 
 ## Mimes (`game/mimes`)
@@ -1003,7 +1008,7 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
   `strike`: swords (event `blow`, from game/combat), arrows (`shots`), explosions, bodies with `mass` of 4 or more (`heavy`). Event `glassBroke`. How long each kind stands: `LIFE` (shared.js).
 - **Glass is cover**: `system:critters`.`cover(a, b)` (set by the mimes module) says whether a pane is between two points. Sword blows, blows of goblins and animals and the mime's own mallet ask it and then hurt nobody behind it; the pane takes the blow. Only balloon animals pass: `m.noGlass` makes the critters' `step` set `physics.noGlass` while it moves them, and `solidGlass` then adds nothing.
 - `balloons.js`: the balloon animals, the only things a mime makes that can be seen. Act `twist` (`cross` chooses it while its target is boxed, behind glass, high up or far away) makes one at `BEAT.twist`; `petOf(look, n)` tells server and client which. Bodies are animals `balloon_*` (critters.json: 1 hp, rubber),
-  adopted (`m.own`); `WAYS` says how each fights (warning, reach, blow), at most `MOST` for a mime. `critterDied` -> `pop` (pushes players, light animals and things); mime gone, calm or survival off -> `letGo`. Message `mime_fx`: 4 = the air goes out, 10 + colour = pop.
+  adopted (`m.own`); `WAYS` says how each fights (warning, reach, blow), at most `MOST` for a mime. `critterDied` -> `pop` (pushes players, light animals and things); mime gone, calm or survival off -> `letGo`. Effects: `balloon.out`, `balloon.pop`.
   They are square, see-through boxes without a face: boxes with 8th number 2 go to the mesh `rubber` (critters/client.js), sorted from far to near every frame; in the mime's hands the same boxes are single meshes (`solid`, props.js).
 - `server.js`: `idle` (numbers, `pairUp`/`join`/`together`), `copy` (mirror, shadow, statue), `trick`/`building`, `cross` (with `flee` -> `doorway` -> `leaving`), `takeOff`/`flying` (wind above 6.1 blocks/s; `m.lift` = it rises at that speed instead of falling), `friend`. `say(g, name)` begins an act or a gesture (`GEST + index`).
 - The pantomime is clips like any other (`client/anim/clips/mime.js`, group `pantomime`). A new act = a line in `ACTS`, a clip, its sounds and sparks in `effects` (client.js).

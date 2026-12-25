@@ -124,7 +124,8 @@ cannot be shared.
 | `tools/` | checks, tests, pictures, release (CLAUDE.md lists the commands) |
 
 Read **ARCHITECTURE.md** before adding features: it explains how the pieces talk and has a "where to change what" table.
-**docs/MODULES.md** walks through writing a module; **docs/CHEMISTRY.md** explains materials, elements and reactions.
+**docs/MODULES.md** walks through writing a module; **docs/CHEMISTRY.md** explains materials, elements and reactions; **docs/RULES.md** lists what is decided once for everybody
+(harm, pushes, taps, minds, effects).
 
 **Found a bug?** Settings, Help, *Report a problem* (or type `/report` in the console): the last minutes of play, what you built and how fast it ran go into one file that you can send.
 **Slow?** Settings, Help, *Measure speed*: about a minute of always the same scenes, and a file with the numbers.
