@@ -5,6 +5,7 @@
 // Feelings: component expression {id, t} (the creator's preview, goblins); a player's is sent with the movement ('player_state'.face) and replicated in
 // other players' avatar component. id = row of appearance.json expressions + SHUT, WINK. Others may set on the model: m.asleep = seconds with closed
 // eyes, m.lookAt = {yaw, pitch} (from the body's front) for the eyes, m.glance = {x, y, t} (a quick look: -1..1, seconds).
+import { chest, hair } from './soft.js';
 import { buildCharacter, disposeCharacter, PX } from '../../../client/render/models/character.js';
 import { paintSkin, WHITED, CHALK } from './paint.js';
 import { Face, Feel, Mark } from '../../../client/render/models/face.js';
@@ -84,9 +85,10 @@ const secondary = {
           // cloth and hair feel the air: the character's own speed against the wind (none in the studio)
           if (c.studio.has(e)) { air.x = air.z = 0; const b = c.body.get(e); if (b) { air.x = -b.vx * .7; air.z = -b.vz * .7; } } else { wind.at(p.x, p.y + 1, p.z, air); air.x *= .5; air.z *= .5; }
           const yaw = m.root.rotation.y, rx = vx - air.x, rz = vz - air.z, fwd = rx * Math.sin(yaw) + rz * Math.cos(yaw), side = rx * Math.cos(yaw) - rz * Math.sin(yaw), gust = Math.min(1, Math.hypot(rx, rz) / 5);
+          const tress = m.soft ? hair(m, Math.min(dt, .13)) : null;
           for (const o of m.secondary) {
             if (o.kind === 'bust') {
-              if (!o.on) { o.obj.rotation.x = o.baseX; continue; }
+              if (!o.on) { o.obj.rotation.x = o.baseX; continue; } if (m.soft) { chest(m, o, Math.min(dt, .13)); continue; }
               const k = 320 - 250 * o.floppy, damp = 18 - 13 * o.floppy, push = -s.ay * (.002 + .006 * o.bounce) * (.5 + o.size);
               o.v += ((-o.r) * k - o.v * damp + push * k) * h; o.r += o.v * h; o.r = Math.max(-.16, Math.min(.2, o.r));
               o.obj.rotation.x = o.baseX + o.r; o.obj.rotation.y = -side * .006 * o.bounce;   // it only turns around its hinge: always attached
@@ -96,6 +98,7 @@ const secondary = {
             const lag = Math.max(-1, Math.min(1, fwd / 6)) * o.drag, sideLag = Math.max(-1, Math.min(1, side / 6)) * o.drag;
             const flap = o.cloth ? Math.sin(s.t * (4 + 5 * gust) - (o.phase || 0) * 2) * o.cloth * (.03 + .13 * gust) : 0;
             const target = o.skirt ? [lag * .22, 0, -sideLag * .15] : [Math.max(o.cloth ? -.05 : -.3, lag * .6) + flap + s.ay * .004 * o.drag, o.wag ? Math.sin(s.t * 3 + (o.phase || 0)) * o.wag : 0, -sideLag * .5];
+            if (tress && o.obj.parent === m.attach.head) { target[0] += tress[0]; target[2] += tress[1]; }
             step(o, target, o.k, o.c, h);
             o.obj.rotation.set(o.base[0] + o.r[0], o.base[1] + o.r[1], o.base[2] + o.r[2]);
           }

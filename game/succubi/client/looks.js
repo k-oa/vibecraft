@@ -12,4 +12,4 @@ export function appearanceOf(look, opts) {
     hair: id('hair', pick(['long', 'wavy', 'hime', 'long', 'twintails'])), hairColor: hair, hairAccent: id('hairAccents', pick(['none', 'tips', 'inner', 'none'])), accentColor: B, ears: id('ears', r() < .5 ? 'elf' : 'none'), tail: 0, headwear: id('headwear', 'temptress'),
     outfit: id('outfits', OUTFITS[look % 3]), outfitColor: A, outfitAccent: B, bust: sl(78, 98), bustSep: sl(20, 50), bustHeight: sl(48, 60), bustLift: sl(50, 75), bustPhysics: true, bustBounce: sl(30, 55), bustFloppy: sl(20, 40) }, opts);
 }
-export function succubusModel(look, opts, scene) { const m = makeModel(appearanceOf(look, opts), opts, scene); m.look = look; bake(m); m.gl = 1; m.strideK = 1.1; return m; }
+export function succubusModel(look, opts, scene) { const m = makeModel(appearanceOf(look, opts), opts, scene); m.look = look; bake(m); m.gl = 1; m.strideK = 1.1; m.soft = 1; return m; }

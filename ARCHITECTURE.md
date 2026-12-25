@@ -592,7 +592,7 @@ lens ghosts are optional.
 
 **Airflow strings** (`game/weather/airflow.js`): up to 72 ribbons in one draw call, moved by the `Wind` service itself. Number, speed
 and opacity follow the wind's speed; updrafts are warm coloured; natural wind only shows under open sky. Hair, capes and
-skirts feel the same wind (`secondary` in `game/avatar/client/models.js`).
+skirts feel the same wind (`secondary` in `game/avatar/client/models.js`). Models with `m.soft` (the succubus) have chest and hair on weights that hang in the world (`game/avatar/client/soft.js`): every bend, turn and leap of a clip moves them, no clip has to say so.
 
 ## 7d. Biomes, weather in the world, ambience
 
