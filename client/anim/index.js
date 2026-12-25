@@ -4,6 +4,8 @@ import './clips/gestures.js';
 import './clips/hands.js';
 import './clips/camp.js';
 import './clips/mime.js';
+import './clips/succubus.js';
+import './clips/mermaid.js';
 export { CLIPS, LAYERS, partsOf, demoOf } from './clip.js';
 export { Animator } from './animator.js';
 export { Eye, FPS, fpOf } from './fp.js';

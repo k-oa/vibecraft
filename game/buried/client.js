@@ -29,7 +29,7 @@ export default {
           const tr = c.transform.get(e); if (!tr || !m.root || !m.root.visible || m.dead || c.climb.has(e)) continue; const p = tr.pos; if (!near(p.x, p.y, p.z)) continue;
           const a = m.anim, clips = a ? a.names : []; if (clips.some(n => n.startsWith('down.') || n === 'gone')) continue;
           if (!m.names) { m.names = new Map(); for (const [k, j] of Object.entries(m.P || {})) if (j) m.names.set(j, k); }
-          const who = m.goblin ? 'goblin' : m.mime ? 'mime' : e === player ? 'you' : 'player';
+          const who = m.goblin ? 'goblin' : m.mime ? 'mime' : m.succubus ? 'succubus' : m.mermaid ? 'mermaid' : e === player ? 'you' : 'player';
           out.push([e, who, m.root, p.y + (tr.stepOffset || 0), m.item ? inside(m.item, new Set()) : NONE, m.names, clips]);
         }
         for (const [e, v] of trolls.all) {

@@ -138,6 +138,24 @@
           "friction": 0.94
         }
       }
+    },
+    "blown_kiss": {
+      "material": "none",
+      "components": {}
+    },
+    "treasure": {
+      "material": "none",
+      "components": {
+        "phys": {
+          "radius": 0.12,
+          "gravity": 9,
+          "bounce": 0.25,
+          "friction": 0.4
+        },
+        "lifetime": {
+          "seconds": 90
+        }
+      }
     }
   }
 }

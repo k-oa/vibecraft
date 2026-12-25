@@ -51,6 +51,7 @@ const critters = {
     }
     const scare = (x, y, z, r) => { for (const [e, m] of mind) { const p = c.pos.get(e); if (p && Math.hypot(p.x - x, p.y - y, p.z - z) < r) flee(e, m, p, x, z); } };
     function flee(e, m, p, x, z, quiet) { const cr = c.critter.get(e); if (m.k.sky || m.own || m.hp <= 0) return; if (cr.state !== ST.flee && !quiet) sessions.broadcast('critter_fx', { id: e, fx: 2 }); cr.state = ST.flee; m.t = rnd(1.6, 3); m.yaw = Math.atan2(p.x - x, p.z - z) + rnd(-.5, .5); m.friend = null; if (m.k.alt) m.ty = p.y + 5; }
+    events.on('soothe', (p, r) => { for (const [e, m] of mind) { const q = c.pos.get(e), cr = c.critter.get(e); if (!q || m.own || m.hp <= 0 || Math.hypot(q.x - p.x, q.z - p.z) > r) continue; if ([ST.hunt, ST.wind, ST.flee].includes(cr.state)) { cr.state = ST.idle; m.sp = 0; m.t = 3; m.wind = 0; } m.bite = Math.max(m.bite || 0, 3); m.lulled = 3; } });   // a mermaid sings (game/mermaids)
     events.on('explosion', (x, y, z, pw) => scare(x, y, z, pw * 6)); events.on('lightning', (x, y, z) => scare(x, y, z, 22));
     /**
      * Damage. from = {x, z} (knockback away from it) or null, opt: {kb, up, by: session, kind: 'sword' | 'arrow' | 'fire' | 'blast' | 'bolt' | 'fall'}
@@ -106,7 +107,7 @@ const critters = {
     const lit = s => { const it = items.byName.get(c.avatar.get(s.e)?.held); return !!(it && it.block && registry.lightEmit[it.block] >> 8 > 9); };
     /** hunters: run at the player, bite, back off for a moment, again. Light keeps some away; survival off = everyone is friendly */
     function hunt(e, m, p, cr, s, q, d) {
-      const k = m.k, fast = Math.hypot(c.vel.get(s.e)?.x || 0, c.vel.get(s.e)?.z || 0); m.bite = (m.bite || 0) - m.dt; if (!survival.on || survival.busy(s) || c.abilities.get(s.e)?.fly || Math.abs(q.y - p.y) > 5 || m.friend) { if (cr.state === ST.hunt) { cr.state = ST.idle; m.t = 1; m.sp = 0; } return false; }
+      if (m.lulled > 0) { m.lulled -= .25; return false; } const k = m.k, fast = Math.hypot(c.vel.get(s.e)?.x || 0, c.vel.get(s.e)?.z || 0); m.bite = (m.bite || 0) - m.dt; if (!survival.on || survival.busy(s) || c.abilities.get(s.e)?.fly || Math.abs(q.y - p.y) > 5 || m.friend) { if (cr.state === ST.hunt) { cr.state = ST.idle; m.t = 1; m.sp = 0; } return false; }
       if (k.fears === 'light' && d < 9 && lit(s)) { if (d < 6) { flee(e, m, p, q.x, q.z); return true; } if (cr.state === ST.hunt) cr.state = ST.idle; m.yaw = Math.atan2(q.x - p.x, q.z - p.z); m.sp = 0; return true; }
       if (cr.state !== ST.hunt) { if (!(k.hunt ? d < k.hunt : d < k.guard && fast > 3.5)) return false; cr.state = ST.hunt; m.chase = 9; m.bite = Math.max(m.bite, .7); sessions.broadcast('critter_fx', { id: e, fx: 2 }); }
       if ((m.chase -= m.dt) < 0 || d > (k.hunt || 9) * 1.7) { cr.state = ST.idle; m.t = 5; m.sp = 0; m.bite = 5; return true; }

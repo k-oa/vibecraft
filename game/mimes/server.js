@@ -249,7 +249,7 @@ const mimes = {
         for (const [e, w] of glass) if ((w.t -= dt) <= 0) entities.remove(e); for (const [e, w] of [...props]) { if (w.by.some(o => o && !o.gone && mind.has(o.e))) w.t = Math.max(w.t, LINGER); else if ((w.t -= dt) <= 0) { entities.remove(e); continue; } const q = c.mimeprop.get(e), l = Math.min(LINGER, Math.ceil(w.t)); if (q && q.left !== l) q.left = l; } shots(); balloons(); heavy(); pets.update(dt);
         for (const [e, g] of mind) {
           const p = c.pos.get(e), cr = c.critter.get(e), m = g.m; if (!p || !cr || m.dead) continue; g.t += dt; m.look = undefined; if (g.lost > 0 && g.mode !== 'cross') g.lost -= dt; 
-          if (m.stun > 0) continue; if (fire.burns(e)) { if (g.pal) part(g); if (g.act) stop(g); cr.state = ST.move; m.sp = m.k.run; m.yaw += rnd(-1, 1) * dt * 8; continue; }
+          if (m.charmed) { if (g.pal) part(g); if (g.act || g.use) stop(g); g.mode = 'idle'; g.goal = g.visit = g.walk = g.copying = null; continue; } if (m.stun > 0) continue; if (fire.burns(e)) { if (g.pal) part(g); if (g.act) stop(g); cr.state = ST.move; m.sp = m.k.run; m.yaw += rnd(-1, 1) * dt * 8; continue; }
           if (['flinch', 'nono', 'sob', 'cower', 'shock', 'point', 'heart', 'plop'].includes(g.name) && g.mode !== 'cross') { still(g); if (g.t > g.d) stop(g); continue; }
           if (g.mode === 'idle' && !g.set) { g.windy = gale(p) > 6.1 && !under(p) ? g.windy + dt : Math.min(0, g.windy); if (g.windy > 1.6) takeOff(g); } if (g.mode === 'fly') flying(g, p, cr, dt); else if (g.set) building(g, p, dt); else if (g.mode === 'cross') cross(g, p, cr, dt); else if (g.mode === 'friend') friend(g, p, cr, dt); else idle(g, p, cr, dt);
         }

@@ -15,7 +15,7 @@ const combat = {
   create({ ecs, net, player, events, hotbar, ui, resources, 'system:critterView': view, particles: P, decals, sound, renderer, flight, physics, 'system:lighting': light, replica, movement }) {
     const c = ecs.c, K = resources.critters.kinds, cam = renderer.cam, acts = new Map(), trails = trailPool(renderer), mark = reticle(renderer), ghost = ghosts(renderer, THREE);
     const S = { held: false, first: false, cur: null, want: 0, combo: 0, comboT: 0, down: false, charge: 0, full: false, lock: null, dodge: null, wait: 0, rage: 0, stop: 0, slam: false, energy: 0 };
-    const tr = () => c.transform.get(player), body = () => c.body.get(player), able = () => S.held && !flight.isFlying && !c.climb.has(player) && !body().ride && !(body().stun > 0) && !body().cling;
+    const tr = () => c.transform.get(player), body = () => c.body.get(player), able = () => S.held && !flight.isFlying && !c.climb.has(player) && !body().ride && !(body().stun > 0) && !body().led && !body().cling;
     const alive = e => { const cr = c.critter.get(e); return cr && c.rpos.has(e) && cr.hp > 0 && cr.state !== 8; };
     /** where the stick points in the world (or null) */
     function stick() { const i = c.intent.get(player), y = c.view.get(player).yaw; if (Math.hypot(i.mx, i.mz) < .25) return null; const s = Math.sin(y), co = Math.cos(y); return Math.atan2(i.mx * co + i.mz * s, -i.mx * s + i.mz * co); }

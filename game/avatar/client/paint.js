@@ -55,6 +55,12 @@ const pants = (P, d, c) => { for (const l of LEGS) { P.all(l, 'base', c); P.side
 const boots = (P, d, rows, c, cuff) => { for (const l of LEGS) { P.sides(l, 'base', d.size - rows, rows, c); P.band(l, 'base', d.size - 1, 1, dk(c, .3)); P.rect(l, 'base', 'bottom', 0, 0, 4, 4, dk(c, .3)); if (cuff !== undefined) P.band(l, 'outer', d.size - rows, 1, cuff); } };
 const shoulders = (P, rows, c, trim) => { for (const a of ARMS) { P.sides(a, 'outer', 0, rows, c); P.rect(a, 'outer', 'top', 0, 0, 4, 4, lt(c)); P.band(a, 'outer', rows - 1, 1, trim ?? dk(c, .25)); } };
 
+/** the mark of a succubus: a heart with small wings, low on the belly */
+const crest = (P, y, B, skin) => { const h = mix(B, 0xff4fa6, .55), g = mix(h, skin, .5); P.art('body', 'base', 'front', 0, y, ['..h..h..', '.ghllhg.', '...hh...'], { h, l: 0xffb0d8, g }); };
+/** bare thighs with garters, a band of lace, sheer stockings and boots over the knee; from = the row where the band lies */
+const stockings = (P, d, A, B, skin, sheer, from) => { const S = d.size; for (const g of LEGS) { P.all(g, 'base', skin); P.rect(g, 'base', 'front', 1, 0, 1, from - 1, A); P.rect(g, 'base', 'back', 2, 0, 1, from - 1, A); P.sides(g, 'base', from, S - from, sheer); P.band(g, 'base', from - 1, 1, lt(B, .28)); P.band(g, 'base', from, 1, A); } boots(P, d, S - from - 1, dk(A, .06), B); for (const g of LEGS) { P.rect(g, 'base', 'front', 1, from + 2, 1, S - from - 4, lt(A, .3)); for (let y = from + 3; y < S - 2; y += 2) P.px(g, 'base', 'front', 2, y, B); P.rect(g, 'base', 'back', 0, S - 1, 4, 1, B); } };
+const longGloves = (P, d, c, cuff, rows) => { for (const a of ARMS) { P.sides(a, 'base', d.size - rows, rows, c); P.band(a, 'base', d.size - rows, 1, cuff); P.rect(a, 'base', 'front', 1, d.size - rows + 1, 1, rows - 3, lt(c, .24)); P.rect(a, 'base', 'bottom', 0, 0, 4, 4, c); } };
+
 // ---- outfits: (P, dims, A primary, B accent, skin, male) -> paint
 // OUTFIT_STYLE says which 3D parts parts.js adds: skirt short | knee | long | gown (tiers, apron, split: open in front);
 // legSwing < 1 = smaller steps (long skirts clip less); sleeves: wide sleeves; cape: colour 'A' | 'B'; collar: raised
@@ -65,7 +71,7 @@ export const OUTFIT_STYLE = {
   idol: { skirt: 'short', tiers: 2, bowBack: true }, witch: { skirt: 'knee', cape: 'A', capeLen: .7 },
   hero: { cape: 'B', pads: 'plate', padOne: true, skirt: 'short' }, demonlord: { cape: 'B', capeLen: 1.7, collar: 'high', pads: 'spike' }, priestess: { skirt: 'long', legSwing: .6, sleeves: true, stole: true }, receptionist: { skirt: 'knee', slim: true },
   samurai: { pads: 'sode', skirt: 'short', plates: true }, ninja: { scarf: true }, darkknight: { pads: 'spike', cape: 'B' }, pirate: { tails: 'A', collar: 'coat' },
-  bunny: { puff: 0xffffff, tails: 'A' }, gothic: { skirt: 'knee', tiers: 2, collar: 'lace' }, swim: {}, steampunk: { tails: 'A', gear: true, collar: 'coat' }, succubus: { wings: true }, kigurumi: { kigu: true }, blazer: { skirtFemale: 'short', collar: 'coat', plaid: true },
+  bunny: { puff: 0xffffff, tails: 'A' }, gothic: { skirt: 'knee', tiers: 2, collar: 'lace' }, swim: {}, steampunk: { tails: 'A', gear: true, collar: 'coat' }, succubus: { wings: true }, succubus_suit: { wings: true, spikes: true }, succubus_gown: { wings: true, slit: true, legSwing: .75 }, mermaid: {}, kigurumi: { kigu: true }, blazer: { skirtFemale: 'short', collar: 'coat', plaid: true },
 };
 const OUTFITS = {
   mime(P, d, A, B) {   // a sailor's stripes, high trousers on braces, white gloves, dancing shoes
@@ -231,12 +237,42 @@ const OUTFITS = {
     for (let y = 3; y < w; y += 2) P.rect('body', 'base', 'front', 4, y, 1, 1, B); P.art('body', 'outer', 'front', 4, w - 1, ['.B', 'B.'], { B }); belt(P, w, 0x7a3045, B);
     sleeves(P, d, S - 1, A, B); shoulders(P, 2, A, B); gloves(P, d, 2, 0x7a3045); pants(P, d, 0x625565); for (const g of LEGS) P.rect(g, 'base', g === 'legL' ? 'left' : 'right', 1, 0, 1, S, 0x7f708a); boots(P, d, Math.round(S * .42), 0x7a3045, B);
   },
-  succubus(P, d, A, B, skin) {
-    const S = d.size, w = waist(S), l = mix(A, WHITE, .3), s = dk(B, .25);
-    torso(P, d, A); P.band('body', 'base', 0, 1, skin); P.rect('body', 'base', 'top', 0, 0, 8, 4, skin); P.rect('body', 'base', 'front', 0, 1, 8, 1, B); P.rect('body', 'base', 'back', 0, 1, 8, 1, B); P.rect('body', 'base', 'front', 1, 2, 1, w - 2, l);
-    for (let y = 3; y < w; y += 2) P.rect('body', 'base', 'front', 3, y, 2, 1, B); P.art('body', 'outer', 'front', 3, 0, ['hh'], { h: GOLD }); belt(P, w, B, GOLD); P.art('body', 'outer', 'front', 2, w + 1, ['hh.hh', '.hhh.'].map(r => r.slice(0, 4)), { h: s });
-    for (const a of ARMS) { P.all(a, 'base', skin); P.sides(a, 'base', d.segPx - 1, S, A); P.rect(a, 'base', 'bottom', 0, 0, 4, 4, A); P.band(a, 'base', d.segPx - 1, 1, B); }
-    for (const g of LEGS) { P.all(g, 'base', dk(A, .1)); P.sides(g, 'base', 0, S, dk(A, .1)); P.sides(g, 'base', 3, S, A); P.band(g, 'base', 3, 1, B); P.rect(g, 'base', 'front', 1, 4, 1, d.segPx - 2, l); } boots(P, d, 3, s, B);
+  /* a laced corset with a sweetheart neckline, bare shoulders and midriff, briefs cut high, garters, stockings, boots over the knee; he wears an open waistcoat. The crest glows on the belly */
+  succubus(P, d, A, B, skin, male) {
+    const S = d.size, l = lt(A, .22), s = dk(A, .25), lace = lt(B, .28), sheer = mix(A, skin, .3), F = (y, rows, pal) => P.art('body', 'base', 'front', 0, y, rows, pal), K = (y, rows, pal) => P.art('body', 'base', 'back', 0, y, rows, pal), pal = { a: A, s, l, b: B, w: lace, g: GOLD };
+    if (male) {
+      F(0, ['ab....ba', 'ab....ba', 'ab....ba', 'ab....ba', 'ab....ba', 'aab..baa'], pal); for (const f of ['back', 'left', 'right']) { const [n] = P.size('body', f); P.rect('body', 'base', f, 0, 0, n, 6, A); P.rect('body', 'base', f, 0, 5, n, 1, B); } P.rect('body', 'base', 'top', 0, 0, 2, 4, A); P.rect('body', 'base', 'top', 6, 0, 2, 4, A);
+      crest(P, 6, B, skin); P.band('body', 'base', S - 3, 3, s); P.band('body', 'base', S - 3, 1, A); P.art('body', 'outer', 'front', 3, S - 3, ['gg', 'gg'], pal);
+      pants(P, d, A); for (const g of LEGS) P.rect(g, 'base', g === 'legL' ? 'left' : 'right', 1, 0, 1, S, B); boots(P, d, Math.round(S * .42), s, B);
+    } else {
+      F(1, ['ww....ww', 'aaw..waa', 'aalbblaa', 'aalaalaa', 'saabbaas'], pal); K(2, ['wwwwwwww', 'aabaabaa', 'aaabbaaa', 'saabbaas'], pal); for (const f of ['left', 'right']) { P.rect('body', 'base', f, 0, 2, 4, 4, A); P.rect('body', 'base', f, 0, 2, 4, 1, lace); P.rect('body', 'base', f, 0, 5, 4, 1, s); }
+      crest(P, 6, B, skin); F(S - 3, ['b......b', 'aa....aa', '.aawwaa.'], pal); K(S - 3, ['b......b', 'aaaaaaaa', 'saaaaaas'], pal); for (const f of ['left', 'right']) { P.rect('body', 'base', f, 0, S - 3, 4, 1, B); P.rect('body', 'base', f, 1, S - 2, 2, 1, A); } P.rect('body', 'base', 'bottom', 0, 0, 8, 4, A);
+      P.band('body', 'outer', 0, 1, A); P.rect('body', 'outer', 'front', 3, 0, 2, 1, GOLD); P.px('body', 'base', 'front', 3, 1, B);   // a choker with a drop
+      stockings(P, d, A, B, skin, sheer, 5);
+    }
+    longGloves(P, d, A, lace, male ? S - d.segPx + 1 : S - 3);
+  },
+  /* shiny, tight, with a heart cut out at the chest and bare sides; a collar with spikes, one glove longer than the other */
+  succubus_suit(P, d, A, B, skin) {
+    const S = d.size, l = lt(A, .34), s = dk(A, .25), pal = { a: A, l, s, b: B, '.': skin, g: GOLD }; torso(P, d, A);
+    P.art('body', 'base', 'front', 0, 0, ['bbbbbbbb', 'a..aa..a', 'a......a', 'a......a', 'aa....aa', 'laa..aal', '.laaaal.', '.aaaaaa.', '.alaala.', 'aaaaaaaa', 'saaaaaas', '.saaaas.'], pal); P.art('body', 'base', 'back', 0, 0, ['abbbbbba', 'a......a', 'b......b', '........', 'b......b', '.b....b.', '..abba..', '.laaaal.', 'aaaaaaaa', 'alaaaala', 'saaaaaas', 'saaaaaas'], pal);
+    for (const f of ['left', 'right']) { P.rect('body', 'base', f, 0, 4, 4, 5, skin); P.rect('body', 'base', f, 0, S - 2, 4, 2, skin); P.rect('body', 'base', f, 0, S - 2, 4, 1, A); P.px('body', 'base', f, 1, 6, B); P.px('body', 'base', f, 2, 6, B); }
+    for (const x of [1, 3, 4, 6]) P.px('body', 'outer', 'front', x, 0, GOLD); stockings(P, d, A, B, skin, A, 3);
+    for (const [a, n] of [['armL', S - 2], ['armR', d.segPx + 1]]) { P.all(a, 'base', skin); P.sides(a, 'base', S - n, n, A); P.band(a, 'base', S - n, 1, B); P.rect(a, 'base', 'front', 1, S - n + 1, 1, n - 2, l); P.rect(a, 'base', 'bottom', 0, 0, 4, 4, A); P.band(a, 'outer', S - 3, 1, GOLD); }
+  },
+  /* a black gown without a back; one leg looks out of the slit up to the hip, sleeves of lace */
+  succubus_gown(P, d, A, B, skin) {
+    const S = d.size, l = lt(A, .2), s = dk(A, .2), lace = mix(A, skin, .42), pal = { a: A, l, s, b: B, '.': skin, g: GOLD, t: lace }; torso(P, d, A);
+    P.art('body', 'base', 'front', 0, 0, ['........', '.t....t.', 'aat..taa', 'laat.aal', 'aaataaaa', 'sabttbas', 'aabbbbaa', 'aaabbaaa'], pal); P.art('body', 'base', 'back', 0, 0, ['...bb...', '........', 'b......b', '........', '........', 'b......b', 'ab....ba', 'aabbbbaa'], pal);
+    for (const f of ['left', 'right']) P.rect('body', 'base', f, 0, 0, 4, 2, skin); P.band('body', 'outer', 0, 1, A); P.rect('body', 'outer', 'front', 3, 0, 2, 1, B); P.band('body', 'base', 8, 1, B); P.rect('body', 'base', 'front', 3, 8, 2, 1, GOLD);
+    stockings(P, d, A, B, skin, lace, 3); for (const a of ARMS) { P.all(a, 'base', skin); P.sides(a, 'base', 1, S - 2, lace); for (const f of SIDES) for (let y = 1; y < S - 1; y += 3) P.rect(a, 'base', f, 0, y, 4, 1, A); P.band(a, 'base', S - 2, 1, B); P.rect(a, 'base', 'front', 1, S - 1, 2, 1, A); }
+  },
+  /* two shells on a string of pearls (or a pair of sea stars, or a braid of weed): what is below the hips is no leg (game/mermaids) */
+  mermaid(P, d, A, B, skin) {
+    const S = d.size, pearl = 0xfff6ea, pal = { a: A, d: lt(A, .3), b: B, l: lt(B, .4), p: pearl };
+    P.art('body', 'base', 'front', 0, 1, ['..p..p..', 'pllbbllp', 'blbbbblb', '.bb..bb.'], pal); P.rect('body', 'base', 'back', 0, 3, 8, 1, pearl); for (const f of ['left', 'right']) P.rect('body', 'base', f, 0, 3, 4, 1, pearl);
+    P.art('body', 'base', 'front', 0, S - 3, ['.a....a.', 'aadaadaa', 'adaadaad'], pal); P.art('body', 'base', 'back', 0, S - 3, ['a..aa..a', 'aadaadaa', 'daadaada'], pal); for (const f of ['left', 'right']) { P.rect('body', 'base', f, 0, S - 2, 4, 2, A); P.px('body', 'base', f, 1, S - 2, pal.d); P.px('body', 'base', f, 3, S - 1, pal.d); }
+    for (const a of ARMS) { P.band(a, 'base', S - 3, 1, pearl); P.px(a, 'base', 'front', 1, 3, mix(A, skin, .5)); P.px(a, 'base', 'back', 2, 4, mix(A, skin, .5)); }
   },
   kigurumi(P, d, A, B) {
     const S = d.size, s = dk(A, .16);
@@ -310,7 +346,7 @@ function whiten(P, F, app, opts) {
   if (k === 'mime') { for (const x of [1, 6]) { F(x, y, INK); } } else F(1, y, INK);
 }
 
-const GLOVED = new Set(['mime', 'adventurer', 'ranger', 'knight', 'princess', 'hero', 'demonlord', 'ninja', 'samurai', 'darkknight', 'steampunk', 'succubus']);
+const GLOVED = new Set(['mime', 'adventurer', 'ranger', 'knight', 'princess', 'hero', 'demonlord', 'ninja', 'samurai', 'darkknight', 'steampunk', 'succubus', 'succubus_suit', 'succubus_gown']);
 /** paint everything; returns the canvas (64x64) */
 export function paintSkin(canvas, app, opts) {
   canvas.width = canvas.height = 64;

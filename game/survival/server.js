@@ -1,6 +1,6 @@
 // The body's state (server). Four times a second for every player; the client only shows it.
 import { cellLiquid } from '../../shared/world/coords.js';
-const WHY = { 1: 'You froze stiff', 2: 'The heat was too much', 3: 'You ran out of air', 4: 'The quicksand closed over you', 5: 'You were knocked out', 6: 'Struck by lightning', 7: 'You burned', 8: 'A troll ate you' };
+const WHY = { 1: 'You froze stiff', 2: 'The heat was too much', 3: 'You ran out of air', 4: 'The quicksand closed over you', 5: 'You were knocked out', 6: 'Struck by lightning', 7: 'You burned', 8: 'A troll ate you', 9: 'A succubus drank your life' };
 
 const survival = {
   name: 'survival', order: 52, deps: ['ecs', 'events', 'sessions', 'world', 'terrain', 'registry', 'items', 'resources', 'commands', 'wind', 'cellStates', 'spawn', 'system:players', 'system:weather', 'system:time', 'system:matter', 'system:fire'],
