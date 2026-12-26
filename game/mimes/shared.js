@@ -1,11 +1,12 @@
 // Shared by server and client: what a mime is doing. dur: seconds; loop: until something else begins. Numbers are sent: add at the end.
+// An act that lasts has three parts: how it begins (start: seconds), what goes round (once begun it goes on as long as there is a reason: rain, night), and how it ends (end: seconds, the clip `<name>.end`).
 import { GI } from '../../client/anim/clips/gestures.js';
 export const ACTS = {
-  none: {}, wall: { loop: true }, box: { loop: true }, rope: { loop: true }, ladder: { dur: 7.4 }, wind: { loop: true }, flower: { dur: 7 }, balloon: { dur: 7.5 }, dog: { loop: true }, chair: { loop: true },
-  lean: { loop: true }, umbrella: { loop: true }, bed: { loop: true }, mirror: { loop: true }, shadow: { loop: true }, freeze: { loop: true }, bow: { dur: 2.6 }, tug: { loop: true }, catch: { loop: true }, hush: { dur: 1.7 },
+  none: {}, wall: { loop: true }, box: { loop: true }, rope: { loop: true }, ladder: { dur: 7.4 }, wind: { loop: true, start: .9, end: 1.4 }, flower: { dur: 7 }, balloon: { dur: 7.5 }, dog: { loop: true, start: 1.3, end: 1.9 }, chair: { loop: true, start: 2.2, end: 1.9 },
+  lean: { loop: true }, umbrella: { loop: true, start: 3, end: 2.1 }, bed: { loop: true, start: 3, end: 2.6 }, mirror: { loop: true }, shadow: { loop: true }, freeze: { loop: true }, bow: { dur: 2.6 }, tug: { loop: true }, catch: { loop: true }, hush: { dur: 1.7 },
   heart: { dur: 2.8 }, build: { dur: .9 }, boxin: { dur: 1.1 }, lasso: { dur: 1.3 }, hammer: { dur: 1.25 }, shield: { loop: true }, sob: { dur: 2.6 }, point: { dur: 2.4 }, gift: { dur: 3.2 }, stairs: { dur: 5 },
   lift: { dur: 6.6 }, bump: { dur: 1.7 }, nono: { dur: 1.4 }, clap: { dur: 2.2 }, die: { dur: 3 }, door: { dur: 1 }, jeer: { dur: 2.6 }, fly: { loop: true }, twist: { dur: 2.45 },
-  brace: { loop: true }, floor: { loop: true }, plop: { dur: 1.9 }, float: { loop: true },
+  brace: { loop: true, end: .9 }, floor: { loop: true }, plop: { dur: 1.9 }, float: { loop: true },
 };
 export const NAMES = Object.keys(ACTS), A = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 /** gestures everybody knows (client/anim/clips/gestures.js) follow the acts */
@@ -24,7 +25,8 @@ export const KIND = ['showman', 'copycat', 'trickster'], kindOf = look => (look 
 
 // ---- things that are not there but have a place in the world: entities with the component `mimeprop` {k, q: yaw, left: seconds until it is gone when nobody uses it}. Nobody but mimes can use
 // them; every mime may use everybody's. still: how it looks when nobody plays with it (client/props.js). slots: where one stands to use it, and for which act: [x, z, yaw, act], in the space of the prop.
-export const LINGER = 6;
+/** a thing nobody uses is gone at once, unless another mime is this near and could take it up: then it stays for LINGER seconds */
+export const LINGER = 6, COMPANY = 12;
 export const PROP = [
   { name: 'rope', still: [['rope', { from: [0, .05, -2.4], to: [0, .05, 2.4], a: .3 }]], slots: [[0, -2.5, 0, 'rope'], [0, 2.5, Math.PI, 'rope'], [0, -1.5, 0, 'tug'], [0, 1.5, Math.PI, 'tug']] },
   { name: 'ladder', still: [['ladder', { a: .34 }]], slots: [[0, -.5, 0, 'ladder'], [0, .5, Math.PI, 'brace']] },

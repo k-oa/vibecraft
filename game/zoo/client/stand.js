@@ -27,10 +27,10 @@ export class Stand {
   now() { const out = [[this.clip, this.t]]; for (const n of this.mix) { const c = CLIPS.get(n); out.push([c, this.T % Math.max(.3, c.loop ? c.dur : c.dur + .4)]); } return out; }
   update(dt) {
     if (!this.b) return; dt *= this.paused ? 0 : this.speed; this.t += dt; this.T += dt; const rest = this.clip.loop ? 0 : .45;
-    if (this.t >= this.length + rest) { if (this.solo) this.t = this.clip.loop ? this.t % this.length : 0; else { this.t = 0; this.i = (this.i + 1) % this.list.length; this.stage.release(); this.stage.left = 0; } } this.show(dt);
+    if (this.t >= this.length + rest) { if (this.solo) this.t = this.clip.loop ? (this.clip.start || 0) + this.t % this.length : 0; else { this.t = 0; this.i = (this.i + 1) % this.list.length; this.stage.release(); } } this.show(dt);
   }
   show(dt) {
-    const b = this.b; if (!b) return; const a = b.anim, all = this.now(), legs = all.some(([c]) => c.layer === MOVE || c.name === 'move'); if (this.stage.over && this.stage.left <= 0) { this.stage.dispose(); this.stage = new Stage(this.env.scene, this.x, this.y, this.z, this.yaw); }
+    const b = this.b; if (!b) return; const a = b.anim, all = this.now(), legs = all.some(([c]) => c.layer === MOVE || c.name === 'move'); if (this.stage.over) { this.stage.dispose(); this.stage = new Stage(this.env.scene, this.x, this.y, this.z, this.yaw); }
     for (const [c, t] of all) { if (!c.loop && t > c.dur) continue; const d = demoOf(c, t); a.add(c.name, t, { a: c.group === 'pantomime' ? { ...d, place: this.stage.place } : c.name === 'move' ? { ...d, gait: GAITS[this.who] } : d }); if (c.layer !== MOVE && c.group === 'moving' && !legs) a.add('move', this.T / .62, { k: ['sprint', 'turn.lean', 'crouch'].includes(c.name) ? 1 : 0, a: { move: 1, run: 1, fast: 0, strafe: 0, stride: 1, sp: 4.4, gait: GAITS[this.who], T: this.T } }); }
     this.gear.update(all[all.length - 1][0].name, all.map(q => q[0].name)); AT.x = this.x; AT.y = this.y + (this.b.lift || 0); AT.z = this.z; AT.yaw = this.yaw + this.turn; a.update(dt, AT, legs && all.length > 1 ? 1 : 0); b.after(this.T, a.pose); this.gear.after(a.pose);
     const main = this.clip; if (main.uses && !a.pose.props.length) this.stage.show(stillFor(main.name === 'air.walk' ? 'floor' : main.name).map(([k, o]) => [k, { ...o, a: .6 }]));
