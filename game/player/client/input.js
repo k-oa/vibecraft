@@ -28,17 +28,13 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, opti
   let turned = 0;
   const ndc = e => [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2];
   // ---- run lock
-  const lock = $('runLock'), run = { on: false, over: false, armed: false, timer: 0, x: 0, y: 0 }, R = 28, HIT = 32, ABOVE = 182, NEAR = 160, TOP = R + 8;
+  const lock = $('runLock'), run = { on: false, over: false }, R = 28, HIT = 32, ABOVE = 182, NEAR = 160, TOP = R + 8;
   // For thumbs that drag far without meaning it: it stands high above the ring (74 px from the rim to its edge), straight above the place where the thumb came down, only while one pushes
-  // forward to the rim. It grows when the thumb is on it, and turns yellow once the thumb has rested there (REST_ON); only letting go of the yellow one counts. A thumb that slides over it
-  // does nothing. It never comes nearer than NEAR: where the thumb came down too high on the screen for that, there is none.
-  const REST_ON = 160, room = () => st.y0 - Math.max(TOP, st.y0 - ABOVE) >= NEAR, disarm = () => { clearTimeout(run.timer); run.armed = false; lock.classList.remove('armed'); };
+  // forward to the rim. It turns yellow the moment the thumb is on it, and letting
+  // go of the yellow one counts, at once; a thumb that slides on over it does nothing. It never comes nearer than NEAR: where the thumb came down too high on the screen for that, there is none.
+  const room = () => st.y0 - Math.max(TOP, st.y0 - ABOVE) >= NEAR;
   const onLock = e => { const r = lock.getBoundingClientRect(); return r.width > 0 && Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < HIT; };
-  const showLock = (show, over = false, e = null) => {
-    lock.classList.toggle('show', show || run.on); lock.classList.toggle('over', over); lock.classList.toggle('on', run.on);
-    if (!over) disarm(); else if (!run.armed && (!run.over || Math.hypot(e.clientX - run.x, e.clientY - run.y) > 12)) { disarm(); run.x = e.clientX; run.y = e.clientY; run.timer = setTimeout(() => { run.armed = true; lock.classList.add('armed'); }, REST_ON); }
-    run.over = over;
-  };
+  const showLock = (show, over = false) => { lock.classList.toggle('show', show || run.on); lock.classList.toggle('over', over); lock.classList.toggle('on', run.on); run.over = over; };
   const setRun = on => { if (run.on === on) return; run.on = on; i.sprint = on; if (on) { did('run'); i.mx = 0; i.mz = -1; c.body.get(player).crouch = false; } else if (st.id === null) i.mx = i.mz = 0; showLock(false); };
   const stopRun = () => setRun(false);
   lock.addEventListener('pointerdown', stopRun);
@@ -76,7 +72,7 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, opti
       let dx = e.clientX - st.x, dy = e.clientY - st.y; const l = Math.hypot(dx, dy);
       if (l > RAD) { dx *= RAD / l; dy *= RAD / l; }   // the ring stays where the thumb came down; only the knob goes along, as far as the rim
       knob.style.transform = `translate(${dx}px,${dy}px)`;
-      const m = Math.hypot(dx, dy) / RAD; st.far = Math.max(st.far, m); if (m > .5) did('walk'); if (m > .97 && dy < -RAD * .82 && room()) { if (!lock.classList.contains('show')) showLock(true); showLock(true, onLock(e), e); } else showLock(false); i.mx = m < .12 ? 0 : dx / RAD; i.mz = m < .12 ? 0 : dy / RAD;
+      const m = Math.hypot(dx, dy) / RAD; st.far = Math.max(st.far, m); if (m > .5) did('walk'); if (m > .97 && dy < -RAD * .82 && room()) { if (!lock.classList.contains('show')) showLock(true); showLock(true, onLock(e)); } else showLock(false); i.mx = m < .12 ? 0 : dx / RAD; i.mz = m < .12 ? 0 : dy / RAD;
     } else if (look[e.pointerId]) {
       const l = look[e.pointerId];
       if (l.mode === 'radial') return emotes.aim(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2);
@@ -89,7 +85,7 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, opti
   });
   const up = e => {
     if (e.pointerId === st.id) { 
-      const keep = e.type === 'pointerup' && run.over && run.armed, now = e.timeStamp;   // when the finger moved, not when a slow frame got to it
+      const keep = e.type === 'pointerup' && run.over, now = e.timeStamp;   // when the finger moved, not when a slow frame got to it
       st.id = null; i.mx = i.mz = 0; base.style.display = 'none'; showLock(false); if (keep) return setRun(true);
       if (e.type === 'pointerup' && st.far < .2 && now - st.t < 300) { if (now - tapT < 500) { sneak(); tapT = 0; } else tapT = now; } else tapT = 0;
     }
