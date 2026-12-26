@@ -26,7 +26,6 @@ export const DEFAULTS = {
   // how the signs look (client/ui/glyphs.js STYLES): in menus, and on the buttons one plays with (colour or pixel)
   // The windows are neutral (dusk, white signs): what lies in them is what has colour. The other looks are there to choose; places of their own (tabThemes) and the belt wait for containers
   iconStyle: 'pixel', buttonIcons: 'colour', pixelFont: false, theme: 'dusk', tabThemes: false, belt: false, candle: true,
-  looks: 2,   // counts up when the defaults of the line above change for everybody: older choices of these are dropped once
   // sound (audio/Sound.js) and things in the air (game/ambience): particles = how many, 0..1
   volume: .7, music: true, voice: true, particles: 1, shake: true,
   // game/feel: slow motion on finishing blows, a wider view and streaks at speed, phone vibration (off until wanted)
@@ -38,7 +37,7 @@ export const DEFAULTS = {
 export class Options {
   constructor(storage = globalThis.localStorage) {
     this.storage = storage; this.values = { ...DEFAULTS };
-    try { const had = JSON.parse(storage.vibecraftOptions); if (!(had.looks >= DEFAULTS.looks)) for (const k of ['iconStyle', 'pixelFont', 'theme', 'tabThemes', 'belt', 'looks']) delete had[k]; Object.assign(this.values, had); } catch (e) { /* first run */ }
+    try { Object.assign(this.values, JSON.parse(storage.vibecraftOptions)); } catch (e) { /* first run */ }
     if (OLD[this.values.lodPreset]) this.values.lodPreset = OLD[this.values.lodPreset];   // only the distances: what else was set stays as it was
   }
   /** take a preset with all that belongs to it */
