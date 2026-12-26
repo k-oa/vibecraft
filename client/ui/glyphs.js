@@ -39,23 +39,35 @@ const G = {
   layout: ['', '..#####..#####..', '..#####..#####..', '..#####..#####..', '..#####..#####..', '..#####..#####..', '', '', '..#####..#####..', '..#####..#####..', '..#####..#####..', '..#####..#####..', '..#####..#####..'],
   wave: ['', '......##.##.....', '......##.##.##..', '..##..##.##.##..', '..##..##.##.##..', '..###.##.##.##..', '...##.########..', '...###########..', '...###########..', '....##########..', '....##########..', '.....########...', '.....########...', '......######....'],
 };
+/** the arrows on the buttons one plays with: white, and yellow (y) for the ground or the way it goes. What is not here is all white, but the bag, which lies in the hotbar among things, keeps its colours */
+const FLAT = {
+  jump: ['', '.......##.......', '......####......', '.....######.....', '....########....', '...##########...', '..############..', '......####......', '......####......', '......####......', '......####......', '', '...yyyyyyyyyy...', '...yyyyyyyyyy...'],
+  sneak: ['', '', '..###......###..', '...###....###...', '....###..###....', '.....######.....', '......####......', '.......##.......', '..###......###..', '...###....###...', '....###..###....', '.....######.....', '......####......', '', '..yyyyyyyyyyyy..', '..yyyyyyyyyyyy..'],
+  dash: ['', '', '', '###..###..yyy...', '.###..###..yyy..', '..###..###..yyy.', '...###..###..yyy', '...###..###..yyy', '..###..###..yyy.', '.###..###..yyy..', '###..###..yyy...'],
+  run: ['.......yy.......', '......yyyy......', '.....yyyyyy.....', '....yyy..yyy....', '...yyy....yyy...', '.......##.......', '......####......', '.....######.....', '....###..###....', '...###....###...', '.......##.......', '......####......', '.....######.....', '....###..###....', '...###....###...'],
+  down: ['', '...yyyyyyyyyy...', '...yyyyyyyyyy...', '', '......####......', '......####......', '......####......', '......####......', '..############..', '...##########...', '....########....', '.....######.....', '......####......', '.......##.......'],
+  up: ['', '', '.......##.......', '......####......', '.....######.....', '....########....', '...####..####...', '..####....####..', '..###......###..', '', '.yy...yy...yy...', 'yyyy.yyyy.yyyy.y', '...yyy..yyy..yyy'],
+  glide: ['', '.....######.....', '...##########...', '..############..', '.##############.', '.###.######.###.', '.#....#..#....#.', '..#...#..#...#..', '...#..#..#..#...', '....y.y..y.y....', '.....yyyyyy.....', '.......yy.......', '......yyyy......', '......yyyy......', '......y..y......', '......y..y......'],
+  fold: ['', '', '..##........##..', '..###......###..', '...###....###...', '....###..###....', '.....######.....', '......####......', '', '..yy........yy..', '..yyy......yyy..', '...yyy....yyy...', '....yyy..yyy....', '.....yyyyyy.....', '......yyyy......'],
+};
 /** the looks to choose from (settings > Interface; option iconStyle). colour: pictures keep their colours, all others take the colour of the text around them */
 export const STYLES = { colour: 'Pixel, colour', pixel: 'Pixel, white', solid: 'Smooth, solid', line: 'Smooth, outline' };
 const urls = new Map(), svg = (box, inner, crisp = '') => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"${crisp && ' shape-rendering="crispEdges"'}>${inner}</svg>`)}`;
 const runs = (rows, ch, dx = 0, dy = 0) => { let d = ''; rows.forEach((r, y) => { for (const m of r.matchAll(new RegExp(ch + '+', 'g'))) d += `M${m.index + dx} ${y + dy}h${m[0].length}v1h-${m[0].length}z`; }); return d; };   // runs as one shape: sharp at any size
 export function glyphURL(name, style = 'pixel') {
   const key = style + name; let u = urls.get(key); if (u) return u; if (!G[name]) throw new Error('No glyph named ' + name);
-  if (style === 'colour') { const r = COLOUR[name], up = (16 - r.length) >> 1, solid = r.map(q => q.replace(/[^.]/g, '#')); u = svg('0 0 16 16', `<path fill="#2e222f" d="${runs(solid, '#', 0, up) + runs(solid, '#', 2, up) + runs(solid, '#', 1, up - 1) + runs(solid, '#', 1, up + 1)}"/>` + Object.entries(PALETTE).map(([ch, c]) => [c, runs(r, ch, 1, up)]).filter(([, d]) => d).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join(''), 'crisp'); }
+  if (style === 'colour' || style === 'flat' && name === 'bag') { const r = COLOUR[name], up = (16 - r.length) >> 1, solid = r.map(q => q.replace(/[^.]/g, '#')); u = svg('0 0 16 16', `<path fill="#2e222f" d="${runs(solid, '#', 0, up) + runs(solid, '#', 2, up) + runs(solid, '#', 1, up - 1) + runs(solid, '#', 1, up + 1)}"/>` + Object.entries(PALETTE).map(([ch, c]) => [c, runs(r, ch, 1, up)]).filter(([, d]) => d).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join(''), 'crisp'); }
+  else if (style === 'flat') { const r = FLAT[name] || G[name]; u = svg('0 0 16 16', `<path fill="#fff" d="${runs(r, '#')}"/><path fill="#f9c22b" d="${runs(r, 'y')}"/>`, 'crisp'); }
   else if (style === 'pixel') u = svg('0 0 16 16', `<path d="${runs(G[name], '#')}"/>`, 'crisp'); else u = svg('0 0 256 256', (style === 'solid' ? SOLID : LINE)[name]);
   urls.set(key, u); return u;
 }
 /** a sign: its picture is a variable of the page, so that all of them change at once with the style */
 export const glyph = (name, cls = '') => { if (!G[name]) throw new Error('No glyph named ' + name); return `<i class="gl ${cls}" style="--g:var(--gl-${name})"></i>`; };
 /** one sign in one style, whatever is chosen (the choice in the settings) */
-export const sample = (name, style) => `<i class="gl${style === 'colour' ? ' own' : ' tint'}" style="--g:url('${glyphURL(name, style)}')"></i>`;
-/** style: in the menus. buttons: on what one plays with (class ctl), always pixels, in colour or white (the owner's choice: smooth buttons without a border, pixel icons) */
+export const sample = (name, style) => `<i class="gl${style === 'colour' || style === 'flat' ? ' own' : ' tint'}" style="--g:url('${glyphURL(name, style)}')"></i>`;
+/** style: in the menus. buttons: on what one plays with (class ctl), always pixels: flat arrows, white and yellow, or colour, the shaded ones (the owner's choice: smooth buttons without a border, pixel icons) */
 let sheet = null; export function setIconStyle(style, buttons) {
-  if (!STYLES[style]) style = 'colour'; if (buttons !== 'pixel') buttons = 'colour'; sheet ||= document.head.appendChild(document.createElement('style')); const vars = s => Object.keys(G).map(n => `--gl-${n}:url("${glyphURL(n, s)}")`).join(';');
+  if (!STYLES[style]) style = 'colour'; if (buttons !== 'colour') buttons = 'flat'; sheet ||= document.head.appendChild(document.createElement('style')); const vars = s => Object.keys(G).map(n => `--gl-${n}:url("${glyphURL(n, s)}")`).join(';');
   sheet.textContent = `:root{${vars(style)}}.ctl{${vars(buttons)}}`; Object.assign(document.documentElement.dataset, { icons: style, buttons });
 }
 export const GLYPH_NAMES = Object.keys(G);

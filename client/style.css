@@ -20,11 +20,11 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none}
 .b:active,.b.held{background:#ffffffe6;color:#2e222f;transform:scale(1.1);transition-duration:.05s}
 .gl{display:block;width:32px;height:32px;flex:none;background:currentColor;-webkit-mask:var(--g) 0 0/100% 100%;mask:var(--g) 0 0/100% 100%;pointer-events:none}.b>.gl,.hs>.gl{filter:drop-shadow(0 1px 1px #2e222f66)}.b:active>.gl,.b.on>.gl{filter:none}.gl.s{width:16px;height:16px}.gl.big{width:48px;height:48px}
 /* signs in colour are pictures, all others take the text's colour. What one plays with (.ctl): smooth round buttons without a border, pixel signs */
-.gl.own,[data-icons=colour] :not(.ctl)>.gl:not(.tint),[data-buttons=colour] .ctl .gl{background:var(--g) 0 0/100% 100%;-webkit-mask:none;mask:none;image-rendering:pixelated;filter:none}
-[data-buttons=pixel] .ctl .gl.gl.gl{background:currentColor;-webkit-mask:var(--g) 0 0/100% 100%;mask:var(--g) 0 0/100% 100%}
+.gl.own,[data-icons=colour] :not(.ctl)>.gl:not(.tint),:is([data-buttons=colour],[data-buttons=flat]) .ctl .gl{background:var(--g) 0 0/100% 100%;-webkit-mask:none;mask:none;image-rendering:pixelated;filter:none}
+[data-buttons=flat] .ctl:is(.on,.over) .gl{filter:brightness(.18)}
 @keyframes pop{from{transform:scale(.93) translateY(8px);opacity:0}to{transform:none;opacity:1}}
 @keyframes rise{from{transform:translate(-50%,8px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
-#menuBtn{right:calc(12px + var(--sr));top:calc(10px + var(--st));width:48px;height:48px;border-radius:50%;z-index:1}
+#menuBtn{touch-action:none;right:calc(12px + var(--sr));top:calc(10px + var(--st));width:48px;height:48px;border-radius:50%;z-index:1}
 /* messages: general ones at the top, an answer to a tap beside the finger that asked */
 #info,#near{pointer-events:none;font-size:var(--t);line-height:1.3;padding:6px 12px;clip-path:var(--cut);background:#2e222fd9;box-sizing:border-box;text-align:center}
 #info{left:50%;top:calc(12px + var(--st));transform:translateX(-50%);max-width:min(440px,calc(100vw - 300px))}#near{transform:translate(-50%,-100%);max-width:240px;font-size:var(--t)}
@@ -50,7 +50,7 @@ body.handbtn:not(.sword):not(.busy) #cross{display:block!important;opacity:.75}
 #bar .hs.on{background:#ffffff2e;box-shadow:inset 0 0 0 3px var(--acc)}#bar .hs.on img{transform:scale(1.13)}
 .hs em,.slot em{position:absolute;right:4px;bottom:1px;font:var(--w) var(--ts) var(--f);color:var(--ink);text-shadow:0 1px 0 #2e222faa,1px 0 0 #2e222faa,-1px 0 0 #2e222faa,0 -1px 0 #2e222faa}
 #picked{left:50%;bottom:calc(70px + var(--sb));transform:translateX(-50%);font-size:var(--t);pointer-events:none;opacity:0;transition:opacity .35s;text-shadow:0 1px 2px #2e222fcc,0 0 6px #2e222f66}
-#picked.show{opacity:1;transition-duration:.05s}
+body.hurt #picked{bottom:calc(94px + var(--sb))}#picked.show{opacity:1;transition-duration:.05s}
 @media (max-width:760px){#bar .hs{width:42px;height:44px}#attack{right:calc(98px + var(--sr));width:78px;height:78px}#jump{width:74px;height:74px}}
 @media (max-width:680px){#bar{left:auto;right:calc(190px + var(--sr));transform:none}#bar .hs{width:38px}}
 /* what one can use nearby: a small dot on each, and the verb on the one in front (coach.js) */
@@ -77,14 +77,14 @@ body.handbtn:not(.sword):not(.busy) #cross{display:block!important;opacity:.75}
 #stamina .bg{stroke:#2e222f80}#stamina .fg{stroke:#91db69;stroke-linecap:round;stroke-dasharray:100 100;transition:stroke .3s}
 #stamina.low .fg,#stamina.tired .fg{stroke:var(--red)}#stamina.tired{animation:breathe .8s ease-in-out infinite}@keyframes breathe{50%{transform:scale(1.14)}}#stamina.no{animation:shake .12s steps(2) 3}#stamina.idle{opacity:.6}
 /* menus have white signs: the coloured pictures there are cut out of the colour of the words */
-[data-icons=pixel] :is(.moods,#creator) img.ic{object-position:-999px 0;background:currentColor;-webkit-mask:var(--u) 0 0/100% 100%;mask:var(--u) 0 0/100% 100%}
+[data-icons=pixel] #creator img.ic,.arc img.ic{object-position:-999px 0;background:currentColor;-webkit-mask:var(--u) 0 0/100% 100%;mask:var(--u) 0 0/100% 100%}
 /* none left of it */
 #bar .hs.empty>:not(em){opacity:.4}
 /* the sword: charge around its button, the blade's energy inside; hearts */
 body.sword #attack::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(var(--ch,#8ff8e2) calc(var(--c,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
 body.sword #attack::after{content:"";position:absolute;inset:3px;border-radius:50%;background:conic-gradient(#8fd3ff calc(var(--e,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}#attack.full{background:#4d65b4e6}#attack.rage{background:#0b8a8fe6}
 #status{left:calc(14px + var(--sl));top:calc(12px + var(--st));display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}#weather{display:flex;gap:6px;align-items:center}
-#hearts{display:none;filter:drop-shadow(0 1px 1px #2e222f88)}#hearts i{display:inline-block;width:22px;height:22px;margin-right:-1px;background-size:22px;image-rendering:pixelated;position:relative;vertical-align:top}#hearts i s,#hearts i u{position:absolute;inset:0;background-size:22px;image-rendering:pixelated;text-decoration:none}#hearts i s{filter:brightness(0);opacity:.55}#hearts i b{position:absolute;left:0;top:0;height:22px;width:11px;background-size:22px;image-rendering:pixelated}
+#hearts{display:none;left:0;right:0;bottom:calc(68px + var(--sb));text-align:center;pointer-events:none;filter:drop-shadow(0 1px 1px #2e222f88)}#hearts i{display:inline-block;width:22px;height:22px;margin-right:-1px;background-size:22px;image-rendering:pixelated;position:relative;vertical-align:top}#hearts i s,#hearts i u{position:absolute;inset:0;background-size:22px;image-rendering:pixelated;text-decoration:none}#hearts i s{filter:brightness(0);opacity:.55}#hearts i b{position:absolute;left:0;top:0;height:22px;width:11px;background-size:22px;image-rendering:pixelated}
 #hearts i u.gone{animation:heartgone .55s steps(8) forwards}#hearts i u.l{clip-path:inset(0 50% 0 0)}#hearts i u.r{clip-path:inset(0 0 0 50%)}#hearts i.back{animation:heartback .4s cubic-bezier(.2,1.8,.4,1)}#hearts.low i.f,#hearts.low i.h{animation:beat .8s ease-in-out infinite}
 @keyframes heartgone{0%{transform:none;filter:brightness(2.4)}30%{transform:translateY(-5px) scale(1.25)}100%{transform:translateY(16px) rotate(18deg) scale(.5);opacity:0}}@keyframes heartback{0%{transform:scale(.2)}}@keyframes beat{0%,55%,100%{transform:none}12%{transform:scale(1.22)}24%{transform:scale(.96)}36%{transform:scale(1.14)}}
 #hearts.hurt{animation:shake .12s steps(2) 3}
@@ -101,8 +101,8 @@ body.sword #attack::after{content:"";position:absolute;inset:3px;border-radius:5
 /* every window: ink line, frame lit from above, ink line, calm flat inside */
 .sheet,.bagbox{--rim:6}.panel,#creator .cr-panel{--rim:4}.sheet,.bagbox,.panel,#creator .cr-panel{background:var(--tex),var(--panel);padding:calc(var(--d)*var(--rim));box-sizing:border-box;clip-path:var(--cut);box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 var(--frL),inset 0 calc(var(--d)*-2) 0 var(--frD),inset 0 0 0 calc(var(--d)*(var(--rim) - 1)) var(--fr),inset 0 0 0 calc(var(--d)*var(--rim)) var(--ink0)}
 /* a raised part one can press; pressed it goes in */
-.btn2,.choice button,.moods b,#creator :is(.chip,.seg b,.btn,.cr-tabs b){color:var(--btn);border-radius:0;clip-path:var(--cut);background:var(--plate);box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 var(--plateL),inset 0 calc(var(--d)*-2) 0 var(--plateD)}
-.btn2:active,.choice button:active,.moods b:active,#creator :is(.chip,.seg b,.btn,.cr-tabs b):active{transform:none;filter:brightness(.8)}
+.btn2,.choice button,#creator :is(.chip,.seg b,.btn,.cr-tabs b){color:var(--btn);border-radius:0;clip-path:var(--cut);background:var(--plate);box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 var(--plateL),inset 0 calc(var(--d)*-2) 0 var(--plateD)}
+.btn2:active,.choice button:active,#creator :is(.chip,.seg b,.btn,.cr-tabs b):active{transform:none;filter:brightness(.8)}
 /* chosen, or under the finger: four bright corners, the same in every window */
 .slot.on,.choice button.on,.page .hot,#creator :is(.chip.on,.seg b.on,.cell.on,.cr-tabs b.on),.btn2.on{color:var(--pickInk);--k:linear-gradient(var(--cor),var(--cor)) no-repeat;--l:calc(var(--d)*5);background:var(--k) 0 0/var(--l) var(--d),var(--k) 0 0/var(--d) var(--l),var(--k) 100% 0/var(--l) var(--d),var(--k) 100% 0/var(--d) var(--l),var(--k) 0 100%/var(--l) var(--d),var(--k) 0 100%/var(--d) var(--l),var(--k) 100% 100%/var(--l) var(--d),var(--k) 100% 100%/var(--d) var(--l),var(--pick);box-shadow:none;clip-path:none}
 /* the bag: groups, things, and what the chosen one is and does. The hotbar stays under it and stays alive */
@@ -120,10 +120,12 @@ body.busy .u{display:none!important}body.busy.bag #bar{display:flex!important;z-
 /* close: always the same red X in the same corner */
 .b.x{position:absolute;right:calc(var(--d)*3);top:calc(var(--d)*3);width:44px;height:44px;border-radius:0;background:none;z-index:2;color:#ffffff}.b.x::before{content:"";position:absolute;inset:4px;clip-path:var(--cut);background:#b33831;box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #ea4f36,inset 0 calc(var(--d)*-2) 0 #6e2727}.b.x>.gl.gl.gl{position:relative;width:20px;height:20px;background:currentColor;-webkit-mask:var(--g) 0 0/100% 100%;mask:var(--g) 0 0/100% 100%;filter:none}.b.x:active{transform:none;background:none;color:var(--acc)}
 /* the menu: words, not boxes, right under the button that opened it, so the thumb is already there; the X takes that button's place. The world stays in sight */
-#inv.menu-list{background:linear-gradient(270deg,#2e222ff2 0,#2e222fe0 300px,#2e222f00 620px)}#inv.menu-list .b.x{right:calc(14px + var(--sr));top:calc(12px + var(--st))}.words{position:absolute;right:calc(14px + var(--sr));top:calc(66px + var(--st));width:270px;display:flex;flex-direction:column;gap:2px;animation:slidein .16s ease-out}@keyframes slidein{from{transform:translateX(14px);opacity:0}}
+#inv.menu-list{background:linear-gradient(270deg,#2e222ff2 0,#2e222fe0 300px,#2e222f00 620px)}#inv.menu-list .b.x{right:calc(14px + var(--sr));top:calc(12px + var(--st))}.words{position:absolute;right:calc(14px + var(--sr));top:calc(158px + var(--st));width:270px;display:flex;flex-direction:column;gap:2px;animation:slidein .16s ease-out}@keyframes slidein{from{transform:translateX(14px);opacity:0}}
 .words b{font-size:var(--tm);display:flex;align-items:center;gap:14px;height:52px;padding:0 14px;font-weight:var(--w);cursor:pointer}.words b .gl{width:24px;height:24px;color:var(--dim)}.words b:active,.words b.on{background:var(--ink);color:var(--bg)}:is(.words b:active,.words b.on) .gl{color:var(--bg)}
 .words p{margin:10px 14px 0;font-size:var(--ts);color:var(--dim);line-height:1.15}
-.moods{position:absolute;right:calc(296px + var(--sr));top:calc(66px + var(--st));display:flex;flex-direction:column;gap:6px}.moods b{display:flex;align-items:center;gap:12px;height:52px;padding:0 20px 0 12px;font-weight:var(--w);cursor:pointer}
+/* the emotes: a quarter of a circle around the corner button. In the menu around the X; holding the button shows the same ones at the same places, to slide to and let go */
+.arc{position:absolute;right:calc(36px + var(--sr));top:calc(34px + var(--st));width:0;height:0}#quick{position:fixed;display:none;pointer-events:none;z-index:1}
+.arc b{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:#2e222fb8;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:var(--ts);font-weight:600;line-height:1;cursor:pointer;animation:pop .14s ease-out}.arc img.ic{width:26px;height:26px}.arc b:active,.arc b.sel{background:#fff;color:#2e222f}.arc b.sel{scale:1.15}.menu-list .arc b:not(:active){background:#ffffff1f}
 /* settings: five short pages. A row is one bar from the name to the switch, and lights up as a whole under the finger or the mouse (.hot, DebugPanel.js) */
 #menu{display:none;position:fixed;inset:0;z-index:6;background:#2e222f8c}#menu.open{display:block}
 .sheet{position:absolute;left:calc(10px + var(--sl));right:calc(10px + var(--sr));top:calc(8px + var(--st));bottom:calc(8px + var(--sb));max-width:820px;margin:0 auto;display:grid;grid-template-columns:164px 1fr;overflow:hidden;animation:pop .14s ease-out}

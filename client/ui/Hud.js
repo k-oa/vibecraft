@@ -33,7 +33,7 @@ export class Hud {
     ui.on('jumpDoes', does => { $('jump').innerHTML = glyph(does || 'jump'); document.body.classList.toggle('air', does !== 'jump'); }); /* in the air and in water one cannot sneak */ if (!ui.get('jumpDoes')) $('jump').innerHTML = glyph('jump');
     ui.on('sneaking', on => $('sneak').classList.toggle('on', !!on));
     this.panel = document.createElement('div'); this.panel.id = 'inv'; document.body.append(this.panel);
-    $('menuBtn').onclick = () => this.open('menu');
+    this.corner($('menuBtn'), $('quick'));
     // windows open when the finger is lifted: opened by the press, they would take the release as a tap on themselves
     this.bar.onclick = e => { if (e.target.closest('.more')) return this.isOpen ? this.close() : this.open('items'); };
     this.bar.onpointerdown = e => { const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };   // a slot answers to the press
@@ -42,7 +42,6 @@ export class Hud {
       if (c) { this.cat = c; this.find = ''; this.render(true); }
       else if (k !== undefined) { if (+k === this.hotbar.current().id && this.shown === +k) return this.close(); this.shown = +k; const t = this.items.get(+k), use = t.hideInInventory ? this.items.list.find(x => x.consumes === t.name) : t; if (use) hotbar.choose(use.id); else this.render(); }   // the first tap takes it in the hand, a second one closes the bag
       else if (em !== undefined) { this.close(); ui.get('emotes')[+em].run(); }
-      else if (go === 'moods') { this.moods = !this.moods; this.render(); }
       else if (go) { this.close(); if (go === 'creator') events.emit('creator:open'); else if (go !== 'play') this.onGo?.(go); }
       else if (e.target.closest('.x') || e.target === this.panel) this.close();
     };
@@ -82,8 +81,8 @@ export class Hud {
   render(top = false) {
     const words = this.tab === 'menu'; this.panel.className = words ? 'menu-list' : 'bag'; document.body.classList.toggle('bag', !words); this.skin?.(words ? null : this.cat);
     if (words) {
-      this.panel.innerHTML = `<div class="words">${[['creator', 'person', 'Character'], ['moods', 'wave', 'Emotes'], ['settings', 'gear', 'Settings'], ['report', 'report', 'Report a problem']].map(([k, g, l]) => `<b data-go="${k}"${k === 'moods' && this.moods ? ' class="on"' : ''}>${glyph(g)}${l}</b>`).join('')}${this.where ? `<p>${this.where}</p>` : ''}</div><button class="b x" aria-label="Close">${glyph('close')}</button>`
-        + (this.moods ? `<div class="moods">${(this.ui.get('emotes') || []).map((e, i) => `<b data-e="${i}">${icon(e.icon)}${e.label}</b>`).join('')}</div>` : '');
+      this.panel.innerHTML = `<div class="words">${[['creator', 'person', 'Character'], ['settings', 'gear', 'Settings'], ['report', 'report', 'Report a problem']].map(([k, g, l]) => `<b data-go="${k}">${glyph(g)}${l}</b>`).join('')}${this.where ? `<p>${this.where}</p>` : ''}</div><button class="b x" aria-label="Close">${glyph('close')}</button>`
+        + `<div class="arc">${this.arc()}</div>`;
       return;
     }
     if (!this.panel.querySelector('.bagbox')) {
@@ -94,7 +93,21 @@ export class Hud {
     this.panel.querySelector('.find input').value = this.find; for (const b of this.panel.querySelectorAll('.rail b')) b.classList.toggle('on', b.dataset.c === this.cat && !this.find);
     this.pane(top); this.panel.querySelector('.about').innerHTML = this.about();
   }
-  /** 'items' = the bag, 'menu' = the menu, 'social' = the menu with the emotes open */
-  open(tab) { this.tab = tab === 'social' ? 'menu' : tab === 'craft' ? 'items' : tab; this.moods = tab === 'social'; this.find = ''; this.shown = this.hotbar.current().id; this.panel.innerHTML = ''; this.render(); this.panel.style.display = 'block'; document.body.classList.add('busy'); this.events.emit('panel', tab); }
+  /** the emotes on a quarter of a circle, from left of the corner to below it */
+  arc() { const l = this.ui.get('emotes') || [], n = l.length, R = Math.max(84, (n - 1) * 42); return l.map((e, i) => { const a = (n > 1 ? i / (n - 1) : .5) * Math.PI / 2; return `<b data-e="${i}" style="left:${Math.round(-Math.cos(a) * R)}px;top:${Math.round(Math.sin(a) * R)}px">${icon(e.icon)}${e.label}</b>`; }).join(''); }
+  /** the corner button: a tap opens the menu. Held, or pulled away from, it shows the emotes: slide to one and let go; back on the button or somewhere else it is nothing */
+  corner(btn, box) {
+    let id = null, sel = -1, timer = 0, open = false, left = false, done = 0; const ui = this.ui;
+    const show = () => { if (open || id === null) return; open = true; box.innerHTML = this.arc(); box.style.display = 'block'; ui.set('quick', true); };
+    const end = () => { clearTimeout(timer); id = null; if (open) { open = false; box.style.display = 'none'; ui.set('quick', false); } };
+    btn.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; sel = -1; left = false; done = 0; try { btn.setPointerCapture(id); } catch (err) { /* pointer already gone */ } timer = setTimeout(show, 220); });
+    btn.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const r = btn.getBoundingClientRect(), x = r.left + r.width / 2 - e.clientX, y = e.clientY - r.top - r.height / 2, d = Math.hypot(x, y), n = ui.get('emotes')?.length || 0;
+      if (d > 28) { left = true; show(); } const a = Math.atan2(y, x) / (Math.PI / 2); sel = d > 40 && a > -.3 && a < 1.3 ? Math.max(0, Math.min(n - 1, Math.round(a * (n - 1)))) : -1; [...box.children].forEach((b, i) => b.classList.toggle('sel', i === sel)); });
+    btn.addEventListener('pointerup', e => { if (e.pointerId !== id) return; end(); if (!left) return; done = performance.now(); if (sel >= 0) ui.get('emotes')[sel].run(); });
+    btn.addEventListener('pointercancel', e => { if (e.pointerId === id) end(); });
+    btn.onclick = () => { if (!(performance.now() - done < 400)) this.open('menu'); };
+  }
+  /** 'items' = the bag, 'menu' = the menu */
+  open(tab) { this.tab = tab === 'craft' ? 'items' : tab; this.find = ''; this.shown = this.hotbar.current().id; this.panel.innerHTML = ''; this.render(); this.panel.style.display = 'block'; document.body.classList.add('busy'); this.events.emit('panel', tab); }
   close() { this.panel.style.display = 'none'; this.skin?.(null); document.activeElement?.blur?.(); document.body.classList.remove('busy', 'bag'); }
 }

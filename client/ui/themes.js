@@ -39,7 +39,7 @@ const bright = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i
 export function setTheme(k) {
   if (!THEMES[k] && !THINGS[k]) k = 'paper'; if (k === now) return; now = k; const t = full(k); if (!sheet) document.head.append(sheet = document.createElement('style'));
   document.documentElement.classList.toggle('lightpage', bright(t.panel));
-  sheet.textContent = made[k] ||= `.sheet,.bagbox,.panel,.moods,#creator .cr-panel,#creator .cr-tool{${V.map(v => `--${v}:${t[v]}`).join(';')};--tex:${t.tex ? picture(t.tex) : 'linear-gradient(transparent,transparent)'};color:var(--ink)}.panel{--tex:linear-gradient(transparent,transparent)}` + (t.css ? t.css() + (['black', 'brass', 'blueprint', 'wardrobe'].includes(k) ? '' : '.about li .gl{--t2:var(--ink)}') : '');
+  sheet.textContent = made[k] ||= `.sheet,.bagbox,.panel,#creator .cr-panel,#creator .cr-tool{${V.map(v => `--${v}:${t[v]}`).join(';')};--tex:${t.tex ? picture(t.tex) : 'linear-gradient(transparent,transparent)'};color:var(--ink)}.panel{--tex:linear-gradient(transparent,transparent)}` + (t.css ? t.css() + (['black', 'brass', 'blueprint', 'wardrobe'].includes(k) ? '' : '.about li .gl{--t2:var(--ink)}') : '');
 }
 /** a small picture of the theme for the button that chooses it */
 export const themeSample = k => { const t = full(k); return `<i style="background:${t.tex ? picture(t.tex) + ',' : ''}${t.panel};box-shadow:inset 0 0 0 var(--d) ${t.ink0},inset 0 0 0 calc(var(--d)*3) ${t.fr}">${[t.side, t.row, t.plate, t.pick, t.acc].map(c => `<u style="background:${c}"></u>`).join('')}</i>`; };
