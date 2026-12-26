@@ -3,7 +3,7 @@
 // the same in all of them (style.css). What stands over the world (buttons, hotbar, messages, menu words) does not change with the theme.
 //   panel ground of the window   side parts at its sides   row, slot, field what lies on it   plate a button   pick chosen or touched   fr the frame: body, lit edge, shaded edge
 //   ink, dim words on rows   pInk, pDim on the ground   sInk, sDim on the side parts   btn, btnDim on a button   pickInk on what is chosen   acc the switch that is on   accT the word On   cor the four corners
-import { PAPERS, STEAM, THINGS, beltCSS, blueprintCSS } from './papers.js';
+import { PAPERS, STEAM, THINGS, blueprintCSS } from './papers.js';
 const V = 'panel side row slot slotL sunk field ink0 fr frL frD plate plateL plateD pick cor ink dim pInk pDim sInk sDim btn btnDim pickInk acc accL accD accT onT'.split(' ');
 const base = { ink0: '#2e222f', sunk: '#2e222f', field: '#2e222f', cor: '#f9c22b', ink: '#ffffff', dim: '#c7dcd0', sInk: '#ffffff', sDim: '#c7dcd0', btn: '#ffffff', btnDim: '#c7dcd0', pickInk: '#ffffff', acc: '#f9c22b', accL: '#fbff86', accD: '#f79617', accT: '#f9c22b', onT: '#4c3e24' };
 const soft = (o, list) => list.map(r => [...r.slice(0, 5), o]);   // patterns stay quiet: words stand on them
@@ -32,9 +32,6 @@ let sheet = null, now = null; const made = {};
 export const PAPER_NAMES = ['paper', ...Object.keys(PAPERS)];
 /** the groups of the bag (Hud.js) and the material each has when every tab has its own (option tabThemes); 'all' keeps the chosen theme */
 export const TAB_THEMES = { tools: 'brass', land: 'map', plants: 'herbarium', build: 'wood', machine: 'blueprint', creator: 'wardrobe' };
-let belt = null;
-/** the hotbar is a belt, or plain glass */
-export const setBelt = on => { document.documentElement.dataset.bar = on ? 'belt' : 'glass'; if (on && !belt) { document.head.append(belt = document.createElement('style')); belt.textContent = beltCSS(); } };
 /** light pages by night: 0 = day, 1 = night; the page gets the light of a candle (style.css .night) */
 export const candle = v => { const r = document.documentElement; r.classList.toggle('night', v > .05); r.style.setProperty('--night', v.toFixed(2)); };
 const bright = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return r * .3 + g * .6 + b * .1 > 140; };
