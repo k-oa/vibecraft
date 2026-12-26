@@ -36,7 +36,7 @@ const CSS = `
 #creator .sw.on{box-shadow:0 0 0 2px var(--panel),0 0 0 5px var(--acc)}
 #creator input[type=color]{width:38px;height:38px;border:none;background:none;padding:0;cursor:pointer}
 #creator input[type=color]::-webkit-color-swatch{border:2px dashed #fff9;}
-#creator .lbl{display:flex;justify-content:space-between;font-size:var(--t);color:var(--pDim)}
+#creator .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:var(--t);color:var(--pDim)}#creator .lbl h4{color:inherit}
 #creator .seg{display:flex;gap:6px;width:max-content}
 #creator .seg b{padding:8px 16px;cursor:pointer;display:flex;align-items:center;gap:6px}
 #creator .cr-foot{display:flex;gap:8px;padding:10px}
@@ -45,7 +45,7 @@ const CSS = `
 #creator .cr-tool{position:absolute;left:12px;top:12px;bottom:12px;display:flex;gap:6px}
 #creator .cr-tool .row{flex-direction:column;flex-wrap:wrap;max-height:100%;align-content:flex-start}
 #creator .cr-tool .chip{padding:5px}
-@media (max-height:460px){#creator .cr-tool .ic{width:16px;height:16px}#creator .cr-tool .chip{padding:9px}#creator .cr-tool .row{gap:4px}}
+@media (max-height:460px){#creator .cr-tool .chip{padding:6px}#creator .cr-tool .row{gap:4px}}
 @media (max-aspect-ratio:1/1){#creator .cr-panel{left:10px;top:auto;width:auto;height:55vh}#creator .cr-tool{bottom:calc(55vh + 20px)}}
 `;
 
@@ -126,6 +126,7 @@ export default {
 
     // ---- controls
     const set = (patch, full = true) => { Object.assign(work, patch); work = sanitize(work, opts); rebuildPreview(); if (full) render(); };
+    const tall = i => ['Small', 'Medium', 'Tall'][i] ?? i + 1;
     const chips = (field, list, label = x => x.label) => `<div class="row">${list.map((x, i) => `<b class="chip${work[field] === i ? ' on' : ''}" data-f="${field}" data-v="${i}">${label(x, i)}</b>`).join('')}</div>`;
     const seg = (field, items) => `<div class="seg">${items.map(([v, l]) => `<b class="${work[field] === v ? 'on' : ''}" data-f="${field}" data-v="${v}">${l}</b>`).join('')}</div>`;
     const colors = (field, palette) => `<div class="row">${palette.map(col => `<div class="sw${work[field] === col ? ' on' : ''}" style="background:${hex(col)}" data-f="${field}" data-v="${col}"></div>`).join('')}<input type="color" data-color="${field}" value="${hex(work[field])}"></div>`;
@@ -133,7 +134,7 @@ export default {
     const grid = (field, list, img) => `<div class="grid ${img}">${list.map((x, i) => x.mob ? '' : `<div class="cell${work[field] === i ? ' on' : ''}" data-f="${field}" data-v="${i}">${img ? thumbHTML(sanitize({ ...work, [field]: i, ...(field === 'outfit' ? wearing(i) : {}) }, opts), img) : ''}${x.label}</div>`).join('')}</div>`;
     const TABS = {
       body: () => `<h4>Body</h4>${seg('gender', opts.genders.map((g, i) => [i, icon(g.icon) + g.label]))}
-        <h4>Height</h4><div class="lbl"><span>${opts.sizes.join(' · ')} px</span><span>${opts.sizes[work.size]} px</span></div><input type="range" style="--v:${work.size / (opts.sizes.length - 1) * 100}%" min="0" max="${opts.sizes.length - 1}" step="1" data-range="size" value="${work.size}">
+        <div class="lbl"><h4>Height</h4><span>${tall(work.size)}</span></div><input type="range" style="--v:${work.size / (opts.sizes.length - 1) * 100}%" min="0" max="${opts.sizes.length - 1}" step="1" data-range="size" value="${work.size}">
         <h4>Skin</h4>${colors('skin', opts.palettes.skin)}`,
       face: () => `<h4>Eyes</h4>${grid('eyes', opts.eyes, 'head')}<h4>Eye color</h4>${colors('eyeColor', opts.palettes.eyes)}
         <h4>Eye position</h4>${seg('eyeY', [[-1, 'Up'], [0, 'Middle'], [1, 'Down']])} <div style="height:6px"></div>${seg('eyeGap', [[0, 'Apart'], [1, 'Close']])}
@@ -170,7 +171,7 @@ export default {
     });
     root.addEventListener('input', e => {
       const r = e.target.dataset.range, col = e.target.dataset.color; if (r) e.target.style.setProperty('--v', (e.target.value - e.target.min) / (e.target.max - e.target.min) * 100 + '%');
-      if (r) { set({ [r]: +e.target.value }, false); const l = e.target.previousElementSibling; if (l && r !== 'size') l.lastChild.textContent = work[r] + '%'; else if (l) l.lastChild.textContent = opts.sizes[work.size] + ' px'; }
+      if (r) { set({ [r]: +e.target.value }, false); const l = e.target.previousElementSibling; if (l && r !== 'size') l.lastChild.textContent = work[r] + '%'; else if (l) l.lastChild.textContent = tall(work.size); }
       if (col) set({ [col]: parseInt(e.target.value.slice(1), 16) }, false);
     });
     root.addEventListener('change', e => { if (e.target.dataset.color || e.target.dataset.range) render(); });

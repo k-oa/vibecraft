@@ -28,10 +28,10 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, opti
   let turned = 0;
   const ndc = e => [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2];
   // ---- run lock
-  const lock = $('runLock'), run = { on: false, over: false, since: 0 }, HIT = 24, ABOVE = 146;
+  const lock = $('runLock'), run = { on: false, over: false, since: 0 }, R = 28, HIT = 34, ABOVE = 150, TOP = R + 10;
   // It stands well outside the stick's ring, straight above the place where the thumb came down, and only while one pushes forward to the rim. The stick stays where it was put, so the
   // thumb gets there only on purpose; and it has to rest there for a moment (REST_ON) before letting go means anything.
-  const REST_ON = 90, room = () => st.y0 - Math.max(24, st.y0 - ABOVE) >= 112;
+  const REST_ON = 90, room = () => st.y0 - Math.max(TOP, st.y0 - ABOVE) >= 112;
   const onLock = e => { const r = lock.getBoundingClientRect(); return r.width > 0 && Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < HIT; };
   const showLock = (show, over = false) => { lock.classList.toggle('show', show || run.on); lock.classList.toggle('over', over); lock.classList.toggle('on', run.on); if (over && !run.over) run.since = performance.now(); run.over = over; };
   const setRun = on => { if (run.on === on) return; run.on = on; i.sprint = on; if (on) { did('run'); i.mx = 0; i.mz = -1; c.body.get(player).crouch = false; } else if (st.id === null) i.mx = i.mz = 0; showLock(false); };
@@ -53,7 +53,7 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, opti
     if (e.clientX < innerWidth / 3 && st.id == null) {
       stopRun(); st.id = e.pointerId; st.t = e.timeStamp; st.far = 0; st.x = e.clientX; st.y = e.clientY; base.style.display = 'flex';
       base.style.left = st.x - RAD + 'px'; base.style.top = st.y - RAD + 'px'; knob.style.transform = '';
-      st.y0 = st.y; lock.style.left = st.x - 17 + 'px'; lock.style.top = Math.max(24, st.y - ABOVE) - 17 + 'px';
+      st.y0 = st.y; lock.style.left = st.x - R + 'px'; lock.style.top = Math.max(TOP, st.y - ABOVE) - R + 'px';
     } else {
       const l = look[e.pointerId] = { x: e.clientX, y: e.clientY, d: 0, t: performance.now(), mode: null, n: ndc(e), px: e.clientX, py: e.clientY, center: Math.hypot(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2) < 60 };
       c.focus.set(player, { sx: l.n[0], sy: l.n[1], id: e.pointerId });                      // outline the block under this finger

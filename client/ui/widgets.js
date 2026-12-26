@@ -19,6 +19,8 @@ export function installWidgets(ui) {
   // a sign with its verb on what one can use nearby (game/player/client/coach.js), and the ring around a finger that digs (mining.js): places as parts of the screen, 0..1
   const prompt = $('prompt'), dig = $('dig'), digRing = dig.querySelector('.fg');
   ui.on('prompt', p => { prompt.style.display = p ? 'block' : 'none'; if (!p) return; prompt.style.left = p.x * 100 + '%'; prompt.style.top = p.y * 100 + '%'; if (prompt.firstChild.textContent !== p.text) prompt.firstChild.textContent = p.text; });
+  // dots on everything else in reach: a few elements, moved with transform only
+  const spots = $('spots'), dots = Array.from({ length: 6 }, () => spots.appendChild(document.createElement('i'))); ui.on('spots', l => dots.forEach((e, i) => { const p = l?.[i]; e.style.display = p ? 'block' : 'none'; if (p) e.style.transform = `translate(${(p[0] * innerWidth).toFixed(1)}px,${(p[1] * innerHeight).toFixed(1)}px)`; }));
   ui.on('dig', d => { dig.style.display = d ? 'block' : 'none'; if (!d) return; dig.style.left = d.x * 100 + '%'; dig.style.top = d.y * 100 + '%'; dig.classList.toggle('never', !!d.never); digRing.style.strokeDasharray = `${d.k * 100} 100`; });
   // hints: the ghost of a thumb. Those about a button make the button itself beat
   const hint = $('hint'), round = '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100"/></svg>', HINT = {

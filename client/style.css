@@ -29,19 +29,20 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none}
 #info,#near{pointer-events:none;font-size:var(--t);line-height:1.3;padding:6px 12px;clip-path:var(--cut);background:#2e222fd9;box-sizing:border-box;text-align:center}
 #info{left:50%;top:calc(12px + var(--st));transform:translateX(-50%);max-width:min(440px,calc(100vw - 300px))}#near{transform:translate(-50%,-100%);max-width:240px;font-size:var(--t)}
 #info:empty,#near:empty{display:none}#info.in{animation:rise .2s ease-out}#near.in{animation:nope .22s ease-out}@keyframes nope{0%{margin-left:-7px}35%{margin-left:6px}70%{margin-left:-3px}100%{margin-left:0}}
-/* the right thumb: jump has its corner for good, whatever is in the hand; what the hand holds is the big button beside it, the low move (sneak, dodge) sits above */
-#jump{right:calc(20px + var(--sr));bottom:calc(46px + var(--sb));width:80px;height:80px;border-radius:50%}#jump .gl{width:48px;height:48px}
-#sneak,#dodge{right:calc(32px + var(--sr));bottom:calc(138px + var(--sb));width:56px;height:56px;border-radius:50%}#sneak.on{background:var(--ink);color:var(--bg)}
-#attack{display:none;right:calc(108px + var(--sr));bottom:calc(56px + var(--sb));width:88px;height:88px;border-radius:50%}#attack img{width:48px;height:48px;image-rendering:pixelated;pointer-events:none}#attack.on{display:flex}#attack.none img{opacity:.35;filter:grayscale(1)}
+/* the right thumb: up is above, low is below. Jump (fly up) over sneak, dodge or fly down, always in these two places; what the hand holds is the big button beside them */
+#jump{right:calc(20px + var(--sr));bottom:calc(114px + var(--sb));width:80px;height:80px;border-radius:50%}#jump .gl{width:48px;height:48px}
+#sneak,#dodge{right:calc(32px + var(--sr));bottom:calc(44px + var(--sb));width:56px;height:56px;border-radius:50%}#sneak.on{background:var(--ink);color:var(--bg)}
+#attack{display:none;right:calc(110px + var(--sr));bottom:calc(66px + var(--sb));width:88px;height:88px;border-radius:50%}#attack img{width:48px;height:48px;image-rendering:pixelated;pointer-events:none}#attack.on{display:flex}#attack.none img{opacity:.35;filter:grayscale(1)}
 body.handbtn:not(.sword):not(.busy) #cross{display:block!important;opacity:.75}
 #attack em{position:absolute;right:16px;bottom:12px;font:var(--w) var(--t) var(--f);color:var(--ink);text-shadow:0 1px 2px #2e222f}#attack:active img,#attack.held img{filter:drop-shadow(0 0 1px #2e222f)}
 #dodge,#target{display:none}body.sword #dodge{display:flex}body.sword #sneak,body.air #sneak{display:none}
-#target{right:calc(100px + var(--sr));bottom:calc(152px + var(--sb));width:56px;height:56px;border-radius:50%}body.sword.lockbtn #target{display:flex}#target.on{background:var(--acc);color:var(--bg)}
-#down{display:none;right:calc(32px + var(--sr));bottom:calc(138px + var(--sb));width:56px;height:56px;border-radius:50%}body.fly #sneak,body.fly #dodge{display:none!important}
+#target{right:calc(116px + var(--sr));bottom:calc(166px + var(--sb));width:56px;height:56px;border-radius:50%}body.sword.lockbtn #target{display:flex}#target.on{background:var(--acc);color:var(--bg)}
+#down{display:none;right:calc(32px + var(--sr));bottom:calc(44px + var(--sb));width:56px;height:56px;border-radius:50%}body.fly #sneak,body.fly #dodge{display:none!important}
 /* the left thumb */
 #stickBase{display:none;width:144px;height:144px;border-radius:50%;box-shadow:inset 0 0 0 2px #ffffff4d;background:#2e222f2e;align-items:center;justify-content:center;pointer-events:none;box-sizing:border-box}
 #knob{width:58px;height:58px;border-radius:50%;background:#ffffffcc}
-#runLock{display:none;z-index:1;width:34px;height:34px;border-radius:50%;pointer-events:none;background:var(--glass);align-items:center;justify-content:center;transition:transform .12s,background .1s}#runLock .gl{width:24px;height:24px}#runLock.show{display:flex;animation:pop .14s ease-out}#runLock.over{background:var(--acc);color:var(--bg);transform:scale(1.2)}#runLock.on{background:var(--ink);color:var(--bg);pointer-events:auto}
+/* the smallest thing a thumb has to hit is 56px, 9.2 mm on a phone; the runner too */
+#runLock{display:none;z-index:1;width:56px;height:56px;border-radius:50%;pointer-events:none;background:var(--glass);align-items:center;justify-content:center;transition:transform .12s,background .1s}#runLock .gl{width:32px;height:32px}#runLock.show{display:flex;animation:pop .14s ease-out}#runLock.over{background:var(--acc);color:var(--bg);transform:scale(1.15)}#runLock.on{background:var(--ink);color:var(--bg);pointer-events:auto}
 /* hotbar: seven slots and the bag */
 #bar{left:50%;bottom:calc(8px + var(--sb));transform:translateX(-50%);display:flex;gap:3px;padding:4px;border-radius:16px;background:var(--glass);box-sizing:border-box;touch-action:none}
 #bar .hs{position:relative;width:48px;height:48px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .16s cubic-bezier(.2,1.6,.4,1),background .1s}
@@ -52,6 +53,8 @@ body.handbtn:not(.sword):not(.busy) #cross{display:block!important;opacity:.75}
 #picked.show{opacity:1;transition-duration:.05s}
 @media (max-width:760px){#bar .hs{width:42px;height:44px}#attack{right:calc(98px + var(--sr));width:78px;height:78px}#jump{width:74px;height:74px}}
 @media (max-width:680px){#bar{left:auto;right:calc(190px + var(--sr));transform:none}#bar .hs{width:38px}}
+/* what one can use nearby: a small dot on each, and the verb on the one in front (coach.js) */
+#spots i{position:fixed;left:0;top:0;width:calc(var(--d)*5);height:calc(var(--d)*5);margin:calc(var(--d)*-2.5) 0 0 calc(var(--d)*-2.5);background:#fff;clip-path:var(--cut);box-shadow:inset 0 0 0 var(--d) #2e222f;pointer-events:none;display:none}
 /* a sign on what one can use, a ring around the finger that digs */
 #prompt{display:none;transform:translate(-50%,-100%);pointer-events:none;padding-bottom:9px}#prompt b{display:block;padding:5px 9px;clip-path:var(--cut);background:var(--ink);color:var(--bg);font-size:var(--t);animation:pop .16s ease-out}#prompt b::after{content:"";position:absolute;left:50%;bottom:calc(9px - var(--d)*2);margin-left:calc(var(--d)*-1.5);width:calc(var(--d)*3);height:calc(var(--d)*2);background:var(--ink)}
 #dig{display:none;width:104px;height:104px;margin:-52px 0 0 -52px;pointer-events:none}#dig svg{width:100%;height:100%;transform:rotate(-90deg)}#dig circle{fill:none;stroke-width:3}#dig .bg{stroke:#2e222f59}#dig .fg{stroke:var(--ink);stroke-dasharray:0 100}#dig.never .bg{stroke:var(--red)}
@@ -73,6 +76,10 @@ body.handbtn:not(.sword):not(.busy) #cross{display:block!important;opacity:.75}
 #stamina svg{width:100%;height:100%;transform:rotate(-90deg)}#stamina circle{fill:none;stroke-width:6}
 #stamina .bg{stroke:#2e222f80}#stamina .fg{stroke:#91db69;stroke-linecap:round;stroke-dasharray:100 100;transition:stroke .3s}
 #stamina.low .fg,#stamina.tired .fg{stroke:var(--red)}#stamina.tired{animation:breathe .8s ease-in-out infinite}@keyframes breathe{50%{transform:scale(1.14)}}#stamina.no{animation:shake .12s steps(2) 3}#stamina.idle{opacity:.6}
+/* menus have white signs: the coloured pictures there are cut out of the colour of the words */
+[data-icons=pixel] :is(.moods,#creator) img.ic{object-position:-999px 0;background:currentColor;-webkit-mask:var(--u) 0 0/100% 100%;mask:var(--u) 0 0/100% 100%}
+/* none left of it */
+#bar .hs.empty>:not(em){opacity:.4}
 /* the sword: charge around its button, the blade's energy inside; hearts */
 body.sword #attack::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(var(--ch,#8ff8e2) calc(var(--c,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
 body.sword #attack::after{content:"";position:absolute;inset:3px;border-radius:50%;background:conic-gradient(#8fd3ff calc(var(--e,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}#attack.full{background:#4d65b4e6}#attack.rage{background:#0b8a8fe6}
@@ -112,11 +119,11 @@ body.busy .u{display:none!important}body.busy.bag #bar{display:flex!important;z-
 .pips{display:flex;gap:var(--d);margin-left:auto}.pips i{width:calc(var(--d)*4);height:calc(var(--d)*4);background:var(--slotL)}.pips i.on{background:var(--sInk)}
 /* close: always the same red X in the same corner */
 .b.x{position:absolute;right:calc(var(--d)*3);top:calc(var(--d)*3);width:44px;height:44px;border-radius:0;background:none;z-index:2;color:#ffffff}.b.x::before{content:"";position:absolute;inset:4px;clip-path:var(--cut);background:#b33831;box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #ea4f36,inset 0 calc(var(--d)*-2) 0 #6e2727}.b.x>.gl.gl.gl{position:relative;width:20px;height:20px;background:currentColor;-webkit-mask:var(--g) 0 0/100% 100%;mask:var(--g) 0 0/100% 100%;filter:none}.b.x:active{transform:none;background:none;color:var(--acc)}
-/* the menu: words, not boxes; the world stays in sight */
-#inv.menu-list{background:linear-gradient(90deg,#2e222ff2 0,#2e222fe0 300px,#2e222f00 620px)}.words{position:absolute;left:calc(36px + var(--sl));top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:2px;animation:slidein .16s ease-out}@keyframes slidein{from{transform:translateX(-14px);opacity:0}}
-.words b{font-size:var(--tm);display:flex;align-items:center;gap:14px;min-width:230px;height:48px;padding:0 18px 0 12px;font-weight:var(--w);cursor:pointer}.words b .gl{width:24px;height:24px;color:var(--dim)}.words b:active{background:var(--ink);color:var(--bg)}.words b:active .gl{color:var(--bg)}
-.words p{margin:12px 12px 0;font-size:var(--ts);color:var(--dim);line-height:1.15;max-width:270px}
-.moods{position:absolute;left:calc(335px + var(--sl));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px}.moods b{display:flex;align-items:center;gap:12px;height:52px;padding:0 20px 0 12px;font-weight:var(--w);cursor:pointer}
+/* the menu: words, not boxes, right under the button that opened it, so the thumb is already there; the X takes that button's place. The world stays in sight */
+#inv.menu-list{background:linear-gradient(270deg,#2e222ff2 0,#2e222fe0 300px,#2e222f00 620px)}#inv.menu-list .b.x{right:calc(14px + var(--sr));top:calc(12px + var(--st))}.words{position:absolute;right:calc(14px + var(--sr));top:calc(66px + var(--st));width:270px;display:flex;flex-direction:column;gap:2px;animation:slidein .16s ease-out}@keyframes slidein{from{transform:translateX(14px);opacity:0}}
+.words b{font-size:var(--tm);display:flex;align-items:center;gap:14px;height:52px;padding:0 14px;font-weight:var(--w);cursor:pointer}.words b .gl{width:24px;height:24px;color:var(--dim)}.words b:active,.words b.on{background:var(--ink);color:var(--bg)}:is(.words b:active,.words b.on) .gl{color:var(--bg)}
+.words p{margin:10px 14px 0;font-size:var(--ts);color:var(--dim);line-height:1.15}
+.moods{position:absolute;right:calc(296px + var(--sr));top:calc(66px + var(--st));display:flex;flex-direction:column;gap:6px}.moods b{display:flex;align-items:center;gap:12px;height:52px;padding:0 20px 0 12px;font-weight:var(--w);cursor:pointer}
 /* settings: five short pages. A row is one bar from the name to the switch, and lights up as a whole under the finger or the mouse (.hot, DebugPanel.js) */
 #menu{display:none;position:fixed;inset:0;z-index:6;background:#2e222f8c}#menu.open{display:block}
 .sheet{position:absolute;left:calc(10px + var(--sl));right:calc(10px + var(--sr));top:calc(8px + var(--st));bottom:calc(8px + var(--sb));max-width:820px;margin:0 auto;display:grid;grid-template-columns:164px 1fr;overflow:hidden;animation:pop .14s ease-out}
@@ -139,10 +146,10 @@ body.busy .u{display:none!important}body.busy.bag #bar{display:flex!important;z-
 .menu summary::after{content:"";margin-left:auto;width:8px;height:8px;border:solid var(--dim);border-width:0 3px 3px 0;transform:rotate(45deg);transition:transform .15s}.menu details[open] summary::after{transform:rotate(-135deg)}
 .menu .in{padding:0 12px 10px}.menu p{margin:6px 0;font-size:12px;font-weight:600;color:var(--dim);line-height:1.35}
 .menu label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;font-weight:700;line-height:1.2;cursor:pointer}.menu label.rng{display:block;padding:6px 0}.menu label.rng span{display:flex;justify-content:space-between}
-.menu .btns{display:flex;flex-wrap:wrap;gap:6px}.btn2{flex:1;min-height:40px;padding:0 12px;cursor:pointer}
+.menu .btns{display:flex;flex-wrap:wrap;gap:6px}.btn2{flex:1;min-height:44px;padding:0 12px;cursor:pointer}
 input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:calc(var(--d)*22);height:calc(var(--d)*12);margin:0;background:var(--sunk);clip-path:var(--cut);box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #2e222f88;position:relative;cursor:pointer}
 input[type=checkbox]::after{content:"";position:absolute;left:0;top:0;width:calc(var(--d)*11);height:100%;background:#7f708a;box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #9babb2,inset 0 calc(var(--d)*-2) 0 #625565;transition:transform .08s steps(3)}input[type=checkbox]:checked{background:var(--onT)}input[type=checkbox]:checked::after{transform:translateX(100%);background:var(--acc);box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 var(--accL),inset 0 calc(var(--d)*-2) 0 var(--accD)}
-input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:34px;margin:0;background:none;touch-action:pan-x}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:-5px 0;background:none;touch-action:pan-x}
 input[type=range]::-webkit-slider-runnable-track{height:calc(var(--d)*5);background:linear-gradient(90deg,var(--acc) var(--v,0%),var(--sunk) 0);box-shadow:inset 0 0 0 var(--d) var(--ink0)}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:calc(var(--d)*7);height:calc(var(--d)*12);margin-top:calc(var(--d)*-3.5);background:#c7dcd0;box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #fff,inset 0 calc(var(--d)*-2) 0 #7f708a}
 input[type=range]::-moz-range-track{height:10px;background:var(--sunk)}input[type=range]::-moz-range-thumb{width:14px;height:24px;border-radius:0;background:#c7dcd0;border:2px solid var(--ink0);box-sizing:border-box}
 /* the developer's tools keep a small smooth letter */

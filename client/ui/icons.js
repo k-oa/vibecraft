@@ -69,7 +69,7 @@ export function iconURL(name) {
   else if (G[name]) u = grid(G[name]); else if (ITEMS[name]) u = grid(ITEMS[name]); else throw new Error('No icon named ' + name);
   cache.set(name, u); return u;
 }
-export const icon = (name, cls = '') => `<img class="ic ${cls}" src="${iconURL(name)}" alt="" draggable="false">`;
+export const icon = (name, cls = '') => `<img class="ic ${cls}" style="--u:url(${iconURL(name)})" src="${iconURL(name)}" alt="" draggable="false">`;
 /** an item's picture as pixels: rows of colours (null = nothing; without the dark rim), for its model in the hand (render/models/items.js) */
 export const itemPixels = name => ITEMS[name] ? ITEMS[name].map(r => [...r.padEnd(16, '.')].map(c => c === '.' || c === 'k' ? null : C[c])) : null;
 export const ICON_NAMES = [...Object.keys(FILES), ...Object.keys(G), ...Object.keys(FACES), ...Object.keys(ITEMS)];

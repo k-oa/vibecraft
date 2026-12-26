@@ -59,7 +59,7 @@ export class Hud {
   renderBar() {
     const H = this.hotbar, n = H.slots.length;
     if (this.bar.children.length !== n + 1) { this.bar.innerHTML = H.slots.map((_, i) => `<div class="hs" data-i="${i}"></div>`).join('') + `<div class="hs more" aria-label="Bag">${glyph('bag')}</div>`; this.html = []; }
-    H.slots.forEach((id, i) => { const it = this.items.get(id), c = this.note(it), d = this.bar.children[i], h = this.views.iconHTML(it) + (c !== '' ? `<em>${c}</em>` : ''); if (this.html[i] !== h) { this.html[i] = h; d.innerHTML = h; } d.classList.toggle('on', i === H.index); });
+    H.slots.forEach((id, i) => { const it = this.items.get(id), c = this.note(it), d = this.bar.children[i], h = this.views.iconHTML(it) + (c !== '' ? `<em>${c}</em>` : ''); if (this.html[i] !== h) { this.html[i] = h; d.innerHTML = h; d.classList.toggle('empty', c === 0); } d.classList.toggle('on', i === H.index); });
     // the big button: the sword's, and with the option "Use button" everything else's
     const it = H.current(), use = it.kind === 'sword' || !!this.options.values.handButton, c = this.note(it), h = use ? this.views.iconHTML(it) + (c !== '' ? `<em>${c}</em>` : '') : ''; this.act.classList.toggle('on', use); this.act.classList.toggle('none', c === 0); if (this.actH !== h) this.act.innerHTML = this.actH = h;
   }
@@ -82,7 +82,7 @@ export class Hud {
   render(top = false) {
     const words = this.tab === 'menu'; this.panel.className = words ? 'menu-list' : 'bag'; document.body.classList.toggle('bag', !words); this.skin?.(words ? null : this.cat);
     if (words) {
-      this.panel.innerHTML = `<div class="words">${[['play', 'back', 'Back to the game'], ['creator', 'person', 'Character'], ['moods', 'wave', 'Emotes'], ['settings', 'gear', 'Settings'], ['report', 'report', 'Report a problem']].map(([k, g, l]) => `<b data-go="${k}">${glyph(g)}${l}</b>`).join('')}${this.where ? `<p>${this.where}</p>` : ''}</div>`
+      this.panel.innerHTML = `<div class="words">${[['creator', 'person', 'Character'], ['moods', 'wave', 'Emotes'], ['settings', 'gear', 'Settings'], ['report', 'report', 'Report a problem']].map(([k, g, l]) => `<b data-go="${k}"${k === 'moods' && this.moods ? ' class="on"' : ''}>${glyph(g)}${l}</b>`).join('')}${this.where ? `<p>${this.where}</p>` : ''}</div><button class="b x" aria-label="Close">${glyph('close')}</button>`
         + (this.moods ? `<div class="moods">${(this.ui.get('emotes') || []).map((e, i) => `<b data-e="${i}">${icon(e.icon)}${e.label}</b>`).join('')}</div>` : '');
       return;
     }
