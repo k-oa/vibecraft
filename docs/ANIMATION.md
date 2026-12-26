@@ -74,7 +74,11 @@ goes down, `pitch(-1.57)` and it lies on its back. `loop: true` must end where i
 **A body without legs.** The fish tail takes its bend from the legs of the pose: the thighs say where it starts, the knees how far it bends. Dances, sitting and swimming therefore work on a mermaid without a clip of their own.
 
 **A prop.** A thing that belongs to an act is never a child of the body. Make its look in `game/mimes/client/props.js` and say in the clip where it is **on the stage**: `p.prop('umbrella', {x, y, z, a})`. The stage is a spot in the world with a direction, so he may turn, lean and walk off, and the thing stays.
-If others can use it, it is an entity: a line in `PROP` (`game/mimes/shared.js`) with the places to use it from (`slots`) and which act each is for. The server finds a free place, walks the mime there and lets the thing fade some seconds after the last one has left.
+If others can use it, it is an entity: a line in `PROP` (`game/mimes/shared.js`) with the places to use it from (`slots`) and which act each is for. The server finds a free place, walks the mime there and takes the thing away the moment the last one is done with it. Only if another mime is within `COMPANY` blocks it stays for `LINGER` seconds, for him to take up. Everything else is gone with the act.
+
+**An act that lasts** has three parts. `start` (seconds) in the clip: how it begins, played once. From there to `dur`: what goes round. And a clip of its own, `<name>.end`: how it stops. The same `start` and `end` stand in `ACTS` (`game/mimes/shared.js`; a test compares them).
+The server begins it once and lets it go round until the reason for it is gone (`reasons` in `game/mimes/server.js`: the rain stops, it is morning), then `close(g)` brings it to its end. Never give such an act a length of some seconds and start it again. When he is struck or frightened he drops it at once, without the end.
+A round that is seen for minutes is long and quiet: one or two small things happen in it, not one every few seconds.
 
 **A body.** `describe({...})` (`body.js`): its joints, the lengths of its arms, legs and trunk, how it stands at rest. `game/trolls/client/model.js` is the example of a body that is nothing like a player. Then an entry in `CAST` (`game/zoo/client/cast.js`) and a section in `game/zoo/layout.js`.
 

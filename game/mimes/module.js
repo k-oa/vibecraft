@@ -5,7 +5,7 @@
 export default {
   name: 'mimes', requires: ['core', 'status', 'relations', 'senses', 'push', 'use', 'effects', 'player', 'harm', 'critters', 'entities', 'physics', 'survival', 'combat', 'time', 'weather', 'fire', 'avatar', 'chemistry', 'goblins'], sides: ['server', 'client'],
   components: {
-    mime: { sync: 'all', fields: { look: 'u32', act: 'u8', n: 'u8', who: 'u32', prop: 'u32', slot: 'u8' } },     // look: seed (odd: a woman); act: shared.js, n counts up whenever one begins; who: entity + 1 it plays with or copies; prop, slot: entity + 1 of the thing it uses, and where it stands
+    mime: { sync: 'all', fields: { look: 'u32', act: 'u8', n: 'u8', who: 'u32', prop: 'u32', slot: 'u8', over: 'u8' } },     // look: seed (odd: a woman); act: shared.js, n counts up whenever one begins; who: entity + 1 it plays with or copies; prop, slot: entity + 1 of the thing it uses, and where it stands; over: 1 = the act is on its last part
     mimeprop: { sync: 'all', fields: { k: 'u8', q: 'f32', left: 'u8' } },               // a rope, a ladder, a bed ... with a place in the world (shared.js, PROP)
     glass: { sync: 'all', fields: { k: 'u8', q: 'u8', hp: 'u8' } },                     // k: 0 wall, 1 box, 2 an open door; q: quarter turns; hp: blows it still takes
   },

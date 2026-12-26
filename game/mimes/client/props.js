@@ -48,7 +48,7 @@ const MAKE = {
 };
 export const PROPS = Object.keys(MAKE);
 /** how long a thing of one mime alone stays where it was after he has let go of it, and how long it takes to fade (seconds) */
-export const LINGER = 5, FADE = 1.2;
+const GONE = 24;   // how fast a thing is gone once the act is over (a tenth of a second)
 const outline = () => new THREE.MeshBasicMaterial({ color: COL, transparent: true, opacity: 0, depthWrite: false }), mark = g => { g.traverse(q => { q.renderOrder = 66; q.userData.noTint = true; q.frustumCulled = false; }); if (g.solid) g.userData.noTint = true; return g; };
 /** one thing in the world, on its own */
 export function thing(name) { const mat = outline(), g = mark(MAKE[name](mat)); return { g, mat, light(a) { mat.opacity = Math.min(.92, Math.round(a * 1.4 * 12) / 12); g.visible = g.solid ? a > .5 : mat.opacity > .03; }, dispose() { g.removeFromParent(); mat.dispose(); } }; }
@@ -56,23 +56,24 @@ export function thing(name) { const mat = outline(), g = mark(MAKE[name](mat)); 
 export function stillFor(act) { for (const p of PROP) { const i = p.slots.findIndex(x => x[3] === act); if (i < 0) continue; const [x, z, a] = p.slots[i], q = -a, s = Math.sin(q), k = Math.cos(q); return p.still.filter(([, o]) => !o.from).map(([n, o]) => [n, { ...o, x: (o.x || 0) - x * k - z * s, z: (o.z || 0) + x * s - z * k, ry: q }]); } return []; }
 /**
  * The stage of an act: a spot in the world with a direction, and the things that stand or fly on it. The things are children of the scene, never of the mime: he may turn, lean, walk off or fall over,
- * and they stay where they are. When the act is over they linger where they were left, then fade.
+ * and they stay where they are. When the act is over they are gone at once
+ * (what another mime may take up is an entity, `mimeprop`: the server says how long it stays).
  *   place(x, y, z)   a point of the stage -> the world (what a hand holds: clips/mime.js, at)
  *   show([[name, {x, y, z, rx, ry, rz, s, a, ...}], ...])   what is in play now.  update(dt): true as long as there is something to see
  */
 export class Stage {
-  constructor(scene, x, y, z, yaw) { this.o = new THREE.Group(); this.o.rotation.order = 'YXZ'; scene.add(this.o); this.all = new Map(); this.left = LINGER; this.set(x, y, z, yaw); this.place = (a, b, c) => { const s = S(this.yaw), k = C(this.yaw); return { x: this.x + a * k + c * s, y: this.y + b, z: this.z - a * s + c * k }; }; }
+  constructor(scene, x, y, z, yaw) { this.o = new THREE.Group(); this.o.rotation.order = 'YXZ'; scene.add(this.o); this.all = new Map(); this.set(x, y, z, yaw); this.place = (a, b, c) => { const s = S(this.yaw), k = C(this.yaw); return { x: this.x + a * k + c * s, y: this.y + b, z: this.z - a * s + c * k }; }; }
   set(x, y, z, yaw) { if (![x, y, z, yaw].every(Number.isFinite)) throw new Error('a stage needs a place and a direction'); this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.o.position.set(x, y, z); this.o.rotation.y = yaw; }
   show(list, skip) {
     for (const [n, o] of list) {
       if (skip && skip.has(n)) continue; const key = o.id || n, kind = n === 'string' ? 'rope' : n; let p = this.all.get(key); if (!p) { this.all.set(key, p = { t: thing(kind), a: 0, want: 0 }); this.o.add(p.t.g); } const g = p.t.g; p.want = o.a ?? .34; p.on = 2;
       if (!o.from) { g.position.set(o.x || 0, o.y || 0, o.z || 0); g.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); g.scale.setScalar(o.s ?? 1); } if (g.set) g.set(o); }
   }
-  /** nobody plays here any more: what is there stays for a while. gone: these vanish at once (a balloon that went pop) */
+  /** nobody plays here any more: what is there goes. gone: these without even the tenth of a second (a balloon that went pop) */
   release(...gone) { this.over = true; for (const n of gone) { const p = this.all.get(n); if (p) { p.t.dispose(); this.all.delete(n); } } }
   update(dt) {
-    if (this.over) this.left -= dt; let any = false; for (const [n, p] of this.all) { p.on--; const stay = this.over ? Math.max(0, Math.min(1, this.left / FADE)) * .3 : 0, to = p.t.g.solid ? (p.on > 0 ? 1 : 0) : p.on > 0 ? p.want : this.over ? stay : 0; p.a = p.t.g.solid ? to : p.a + (to - p.a) * Math.min(1, dt * (to > p.a ? 26 : 7)); p.t.light(p.a); if (p.a > .02) any = true; else if (this.over && this.left < 0) { p.t.dispose(); this.all.delete(n); } }
-    return !this.over || any || this.left > 0;
+    let any = false; for (const [n, p] of this.all) { p.on--; const to = this.over || p.on <= 0 ? 0 : p.t.g.solid ? 1 : p.want; p.a = p.t.g.solid ? to : p.a + (to - p.a) * Math.min(1, dt * (to > p.a ? 26 : this.over ? GONE : 7)); p.t.light(p.a); if (p.a > .02) any = true; else if (this.over) { p.t.dispose(); this.all.delete(n); } }
+    return !this.over || any;
   }
   dispose() { for (const p of this.all.values()) p.t.dispose(); this.all.clear(); this.o.removeFromParent(); }
 }
