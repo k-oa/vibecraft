@@ -28,8 +28,8 @@ function installTouchInput({ events, renderer, ecs, player, hotbar, flight, opti
   let turned = 0;
   const ndc = e => [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2];
   // ---- run lock
-  const lock = $('runLock'), run = { on: false, over: false, armed: false, timer: 0, x: 0, y: 0 }, R = 28, HIT = 32, ABOVE = 192, NEAR = 170, TOP = R + 8;
-  // For thumbs that drag far without meaning it: it stands high above the ring (84 px from the rim to its edge), straight above the place where the thumb came down, only while one pushes
+  const lock = $('runLock'), run = { on: false, over: false, armed: false, timer: 0, x: 0, y: 0 }, R = 28, HIT = 32, ABOVE = 182, NEAR = 160, TOP = R + 8;
+  // For thumbs that drag far without meaning it: it stands high above the ring (74 px from the rim to its edge), straight above the place where the thumb came down, only while one pushes
   // forward to the rim. It grows when the thumb is on it, and turns yellow once the thumb has rested there (REST_ON); only letting go of the yellow one counts. A thumb that slides over it
   // does nothing. It never comes nearer than NEAR: where the thumb came down too high on the screen for that, there is none.
   const REST_ON = 160, room = () => st.y0 - Math.max(TOP, st.y0 - ABOVE) >= NEAR, disarm = () => { clearTimeout(run.timer); run.armed = false; lock.classList.remove('armed'); };
