@@ -216,7 +216,7 @@ Protocol (the core and the first modules; the others declare theirs in module.js
 
 ## 6. Simulation rules (server)
 
-- **One rule for everybody** (`docs/RULES.md`): who is hurt (`game/harm`), thrown (`game/push`), what he is under for a while: charmed, stunned, safe (`game/status`), tapped (`game/use`), which block is where (`system:places`), who thinks (`system:minds`) and what is seen of it (`game/effects`), who hunts, hates, fears and likes whom (`game/relations`), who appears where and when (`game/spawner`)
+- **One rule for everybody** (`docs/RULES.md`): who is hurt (`game/harm`), thrown (`game/push`), who notices whom (`game/senses`), what he is under for a while: charmed, stunned, safe (`game/status`), tapped (`game/use`), which block is where (`system:places`), who thinks (`system:minds`) and what is seen of it (`game/effects`), who hunts, hates, fears and likes whom (`game/relations`), who appears where and when (`game/spawner`)
   is decided in one place each, with its numbers in shared/resources. Whoever causes something only says what.
 - **Three kinds of timing**, all on the physics tick (20/s, independent of the client's frame rate):
   - fixed steps for things that move continuously (fluids every `rules.fluids.tickSeconds`, arrows, apples)
@@ -765,6 +765,10 @@ setting. Effects are plain numbers in `renderer.frame.fx`; with none active and 
 - **Room and heat** (`server.js`): `apart` pushes goblins off each other (whoever has a seat or bed keeps it), `spare`/`clear` pick free places,
   `wary` steers around flames, hot blocks and burning weapons; about one in twelve is `clumsy` and does not look.
 - **Sword moves**: the clips of group `sword` (`client/anim/clips/hands.js`); `game/combat/poses.js` says which one and which second, and draws the ghosts behind it.
+**Noticing** (`game/senses`, rules in `docs/RULES.md`): a goblin has a cone of sight (16 blocks, 150 degrees; walls, darkness, crouching and high grass shorten it) and ears (every noise has a loudness in `senses.json`). Both fill up how sure it is:
+from 0.3 on it does the job `search` (stops and looks, goes there if there is more of it, two of a camp at most, looks round, shrugs), at 1 it greets a friend or fights. Asleep it only hears. In a fight it still loses you by distance (`fight`).
+The server sends what each creature senses only to players who switched on `/eyes`, `/ears` or `/mind` (`senses_view`, ten times a second); `game/senses/client.js` draws it. Trolls, mimes, succubi and mermaids notice in the same way (`notice` in each server.js); what each makes of it is in `docs/RULES.md`.
+
 **Friendship** (`bonds.js`): gifts and mercy count up trust per player and camp (`game/relations`: the camp is the group `camp:<key>`, one that likes you itself stays out of its camp's fights) (peace while an apple is in the hand, one that follows, a welcome in the camp), a blow ends it. It also holds
 what goblins feel about each other (comfort, joining a dance, waving back) and what they do about a troll (horn, all together or run).
 

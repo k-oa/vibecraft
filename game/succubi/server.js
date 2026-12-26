@@ -16,8 +16,8 @@ import { ACTS, A, KISS_AT, CLAW_AT, LEAP_AT, LURE, DRAIN, KISS, CLAW, HOLDS, STY
 import { OUTFITS } from './outfits.js';
 
 const succubi = {
-  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'physics', 'commands', 'system:critters', 'system:survival', 'system:harm', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter', 'system:status', 'system:relations', 'system:spawner'],
-  create({ ecs, entities, events, sessions, physics, commands, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner }) {
+  name: 'succubi', order: 57.7, deps: ['ecs', 'entities', 'events', 'sessions', 'physics', 'commands', 'system:critters', 'system:survival', 'system:harm', 'system:minds', 'system:effects', 'system:time', 'system:fire', 'system:goblins', 'system:mimes', 'system:matter', 'system:status', 'system:relations', 'system:spawner', 'system:senses'],
+  create({ ecs, entities, events, sessions, physics, commands, 'system:critters': crit, 'system:survival': survival, 'system:harm': harm, 'system:minds': minds, 'system:effects': effects, 'system:time': time, 'system:fire': fire, 'system:goblins': goblins, 'system:status': status, 'system:relations': rel, 'system:spawner': spawner, 'system:senses': senses }) {
     const c = ecs.c, mind = new Map(), kisses = new Map(), legs = minds.legs(GOBLIN, { most: 700 }), walker = legs.walker;
     const night = () => time.night(.3), fx = (name, p, id) => effects.at(name, p, { id }), at = e => c.pos.get(e);
     let now = 0, dark = false;
@@ -27,7 +27,9 @@ const succubi = {
     /** everybody a succubus could want: { e, s, m } */
     function* people() { for (const s of sessions) if (at(s.e)) yield { e: s.e, s }; for (const [e, m] of crit.all) if (rel.is(e, 'person')) yield { e, m }; }
     const caught = e => status.captive(e), free = T => alive(T) && !caught(T.e), clear = (p, q) => { const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), n = Math.ceil(d / .4); for (let i = 1; i < n; i++) if (physics.pointSolid(p.x + (q.x - p.x) * i / n, p.y + (q.y - p.y) * i / n, p.z + (q.z - p.z) * i / n)) return false; return !crit.cover?.(p, q); };
-    function prey(u, p) { let best = null, bs = 1e9; for (const T of rel.all(u.e, 'hunts')) { if (!free(T)) continue; const q = at(T.e), d = dist(p, q); if (d > (T.s ? 30 : 22) || Math.abs(q.y - p.y) > 12) continue; const w = d * (T.s ? .75 : 1) + (u.prey?.e === T.e ? -5 : 0); if (w < bs) { bs = w; best = T; } } return best; }
+    /** eyes and ears (game/senses): everybody she might want. The dark does not hide anybody from her */
+    function notice(u, dt) { const p = at(u.e); if (!p) return; if ((u.whoT = (u.whoT || 0) - dt) < 0) { u.whoT = .5; u.who = []; for (const T of rel.all(u.e, 'hunts')) if (alive(T) && at(T.e) && dist(at(T.e), p) < 34) u.who.push(T.e); } senses.sense(u.e, dt, { who: u.who || [] }); }
+    function prey(u, p) { let best = null, bs = 1e9; for (const T of rel.all(u.e, 'hunts')) { if (!free(T) || !senses.aware(u.e, T.e)) continue; const q = at(T.e), d = dist(p, q); if (d > (T.s ? 30 : 22) || Math.abs(q.y - p.y) > 12) continue; const w = d * (T.s ? .75 : 1) + (u.prey?.e === T.e ? -5 : 0); if (w < bs) { bs = w; best = T; } } return best; }
     /** how much life is left, 0..1 */
     const left = T => T.s ? T.s.v.hp / 10 : T.m.hp / (T.m.k.hp || 10);
     const charm = (u, T) => status.apply(T.e, 'charmed', { by: u.e });
@@ -53,7 +55,7 @@ const succubi = {
     // ---- what happens to her
     events.on('critterHurt', (e, by, opt) => {
       const u = mind.get(e); if (!u || u.mode === 'gone') return; const held = u.v; if (held && by && held.s === by) { status.clear(e, 'stunned'); return; } if (held || u.mode === 'lure') { u.freed = now; go(u, 'hunt'); u.kissT = rnd(4.5, 7); }
-      if (['glide', 'leap', 'perch', 'smoke'].includes(u.mode)) { proof(e, false); go(u, 'hunt'); } if (u.act && u.mode !== 'leave' && u.mode !== 'arrive') act(u, 0); if (by) { u.prey = { e: by.e, s: by }; u.stick = 12; } u.kissT = Math.max(u.kissT, .9); if (opt?.kind === 'fire') u.leapT = Math.min(u.leapT, .3);
+      if (['glide', 'leap', 'perch', 'smoke'].includes(u.mode)) { proof(e, false); go(u, 'hunt'); } if (u.act && u.mode !== 'leave' && u.mode !== 'arrive') act(u, 0); if (by) { senses.reveal(e, by.e); u.prey = { e: by.e, s: by }; u.stick = 12; } u.kissT = Math.max(u.kissT, .9); if (opt?.kind === 'fire') u.leapT = Math.min(u.leapT, .3);
     });
     events.on('critterDied', (e, k, p, by) => { const u = mind.get(e); if (!u) return; letGo(u); u.m.lift = undefined; u.mode = 'gone'; act(u, A.fall); u.m.dead = 1.35; for (const [s, n] of u.took) if ([...sessions].includes(s)) { survival.heal(s, n); fx('life.back', p, s.e); } if (by && !u.took.has(by)) { survival.heal(by, 2); fx('life.back', p, by.e); } });
     events.on('critterShocked', e => { const u = mind.get(e); if (u) free1(u); });
@@ -71,7 +73,7 @@ const succubi = {
           for (const T of people()) { if (!free(T)) continue; const q = at(T.e), h = T.s ? 1.8 : T.m.k.h, w = (T.s ? .3 : T.m.k.w) + KISS.r * .6; if (Math.hypot(q.x - p.x, q.z - p.z) < w && p.y > q.y - .2 && p.y < q.y + h + .25) { hit = T; break; } }
         }
         K.far += KISS.speed * dt; if (hit && hit.s && harm.evades(K.u.e, hit.s, true)) { K.u.kissT = 5; end = true; hit = null; }
-        if (hit) { fx('kiss.hit', p, hit.e); const u = K.u; if (['hunt', 'idle', 'perch'].includes(u.mode) || u.mode === 'lure' && !u.v) { go(u, 'lure'); u.v = hit; u.prey = hit; charm(u, hit); act(u, A.beckon, hit.e + 1); if (hit.s) hit.s.say('Your feet walk to her by themselves'); } } else if (end) fx('kiss.gone', p);
+        if (hit) { fx('kiss.hit', p, hit.e); const u = K.u; if (['hunt', 'idle', 'perch'].includes(u.mode) || u.mode === 'lure' && !u.v) { go(u, 'lure'); u.v = hit; u.prey = hit; senses.reveal(u.e, hit.e); charm(u, hit); act(u, A.beckon, hit.e + 1); if (hit.s) hit.s.say('Your feet walk to her by themselves'); } } else if (end) fx('kiss.gone', p);
         if (hit || end) { kisses.delete(e); entities.remove(e); }
       }
     }
@@ -111,7 +113,7 @@ const succubi = {
       const m = u.m; u.kissT -= dt; u.clawT -= dt; u.leapT -= dt; u.smokeT -= dt; u.stick = (u.stick || 0) - dt; const T = u.prey;
       if (u.act === A.kiss || u.act === A.claw) { still(u); const q = T && at(T.e); if (q && u.at < (u.act === A.kiss ? KISS_AT - .08 : .2)) face(u, q); if (!u.done && u.at >= (u.act === A.kiss ? KISS_AT : CLAW_AT)) { u.done = true; if (u.act === A.kiss) blow(u, p); else claw(u, p, u.pounce); } if (u.at >= ACTS[u.act][1]) act(u, 0); return; }
       if (!T || !free(T) || u.stick <= 0) { const N = prey(u, p); u.prey = N; u.stick = rnd(3, 6); if (!N) { go(u, 'idle'); u.idle = rnd(.5, 2); return; } return; }
-      const q = at(T.e), d = dist(p, q), dy = q.y - p.y, seen = clear(head(p), chest(T)); if (d > 34) { u.prey = null; return; }
+      const q = at(T.e), d = dist(p, q), dy = q.y - p.y, seen = clear(head(p), chest(T)); if (d > 34) { u.prey = null; return; } if (!senses.aware(u.e, T.e)) { const l = senses.where(u.e, T.e); u.prey = null; go(u, 'idle'); u.stroll = l && { x: l.x, z: l.z }; act(u, 0); return; }   /* he hid well: she goes where she saw him last */
       if (u.act) { still(u); face(u, q); if (u.at >= ACTS[u.act][1] || d < 3 && u.at > .4) act(u, 0); return; }   /* playing about */
       if (d < CLAW - .3 && Math.abs(dy) < 1.4 && u.clawT <= 0 && seen) return swipe(u, q); if (seen && d > 3.4 && d < 13 && Math.abs(dy) < 7 && u.kissT <= 0) { still(u); face(u, q); act(u, A.kiss, T.e + 1); u.kissT = rnd(5, 8.5); return; }
       if (u.smokeT <= 0 && m.was && d > 3 && d < 15 && !fire.burns(u.e)) { u.smokeT = rnd(9, 16); if (vanish(u)) return; } if (u.leapT <= 0 && m.was && d > 4 && d < 17 && fire1(u) !== 2) { u.leapT = rnd(8, 15); return spring(u, p, q); }
@@ -124,6 +126,7 @@ const succubi = {
     const fire1 = u => fire.burns(u.e) ? 2 : 0;
     function idle(u, p, cr, dt) {
       if ((u.scan = (u.scan || 0) - dt) < 0) { u.scan = .5; const T = prey(u, p); if (T) { u.prey = T; u.stick = rnd(5, 9); go(u, 'hunt'); return; } }
+      u.hintT = (u.hintT || 0) - dt; const h = u.hintT < 0 && senses.hint(u.e); if (h) { u.hintT = 4; act(u, 0); face(u, h); u.stroll = { x: h.x, z: h.z }; }   // she heard something: there she goes
       if (u.act) { still(u); if (u.at >= ACTS[u.act][1]) act(u, 0); return; } if (u.stroll) { if (walk(u, p, u.stroll, u.m.k.speed, dt, .5)) { u.stroll = null; u.idle = rnd(.5, 1.6); } return; } still(u);
       if ((u.idle -= dt) > 0) return; u.idle = rnd(1, 3); if (chance(.55)) act(u, pick([A.preen, A.stretch, A.tease, A.laugh])); else { const a = rnd(0, 6.283), r = rnd(3, 8), b = dist(p, u.home) > 18 ? u.home : { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }; u.stroll = { x: b.x, z: b.z }; }
     }
@@ -148,13 +151,15 @@ const succubi = {
     /** the night is over: they go, one after the other */
     function dawn() { const n = night(); if (!n && dark) for (const u of mind.values()) u.dawn = rnd(0, 2.5); dark = n; }
     const thing = commands.things?.get('succubus'); if (thing) { thing.usage = '/succubus [shorts|trousers] [face|dip|behind|lift] [kiss|leap|smoke|claw]'; thing.help = 'A succubus steps out of the haze in front of you. By day she only stays when you call her'; thing.make = (s, i, words) => { const W = ['shorts', 'trousers'], F = ['kiss', 'leap', 'smoke', 'claw'], H = Object.keys(HOLDS), odd = words.find(w => ![...W, ...F, ...H].includes(w)), k = W.indexOf(words.find(w => W.includes(w))), first = words.find(w => F.includes(w)); if (odd) throw new Error(`I do not know "${odd}". How she looks: ${W.join(', ')}. How she holds her victim: ${H.join(', ')}. What she begins with: ${F.join(', ')}`); const p = sessions.pos(s), v = c.avatar.get(s.e).yaw, x = p.x + Math.sin(v) * 7 + Math.cos(v) * i * 2, z = p.z + Math.cos(v) * 7 - Math.sin(v) * i * 2, y = spawner.ground(x, p.y, z) ?? p.y; let look = Math.floor(Math.random() * 1e9); if (k >= 0) look = look - look % OUTFITS.length + k; const u = spawn(x, y, z, v + Math.PI, look); u.called = true; u.hold = HOLDS[words.find(w => H.includes(w))] || HOLDS.face; if (first === 'leap') { u.leapT = 0; u.kissT = 6; } else if (first === 'smoke') { u.smokeT = 0; u.kissT = u.leapT = 9; } else if (first === 'claw') { u.kissT = u.leapT = u.smokeT = 12; u.R = 2; u.ringT = 9; } else if (first === 'kiss') u.kissT = 0; return 'The air smells of smoke and roses'; }; }
+    senses.sneak('succubus', e => { const u = adopt(e); u.called = true; proof(e, false); go(u, 'idle'); act(u, 0); u.idle = 12; });
+    senses.tells('succubus', e => { const u = mind.get(e), v = u && (u.v || u.prey); return u && { state: u.mode, doing: u.act ? ACTS[u.act][0].replace('suc.', '') : u.m.sp > .3 ? 'walks' : 'stands', why: v ? 'after ' + (v.s ? v.s.name : rel.kindOf(v.e) || 'somebody') : '' }; });   // over its head in the debug view (/mind)
     return {
       all: mind, vanish, swipe, spawn, adopt, go, leave, act, blow, charm, proof, alive, people, letGo,
       update(dt) {
         now += dt; dawn(); kissing(dt);
         for (const e of minds.strays('succubus')) adopt(e);
         minds.run(mind, dt, { before(u) {
-          const e = u.e, m = u.m; u.t += dt; u.at += dt; if (u.mode === 'gone') return true;
+          const e = u.e, m = u.m; u.t += dt; u.at += dt; if (u.mode === 'gone') return true; notice(u, dt);
           if (u.dawn !== undefined && !u.called && (u.dawn -= dt) < 0 && u.mode !== 'leave') { leave(u); return true; }
           if (u.mode === 'arrive') { still(u); if (u.t > 2) { proof(e, false); go(u, 'hunt'); u.prey = null; } return true; } if (u.mode === 'leave') { still(u); if (u.t > 1.5) entities.remove(e); return true; } if (u.mode === 'sated') { still(u); if (u.t > 1.9) leave(u); return true; }
           if (status.stops(e, 'anger') && !['drain', 'sit'].includes(u.mode)) go(u, 'sit');   /* a mermaid sings */

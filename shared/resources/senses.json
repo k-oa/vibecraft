@@ -1,0 +1,9 @@
+{
+  "_doc": "What creatures notice (game/senses). How well a kind sees and hears is in critters.json: eyes {far = blocks it sees by day, wide = degrees from side to side, dark = how much of that is left in full darkness}, ears = 1 for a person. Here is what is the same for all. notice: base + clear x (how near, 0..1) = how much of being sure a second of looking gives; a second or so is meant, so that one can still get away. curious = from here on it wonders, 1 = it is sure; sound = most that hearing alone can give; odd = what any noise but steps is worth at once; keep = seconds nothing is forgotten, fade = how much per second after that; touch = who is this near is felt. hide: how far one is still seen, as a share of the whole (crouch, grass = crouching in something that grows, both count), edge = share of the speed at the edge of what it sees, still and run = the same for who stands or runs. light: moon = light of a night outside, roof = share of daylight under a roof, lamp = blocks a light reaches. noises: how many blocks away it is heard in the open; wall = share of that behind a wall, rain = in the rain.",
+  "notice": { "base": 0.3, "clear": 2.4, "curious": 0.3, "sound": 0.85, "odd": 0.3, "keep": 1.4, "fade": 0.09, "touch": 0.9 },
+  "hide": { "crouch": 0.7, "grass": 0.45, "edge": 0.5, "still": 0.75, "run": 1.35 },
+  "light": { "moon": 0.2, "roof": 0.45, "lamp": 6 },
+  "noises": { "creep": 1.4, "step": 6, "run": 13, "land": 9, "break": 12, "place": 7, "swing": 5, "cry": 14, "glass": 18, "explosion": 70 },
+  "muffle": { "wall": 0.55, "rain": 0.65 },
+  "stride": 1.7
+}

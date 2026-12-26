@@ -47,7 +47,7 @@ errors() report() replay() place(report,segment) measure() watch('troll',{side,d
 social creator settings debug console report. **Missing something? Add it to TestKit rather than writing it again in a script.**
 Console commands (`/help`; how they work: `server/services/Commands.js`), always `/verb thing`: a place says where it is (`/river /desert /goblin_camp /entrance`), a mob appears (`/goblin 3`; `/list goblin` = which there are), and all of them work wherever a
 command wants a position or mobs: `/tp river /go goblin /kill goblin 20`. Sums: `/fill me me+20 stone /tp me+0,20,0 /kill mobs-troll me.y`. Pipes: `/goblin 3 + me /go river` (new ones), `/goblin.1 + me /go river` (the nearest; `.3` = the nearest three), `/list goblin /go me` (all). `/go` lists places, `/spawn` mobs. Useful: `/fly /god /time 12:00
-/weather storm now /testriver /chem fire|wet|dry|shock /hitbox /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /succubus shorts|trousers face|dip|behind|lift kiss|leap|smoke|claw /mermaid friend|shy splash|steal|tug|sing /go mermaid_rock /biome /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
+/weather storm now /testriver /chem fire|wet|dry|shock /hitbox /eyes /ears /mind /sneak /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /succubus shorts|trousers face|dip|behind|lift kiss|leap|smoke|claw /mermaid friend|shy splash|steal|tug|sing /go mermaid_rock /biome /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
 
 ## Test
 ```
@@ -82,6 +82,7 @@ A new test: `import { check, arena } from './kit.mjs'` (server, player and an em
 - Wings, a long tail and a fish tail are part of the pose (`p.wings`, `p.coil`, `p.lash`; `m.extra` of the model wears them). A mermaid's tail does what the legs of a clip do, so any clip works on her.
 - One rule for everybody (`docs/RULES.md`): harm, pushes, taps, blocks on machines, minds and effects each have one system and one table. Never `hp -=`, a message to push a player, a new `_fx` message or an own walk; `tools/test.mjs` names the lines that do.
 - Charmed, held, stunned, in silk, soothed, safe: `status.apply(e, name, {secs, by})` (game/status, status.json), never a flag of your own. Who may not think does not: `minds.run` and game/critters take care of it.
+- Who notices whom: `senses.sense` and `senses.noise` (game/senses, senses.json), never a distance of your own.
 - Who appears where, when and how many: spawn.json (game/spawner), never dice in a creature's own file.
 - Who is whose enemy: `game/relations` (relations.json, `rel.of`, `rel.like`, `rel.turn`), three levels: this one, its group, its kind. Never the name of a kind in an `if`.
 - `m.drive` of an animal replaces the physics of game/critters for it (mermaids: out of the water, onto a rock).
