@@ -2,8 +2,20 @@
 // hosts; the second finds it and joins; both see each other; a block placed by the host reaches the guest; when the
 // guest closes, the host sees them leave.
 //   python3 -m http.server 8123 (repo root), then: node tools/tests/browser/lan.mjs [http://127.0.0.1:8123]
-const { chromium } = await import(process.env.VC_PLAYWRIGHT || 'playwright');
 import fs from 'node:fs';
+
+/** the named one, else an installed package, else where tools/dev/vc.mjs finds it too */
+async function findPlaywright() {
+  if (process.env.VC_PLAYWRIGHT) return import(process.env.VC_PLAYWRIGHT);
+  try {
+    return await import('playwright');
+  } catch (error) {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+    return import('/opt/npm-tools/node_modules/playwright/index.mjs');
+  }
+}
+const { chromium } = await findPlaywright();
+const browserPath = process.env.VC_CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(f => fs.existsSync(f));
 const base = (process.argv[2] || 'http://127.0.0.1:8123') + '/client/index.html';
 const fake = fs.readFileSync(new URL('./fakeLan.js', import.meta.url), 'utf8');
 let fails = 0;
@@ -12,7 +24,7 @@ const ok = (c, m) => {
   if (!c) fails++;
 };
 const browser = await chromium.launch({
-  executablePath: process.env.VC_CHROME || undefined,
+  executablePath: browserPath,
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 });
 const ctx = await browser.newContext({
