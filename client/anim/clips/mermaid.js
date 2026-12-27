@@ -1,4 +1,4 @@
-// The mermaids (game/mermaids). They have no legs, but the clips do not know: whatever the legs of a pose do, the fish tail does (thigh = where it starts, knee = how it bends: client/looks.js),
+// The mermaids (vanilla/mermaids). They have no legs, but the clips do not know: whatever the legs of a pose do, the fish tail does (thigh = where it starts, knee = how it bends: client/looks.js),
 // so a mermaid can dance, sit and swim with the clips of everybody else. `lash` swings the tail to a side.
 import { clips, clip, S, C, ramp, on, bump, snap, mix, STATE, ACT, HIT } from '../clip.js';
 import { TAU } from '../pose.js';

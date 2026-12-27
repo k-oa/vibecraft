@@ -13,7 +13,7 @@ ok(T.biomes.length >= 5 && T.biomes.every(b => (b.critters || []).every(n => nam
   `${T.biomes.length} biomes, and their animals exist`);
 ok(T.biomes.every(b => S.res.sky.biomes[b.name] === undefined || S.res.sky.profiles[S.res.sky.biomes[b.name]]),
   'their skies exist');
-const { rig } = await import('../../game/critters/models.js');
+const { rig } = await import('../../vanilla/critters/models.js');
 let rigs = 0;
 for (const k of S.res.critters.kinds)
   for (let v = 0; v < (k.variants || 1); v++)

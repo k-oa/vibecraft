@@ -3,8 +3,8 @@
 // bytes as a network connection would. The dedicated server is server/node/main.mjs (same createServer()).
 // LAN players (client/net/lan.js): the page sends {lan: 'open', id} with a MessagePort for each player who joins this
 // device over the local network, and {lan: 'close', id} when they leave; each port is one more client connection.
-import { loadResources } from '../shared/resources/index.js';
-import { loadModules } from '../shared/modules.js';
+import { loadGameResources } from '../shared/resources/index.js';
+import { loadModules } from '../vanilla/modules.js';
 import { PortTransport } from '../shared/net/Transport.js';
 import { createServer, newSeed } from './ServerApp.js';
 
@@ -16,7 +16,7 @@ self.onmessage = e => early.push(e);   // messages that arrive while resources l
 (async () => {
   try {
     const game = await loadModules('server');
-    const res = await loadResources(game.resources);
+    const res = await loadGameResources(game);
     const given = new URL(self.location.href).searchParams.get('seed'), seed = given !== null ? +given | 0 : newSeed();   // a new world every start (client ?seed=N keeps one)
     const server = await createServer(res, { game, seed, onError: (where, err) => console.error('[server] ' + where + ':', err), onPerf: perf => self.postMessage({ perf }), helper });
     const post = m => self.postMessage(m); server.tiles.join(self, post);   // the rivers around the spawn are known here first: the page need not work them out again

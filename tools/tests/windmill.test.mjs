@@ -1,6 +1,6 @@
 // The windmill: any blocks on it are its sails (node tools/tests/windmill.test.mjs)
 import { arena, check } from './kit.mjs';
-import { key } from '../../game/physics/cells.js';
+import { key } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('windmill');
 const {
   k,

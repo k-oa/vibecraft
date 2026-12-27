@@ -1,4 +1,4 @@
-// One rule for all harm (game/harm): what hurts one hurts everybody the table has a line for, dodging and whirling save from every blow, and armour, blasts and falls are only numbers.
+// One rule for all harm (vanilla/harm): what hurts one hurts everybody the table has a line for, dodging and whirling save from every blow, and armour, blasts and falls are only numbers.
 import { check, arena } from './kit.mjs';
 const { ok, end } = check('harm'), { get, c: components, s: session, p: playerPosition, a: avatar, X, Y, Z, ticks, floor, reg: registry, id, world, cl: client, status } = await arena(), harm = get('system:harm'), crit = get('system:critters'), survival = get('system:survival'), E = get(
   'events'), matter = get('system:matter');
@@ -54,6 +54,11 @@ ok(harm.hurt(999999, 5) === 0, 'what belongs to no group cannot be hurt');
     h = hp(e);
   ok(harm.hurt(e, 3, { from: playerPosition, kb: 4 }) === 3 && hp(e) === h - 3, 'a sheep loses what it is dealt');
   ok(lost(() => harm.hurt(session.e, 3)) === 3, 'a player too');
+  let result;
+  E.on('damageApplied', event => { if (event.target === e) result = event; });
+  const remaining = hp(e);
+  harm.hurt(e, remaining + 100);
+  ok(result?.amount === remaining, 'overkill reports only the health that was lost');
   clear();
 }
 

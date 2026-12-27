@@ -12,7 +12,7 @@ current state. Finally check that the source actually touches the target.
 4. Electrical contact determines whether current reaches the body. Damage and status systems
    decide the consequences. Conductivity alone does not imply a hit.
 
-Read [matter](../game/chemistry/matter.js) for the predicates. Compare two objects made from the
+Read [matter](../vanilla/chemistry/matter.js) for the predicates. Compare two objects made from the
 same material and a third with one override. Exercise dry, wet and insulated conditions separately.
 
 ## Find the definition
@@ -25,13 +25,13 @@ same material and a third with one override. Exercise dry, wet and insulated con
 | animals and goblins | `critters.json` `material` (default flesh) |
 | what one holds | `items.json` `material` (a block in the hand: the block's) |
 | what one wears | `appearance.json` outfits `material` |
-| goblin weapons | `WEAPONS` in `game/goblins/shared.js` |
+| goblin weapons | `WEAPONS` in `vanilla/goblins/shared.js` |
 
 Each of them can override single properties with `"props"` (merged over the material; `null` removes one). `materials.json` lists the properties.
 
 ## Extend through data
 
-- **A wooden door**: a block with `"material": "wood"`. The material supplies flammability and density on a wall or a machine. World blocks currently lack stored wetness.
+- **A wooden door**: a block with `"material": "wood"`. The material supplies flammability and density on a wall or a machine. A pour can wet a world block.
 - **An electric eel**: a kind in `critters.json` with `"props": { "electric": { "every": 3, "reach": 5 } }`. It is flesh, so it conducts, burns, gets
   wet; `electric` makes it shock what comes near, through the water it swims in.
 - **Rubber armor**: an outfit with `"material": "rubber"`. `insulates` beats everything: being wet, metal in the hand, even lightning.
@@ -44,18 +44,18 @@ does it to everything around you.
 
 | Piece | Where | What it is |
 |---|---|---|
-| Matter | `game/chemistry/matter.js` (`system:matter`) | What a thing is made of, what it carries, how wet it is, what it touches. One question for every kind of thing. |
-| Reactions | `reactions.json`, run by `game/chemistry/server.js` | When `on` happens, for every target `around` it whose material has the property `if`, run effect `do` (after `after` seconds, if `require` still holds). |
-| Fire | `game/fire` | `server.js`: faces of world blocks. `things.js`: blocks of machines, things, creatures. |
-| Electricity | `game/electricity` | Waves through everything that conducts and touches; bolts; shocked bodies. |
-| Looks | `game/chemistry/client.js` | Flames, drips, wet spots, arcs on every entity that is burning, wet or live. Blocks: the element's own client. |
+| Matter | `vanilla/chemistry/matter.js` (`system:matter`) | What a thing is made of, what it carries, how wet it is, what it touches. One question for every kind of thing. |
+| Reactions | `reactions.json`, run by `vanilla/chemistry/server.js` | When `on` happens, for every target `around` it whose material has the property `if`, run effect `do` (after `after` seconds, if `require` still holds). |
+| Fire | `vanilla/fire` | `server.js`: faces of world blocks. `things.js`: blocks of machines, things, creatures. |
+| Electricity | `vanilla/electricity` | Waves through everything that conducts and touches; bolts; shocked bodies. |
+| Looks | `vanilla/chemistry/client.js` | Flames, drips, wet spots, arcs on every entity that is burning, wet or live. Blocks: the element's own client. |
 
 ### Three kinds of targets
 
 An effect gets a target and need not care which kind it is:
 
 - `{kind: 'block' | 'liquid', x, y, z, props}`: a cell of the world
-- `{kind: 'grid', e, k, id, state, props, x, y, z}`: a block of a machine, log or falling tree (`game/physics`)
+- `{kind: 'grid', e, k, id, state, props, x, y, z}`: a block of a machine, log or falling tree (`vanilla/physics`)
 - `{kind: 'entity', e, props}`: a thing or creature
 
 `chemistry.turn(target, blockId, state, liquid)` replaces any of them (0 = gone), `chemistry.where(target)` is its middle.
@@ -66,7 +66,7 @@ An effect gets a target and need not care which kind it is:
 |---|---|---|---|
 | fire | layer `fire` (burning faces) | `gridState` `fire` | component `burning` |
 | electricity | layer `charge` (number of the wave) | `gridState` `charge` | component `charged` |
-| wet | (water is a liquid) | - | component `wet` 0..100 |
+| wet | sparse moisture layer 0..100 | - | component `wet` 0..100 |
 
 A module declares an element once and `matter` finds it everywhere:
 
@@ -91,7 +91,7 @@ matter.near('fire', x, y, z, r)     // is there any around a point?
 ### Events for whoever knows about health, looks or minds
 
 `caughtFire` (e), `burns` (e, seconds): creatures, every half second; `burntOut` (e), `quenched` (e), `soaked` (e), `shocked` (e, {by, power}),
-`cooked` (e). `game/survival` and `game/critters` turn them into damage, `game/goblins` drops its weapon.
+`cooked` (e). `vanilla/survival` and `vanilla/critters` turn them into damage, `vanilla/goblins` drops its weapon.
 
 ## Interaction reference
 
@@ -102,7 +102,7 @@ matter.near('fire', x, y, z, r)     // is there any around a point?
   `insulates`. A shocked body passes the wave on to what it touches. A wave never visits the same place twice, so nothing feeds itself.
 - **Small blocks** (shape `chunks`, `shared/world/pieces.js`): eight pieces to a cell. Electricity runs through pieces that touch by a face and nothing else: two wires in
   one cell are two wires, TNT and animals feel only the pieces they touch. Water in the cell joins them all. Fire, melting and the like still act on the whole cell.
-- **Wet.** Everything with a material gets wet in rain and water (`rules.wet`) and dries, faster by a fire. Blocks have no wetness.
+- **Wet.** Entities get wet in rain and water and dry faster near fire. Pouring a liquid with `soaks` wets adjacent world blocks. They dry over `rules.wet.dry` seconds.
 - **Weight.** `density` decides what floats: machines, single blocks that fall into water, arrows, dropped weapons.
 
 ## Adding a new element (cold, poison, wind...)
@@ -110,19 +110,19 @@ matter.near('fire', x, y, z, r)     // is there any around a point?
 1. A module with a `cellStates` layer and, for bodies, a replicated component.
 2. In its server system: `matter.element(name, { layer, body, max: 1 })`, how it spreads and ends, `chemistry.emit(name, x, y, z)` when it acts.
 3. What it does to materials: lines in `reactions.json` (`"on": "touch:cold"`, `"if": "freezes"`), effects with `chemistry.effect(...)`.
-4. A client view for its cells; for bodies, a few lines in `game/chemistry/client.js`.
+4. A client view for its cells; for bodies, a few lines in `vanilla/chemistry/client.js`.
 
 ## Boundaries and future extensions
 
-- Blocks have no wetness (rain on a wooden wall only puts fires out).
-- Temperature is a player matter (`game/survival`); animals do not freeze.
+- Rain does not allocate moisture across terrain. Moving grids do not transfer the moisture layer.
+- Temperature is a player matter (`vanilla/survival`); animals do not freeze.
 - Water does not freeze, and steam does not exist.
 
 
-Treat changes to these limits as simulation work. For example, block moisture needs a sparse
-representation for dry cells, a drying rule and transfer on assembly and disassembly. Verify that
-a late joiner sees the same state and a replacement block cannot inherit stale moisture. Budget
-active cells per tick before adding a new world scan.
+A poured liquid affects the six face neighbors. The sparse layer prevents ignition at
+`rules.wet.noFire`, clears fire at `rules.wet.out` and allows strong shocks at
+`rules.wet.conducts` unless the block insulates. Replacing a block removes stale moisture.
+A late joiner receives the current reading. See `tools/tests/architecture.test.mjs`.
 
 ## Regression checks
 

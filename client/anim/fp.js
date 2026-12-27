@@ -1,5 +1,5 @@
 // The same movements for the eye of whoever does them. A first-person clip has the name of the clip it belongs to and gets the same seconds, so a blow that lands at .115 lands at .115 in both; but it
-// is made for the screen: only hands and what they hold, seen from 60 cm away. (What the body does down there is seen when one looks down: game/player/client/body.js.)
+// is made for the screen: only hands and what they hold, seen from 60 cm away. (What the body does down there is seen when one looks down: vanilla/player/client/body.js.)
 //
 // Rules (tested in tools/tests/fp.test.mjs):
 //   - The camera never moves with a clip. No bobbing, no rolling, no shaking view: that is what makes people sick.

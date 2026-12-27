@@ -1,5 +1,5 @@
 // Mermaid rocks: flat stones a little way off the shore, in the sea and in big lakes (rust/src/terrain.rs, make_rock, finds the place). Coordinates are blocks from the middle, y 0 = the topmost layer of water; what stands
-// in the water goes down to the bottom by itself ("down"). Mermaids sit on the edges of what is one block over the water: they look for such edges in the world (game/mermaids/server.js), so any rock like this will do.
+// in the water goes down to the bottom by itself ("down"). Mermaids sit on the edges of what is one block over the water: they look for such edges in the world (vanilla/mermaids/server.js), so any rock like this will do.
 const KINDS = [
   // [x, z, half long, half wide, top]   top 1 = to sit on, 0 = washed over, 2 and more = behind them
   [[0, 0, 3.6, 2.4, 1], [-1.6, -1.4, 1.5, 1.2, 3], [5.6, 2.4, 1.6, 1.3, 1], [3.4, 1.4, 2.2, 1.4, 0], [-5, 3, 1.4, 1.1, 0]],

@@ -20,7 +20,7 @@ import {
   actOf,
   kind,
   isFemale
-} from '../../game/goblins/shared.js';
+} from '../../vanilla/goblins/shared.js';
 const { ok, end } = check('goblin');
 const {
   server,

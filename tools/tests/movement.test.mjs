@@ -1,6 +1,7 @@
 // Movement tests (node tools/tests/movement.test.mjs): the shared player movement (shared/physics/movement.js) on a
 // staircase built on the real server world. Walking up and down stairs must keep the feet on the steps (no falling,
 // no bouncing), and every vertical snap is reported in body.stepped so the client can ease the camera over it.
+import { supportVelocity } from '../../shared/physics/frames.js';
 import { check, testServer, fakeClient } from './kit.mjs';
 const { ok, end } = check('movement');
 const { server } = await testServer();
@@ -36,6 +37,19 @@ for (let x = X - 1; x <= X + 1; x++)
   for (let z = Z - N - 8; z <= Z - N; z++)
     for (let y = Y; y < Y + N; y++) world.set(x, y, z, id('stone'));
 ok(facing !== undefined, 'staircase built (stairs facing ' + facing + ')');
+
+// A player jumps one block east of the center of a rotating, translating deck.
+{
+  const feet = { x: X + .5, y: Y, z: Z + 3 };
+  const body = { ground: true, vx: 0, vy: 0, vz: 0 };
+  body.supportVelocity = supportVelocity(feet, { x: 3, y: 1, z: 0 }, {
+    cx: feet.x - 1, cy: feet.y, cz: feet.z, wx: 0, wy: 2, wz: 0,
+  });
+  movement.step(feet, body, { mx: 0, mz: 0, jump: true }, 0, 1 / 60);
+  ok(!body.ground && body.vx === 3 && body.vz === -2 && body.vy === rules.player.jumpSpeed + 1,
+    'jump inherits the deck velocity at the foot point');
+  ok(body.supportVelocity === null, 'support is consumed once');
+}
 
 function walk(start, dir, seconds, stopZ = null) {
   const p = {
@@ -90,7 +104,7 @@ ok(ledge.airborne > 5, `walking off a ledge still falls (${ledge.airborne} frame
   const G = rules.glider,
     wind = k.get('wind'),
     fire = k.get('cellStates').layer('fire');
-  const breezeZ = () => wind.at(X + .5, 190, Z + .5).z * G.windShare; // the natural wind (game/weather) adds to the flight
+  const breezeZ = () => wind.at(X + .5, 190, Z + .5).z * G.windShare; // the natural wind (vanilla/weather) adds to the flight
   const sky = { x: X + .5, y: 200, z: Z + .5 },
     body = () => ({
       vx: 0,

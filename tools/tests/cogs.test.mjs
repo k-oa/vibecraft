@@ -3,7 +3,7 @@ import { arena, check } from './kit.mjs';
 import { makeLiq, LIQ_FULL } from '../../shared/world/coords.js';
 import { mesh, network, culprit, AXLE, TEETH, COORD } from '../../shared/world/rotors.js';
 import { resolvePlacement } from '../../shared/world/placement.js';
-import { key, kx, ky, kz } from '../../game/physics/cells.js';
+import { key, kx, ky, kz } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('cog');
 // ---- the rules
 const all = [];

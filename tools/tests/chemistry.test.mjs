@@ -3,8 +3,8 @@
 // a rubber suit) as data only, and expects them to behave.
 import { check, testServer, fakeClient } from './kit.mjs';
 import { makeLiq, cellLiquid } from '../../shared/world/coords.js';
-import { CLUB, PAN, BARE, LIT, kind } from '../../game/goblins/shared.js';
-import { stateCells, unpack } from '../../game/physics/cells.js';
+import { CLUB, PAN, BARE, LIT, kind } from '../../vanilla/goblins/shared.js';
+import { stateCells, unpack } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('chemistry');
 // ---- what does not exist yet: only JSON
 const patch = res => {

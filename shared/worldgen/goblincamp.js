@@ -1,4 +1,4 @@
-// Goblin camps: the structure, and the places in it that goblins use (game/goblins/server.js). Both read the same numbers, so a bed is
+// Goblin camps: the structure, and the places in it that goblins use (vanilla/goblins/server.js). Both read the same numbers, so a bed is
 // always inside a tent and a seat always looks at the fire. Coordinates are blocks from the middle; the weapon stash stands at 0,0.
 // Four kinds of camp (KINDS), each turned four ways: PLANS[variant of the landmark]. What a plan holds:
 //   fire, tents (middle of each, and which way it opens), gaps (angles of the ways through the fence), seats around the fire, a stump to
@@ -40,7 +40,7 @@ const TENTS = {   // l = front (1) to back (-2), w = across (-3..3); put(l, y, w
 export const goblin_camp = { down: true, variants: PLANS.length, build(set, over, r, k, v) {
   const plan = PLANS[v], K = plan.kind, s = SKINS[(v * 7 + (v >> 2)) % SKINS.length], Q = R, C = (x, z) => cell(x, z, plan.q), at = (x, y, z, b, st) => { const [a, c] = C(x, z); set(a, y, c, b, st); }, col = (x, z, h, b) => { for (let y = 1; y <= h; y++) at(x, y, z, b); };
   for (let x = -Q; x <= Q; x++) for (let z = -Q; z <= Q; z++) { const d = Math.hypot(x, z); if (d < Q - .5 + (r() - .5) * 1.6) over(x, 0, z, d < 3 || r() < .5 ? 'podzol' : 'dirt'); }   // trodden ground
-  // the fire: embers in a ring of stones (logs, flames and the roast are drawn by game/goblins/client.js)
+  // the fire: embers in a ring of stones (logs, flames and the roast are drawn by vanilla/goblins/client.js)
   const [fx, fz] = plan.fire; over(fx, 0, fz, 'magma'); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) over(fx + a, 0, fz + b, 'cobblestone');
   for (const t of plan.tents) {
     const P = (l, w) => [t.x + t.dx * l + t.dz * w, t.z + t.dz * l + t.dx * w]; for (let l = -2; l <= 1; l++) for (let w = -2; w <= 2; w++) { const [x, z] = P(l, w); over(x, 0, z, 'hay'); }

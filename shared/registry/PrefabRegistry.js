@@ -1,5 +1,5 @@
 // Entity prefabs (entities.json): named component sets. The server spawns entities from them
-// (game/entities: prefabs.spawn('apple', {x,y,z}, overrides)); the prefab name is replicated, so clients pick the
+// (vanilla/entities: prefabs.spawn('apple', {x,y,z}, overrides)); the prefab name is replicated, so clients pick the
 // right view without per-kind messages.
 /** [half width, height, bottom above the position]: how far a thing reaches (chemistry contact, flames, drips) */
 function sizeOf(p) {

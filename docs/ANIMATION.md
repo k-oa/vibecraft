@@ -42,7 +42,7 @@ mimes, trolls, deaths     a.play('wave')               (metres and angles)      
 | `body.js` | Puts a pose on a body: sizes, feet on the floor, hands at their points, nothing through head or chest |
 | `fp.js` | The first-person clips and their mixer |
 
-`game/player/client/character.js` runs all of it for every entity with a `model`; trolls do it in `game/trolls/client.js`. To have a say: `character.direct((e, m, t, b, dt, a) => { a.add('clip', seconds, { k, a: {...} }) })`.
+`vanilla/player/client/character.js` runs all of it for every entity with a `model`; trolls do it in `vanilla/trolls/client.js`. To have a say: `character.direct((e, m, t, b, dt, a) => { a.add('clip', seconds, { k, a: {...} }) })`.
 Never turn a joint yourself. If a movement is missing, it is a clip.
 
 ## Channels and ownership
@@ -72,7 +72,7 @@ clip('dance.twist', { dur: 2, loop: true, group: 'dances', full: true, feel: 'ha
 } });
 ```
 
-It is in the zoo, in the tests and on all four bodies right away, and has hands in first person (see below). For the emote wheel add a line to `EMOTES` (`game/player/client/emote.js`). You do not have to keep the feet on the floor: bend the knees and the body
+It is in the zoo, in the tests and on all four bodies right away, and has hands in first person (see below). For the emote wheel add a line to `EMOTES` (`vanilla/player/client/emote.js`). You do not have to keep the feet on the floor: bend the knees and the body
 goes down, `pitch(-1.57)` and it lies on its back. `loop: true` must end where it begins (a test looks); `round: true` if it is a number that starts over.
 
 **Key poses** instead of a formula: `keys: [[0, {R: [x, z, elbow], trunk: [...]}], [.12, {...}], ...]`. What a key leaves out stays as in the key before it.
@@ -81,20 +81,20 @@ goes down, `pitch(-1.57)` and it lies on its back. `loop: true` must end where i
 
 **A first-person clip.** `fp('dance.twist', (f, t, a) => { f.both(.34, -.2, -.5); })` in `fp.js`, with the same name. Without one, `edges` lets the hands go up and down at the edges of the screen whenever the clip lifts them. That is always safe; write your own when hands *do* something.
 
-**Wings and tails.** Not everybody has them, so they are words of the pose that a body may ignore: `p.wings(open, up, wrap)` (1 spread, -1 folded at the back; up: a beat goes from .7 to -.5; wrap 1: closed round somebody in front), `p.coil(k)` (the tail winds round what stands in front), `p.lash(a)` (it swings out straight to a side). The model wears them in `m.extra(p)`: `limbs` in `game/avatar/client/parts.js` for bat wings and the demon tail, `game/mermaids/client/looks.js` for the fish tail. They set where a joint rests; `secondary` swings it from there. Whoever jumps opens the wings without any clip.
+**Wings and tails.** Not everybody has them, so they are words of the pose that a body may ignore: `p.wings(open, up, wrap)` (1 spread, -1 folded at the back; up: a beat goes from .7 to -.5; wrap 1: closed round somebody in front), `p.coil(k)` (the tail winds round what stands in front), `p.lash(a)` (it swings out straight to a side). The model wears them in `m.extra(p)`: `limbs` in `vanilla/avatar/client/parts.js` for bat wings and the demon tail, `vanilla/mermaids/client/looks.js` for the fish tail. They set where a joint rests; `secondary` swings it from there. Whoever jumps opens the wings without any clip.
 
 **The succubus is a cat.** Hips wiggle before a leap, paws bat, the head tilts and holds still. No sharp bends: elbows under 75 and knees under 80 degrees in everything she shows for long (`clips.test.mjs` measures it). A hand at a point close to the body (`p.hand`) bends the elbow far more than it looks in the numbers: use angles for arms that should stay long.
 
 **A body without legs.** The fish tail takes its bend from the legs of the pose: the thighs say where it starts, the knees how far it bends. Dances, sitting and swimming therefore work on a mermaid without a clip of their own.
 
-**A prop.** A thing that belongs to an act is never a child of the body. Make its look in `game/mimes/client/props.js` and say in the clip where it is **on the stage**: `p.prop('umbrella', {x, y, z, a})`. The stage is a spot in the world with a direction, so he may turn, lean and walk off, and the thing stays.
-If others can use it, it is an entity: a line in `PROP` (`game/mimes/shared.js`) with the places to use it from (`slots`) and which act each is for. The server finds a free place, walks the mime there and takes the thing away the moment the last one is done with it. Only if another mime is within `COMPANY` blocks it stays for `LINGER` seconds, for him to take up. Everything else is gone with the act.
+**A prop.** A thing that belongs to an act is never a child of the body. Make its look in `vanilla/mimes/client/props.js` and say in the clip where it is **on the stage**: `p.prop('umbrella', {x, y, z, a})`. The stage is a spot in the world with a direction, so he may turn, lean and walk off, and the thing stays.
+If others can use it, it is an entity: a line in `PROP` (`vanilla/mimes/shared.js`) with the places to use it from (`slots`) and which act each is for. The server finds a free place, walks the mime there and takes the thing away the moment the last one is done with it. Only if another mime is within `COMPANY` blocks it stays for `LINGER` seconds, for him to take up. Everything else is gone with the act.
 
-**An act that lasts** has three parts. `start` (seconds) in the clip: how it begins, played once. From there to `dur`: what goes round. And a clip of its own, `<name>.end`: how it stops. The same `start` and `end` stand in `ACTS` (`game/mimes/shared.js`; a test compares them).
-The server begins it once and lets it go round until the reason for it is gone (`reasons` in `game/mimes/server.js`: the rain stops, it is morning), then `close(g)` brings it to its end. Never give such an act a length of some seconds and start it again. When he is struck or frightened he drops it at once, without the end.
+**An act that lasts** has three parts. `start` (seconds) in the clip: how it begins, played once. From there to `dur`: what goes round. And a clip of its own, `<name>.end`: how it stops. The same `start` and `end` stand in `ACTS` (`vanilla/mimes/shared.js`; a test compares them).
+The server begins it once and lets it go round until the reason for it is gone (`reasons` in `vanilla/mimes/server.js`: the rain stops, it is morning), then `close(g)` brings it to its end. Never give such an act a length of some seconds and start it again. When he is struck or frightened he drops it at once, without the end.
 A round that is seen for minutes is long and quiet: one or two small things happen in it, not one every few seconds.
 
-**A body.** `describe({...})` (`body.js`): its joints, the lengths of its arms, legs and trunk, how it stands at rest. `game/trolls/client/model.js` is the example of a body that is nothing like a player. Then an entry in `CAST` (`game/zoo/client/cast.js`) and a section in `game/zoo/layout.js`.
+**A body.** `describe({...})` (`body.js`): its joints, the lengths of its arms, legs and trunk, how it stands at rest. `vanilla/trolls/client/model.js` is the example of a body that is nothing like a player. Then an entry in `CAST` (`vanilla/zoo/client/cast.js`) and a section in `vanilla/zoo/layout.js`.
 
 ## Before you change a movement that exists
 
@@ -143,7 +143,7 @@ node tools/tests/fp.test.mjs         the rules of first person
 node tools/tests/mimes.test.mjs      props are shared, stay, fade, burst
 ```
 
-**The zoo** (`game/zoo`): `/zoo` builds the hall and takes you there, `/zoo` again takes you back. Before the hall is a yard with things of a known size for your own body. In the panel: any clip on any body, 0.1x to 2x, pause, frame by frame, a slider, bones (right arm red, left arm blue, legs green, head yellow), `+` mixes a clip in,
+**The zoo** (`vanilla/zoo`): `/zoo` builds the hall and takes you there, `/zoo` again takes you back. Before the hall is a yard with things of a known size for your own body. In the panel: any clip on any body, 0.1x to 2x, pause, frame by frame, a slider, bones (right arm red, left arm blue, legs green, head yellow), `+` mixes a clip in,
 "First person" shows the hands of the same clip at the same second.
 
 ## Design references

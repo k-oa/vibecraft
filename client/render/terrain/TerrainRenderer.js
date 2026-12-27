@@ -36,7 +36,7 @@ export class TerrainRenderer {
     this.lodDirty = true; this.last = [1e9, 1e9, 1e9]; this.tick = 0;
     // lodDirty: choose the nodes anew now; lodSoon: within a tenth of a second (a mesh has come, or word of what can be seen)
     this.lodSoon = false; this.lodT = 0; this.round = 1; this.shown = []; this.leaving = new Set(); this.fades = false; this.fadeT = 0; this.vis = []; this.visTr = []; this.cand = []; this.hidden = 0;
-    this.under = { deep: false, open: true };   // game/ambience: is the eye under the ground, and is an entrance near?
+    this.under = { deep: false, open: true };   // vanilla/ambience: is the eye under the ground, and is an entrance near?
     this.fr = new THREE.Frustum(); this.M = new THREE.Matrix4();
     this.spawnWorkers();
     // occlusion worker: only when the eye moves or the candidate list changes

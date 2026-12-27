@@ -7,7 +7,7 @@ const ok = (c, t) => {
   console.log((c ? 'ok   ' : 'FAIL ') + t);
   if (!c) bad++;
 };
-const { CLIPS } = await import('../../client/anim/index.js'), { plan, blocks, expand, HALF, TOP } = await import('../../game/zoo/layout.js'), P = plan(), shown = new Set(P.stands.flatMap(s => expand(s.clips)));
+const { CLIPS } = await import('../../client/anim/index.js'), { plan, blocks, expand, HALF, TOP } = await import('../../vanilla/zoo/layout.js'), P = plan(), shown = new Set(P.stands.flatMap(s => expand(s.clips)));
 ok([...shown].every(n => CLIPS.has(n)), 'no stand asks for a clip that is not there');
 const miss = [...CLIPS.keys()].filter(n => !shown.has(n));
 ok(!miss.length, `all ${CLIPS.size} clips are shown somewhere ${miss}`);

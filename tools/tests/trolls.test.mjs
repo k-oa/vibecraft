@@ -1,6 +1,6 @@
 // Trolls: the command, blows and how to avoid them, being climbed on, friends, stone by day (node tools/tests/trolls.test.mjs).
 import { arena, check } from './kit.mjs';
-import { ACT, KINDS, MOOD, TEMPER, SPOTS, WRIGGLE } from '../../game/trolls/shared.js';
+import { ACT, KINDS, MOOD, TEMPER, SPOTS, WRIGGLE } from '../../vanilla/trolls/shared.js';
 const { ok, end } = check('troll');
 const {
   server,

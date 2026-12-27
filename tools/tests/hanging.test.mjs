@@ -1,6 +1,6 @@
 // Torches, plants and vines stay on what they hang on, whatever way it becomes a machine and back (node tools/tests/hanging.test.mjs)
 import { arena, check } from './kit.mjs';
-import { key, kx, ky, kz, N6 } from '../../game/physics/cells.js';
+import { key, kx, ky, kz, N6 } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('hanging');
 const {
   get,

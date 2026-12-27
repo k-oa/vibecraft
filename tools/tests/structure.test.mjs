@@ -1,4 +1,4 @@
-// Structural integrity tests (node tools/tests/structure.test.mjs): game/structure on the real server.
+// Structural integrity tests (node tools/tests/structure.test.mjs): vanilla/structure on the real server.
 // Natural terrain never collapses; trees fall when their trunk is cut; built blocks reach out only as far as their
 // material's span; blocks that lose support fall and land as blocks (leaves break).
 import { check, testServer, fakeClient, pace } from './kit.mjs';
@@ -134,7 +134,7 @@ const count = (x0, x1, y0, y1, z0, z1, b) => {
       console.log('  trunk column now:', col.join(' '));
     }
     ok(blk(tx, ty + 5, tz) !== id('wood') && logGrids.length === 1,
-      `cutting the bottom log brings the tree down as one physics body (game/physics; tools/tests/physics.test.mjs covers the fall)`
+      `cutting the bottom log brings the tree down as one physics body (vanilla/physics; tools/tests/physics.test.mjs covers the fall)`
       );
     ok(leafLeft === 0, `no leaves of it are left in the world (${leafLeft} of ${L0})`);
   }

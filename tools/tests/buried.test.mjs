@@ -1,8 +1,8 @@
-// game/buried: how deep a point lies in a block (the real shapes: slab, snow layer, stairs), and which part of a body is in the ground or in a wall.
+// vanilla/buried: how deep a point lies in a block (the real shapes: slab, snow layer, stairs), and which part of a body is in the ground or in a wall.
 import { createRequire } from 'node:module';
 import { check, arena } from './kit.mjs';
 globalThis.THREE = createRequire(import.meta.url)('../../client/lib/three.min.js');
-const { THREE } = await import('../../client/lib/three.js'), { depthIn, deepest } = await import('../../game/buried/depth.js');
+const { THREE } = await import('../../client/lib/three.js'), { depthIn, deepest } = await import('../../vanilla/buried/depth.js');
 
 const { ok, end } = check('buried'), { floor, put, X, Y, Z, get } = await arena();
 floor();

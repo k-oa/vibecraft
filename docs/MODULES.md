@@ -3,6 +3,33 @@
 A built-in module owns a feature from its declarations to its server rules and client presentation.
 The loader reads a source tree. There is no external package installer or automatic mod download.
 
+## Load a source pack outside vanilla
+
+The application supplies a catalog. In `vanilla/modules.js`, pass sources to `loadModules`
+on both sides, or change its default extension list for a particular distribution.
+A source imports a manifest first. The loader imports only the requested implementation.
+A data-only pack needs no client or server file.
+
+The following code runs from a module at the repository root.
+
+```js
+import { moduleSource } from './shared/modules.js';
+import { loadModules, MODULES } from './vanilla/modules.js';
+import { loadGameResources } from './shared/resources/index.js';
+
+const demo = moduleSource('demo', new URL('./tools/tests/fixtures/copper/', import.meta.url));
+const game = await loadModules(null, MODULES, [demo]);
+const resources = await loadGameResources(game);
+```
+
+The [example pack](../tools/tests/fixtures/copper/module.js) contributes a material and a
+block through `definitions`. Each addition uses the module name as a namespace. Block IDs
+must be unique integers from 1 to 255. Reserve stable IDs across releases. For Android,
+include any external pack in the assets copied by `build.sh`. Test fixtures are excluded by default.
+
+Use `node tools/test.mjs architecture` to run the independent copper scenario on Node 24.
+The test opens an ephemeral WebSocket listener on the loopback interface.
+
 ## Choose the smallest extension
 
 | Goal | Start with |
@@ -22,7 +49,7 @@ relationship when unrelated content should be able to participate.
 This example adds an operator command that counts active players. It needs the existing
 command and session services. It has no custom packet, client system or save data.
 
-Create a folder named `attendance` under `game/`. Put this declaration in its `module.js`.
+Create a folder named `attendance` under `vanilla/`. Put this declaration in its `module.js`.
 
 ```js
 export default {
@@ -56,7 +83,7 @@ const attendance = {
 export default { systems: [attendance] };
 ```
 
-Add `'attendance'` once to `MODULES` in `game/modules.js`. Start a host and connect a guest.
+Add `'attendance'` once to `MODULES` in `vanilla/modules.js`. Start a host and connect a guest.
 Check that the command reports two players, then one after the guest leaves.
 Remove the example folder and its list entry together when finished.
 

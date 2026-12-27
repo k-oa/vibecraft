@@ -1,7 +1,7 @@
 // Rivers, water wheels, shafts and generators (node tools/tests/rotation.test.mjs)
 import { arena, check, testServer } from './kit.mjs';
 import { cellLiquid, liqAmount, makeLiq, LIQ_FULL } from '../../shared/world/coords.js';
-import { AXLE, RING } from '../../game/rotation/shared.js';
+import { AXLE, RING } from '../../vanilla/rotation/shared.js';
 const { ok, end } = check('rotation');
 const {
   server,

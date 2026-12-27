@@ -62,21 +62,21 @@ lighting and meshing. Editing the JavaScript rules normally requires no compilat
 
 | Start here | Use it for |
 | --- | --- |
-| [Architecture](ARCHITECTURE.md) | Ownership, simulation order, network boundaries and engine internals |
+| [Architecture](ARCHITECTURE.md) | Ten design decisions and the limits of the prototype |
+| [Engine reference](docs/ENGINE.md) | Simulation order, network boundaries and engine internals |
 | [Contributor guide](CLAUDE.md) | Coding standards, tests, profiling and visual checks |
 | [Modules](docs/MODULES.md) | Declaring a feature and checking compatibility |
 | [Gameplay rules](docs/RULES.md) | Actions, effects, relationships and cleanup |
 | [Chemistry](docs/CHEMISTRY.md) | Materials, reactions and their current limits |
 | [Animation](docs/ANIMATION.md) | Reusable clips and the animation zoo |
 
-Built-in features live in `game/` and are composed through `game/modules.js`. The current loader
-expects source files in that tree. Independent mod installation, automatic distribution and persistent
+Built-in features live in `vanilla/` and are composed through `vanilla/modules.js`. External source packs can use the same catalog API. Independent mod installation, automatic distribution and persistent
 world migrations remain design goals. A module can already register behavior through shared services.
 
 ## Check a change
 
 ```sh
-node tools/test.mjs contracts lifecycle
+node tools/test.mjs architecture contracts lifecycle
 node tools/test.mjs --all --jobs 3
 node tools/rust.mjs --check
 ```

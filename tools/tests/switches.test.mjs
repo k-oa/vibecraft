@@ -1,7 +1,7 @@
 // Levers, buttons, electric lamps and the weak red current (node tools/tests/switches.test.mjs): on as long as the lever is down, through metal that touches, harmless, on machines too.
 import { arena, check, pace } from './kit.mjs';
-import { key } from '../../game/physics/cells.js';
-import { DIR } from '../../game/piston/shared.js';
+import { key } from '../../vanilla/physics/cells.js';
+import { DIR } from '../../vanilla/piston/shared.js';
 const { ok, end } = check('switch');
 const {
   server,

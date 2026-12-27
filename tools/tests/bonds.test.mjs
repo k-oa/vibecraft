@@ -1,7 +1,7 @@
 // Goblins and those around them: gifts, trust, mercy, comfort, trolls (node tools/tests/bonds.test.mjs)
 import { check, testServer, fakeClient, shared } from './kit.mjs';
-import { ACT } from '../../game/trolls/shared.js';
-import { SPEAR, CLUB, kind } from '../../game/goblins/shared.js';
+import { ACT } from '../../vanilla/trolls/shared.js';
+import { SPEAR, CLUB, kind } from '../../vanilla/goblins/shared.js';
 const { ok, end } = check('bonds');
 const { registry: reg } = await shared(), { server } = await testServer(), k = server.container, get = n => k.get(n), cl = fakeClient(server), c = get('ecs').c,
   status = get('system:status'), relations = get('system:relations'), world = get('world'), id = n => reg.id(n), ticks =

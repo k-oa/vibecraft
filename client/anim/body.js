@@ -1,7 +1,7 @@
 // Puts a pose (pose.js) on a body. A body is described by a few places and lengths, and that is all that differs between a player, a goblin, a mime and a troll:
 //
 //   humanoid(m)          the players' rig (client/render/models/character.js) in every size
-//   describe({...})      any other body with two arms, two legs, a trunk and a head (trolls: game/trolls/client/model.js)
+//   describe({...})      any other body with two arms, two legs, a trunk and a head (trolls: vanilla/trolls/client/model.js)
 //
 //   { root, hips, upper, head, armR, armL, legR, legL   the joints (three.js groups); an arm or leg has .lower, its second half
 //     H         height of the hip joints over the feet; lift: how far the origin of `hips` is above them;  hipsAtFeet: the group `hips` has its origin on the floor (people) instead of at the hip joints
@@ -35,7 +35,7 @@ const reach = (x, y, z, L1, L2, knee) => { const d0 = Math.hypot(x, y, z) || .01
 const wrap = a => Math.atan2(S(a), C(a));
 
 /** pose -> joints. at: {x, y, z, yaw, scale}: where the body stands in the world (for grips) */
-export function wear(b, p, at) { joints(b, p, at); if (b.m && b.m.extra) b.m.extra(p); }   // extra: wings, a long tail, a fish tail: parts not everybody has (game/avatar/client/parts.js, game/mermaids/client/looks.js)
+export function wear(b, p, at) { joints(b, p, at); if (b.m && b.m.extra) b.m.extra(p); }   // extra: wings, a long tail, a fish tail: parts not everybody has (vanilla/avatar/client/parts.js, vanilla/mermaids/client/looks.js)
 function joints(b, p, at) {
   const r = b.rest, sp = p.spin, F = b.kL;
   // ---- the whole body

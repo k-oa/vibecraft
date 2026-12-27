@@ -2,8 +2,8 @@
 // plane wastes its precision); far 9000 for Project 1's draw distance. First-person arms have their own scene
 // (systems/viewmodel.js). Lights only affect Lambert materials (characters, items); terrain uses its own shader.
 // bump(): something in the scene changed (Project 1's "skip rendering when nothing changes" option relies on it).
-// overlays: functions (R) drawn after the world, in order (the first-person arms: game/player/client/viewmodel.js).
-// stage: {scene, cam, clear} drawn INSTEAD of the world while set (the character creator, game/avatar).
+// overlays: functions (R) drawn after the world, in order (the first-person arms: vanilla/player/client/viewmodel.js).
+// stage: {scene, cam, clear} drawn INSTEAD of the world while set (the character creator, vanilla/avatar).
 import { THREE } from '../lib/three.js';
 import { Frame } from './Frame.js';
 

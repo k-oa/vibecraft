@@ -1,4 +1,4 @@
-// What a tap does (game/use) and where a block is (system:places): one rule for the ground and for machines.
+// What a tap does (vanilla/use) and where a block is (system:places): one rule for the ground and for machines.
 import { check, arena } from './kit.mjs';
 const { ok, end } = check('use'), { get, c: components, s: session, p: playerPosition, a: avatar, cl: client, X, Y, Z, ticks, floor, put, reg: registry, id, world, ph: physicsWorld } = await arena(), use = get('system:use'), places = get('system:places');
 floor();

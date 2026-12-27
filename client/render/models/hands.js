@@ -1,4 +1,4 @@
-// The hands before one's own eyes, and what they hold. Moved by first-person clips (client/anim/fp.js); shown by game/player/client/viewmodel.js and by the zoo.
+// The hands before one's own eyes, and what they hold. Moved by first-person clips (client/anim/fp.js); shown by vanilla/player/client/viewmodel.js and by the zoo.
 // Camera space: x right, y up, -z ahead. An arm is the arm of the character itself (same skin, half as thick because it is so close), from a shoulder outside the view to the hand.
 // For the bow everything is mirrored (scale.x = -1): the bow ends up in the right half of the screen, held by the right hand, while the left one draws.
 import { THREE } from '../../lib/three.js';

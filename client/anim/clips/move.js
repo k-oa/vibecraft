@@ -106,7 +106,7 @@ clip('glide', {
 });
 
 // ---- hands and feet that hold on to the world. a: hR, hL, fR, fL = points of the world (or nothing), pitch, tw ...
-clip('mantle', { layer: FULL, dur: 2.1, group: 'climbing', in: .08, out: .16, demo: t => MANTLE_DEMO(t), note: 'up a ledge: the way comes from game/player/client/climb.js', pose(p, t, a) { p.air(); p.level(); p.trunk(a.th, 0, 0); p.look(a.head, 0, 0); p.legs(-.3, .6, -.3, .6); if (a.hR) { p.grip(-1, a.hR, 1, [.5, -.6, -.9]); p.grip(1, a.hL, 1, [.5, -.6, -.9]); p.footGrip(-1, a.fR); p.footGrip(1, a.fL); } else { p.R(-2.7, -.05, -.4); p.L(-2.7, .05, -.4); } } });
+clip('mantle', { layer: FULL, dur: 2.1, group: 'climbing', in: .08, out: .16, demo: t => MANTLE_DEMO(t), note: 'up a ledge: the way comes from vanilla/player/client/climb.js', pose(p, t, a) { p.air(); p.level(); p.trunk(a.th, 0, 0); p.look(a.head, 0, 0); p.legs(-.3, .6, -.3, .6); if (a.hR) { p.grip(-1, a.hR, 1, [.5, -.6, -.9]); p.grip(1, a.hL, 1, [.5, -.6, -.9]); p.footGrip(-1, a.fR); p.footGrip(1, a.fL); } else { p.R(-2.7, -.05, -.4); p.L(-2.7, .05, -.4); } } });
 const MANTLE_DEMO = t => ({ th: .3 * S(t * 1.5), head: -.2 });
 /** hanging on something that climbs, walks and shakes (a troll). a: lean, swing, peel, tired 0..1, leap 0..1, dir (sideways), shake 0..1, dh (how much higher the right hand is), hold: [right hand, left hand, right foot, left foot], rest: -1..1 (which arm hangs loose, how much), look: [x, y] */
 clip('cling', {

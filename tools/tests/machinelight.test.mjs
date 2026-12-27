@@ -1,7 +1,7 @@
 // Torches on machines: where they hold, what takes them off, that they come along with the wrench and back, and the light they bake into the machine.
 import { check, testServer, fakeClient, pace } from './kit.mjs';
-import { createGridLight } from '../../game/physics/gridLight.js';
-import { key, kx, ky, kz, unpack } from '../../game/physics/cells.js';
+import { createGridLight } from '../../vanilla/physics/gridLight.js';
+import { key, kx, ky, kz, unpack } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('machine light');
 const { server } = await testServer(), cl = fakeClient(server), k = server.container, get = n => k.get(n), world = get('world'),
   reg = get('registry'), c = get('ecs').c, items = get('items'), id = n => reg.id(n);

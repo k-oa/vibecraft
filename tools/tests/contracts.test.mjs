@@ -1,10 +1,10 @@
 // Fast, deterministic contracts for shared rules and client state.
 import assert from 'node:assert/strict';
 import { check } from './kit.mjs';
-import { createFlight } from '../../game/player/client/flight.js';
-import { createRescueRegistry } from '../../game/survival/rescue.js';
-import { cyclePosition, formatClock, parseClock } from '../../game/time/clock.js';
-import { loadModules } from '../../shared/modules.js';
+import { createFlight } from '../../vanilla/player/client/flight.js';
+import { createRescueRegistry } from '../../vanilla/survival/rescue.js';
+import { cyclePosition, formatClock, parseClock } from '../../vanilla/time/clock.js';
+import { loadModules } from '../../vanilla/modules.js';
 import { gameFingerprint, bindGameContent } from '../../shared/net/compatibility.js';
 
 const { ok, end } = check('contracts');

@@ -1,15 +1,13 @@
-// Game modules. A module is one folder in game/ that owns a feature end to end:
-//   game/<name>/module.js   shared declarations (safe to load on both sides): messages, replicated components,
-//                           cell-state layers, extra resources, required modules
-//   game/<name>/server.js   { systems: [...], services: {...} }  server systems (simulation, request handlers, commands)
-//   game/<name>/client.js   { systems: [...], services: {name: container => value} }  client systems (views, input,
-//                           prediction) and services other modules may use (the player module provides 'player')
-// The client and the server load the same list (game/modules.js), so they always agree on the protocol. The server
-// never imports client.js files (they may use three.js and the DOM), the client never imports server.js files.
-import { MODULES } from '../game/modules.js';
+// Resolve module dependencies and install only the requested side. The application supplies the catalog.
 import { GameSchema } from './net/Schema.js';
 
-const BASE = new URL('../game/', import.meta.url);
+export function moduleSource(name, directory) {
+  return {
+    name,
+    manifest: async () => (await import(new URL('module.js', directory).href)).default,
+    implementation: async side => (await import(new URL(side + '.js', directory).href)).default,
+  };
+}
 
 /**
  * side: 'server' | 'client' | null (declarations only). Returns
@@ -18,12 +16,16 @@ const BASE = new URL('../game/', import.meta.url);
  *   schema     the GameSchema (protocol, components, cell layers)
  *   resources  extra resource names the modules need
  */
-export async function loadModules(side, names = MODULES) {
+export async function resolveModules(side, sources) {
   const loaded = new Map();
-  for (const n of names) {
+  const catalog = new Map();
+  if (![null, 'client', 'server'].includes(side)) throw new Error('Unknown module side ' + side);
+  for (const source of sources) {
+    const n = source.name;
+    catalog.set(n, source);
     if (loaded.has(n)) throw new Error("Duplicate module " + n);
-    const m = (await import(new URL(`${n}/module.js`, BASE).href)).default;
-    if (m.name !== n) throw new Error(`game/${n}/module.js must have name "${n}"`);
+    const m = await source.manifest();
+    if (m.name !== n) throw new Error(`Module ${n} must have name "${n}"`);
     loaded.set(n, m);
   }
   const order = [],
@@ -33,7 +35,7 @@ export async function loadModules(side, names = MODULES) {
     if (stack.includes(m.name)) throw new Error('Module dependency cycle: ' + [...stack, m.name].join(' -> '));
     for (const r of m.requires || []) {
       const d = loaded.get(r);
-      if (!d) throw new Error(`Module ${m.name} requires module ${r}, which is not in game/modules.js`);
+      if (!d) throw new Error(`Module ${m.name} requires module ${r}, which is missing from the catalog`);
       visit(d, [...stack, m.name]);
     }
     seen.add(m.name);
@@ -44,7 +46,7 @@ export async function loadModules(side, names = MODULES) {
   if (side)
     for (const m of order)
       if ((m.sides || []).includes(side)) {
-        const p = (await import(new URL(`${m.name}/${side}.js`, BASE).href)).default;
+        const p = await catalog.get(m.name).implementation(side);
         parts.push({
           module: m,
           systems: p.systems || [],

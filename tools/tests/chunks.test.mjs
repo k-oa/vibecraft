@@ -3,7 +3,7 @@
 import { arena, check } from './kit.mjs';
 import { makeLiq } from '../../shared/world/coords.js';
 import { partsOf, piecesMeet, turnPieces, pieceAt, pieceAhead } from '../../shared/world/pieces.js';
-import { unpack, stateLayer } from '../../game/physics/cells.js';
+import { unpack, stateLayer } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('small block');
 const {
   server,

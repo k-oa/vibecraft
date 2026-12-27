@@ -1,5 +1,5 @@
 // Server composition root: builds the engine services, installs the engine systems and every module's server systems
-// (game/modules.js), runs the fixed-rate tick and accepts clients. It names no gameplay feature: a module adds itself.
+// (vanilla/modules.js), runs the fixed-rate tick and accepts clients. It names no gameplay feature: a module adds itself.
 // The server never touches the DOM or three.js, so it runs in a Web Worker (single player) and in Node (dedicated
 // server, server/node/main.mjs) with the same code; only the transport differs.
 import { Container, Ecs, EventBus, Scheduler, installSystems } from '../shared/ecs/index.js';
@@ -11,7 +11,7 @@ import { Wind } from '../shared/physics/Wind.js';
 import { Current } from '../shared/physics/Current.js';
 import { Carry } from '../shared/physics/Carry.js';
 import { Courses } from '../shared/physics/Courses.js';
-import { loadModules, systemsOf } from '../shared/modules.js';
+import { systemsOf } from '../shared/modules.js';
 import { bindGameContent } from '../shared/net/compatibility.js';
 import { ServerWorld } from './world/ServerWorld.js';
 import { Generator } from './world/Generator.js';
@@ -37,12 +37,12 @@ export const ENGINE_SYSTEMS = [chunkLoader, randomTick, scheduler, replication];
 export const newSeed = () => (Math.random() * 4294967296 | 0) || 1;
 
 /**
- * resources: loadResources() result. options.game: loadModules('server') result (loaded here when absent),
+ * resources: loadResources() result. options.game: loadModules('server') result,
  * options.helper(init): starts a helper thread that makes land (world/gen.worker.js) and returns it, or null,
  * options.onPerf({ avg, worst }): how long the last hundred ticks took, in ms (problem reports). options.seed, options.onError(where, err): where errors go (default: console; tests rethrow).
  */
 export async function createServer(resources, { seed, game, onError, onPerf, helper } = {}) {
-  game ||= await loadModules('server');
+  if (!game) throw new Error('A server module set is required');
   bindGameContent(game, resources);
   const report = onError || ((where, err) => console.error(where + ':', err));
   const k = new Container(), schema = game.schema;
@@ -85,7 +85,7 @@ export async function createServer(resources, { seed, game, onError, onPerf, hel
   let nextSession = 1;
   function onHello(ep, m) {
     if (m.fingerprint !== schema.fingerprint) {
-      ep.send('kick', { reason: `Client and server differ (game data or protocol ${m.fingerprint} vs ${schema.fingerprint}): update the game or check game/modules.js.` });
+      ep.send('kick', { reason: `Client and server differ (game data or protocol ${m.fingerprint} vs ${schema.fingerprint}): update the game or check vanilla/modules.js.` });
       return null;
     }
     const id = nextSession++, e = ecs.spawn(), c = ecs.c;

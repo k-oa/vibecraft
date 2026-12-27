@@ -1,4 +1,4 @@
-// What creatures notice (game/senses): eyes, walls, darkness, grass, steps, sleepers, a goblin that goes and looks, the debug view (node tools/tests/senses.test.mjs).
+// What creatures notice (vanilla/senses): eyes, walls, darkness, grass, steps, sleepers, a goblin that goes and looks, the debug view (node tools/tests/senses.test.mjs).
 import { arena, check } from './kit.mjs';
 const { ok, end } = check('senses');
 const {

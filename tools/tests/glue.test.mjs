@@ -1,7 +1,7 @@
 // The slimeball: two machines, or a machine and the world, become one (node tools/tests/glue.test.mjs)
 import { arena, check } from './kit.mjs';
-import { join, turnQ } from '../../game/glue/join.js';
-import { key, kx, ky, kz, N6, qrot } from '../../game/physics/cells.js';
+import { join, turnQ } from '../../vanilla/glue/join.js';
+import { key, kx, ky, kz, N6, qrot } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('glue');
 // ---- the geometry: for every pair of sides that can meet, the cells end up side by side, on whole cells
 {

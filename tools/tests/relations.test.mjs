@@ -1,4 +1,4 @@
-// Relations (game/relations): who hunts, hates, fears and likes whom, on three levels. Foxes, tribes and the like do not exist in the game yet: here they are test data, to see that the table can say them.
+// Relations (vanilla/relations): who hunts, hates, fears and likes whom, on three levels. Foxes, tribes and the like do not exist in the game yet: here they are test data, to see that the table can say them.
 import { check, arena, fakeClient } from './kit.mjs';
 const patch = res => {
   const R = res.relations.kinds;

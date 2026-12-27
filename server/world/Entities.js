@@ -7,10 +7,9 @@
 // that, so whoever spawns something unusual says so: spawn('fallingBlock', pos, { matter: { props: registry.props(id) } }).
 // Persistence: when a column unloads, entities standing in it are removed; those whose prefab has "persist" (and no
 // `transient` component) are saved with the column as encoded components (schema "persist" components only) and
-// spawned again when it loads. The encoding is the same binary format as the network, so saving to disk later is
-// writing those bytes.
+// spawned again when it loads. Unknown records stay dormant until their definitions return.
 import { COL } from '../../shared/world/coords.js';
-import { Writer, Reader } from '../../shared/net/codec.js';
+import { entitySnapshots } from './entitySnapshot.js';
 
 // deep copy that keeps typed arrays (grid cells, wheel angles) as typed arrays
 const clone = v => ArrayBuffer.isView(v) ? v.slice() : Array.isArray(v) ? v.map(clone) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) : v;
@@ -19,23 +18,26 @@ export class Entities {
   constructor({ ecs, prefabs, schema, events }) {
     this.ecs = ecs; this.prefabs = prefabs; this.schema = schema; this.events = events;
     const c = ecs.c, inCol = (p, col) => Math.floor(p.x / COL) === col.cx && Math.floor(p.z / COL) === col.cz;
-    const persisted = [...schema.components.values()].filter(d => d.persist).map(d => d.name);
+    const snapshots = entitySnapshots(schema), dormant = new WeakMap();
     events.on('columnUnloading', (col, extra) => {
+      if (dormant.has(col)) extra.entities = dormant.get(col);
       for (const [e, pf] of [...c.prefab]) {
         const p = c.pos.get(e); if (!p || c.owner.has(e) || !inCol(p, col)) continue;
         if (prefabs.get(pf.name).persist && !c.transient.has(e)) {
-          const w = new Writer(64); w.str(pf.name); const names = persisted.filter(n => c[n].has(e)); w.u8v(names.length);
-          for (const n of names) schema.writeComponent(w, n, c[n].get(e));
-          (extra.entities ||= []).push(w.finish());
+          (extra.entities ||= []).push(snapshots.save(pf.name, c, e));
         }
         this.remove(e);
       }
     });
     events.on('columnLoaded', (col, extra) => {
-      for (const buf of extra.entities || []) {
-        const r = new Reader(buf), name = r.str(), n = r.u8v(), comps = {};
-        for (let i = 0; i < n; i++) { const [k, v] = schema.readComponent(r); comps[k] = v; }
-        if (!prefabs.has(name) || !comps.pos) continue;
+      for (const record of extra.entities || []) {
+        const name = record.prefab;
+        const comps = prefabs.has(name) && snapshots.read(record);
+        if (!comps?.pos) {
+          if (!dormant.has(col)) dormant.set(col, []);
+          dormant.get(col).push(record);
+          continue;
+        }
         const { pos, vel, ...rest } = comps;
         this.spawn(name, pos, { vel, components: rest });
       }

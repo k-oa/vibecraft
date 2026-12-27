@@ -1,4 +1,4 @@
-// Belts (game/belts), after the Create mod: a band over two axles that lie the same way. Every cell of it is a block of its own.
+// Belts (vanilla/belts), after the Create mod: a band over two axles that lie the same way. Every cell of it is a block of its own.
 //   state = axis (0 y, 1 x, 2 z, as every rotor) + 3 * line + 12 * part
 //   line    the way it runs, across the axle: 0, 1 = along the first / second of the two other directions, 2 = both at once (45 degrees up), 3 = the first up, the second down
 //   part    start, middle, end (the start is where the line begins), pulley = an axle in the middle

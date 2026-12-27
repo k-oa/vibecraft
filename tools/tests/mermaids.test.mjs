@@ -1,8 +1,9 @@
 // Mermaids: shy at first, friends by and by; the three tricks (and that everything stolen comes back), treasure for things of the land, the song, breath for who drowns (node tools/tests/mermaids.test.mjs).
+import { extinguished } from '../../vanilla/chemistry/moisture.js';
 import { arena, check } from './kit.mjs';
 import { makeLiq, LIQ_FULL } from '../../shared/world/coords.js';
-import { A } from '../../game/mermaids/shared.js';
-import { TREASURE, WANTS, bring } from '../../game/mermaids/treasure.js';
+import { A } from '../../vanilla/mermaids/shared.js';
+import { TREASURE, WANTS, bring } from '../../vanilla/mermaids/treasure.js';
 const { ok, end } = check('mermaids');
 const {
   get,
@@ -156,9 +157,9 @@ const swimmer = () => {
     at(u.e).x = X - 9;
     at(u.e).y = Y - 2;
   }
-  const t = until(() => components.doused.has(session.e), 260);
+  const t = until(() => extinguished(items.byName.get('torch_orange'), components.wet.get(session.e)?.v ?? 0), 260);
   ok(t !== null && matter.wet(session.e) > 80, `a fin full of water: soaked, the torch is out (${t} s)`);
-  const d = until(() => !components.doused.has(session.e), 900);
+  const d = until(() => !extinguished(items.byName.get('torch_orange'), components.wet.get(session.e)?.v ?? 0), 900);
   ok(d !== null, `dry again, it burns again (${d} s)`);
 }
 

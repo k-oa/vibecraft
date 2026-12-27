@@ -36,17 +36,17 @@ during a jump belongs to that pending jump until the landing succeeds.
 | what happens | who decides | the numbers |
 |---|---|---|
 | elements: fire, water, electricity, melting | `system:chemistry`, `system:matter` (`docs/CHEMISTRY.md`) | reactions.json, materials.json |
-| somebody is hurt | `system:harm` (`game/harm`) | harm.json |
-| something is thrown about | `system:push` (`game/push`) | critters.json `mass` |
-| what somebody is under for a while: charmed, held, stunned, soothed, in silk, safe | `system:status` (`game/status`) | status.json |
-| a tap on a block, food held out | `system:use` (`game/use`) | blocks.json `tap` |
-| which block is there, in the world or on a machine | `system:places` (`game/chemistry/places.js`), `matter.grids` | |
+| somebody is hurt | `system:harm` (`vanilla/harm`) | harm.json |
+| something is thrown about | `system:push` (`vanilla/push`) | critters.json `mass` |
+| what somebody is under for a while: charmed, held, stunned, soothed, in silk, safe | `system:status` (`vanilla/status`) | status.json |
+| a tap on a block, food held out | `system:use` (`vanilla/use`) | blocks.json `tap` |
+| which block is there, in the world or on a machine | `system:places` (`vanilla/chemistry/places.js`), `matter.grids` | |
 | what hangs together | `flood` (`shared/world/coords.js`) | |
-| who hunts, hates, fears and likes whom | `system:relations` (`game/relations`) | relations.json |
-| which creatures appear, where, when, how many, how far apart | `system:spawner` (`game/spawner`) | spawn.json |
-| what a creature sees and hears, and how sure it is | `system:senses` (`game/senses`) | senses.json, critters.json `eyes` `ears` |
-| a creature with a will | `system:minds` (`game/critters/minds.js`) | critters.json |
-| what one sees and hears of it | `system:effects` (`game/effects`) | effects.json |
+| who hunts, hates, fears and likes whom | `system:relations` (`vanilla/relations`) | relations.json |
+| which creatures appear, where, when, how many, how far apart | `system:spawner` (`vanilla/spawner`) | spawn.json |
+| what a creature sees and hears, and how sure it is | `system:senses` (`vanilla/senses`) | senses.json, critters.json `eyes` `ears` |
+| a creature with a will | `system:minds` (`vanilla/critters/minds.js`) | critters.json |
+| what one sees and hears of it | `system:effects` (`vanilla/effects`) | effects.json |
 | how a body moves | clips (`docs/ANIMATION.md`) | |
 | what one types | `commands` (server/services/Commands.js) | |
 
@@ -86,7 +86,7 @@ It works on machines too, and the distance has been checked. `use.food(session)`
 `places.at(machine or 0, x, y, z)`, `next`, `middle`, `put`. Remember a block by its `tag`, never by its cell: a machine that grows renumbers them (`places.find(tag)`).
 
 ## Minds
-`minds.run(kind, dt, { before, led, stunned, burning, think })` is the loop: the dead do nothing, who is charmed or held (`system:status`) does not think and is led by game/critters, who is stunned waits. `minds.legs(GOBLIN)` walks (straight on, else a way, round
+`minds.run(kind, dt, { before, led, stunned, burning, think })` is the loop: the dead do nothing, who is charmed or held (`system:status`) does not think and is led by vanilla/critters, who is stunned waits. `minds.legs(GOBLIN)` walks (straight on, else a way, round
 corners, out of what it is caught in), `minds.nearest`, `face`, `still`, `speed`, `looks`; `rnd chance pick wrap dist toward ahead` are imported. `time.night(.3)` for all. A kind that is a `person` (relations.json) is somebody a succubus wants.
 Trolls have their own way of walking (they tread leaves down and heave themselves up walls).
 
@@ -131,3 +131,15 @@ the rule. The static checks in `tools/lib/lists.mjs` detect some direct bypasses
 verify task ownership, so keep a cancellation and two-player case in the test suite.
 
 See [lifecycle scenarios](../tools/tests/lifecycle.test.mjs) and [the module guide](MODULES.md).
+
+## Damage resolution
+
+Register a modifier once during initialization with
+`harm.modifier('example:mail', 'mitigation', (amount, hit) => amount - 2, 10)`.
+Modifiers receive the current amount and the target, kind, source and acting session.
+Return a finite number and leave the world unchanged. The phases are `source`, `target`
+and `mitigation`. Lower numeric priority runs first, followed by ascending rule ID.
+The built-in resistance modifier runs at priority zero in mitigation.
+
+Use `damageApplied` for reactions to a positive result. A player with 2 HP who takes
+a hit for 10 loses 2 HP. The event reports 2. A blocked hit emits no such event.

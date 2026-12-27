@@ -45,7 +45,7 @@ export function pace() {
 
 /**
  * A server with one player, and an empty place at X, Y, Z (150 blocks up) to build in. Everything a test asks for by name comes with it:
- * server get c world reg items id ticks · cl s p a (the fake client, its session, position, avatar) · ph st ents status (machines, structure, entities, game/status).
+ * server get c world reg items id ticks · cl s p a (the fake client, its session, position, avatar) · ph st ents status (machines, structure, entities, vanilla/status).
  * Nothing disturbs: no hunger or heat, clear weather that stays, nothing falls for want of support, and the floor counts as natural ground.
  *   structure: true   what hangs in the air falls (off while the floor is laid)      bare: true   change nothing, only put the player there
  */

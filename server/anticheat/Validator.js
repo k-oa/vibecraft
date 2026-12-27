@@ -12,7 +12,7 @@ import { inWorld } from '../../shared/world/coords.js';
 export class Validator {
   constructor({ rules }) { this.rules = rules; }
   acceptMove(session, state) { return inWorld(state.x, state.y, state.z); }
-  /** gliding needs stamina (counted by the server: game/player/server.js); a small margin covers latency */
+  /** gliding needs stamina (counted by the server: vanilla/player/server.js); a small margin covers latency */
   acceptGlide(session, stamina) { return stamina > -.05; }
   canReach(session, x, y, z) { return inWorld(x, y, z); }
   canBreak(session, x, y, z) { return true; }
