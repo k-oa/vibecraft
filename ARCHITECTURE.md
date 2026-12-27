@@ -1,43 +1,49 @@
 # VibeCraft architecture
 
-The game is an **engine** (`shared/`, `server/`, `client/`) plus **game modules** (`game/<feature>/`). The engine
-knows voxels, entities, networking and rendering, but no gameplay: fire, water, apples, the player, the time of day
-are modules. A module declares what it replicates and the engine syncs it, so **single player is multiplayer with
-one client**: the server runs in a Web Worker and talks to the client through the same binary protocol a dedicated
-server uses (`server/node/main.mjs`). Anything that would break online breaks in single player first.
+VibeCraft models a world shared by several players. A local session runs the same simulation in a
+worker. This catches protocol mistakes early. It cannot reproduce two players claiming one seat,
+disconnecting mid-action or seeing different parts of a moving construction. Test those separately.
 
-## 1. The big picture
+## 1. Ownership and boundaries
 
-```
- game/modules.js ── the list of all features (what each is: node tools/index.mjs modules)
-        │  each game/<m>/module.js declares messages, replicated components, cell-state layers
-        ▼
-   GameSchema (shared/net/Schema.js): message ids, component ids, layer ids, protocol fingerprint (same on both sides)
+| Question | Owner | Example |
+| --- | --- | --- |
+| What is this object? | Definition in a registry | An item has a stable name, kind and material |
+| What happened to this instance? | ECS component, cell layer or server task | The current holder, wetness or a pending rescue |
+| Who decides the result? | Server system responsible for that rule | Survival decides when air runs out |
+| How do other systems participate? | A service, registration or event | A provider claims a swimmer through survival |
+| How does a player see the result? | Replicated state and local presentation | The client animates a dive and renders the air meter |
 
-  client/  (browser main thread + workers)                          server/  (Web Worker in single player, Node online)
- ┌─────────────────────────────────────────────┐   binary codec    ┌────────────────────────────────────────────────┐
- │ engine: renderer, terrain, lighting, UI      │ ◄──────────────► │ engine: ServerWorld, CellStates, Entities,       │
- │ mirrors: ClientWorld (blocks), Replica       │  same bytes in    │ Sessions, Replication (diffs every tick),        │
- │ (entities → client ECS), CellStateMirror     │  single player    │ chunkLoader, randomTick, scheduler, commands     │
- │ module client systems: input, prediction,    │  and online       │ module server systems: players, fluids, fire,    │
- │ views (flames, apples, arrows, players)      │                   │ chemistry, bodies, pickups, time...              │
- └─────────────────────────────────────────────┘                   └────────────────────────────────────────────────┘
-                 shared/: ECS + DI, codec, registries (blocks, liquids, items, materials, prefabs), worldgen,
-                          shapes, physics, lighting rules — never touches the DOM or three.js
-```
+### Follow a change through the engine
 
-- **The server is the authority** for the world and everything simulated in it. The client never changes the world
-  itself; it sends requests (`break`, `place`, `action`, `interact`...) and draws what the server replicates.
-- **The client predicts its own player's movement** with the shared movement code and reports it (`player_state`).
-  The server checks it in `server/anticheat/Validator.js` (world bounds today) and can move the player itself
-  (`correct`: `/tp` today; knockback, wind and moving platforms later).
-- **Terrain is never sent.** Both sides run the same deterministic generator with the same seed (`welcome.seed`); the
-  server only sends *edits*: `column_edits` when a column comes into range, `blocks` for live changes.
-- **Replication is declarative.** Modules declare which ECS components and cell-state layers are replicated
-  (`module.js`). `server/net/Replication.js` compares them with the last tick and sends what changed near each
-  client; nothing has to be marked dirty and no feature writes its own sync message.
-- Transports (`shared/net/Transport.js`): `PortTransport` (Web Worker, single player), `WebSocketTransport` (browser ↔
-  `server/node/main.mjs`), `loopbackPair()` (tests). All carry the same encoded `ArrayBuffer`s.
+1. Both entry points load the declarations in [the module list](game/modules.js). Each side imports
+   its own implementation. Dependency order creates systems. Numeric order schedules updates.
+2. [The schema](shared/net/Schema.js) defines how to encode data. [Content binding](shared/net/compatibility.js)
+   records which shared rules the peers expect. Bind before discovery or connection.
+3. [The server](server/ServerApp.js) constructs services, loads the world, runs systems and publishes
+   changes. [The client](client/main.js) sends intent, predicts local movement and displays results.
+4. [Replication](server/net/Replication.js) sends initial state and later changes. A client joining
+   during an action must be able to reconstruct what it can still see.
+
+### Design tests for a new abstraction
+
+- Give a second item the same capability under another name. Verify both the action and the response.
+- Put a block on a moving grid. Keep its local address separate from its world position.
+- Start the same interaction with two actors. Decide which resources are exclusive and release them on exit.
+- Interrupt a task before, during and after its irreversible step. Verify ownership and repeated cleanup.
+- Disable an unrelated feature. Check actual system creation in addition to manifest loading.
+
+### Current boundaries
+
+A stack currently records a name and count. Per-instance state across inventory, world and equipment
+needs an explicit stacking and serialization policy. A moving grid supplies collision geometry. A rider
+also needs relative motion on the supporting body. A seed reproduces terrain, not a live world.
+Third-party package resolution, long-term save migrations and arbitrary cross-mod patch merging are
+future design work.
+
+The following reference retains implementation details for terrain, rendering, gameplay and tools.
+See [module authoring](docs/MODULES.md), [rules](docs/RULES.md), [materials](docs/CHEMISTRY.md)
+and [animation](docs/ANIMATION.md) for smaller task-oriented guides.
 
 ## 2. Folders
 
@@ -81,14 +87,14 @@ server uses (`server/node/main.mjs`). Anything that would break online breaks in
 
 ## 3. Patterns used everywhere
 
-**Modules.** A feature is one folder in `game/`. It never imports another module's files; it talks to the rest
-through services, systems (`'system:<name>'` dependencies), events, components and cell-state layers. Removing a
-module from `game/modules.js` removes the feature on both sides (a module that `requires` it refuses to load).
-How to write one: `docs/MODULES.md`.
+**Modules.** Declare hard dependencies in the manifest and request runtime services in the factory.
+Keep cross-module imports limited to shared contracts and pure helpers. Prefer status recipients and
+providers when another species is optional. Reject duplicate module names before registering systems.
 
-**Data-driven.** Blocks, items, materials, reactions, entity prefabs, textures, gameplay numbers and generator settings
-are JSON. Code reads properties (`flows`, `shape`, `render`, material `flammable`, `conducts`, `melts`, prefab
-`phys`, `pickup`...), never block or prefab names (except the generator and the apples module, which generates apples).
+**Data.** Use material properties for physical responses and item kinds for shared actions.
+A blade named differently can use sword combat. Its name still matters for inventory ownership.
+Use identity checks when the authored identity itself matters. Register distinct actions under
+distinct names and make competing handlers follow an explicit policy.
 
 **ECS.** Entities are numbers; components are stores reached as `ecs.c.<name>` (`Map`s that report additions and
 removals: `ecs.onAdd`, `ecs.onRemove`). `ecs.query('pos', 'vel')` iterates entities that have all of them. Systems
@@ -856,7 +862,7 @@ Errors show in a red box naming the system and module. `globalThis.vibecraft` = 
 (`platform/android/java/app/vibecraft/Lan.java`, plain Java, tested on a desktop JVM by `tools/tests/java/LanTest.java`):
 - On start the page broadcasts `VCQ1` on UDP port 8125 for about a second (three probes; the app holds a Wi-Fi
   multicast lock so broadcasts are received). Hosts answer `VCH1 <port> <fingerprint> <name>`. The page joins the
-  first host with its own protocol fingerprint (same game version); a host with another version is ignored.
+  first host with a matching game fingerprint; a host with another version is ignored.
 - **Guest**: the host connection (TCP, 4-byte length + encoded message, the same bytes as every transport) is a
   `NativeTransport` in place of the server worker. If the host goes away the guest is told so.
 - **Host**: starts the server worker as in single player, listens on TCP 8124 (or any free port) and answers
@@ -872,26 +878,25 @@ Errors show in a red box naming the system and module. `globalThis.vibecraft` = 
 Multiplayer locally: `node server/node/main.mjs` (add `--ops` to make everyone an operator), then open
 `client/index.html?server=ws://127.0.0.1:8124&name=alice` in two tabs.
 
-## 10. Multiplayer guarantees
+## 10. Multiplayer compatibility
 
-- Single player and online use **the same server code, the same protocol bytes and the same handshake**. The worker
-  transport carries encoded buffers, so nothing can rely on postMessage cloning objects.
-- **Every client-visible state is replicated generically** (components, layers, block edits) with late-join snapshots,
-  so a module cannot forget to sync a newly connected player.
-- **The schema is shared**: ids come from the module declarations, and the handshake compares a fingerprint; a client
-  with different modules is refused with a readable reason (`kick`).
-- **The server never trusts input**: the codec clamps numbers to their types and turns NaN/Infinity into 0; decoding
-  failures and handler exceptions drop the message; the Validator keeps requests inside the world; owner-only data
-  never leaves the server for other clients.
-- `tools/tests/multiplayer.test.mjs` runs three clients built from the real client mirrors against one server and
-  checks replication, privacy, late joining, permissions, leaving, protocol mismatch, and 3000 garbage messages.
-  `tools/check.sh` runs it before every build.
+The local worker and dedicated server exchange the same protocol bytes. The handshake compares
+a compatibility fingerprint derived from the protocol, game version, sorted module names with
+simulation versions and selected shared resources. The runtime seed travels in the welcome message.
+Server settings such as the port are local. A match cannot establish identical source code.
+See [the compatibility contract](docs/MODULES.md#compatibility-at-startup).
 
-Still to do: real game checks in the Validator (reach, mining time, movement speed), login/names, world saving (the
-saved columns and entity records are already encoded bytes), client-side prediction of block placement for latency,
-binary-size tuning of `entities` (it sends whole components).
+Keep flight permission on the abilities component and active flight on the avatar. The client
+changes its movement mode when flight access changes. An unrelated abilities update must leave a
+walking player on foot. Survival checks active flight. A safe checkpoint requires uninterrupted
+safe ground. Healing restores the current reading to 20 degrees and the environment acts again
+on the next sample.
 
-## 11. Seams for what comes next
+Test state visibility, corrections and late joins with `node tools/test.mjs multiplayer`.
+Use `node tools/test.mjs contracts lifecycle` to check shared data, time, cooperative actions
+and cleanup. The browser LAN test additionally exercises discovery and the worker bridge.
+
+## 11. Extension points and open work
 
 **Chemistry (BotW).** One system for blocks, machines, things and creatures (`docs/CHEMISTRY.md`). New
 elements are modules; new interactions are JSON. Open design questions are listed in that doc.
@@ -1008,6 +1013,12 @@ them like goblins (`m.own`; `m.sure` = its mind looks where it goes, `m.guard(n,
 
 ## Mimes (`game/mimes`)
 
+Applause uses the relationship between a mime and a player. Cooldowns belong to individual
+sessions. Check eligibility before stopping a performance or changing the current companion.
+After a balloon bursts, keep the descent active until ground contact. The obstruction timer only
+applies to ascent.
+
+
 Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = faces another way than it walks). Component `mime {look, act, n, who}` is all a client needs; `who` = network id + 1 of whom it plays with or copies.
 - `shared.js`: `ACTS` (seconds, or loop; numbers are sent, add at the end), `BEAT` (when something happens in an act: the server does it, the client shows it), and the **glass**: `panes(glass, place)` are its boxes,
   `solidGlass(physics, c, at)` puts them on top of `physics.extraBoxes`, so players (client) and everything the server moves are stopped by the same boxes. `through` = first pane on a line. The camera ignores glass (`b.glass`).
@@ -1035,7 +1046,15 @@ Bodies are animals of kind `mime`, adopted like goblins (`m.own`; `m.look` = fac
 
 ## Mermaids (`game/mermaids`)
 - **Rocks** are the landmark `mermaid_rock` (`make_rock` in `rust/src/terrain.rs` finds open water 4 to 13 deep, `shared/worldgen/mermaidrock.js` has the blocks, `biomes.json` `landmarks.rocks` how many). Seats are looked for in the world (`edges`), so a rock somebody built works too.
-- A **home** (one rock) holds who lives there and how far they trust each player: below 3 shy, from 3 curious, from 6 friends (points of the group `rock:<key>` in `game/relations`); they fear whoever has struck one for two minutes. **Rescue**: survival asks `survival.lifeline(s)` every tick once `air` is 0 and lets the player drown only if it says false; it says true while a mermaid has the job `save` for him (`s.saver`), for `HOLD` = 9 s at most. What a mermaid is doing is her `job`.
+- A **home** (one rock) holds who lives there and how far they trust each player: below 3 shy, from 3 curious, from 6 friends (points of the group `rock:<key>` in `game/relations`); they fear whoever has struck one for two minutes. **Rescue.** At zero air survival asks its providers for assistance. A mermaid claims the
+`save` job before leaving her seat. Only the assigned swimmer can renew that claim. The approach
+has a nine-second limit. The breath animation may finish once it has begun.
+
+A trade reserves one payment and records the pending animation as part of the job. Dispatching
+the reward commits the payment. Interrupted jobs release loot, payment and swimmer references.
+A hop owns any reserved destination until landing or cancellation. Disconnect and removal are
+normal exits.
+
 - They swim by their own physics (`drive`, called through `m.drive`), sit on a seat, or fly along a curve (`hop`).
 - What they like and bring: `treasure.js`. Stolen things: component `robbed` on the player (not in his hand just now); counted things really leave the inventory and always come back. `doused`: his torch is out until he is dry.
 - The song puts every creature in reach under the status `soothed`: goblins, trolls, mimes, animals and succubi each say what they do then (event `status`).

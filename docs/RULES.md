@@ -1,7 +1,37 @@
-# One rule for everybody
+# Gameplay rules and ownership
 
-What happens to a player, an animal, a machine, a block or a thing lying about is decided once, here, and not by whoever causes it. Look into this list before writing a new feature; most of
-one is then an entry in a table. `node tools/test.mjs` names the lines that go round these systems (`tools/lib/lists.mjs`, `BYPASS`).
+Before adding a branch for an item or creature, identify the question the system actually asks.
+A sword move depends on the held item's kind. Lightning depends on what conducts. A particular
+gift preference can still refer to a specific item. Keep those decisions independent.
+
+## Action lifecycle
+
+| Stage | Responsibility | Example |
+| --- | --- | --- |
+| Check | Verify the actor, target and preconditions | Reject a departed session before reading its position |
+| Claim | Reserve before delaying an action | Record the swimmer before the rescuer dives |
+| Update | Recheck conditions that can change | Keep an existing claim only while it still belongs to this player |
+| Commit | Apply the irreversible result once | Send the reward and settle the payment |
+| Exit | Release unconsumed resources on every path | Return loot, clear reservations and remove ownership links |
+
+A repeated tap must not charge a player twice. Interruptions include another character being hit,
+a group fleeing, replacement by a different job, death, removal and disconnect. A seat reserved
+during a jump belongs to that pending jump until the landing succeeds.
+
+## Ownership by scope
+
+- Store a companion's trust in the relationship between two actors. A per-session cooldown must
+  not block another player's first tap. Check cooldowns before changing the current follower.
+- Store permission separately from the player's active movement mode. A grant can enable flying
+  while a later update to another permission preserves walking.
+- Keep checkpoint progress continuous. Clear it on unsafe or unloaded ground. Apply healing to
+  the simulation and replicated reading together.
+- A provider can call `survival.rescue.register(name, attempt)` during setup. The callback receives
+  the session and returns true while it owns the rescue. The current provider gets first refusal,
+  then others run in registration order. Handle the end of your own task and release the target.
+  A duplicate provider name is an error.
+
+## Service catalogue
 
 | what happens | who decides | the numbers |
 |---|---|---|
@@ -93,6 +123,11 @@ creature that appears by itself is a rule there and no code; if it needs more th
 `effects.play('hearts', e)` or `effects.at('gift', place)` on the server, `effects.show('stomp', place)` on a client. An entry says sound, particles, rings, marks, tremble, and what the drawing of an animal does.
 Only what a table cannot say is code: `effects.on('claws', (at, { e }) => ...)`. `effects.test.mjs` finds names that are missing and entries nobody uses.
 
-## Moving something scattered into one place
-What worked for these, for the clips and for chemistry: first everything at the new place with the same behaviour, then the new behaviour, in two commits. With the same dice two versions of the server say
-exactly the same, message for message, so the first step can be proved, not only tested.
+## Moving a rule to a shared service
+
+Capture the current behavior with a deterministic test. Extract the smallest common decision,
+then exercise it with two independent producers. Check the old result before deliberately changing
+the rule. The static checks in `tools/lib/lists.mjs` detect some direct bypasses. They cannot
+verify task ownership, so keep a cancellation and two-player case in the test suite.
+
+See [lifecycle scenarios](../tools/tests/lifecycle.test.mjs) and [the module guide](MODULES.md).

@@ -1,15 +1,29 @@
-# Animation
+# Animation contracts and review
 
-How every body in the game moves, how to add to it, and how it should look. The shortest way to see all of it: type `/zoo` (or Debug > Show > Animation zoo) and tap a figure.
+A clip maps time and pose inputs to a movement. The simulation decides whether an action succeeded.
+Rendering a clip twice or skipping a frame must never award a second gift, spend another item or
+change who owns a rescue. Keep timing markers shared when the view and simulation refer to the same beat.
 
-## The idea
+## Choose a change
 
-**A clip is one movement and nothing else.** It does not know who plays it, what else is going on, or whether it is seen from outside or from within. Everything else follows from that:
+| Goal | Preferred change | Check |
+| --- | --- | --- |
+| Different stride for an existing body | Tune the gait | Walk and run beside another species |
+| A new action | Add a reusable clip | Play it on more than one body |
+| Movement during another action | Blend only the required channels | Check the idle, running and interrupted poses |
+| A prop shared by actors | Place it in stage coordinates | Turn one actor and remove the other |
+| A new body shape | Map the pose to its joints | Inspect hand contacts, feet and first-person view |
 
-- One dance is written once and danced by players, goblins, mimes and trolls.
-- Players, goblins and mimes share one walk and run. What makes a goblin's walk a goblin's is a line of numbers (`GAITS`), not a clip.
-- Somebody who cries, runs and draws a sword plays three clips. Nobody made a "crying run with a sword".
-- A clip can be stopped, slowed down, played backwards or looked at bone by bone, because the same second always gives the same pose.
+Open `/zoo` or Debug → Show → Animation zoo. Scrub the beginning, loop boundary and exit.
+Compare two bodies at the same time. Test a cancellation halfway through the entrance and
+a late join halfway through the loop. A prop should follow its owner or remain on stage according
+to its declared lifetime.
+
+Run `node tools/test.mjs clips fp zoo` before visual review. Numeric tests catch impossible joint
+angles and missing mappings. Look at the rendered pose to judge balance, contact and silhouette.
+Use the [contributor guide](../CLAUDE.md) for camera and comparison commands.
+
+## Pose reference
 
 ```
 who decides WHEN          says it to the Animator      a clip writes a POSE        the pose goes on a BODY
@@ -31,7 +45,7 @@ mimes, trolls, deaths     a.play('wave')               (metres and angles)      
 `game/player/client/character.js` runs all of it for every entity with a `model`; trolls do it in `game/trolls/client.js`. To have a say: `character.direct((e, m, t, b, dt, a) => { a.add('clip', seconds, { k, a: {...} }) })`.
 Never turn a joint yourself. If a movement is missing, it is a clip.
 
-## Who gets what
+## Channels and ownership
 
 Clips lie in layers: `MOVE` (getting about), `STATE` (jumping, tired, crouching), `CARRY` (something in the hand), `ACT` (what one does), `HANDS` (quick things: draw, use, blows), `HIT` (jolts), `FULL` (nothing else matters: going down).
 
@@ -45,7 +59,7 @@ Clips lie in layers: `MOVE` (getting about), `STATE` (jumping, tired, crouching)
 
 **Inside a clip nothing is smoothed**, so a clip that suddenly is somewhere else jumps. A long act made of parts says where one ends: `cuts: [1.75, [20.8, .07]]` (the second; or the second and how long the body takes), and the body gets there by its own inertia. `clips.test.mjs` plays every clip at 60 frames a second and names each jump.
 
-## Adding things
+## Authoring a clip, prop or body
 
 **A way of walking.** One line in `GAITS` (`clips/move.js`), given to the body as `m.gait`: `stride`, `swing`, `lean`, `bounce`, `roll`, `bob`, `out`. Leave out what is like the player's. Do not draw another walk: only a troll has its own (`lumber`), because it weighs a ton.
 
@@ -117,7 +131,7 @@ It is an own animation for an own camera, not the outside one seen from the head
 5. **The same second.** The blow lands in both views at the same moment.
 6. **Body below, hands before.** Looking down one sees the own body doing what everybody else sees. Sitting, dancing and gliding begin in third person; whoever changes back to first person gets clips made for it.
 
-## Looking and testing
+## Visual verification
 
 ```
 node tools/dev/vc.mjs clips dance.hop --who player,goblin,mime,troll      a row for each body
@@ -132,7 +146,7 @@ node tools/tests/mimes.test.mjs      props are shared, stay, fade, burst
 **The zoo** (`game/zoo`): `/zoo` builds the hall and takes you there, `/zoo` again takes you back. Before the hall is a yard with things of a known size for your own body. In the panel: any clip on any body, 0.1x to 2x, pause, frame by frame, a slider, bones (right arm red, left arm blue, legs green, head yellow), `+` mixes a clip in,
 "First person" shows the hands of the same clip at the same second.
 
-## Where this comes from
+## Design references
 
 - Layers and one owner per part: Epic, *Animation in Lyra* (Unreal Engine documentation); additive poses against filtered ones: UDK documentation on additive animation.
 - Changing over without cross-fades: D. Bollo, *Inertialization: High-Performance Animation Transitions in Gears of War*, GDC 2018.

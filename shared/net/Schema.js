@@ -3,8 +3,8 @@
 //   - components    replicated / persisted ECS components: name -> {id, sync, persist, codec}
 //   - cell layers   sparse per-cell state (fire, charge...): name -> {id, codec for one value}
 // Ids are assigned in sorted name order, so the client and the server get the same numbers as long as they load the
-// same modules. `fingerprint` hashes every definition; the handshake compares it, so a client built from different
-// modules is refused with a clear message instead of misreading bytes.
+// same declarations. Startup combines the protocol fingerprint with shared game data.
+
 //
 // Component `sync`: 'all' (every client in range), 'owner' (only the client whose player entity it is),
 // 'others' (everyone except the owner: things the owner predicts itself, like its own position), or absent
@@ -59,7 +59,8 @@ export class GameSchema {
     }
     const sorted = o => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]]));
     const strip = o => JSON.stringify(o, (k, v) => k === 'module' || k === 'doc' ? undefined : v);
-    this.fingerprint = hashString(strip({ m: sorted(msgDefs), c: sorted(compDefs), l: sorted(layerDefs) }));
+    this.protocolFingerprint = hashString(strip({ m: sorted(msgDefs), c: sorted(compDefs), l: sorted(layerDefs) }));
+    this.fingerprint = this.protocolFingerprint;
   }
   message(name) { const m = this.messages.get(name); if (!m) throw new Error('Unknown message ' + name); return m; }
   component(name) { return this.components.get(name); }
