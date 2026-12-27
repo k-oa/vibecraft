@@ -1,4 +1,4 @@
-// One way to throw something about (game/push): the same blast, pop or blow moves players, animals, machines and loose things, each by its weight.
+// One way to throw something about (vanilla/push): the same blast, pop or blow moves players, animals, machines and loose things, each by its weight.
 import { check, arena } from './kit.mjs';
 const { ok, end } = check('push'), { get, c: components, s: session, p: playerPosition, X, Y, Z, ticks, floor, cl: client, ents: entities, ph: physicsWorld, id, status } = await arena(), push = get('system:push'), crit = get('system:critters');
 floor();

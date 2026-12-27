@@ -49,8 +49,11 @@ export class CellStates {
   constructor({ schema, events }) {
     this.layers = new Map(); this.cols = new Map();   // colKey -> number of layers with cells there
     for (const def of schema.layers.values()) this.layers.set(def.name, new Layer(def, this));
+    // Keep absent modules' layers opaque during a column unload/reload cycle.
+    const unknown = new WeakMap();
     const c = [0, 0, 0];
     events.on('columnUnloading', (col, extra) => {
+      if (unknown.has(col)) extra.cellStates = unknown.get(col);
       const ck = colKey(col.cx, col.cz);
       for (const L of this.layers.values()) {
         const keys = [...L.inColumn(ck)]; if (!keys.length) continue;
@@ -60,7 +63,12 @@ export class CellStates {
     });
     events.on('columnLoaded', (col, extra) => {
       for (const [name, list] of Object.entries(extra.cellStates || {})) {
-        const L = this.layers.get(name); if (!L) continue;
+        const L = this.layers.get(name);
+        if (!L) {
+          if (!unknown.has(col)) unknown.set(col, Object.create(null));
+          unknown.get(col)[name] = list;
+          continue;
+        }
         for (const [i, v] of list) L.set(col.cx * COL + (i & 15), i >> 8, col.cz * COL + ((i >> 4) & 15), v);
       }
     });

@@ -2,7 +2,7 @@
 // that stands in the way: animals, dropped things, machines, the player.
 import { arena, check } from './kit.mjs';
 import { faceBack } from '../../shared/world/placement.js';
-import { DIR, boxesOf, shove } from '../../game/piston/shared.js';
+import { DIR, boxesOf, shove } from '../../vanilla/piston/shared.js';
 const { ok, end } = check('piston');
 const {
   server,

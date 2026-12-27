@@ -1,13 +1,14 @@
-// Physics tests (node tools/tests/physics.test.mjs): game/physics on the real server with Rapier.
+// Physics tests (node tools/tests/physics.test.mjs): vanilla/physics on the real server with Rapier.
 // Falling trees, working on the blocks of a moving log, apples and arrows, floating and sinking, a cart on wheels,
 // a hot-air balloon, the wrench, and how long a tick takes.
 import { check, testServer, fakeClient, pace } from './kit.mjs';
+import { supportVelocity } from '../../shared/physics/frames.js';
 import RAPIER from '../../shared/lib/rapier/rapier.mjs';
-import { unpack, stateCells, kx, ky, kz } from '../../game/physics/cells.js';
+import { unpack, stateCells, kx, ky, kz } from '../../vanilla/physics/cells.js';
 const { ok, fail, end } = check('physics');
 
 // ---- Rapier itself: a ball against voxels panics in 0.21; the game uses a tiny capsule for balls. If this starts
-// passing after an update, balls can come back (game/physics/server.js addRigid).
+// passing after an update, balls can come back (vanilla/physics/server.js addRigid).
 {
   await RAPIER.init();
   const w = new RAPIER.World({ x: 0, y: -16, z: 0 }),
@@ -286,6 +287,10 @@ let log = 0;
     rc = ph.cellWorld(rb, [...rb.cells.keys()][0]),
     sub = y0 + 4 - (rc.y - .5),
     sy = c.pos.get(rock).y;
+  const expected = rb.body.velocityAtPoint(rc);
+  const actual = supportVelocity(rc, c.vel.get(raft), c.deckMotion.get(raft));
+  ok(Math.hypot(expected.x - actual.x, expected.y - actual.y, expected.z - actual.z) < 1e-4,
+    'a rider reconstructs the velocity of the raft at its feet from replicated motion');
   const lvl = Math.min(tilt(raft), 180 - tilt(raft));
   ok(sub > .4 && sub < .85 && lvl < 10,
     `a wooden raft floats, ${(sub * 100).toFixed(0)}% under water (wood is 0.6 as dense as water), lying flat (${lvl.toFixed(0)}°)`

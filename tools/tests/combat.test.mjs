@@ -1,6 +1,6 @@
 // The sword, animals that get hurt, fire on them, sky whales, new worlds (node tools/tests/combat.test.mjs).
 import { arena, check, shared } from './kit.mjs';
-import { MOVES, M, touches } from '../../game/combat/shared.js';
+import { MOVES, M, touches } from '../../vanilla/combat/shared.js';
 import { newSeed } from '../../server/ServerApp.js';
 const { ok, end } = check('combat');
 const {

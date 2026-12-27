@@ -1,4 +1,4 @@
-// GameSchema: everything both sides must agree on, built from the module manifests (game/*/module.js):
+// GameSchema: everything both sides must agree on, built from the module manifests (vanilla/*/module.js):
 //   - messages      name -> {id, dir: 'c2s' | 's2c', codec}
 //   - components    replicated / persisted ECS components: name -> {id, sync, persist, codec}
 //   - cell layers   sparse per-cell state (fire, charge...): name -> {id, codec for one value}

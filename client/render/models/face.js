@@ -1,4 +1,4 @@
-// Faces. Two halves, used by everybody who has one (people and goblins: game/avatar, trolls: game/trolls):
+// Faces. Two halves, used by everybody who has one (people and goblins: vanilla/avatar, trolls: vanilla/trolls):
 //   Feel   what a face does over time: numbers (lids, brows, pupils, mouth) that go quickly to an emotion, hold it and let go of it slowly; blinking; where the
 //          eyes look. The emotions are rows of numbers in shared/resources/appearance.json (expressions), nothing here knows their names.
 //   Face   draws those numbers on an 8 x 8 head: whites, irises, lids, cheeks, a drop, all flat and a hair in front of the skin, in one mesh. Lash and brow are one

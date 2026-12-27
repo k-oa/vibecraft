@@ -1,6 +1,6 @@
 // Mimes: glass that is really there, numbers, the copycat, the trickster, what happens when you hit one, friends (node tools/tests/mimes.test.mjs).
 import { arena, check } from './kit.mjs';
-import { ACTS, A, NAMES, GEST, WALL, BOX, kindOf, panes, through } from '../../game/mimes/shared.js';
+import { ACTS, A, NAMES, GEST, WALL, BOX, kindOf, panes, through } from '../../vanilla/mimes/shared.js';
 const { ok, end } = check('mimes');
 const {
   server,
@@ -133,7 +133,7 @@ clear();
 
 // out of a box: with a sword, or because something heavy comes by
 {
-  const { MOVES } = await import('../../game/combat/shared.js');
+  const { MOVES } = await import('../../vanilla/combat/shared.js');
   stand(0, 0, 0);
   let w = mimes.put(1, X + .5, Y, Z + .5, 0, 99),
     n = 0;
@@ -172,7 +172,7 @@ clear();
 
 // props: a thing of the world, for all of them, that nobody else can use, and gone a while after the last one left
 {
-  const { PROP, KP, NEEDS, LINGER, slotAt } = await import('../../game/mimes/shared.js');
+  const { PROP, KP, NEEDS, LINGER, slotAt } = await import('../../vanilla/mimes/shared.js');
   clear();
   for (const [o] of [...components.mimeprop]) get('entities').remove(o);
   stand(-28, -28);
@@ -320,7 +320,7 @@ clear();
 
 // the balloon can be shot: he comes down with a bump, in the wind he floats down
 {
-  const { balloonAt } = await import('../../game/mimes/shared.js');
+  const { balloonAt } = await import('../../vanilla/mimes/shared.js');
   clear();
   for (const [o] of [...components.mimeprop]) get('entities').remove(o);
   stand(-28, -28);
@@ -479,7 +479,7 @@ clear();
   av().anim = -1;
   clear();
 }
-const { MOVES, M: MV } = await import('../../game/combat/shared.js'), slash = (ids, yaw = 0, mv = MV.slash) => {
+const { MOVES, M: MV } = await import('../../vanilla/combat/shared.js'), slash = (ids, yaw = 0, mv = MV.slash) => {
   av().held = 'sword';
   client.send('swing', { move: mv, yaw });
   client.send('blow', { move: mv, yaw, n: 0, ids: Int32Array.from(ids) });

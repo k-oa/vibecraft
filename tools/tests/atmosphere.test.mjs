@@ -3,7 +3,7 @@ import fs from 'fs';
 import { check, testServer } from './kit.mjs';
 import { sunAngle, cloudMap, cloudLevels, CLOUD } from '../../shared/atmosphere/atmosphere.js';
 import { SkyPalette } from '../../client/render/sky/SkyPalette.js';
-import { defaults, sanitize } from '../../game/avatar/appearance.js';
+import { defaults, sanitize } from '../../vanilla/avatar/appearance.js';
 const { ok, end } = check('atmosphere');
 const json = n => JSON.parse(fs.readFileSync(new URL(`../../shared/resources/${n}.json`, import.meta.url)));
 
@@ -88,7 +88,7 @@ ok(on > 3 && off === 0 && above === 0,
 
 // appearance: every outfit's hat and tail exist, painters exist for all, tall outfits only on the tallest body
 const o = json('appearance'),
-  paint = fs.readFileSync(new URL('../../game/avatar/client/paint.js', import.meta.url), 'utf8');
+  paint = fs.readFileSync(new URL('../../vanilla/avatar/client/paint.js', import.meta.url), 'utf8');
 ok(o.outfits.every(x => new RegExp(`\\n  ${x.id}\\(P, d`).test(paint)),
   `all ${o.outfits.length} outfits have a painter`);
 ok(o.outfits.every(x => (!x.headwear || o.headwear.some(h => h.id === x.headwear)) && (!x.tail || o.tails.some(h =>

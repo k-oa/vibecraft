@@ -1,8 +1,8 @@
 // Pantomime. The hands are where a thing would be if it were there. That thing has a place in the WORLD, not on the mime: every act has a stage, a spot on the ground with a direction that stays
-// where it is however the mime turns, leans and steps about (game/mimes/client/stage.js). All points here are on the stage: metres, x to the left, z ahead of where the mime began, feet at 0.
+// where it is however the mime turns, leans and steps about (vanilla/mimes/client/stage.js). All points here are on the stage: metres, x to the left, z ahead of where the mime began, feet at 0.
 //   at(p, a, side, x, y, z, k, pole)   a hand holds a point of the stage
 //   p.prop(name, {x, y, z, ...})       the thing itself, seen as a thin outline; a = how bright.   p.fx(...)  what goes on all the time (wind, tears)
-//   events: [[second, what, ...]]      what happens once: touch, dust, snd ... (game/mimes/client.js, effects)
+//   events: [[second, what, ...]]      what happens once: touch, dust, snd ... (vanilla/mimes/client.js, effects)
 // What makes it worth watching: the things win. They pull, lift, trip and squash the mime, the whole body goes along, there is a beginning, something happens, and it ends somewhere else.
 import { clip, ACT, S, C, abs, fr, sm, mix, clamp, ramp, lin, on, glow, snap, drop } from '../clip.js';
 import { TAU } from '../pose.js';
@@ -111,7 +111,7 @@ act('bed', {
   pose(p, T, a) { const bl = on(T, 0, .25, .8, 1), y = on(T, .9, 1.1, 1.65, 1.85), k = ramp(T, 2, 2.42), h = S(k * PI), b = S(T * 1.5); stand(p); p.tilt(HALF * (1 - k) * ramp(T, 0, .25), 0); at(p, a, -1, mix(.5, .75, ramp(T, .3, .7)), .55, mix(-.45, .3, ramp(T, .3, .7)), bl, OUT); p.torso(.65 * bl * (1 - k)); p.both(-2.95, -.5, -.3, y); p.torso(-.28 * y); p.head(-.4 * y); p.prop('bed', { x: BED.x, a: .2 + .5 * glow(T, .1) + .6 * glow(T, 2.45) }); if (k <= 0) return;
     p.side(BED.x * k); p.fwd(.1 * k); p.up((BED.top + b * .008) * k + .5 * h); p.pitch(-HALF * k); p.trunk(.3, .1, 0, k); p.legs(-.5 - .8 * h, .85, -.24, .4 + .5 * h, k); p.R(-.7, .55, -2.0, k); p.L(-.5, -.55, -1.5, k); p.look(.02, .32, .1, k); p.squash(.06 * on(T, 2.4, 2.46, 2.5, 2.7) - b * .006 * k); if (T > 3) p.fx('sleep', BED.x, .8, -.7); },
 });
-// ---- how the acts that last come to an end (game/mimes/shared.js, end). Each begins as the round goes: the body carries itself over
+// ---- how the acts that last come to an end (vanilla/mimes/shared.js, end). Each begins as the round goes: the body carries itself over
 const last = (name, c) => act(name + '.end', { in: .3, ...c });
 last('umbrella', {
   dur: 2.1, note: 'a hand out: dry. Shut, shaken, and back where it came from', feel: [[0, 'neutral'], [.35, 'happy'], [1, 'neutral']], events: [[.82, 'snd', 'swing', { vol: .3, pitch: 1.2 }], [1.08, 'drops', -.2, 1.3, 1, 7], [1.24, 'drops', -.2, 1.3, 1, 7], [1.75, 'glint', .3, 1, .1]],
@@ -185,5 +185,5 @@ clip('panic', { layer: ACT, loop: true, dur: 1, full: true, group: 'pantomime', 
 clip('sneak', { layer: 1, loop: true, dur: 2, group: 'pantomime', note: 'on somebody\'s heels', pose(p) { p.step(-.18, .36, -.16, .32); p.torso(.16); p.head(-.12); } });
 clip('lifted', { layer: 1, loop: true, dur: 1, group: 'pantomime', demo: { h: .4 }, note: 'as high as whoever it copies', pose(p, t, a) { p.air(); p.up(a.h); } });
 void lin; void Z;
-/** names the server knows them by (game/mimes/shared.js) that are called differently here */
+/** names the server knows them by (vanilla/mimes/shared.js) that are called differently here */
 export const CLIP_OF = { point: 'mock', clap: 'applaud', floor: 'air.walk' };

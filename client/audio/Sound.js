@@ -92,7 +92,7 @@ export class Sound {
       case 'note': T(o.f, 2.6, .07, 'sine', o.f, 0, .02); T(o.f * 2, 1.4, .022, 'triangle', o.f * 2, 0, .01); T(o.f * 1.003, 2.2, .04, 'sine', o.f, 0, .05); break;
     }
   }
-  /** A wordless voice: a buzzing tone through two mouth filters that move from one vowel to another. The words: see game/feel/client/voice.js */
+  /** A wordless voice: a buzzing tone through two mouth filters that move from one vowel to another. The words: see vanilla/feel/client/voice.js */
   _voice(out, v, f) {
     const c = this.ctx, t = c.currentTime, k = f / 220, A = [800, 1250], O = [480, 850], U = [340, 700], E = [520, 1900], H = [260, 900];
     //            length, pitch from, over, to,   mouth from, to,  loudness, breath, attack

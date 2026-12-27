@@ -2,8 +2,8 @@
 import './seed.mjs';
 import '../../shared/native/load.js';
 import fs from 'node:fs';
-import { loadResources } from '../../shared/resources/index.js';
-import { loadModules } from '../../shared/modules.js';
+import { loadGameResources } from '../../shared/resources/index.js';
+import { loadModules } from '../../vanilla/modules.js';
 import { Container } from '../../shared/ecs/index.js';
 import { registerContent } from '../../shared/registry/content.js';
 import { createTerrain } from '../../shared/worldgen/Terrain.js';
@@ -20,7 +20,7 @@ export async function shared(side = null, {
   seed
 } = {}) { // seed: a player's world (a report's seed)
   const game = await loadModules(side);
-  const res = await loadResources(game.resources, nodeReader);
+  const res = await loadGameResources(game, nodeReader);
   if (layeredSand) res.blocks = {
     ...res.blocks,
     layeredSand: true
@@ -48,8 +48,8 @@ export async function shared(side = null, {
 
 /** a real server whose errors fail the test (they are thrown out of tick()) */
 export async function testServer(opts = {}) {
-  const game = await loadModules('server'),
-    res = await loadResources(game.resources, nodeReader);
+  const game = await loadModules('server', opts.modules, opts.extensions),
+    res = await loadGameResources(game, nodeReader);
   if (!opts.biomes) res.worldgen = {
     ...res.worldgen,
     biomes: null

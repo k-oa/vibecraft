@@ -38,7 +38,7 @@ const t0 = Date.now(),
 
 // ---- 1. what needs no running: syntax, swallowed code, lists that have to agree
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : /\.m?js$/.test(e.name) ? [d + '/' + e.name] : []);
-const sources = ['client', 'server', 'shared', 'game', 'tools'].flatMap(walk).filter(f => !
+const sources = ['client', 'server', 'shared', 'vanilla', 'tools'].flatMap(walk).filter(f => !
   /three\.min\.js|lib\/rapier/.test(f));
 const run = (args, env = {}) => new Promise(done => {
   const p = spawn(process.execPath, args, {

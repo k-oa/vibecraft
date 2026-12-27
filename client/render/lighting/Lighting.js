@@ -5,7 +5,7 @@
 //   brightness(l) = f / (4 - 3f), f = l / 15          (Minecraft's lightmap curve)
 //   light = brightness(sky) * sun * skyColour + brightness(block r,g,b)   (sky and block light add up, like Minecraft)
 //   then the brightness setting (gamma: mix towards 1 - (1 - x)^4) and Minecraft's 4% ambient floor.
-// Day/night cycle (server time: game/time, /cycle seconds): shared/atmosphere sunAngle() turns the clock into the sun's
+// Day/night cycle (server time: vanilla/time, /cycle seconds): shared/atmosphere sunAngle() turns the clock into the sun's
 //   angle (it lingers near the horizon), sky.json gives the colours of that moment: `ambient` lights everything under the
 //   open sky (cool in the shade by day, violet at dusk, blue at night), `light` is what the sun (or the moon, from the
 //   opposite side) adds on surfaces that face it. So sunset turns one side of every hill gold and the other violet.
@@ -36,7 +36,7 @@ export class Lighting {
   setDark(on) { this.dark = on; this.r.bump(); }
   /** /sun: direction from azimuth and elevation (degrees) */
   setSun(az, el) { const a = az * Math.PI / 180, e = el * Math.PI / 180; this.sunDir.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); this.apply(); this.r.bump(); }
-  /** the server's time of day (game/time): t seconds into a day of `cycle` seconds (cycle 0 = stopped at noon) */
+  /** the server's time of day (vanilla/time): t seconds into a day of `cycle` seconds (cycle 0 = stopped at noon) */
   setTime(t, cycle) { this.cycle = Math.max(0, cycle); this.time = this.cycle ? t : 0; this.r.bump(); }
   /** the sun's angle: 0 = noon, 0.25 = sunset, 0.5 = midnight, 0.75 = sunrise */
   get angle() { return this.cycle ? sunAngle(this.time / this.cycle) : (.25 - Math.asin(Math.max(-1, Math.min(1, this.sunDir.y))) / (Math.PI * 2)) * .92; }
@@ -96,7 +96,7 @@ const CLEAR = new THREE.Color(), PARTS = Lighting.newParts();
 const DEFAULT_DIR = new THREE.Vector3(.4, 1, .6);
 
 /** multiply every mesh colour under `root` by `col` (materials are cloned once per mesh so shared ones stay untouched) */
-/** takes the colour out of somebody, 0 = as he is, 1 = grey (who a succubus drinks from: game/succubi). Works on the materials tintObject made, which belong to this body alone */
+/** takes the colour out of somebody, 0 = as he is, 1 = grey (who a succubus drinks from: vanilla/succubi). Works on the materials tintObject made, which belong to this body alone */
 export function greyObject(root, k) {
   root.traverse(o => {
     if (!o.material || o.userData.noTint || o.userData.tintOf !== o.material) return;

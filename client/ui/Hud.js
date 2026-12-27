@@ -1,7 +1,7 @@
 // DOM HUD: hotbar, the panels (inventory, crafting, emotes, door to the character creator) and button icons. It reads the hotbar, the player's
 // inventory component (replicated from the server), UiState and events; other widgets: ui/widgets.js. Slots are built once
 // and then only updated, so presses and transitions are never cut off by a re-render.
-//   'panel' event (tab) when one opens    'creator:open' event -> character creator (game/avatar)    ui 'emotes' = entries of the emote wheel (game/player emote.js)
+//   'panel' event (tab) when one opens    'creator:open' event -> character creator (vanilla/avatar)    ui 'emotes' = entries of the emote wheel (vanilla/player emote.js)
 import { LIQ_EIGHTH } from '../../shared/world/coords.js';
 import { icon } from './icons.js';
 
@@ -18,7 +18,7 @@ export class Hud {
     this.bar.onpointerdown = e => { const d = e.target.closest('[data-i]'); if (d) hotbar.select(+d.dataset.i); };
     this.panel.onclick = e => {
       const t = e.target.closest('[data-t]'), k = e.target.closest('[data-k]'), ct = e.target.closest('[data-c]'), em = e.target.closest('[data-e]');
-      if (e.target.closest('[data-char]')) { this.close(); events.emit('creator:open'); }   // game/avatar
+      if (e.target.closest('[data-char]')) { this.close(); events.emit('creator:open'); }   // vanilla/avatar
       else if (t) { this.tab = t.dataset.t; this.render(); }
       else if (ct) { this.cat = ct.dataset.c; this.render(true); }
       else if (k) { hotbar.choose(+k.dataset.k); this.close(); }

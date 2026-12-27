@@ -1,6 +1,6 @@
 // The succubus: when she comes and goes, the kiss and the walk, the drink and what ends it, the tail, the leap (node tools/tests/succubus.test.mjs).
 import { arena, check } from './kit.mjs';
-import { A, LURE, DRAIN } from '../../game/succubi/shared.js';
+import { A, LURE, DRAIN } from '../../vanilla/succubi/shared.js';
 const { ok, end } = check('succubus');
 const {
   server,
@@ -303,7 +303,7 @@ const drink = T => {
 
 // every way to hold somebody, with her words
 {
-  const { HOLDS } = await import('../../game/succubi/shared.js');
+  const { HOLDS } = await import('../../vanilla/succubi/shared.js');
   for (const [n, H] of Object.entries(HOLDS)) {
     const u = up(her(1, 0));
     u.hold = H;

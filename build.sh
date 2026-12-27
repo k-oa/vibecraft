@@ -1,13 +1,13 @@
 #!/bin/sh
 # Builds a signed VibeCraft.apk. Needs: apt install aapt apksigner zipalign dalvik-exchange android-sdk-platform-23 default-jdk-headless
-# The APK's assets/ = client/ + server/ + shared/ + game/ (the WebView serves them at https://app.local/).
+# The APK's assets/ = client/ + server/ + shared/ + vanilla/ (the WebView serves them at https://app.local/).
 set -e
 cd "$(dirname "$0")"
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 A=platform/android
 V=$(sed -n "s/.*VERSION = '\([^']*\)'.*/\1/p" shared/version.js); grep -q "versionName=\"$V\"" $A/AndroidManifest.xml || { echo "error: shared/version.js says $V, the manifest something else"; exit 1; }
 rm -rf build && mkdir -p build/cls build/assets
-cp -r client server shared game build/assets/
+cp -r client server shared vanilla build/assets/
 rm -f build/assets/client/render/textures/placeholder_ans.js   # old local test art: never shipped, no longer used
 javac --release 8 -cp $JAR -d build/cls $A/java/app/vibecraft/*.java
 # dx does not desugar lambdas or method references, and Android has no LambdaMetafactory: they would crash at runtime

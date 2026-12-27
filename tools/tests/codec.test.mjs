@@ -2,7 +2,7 @@
 import { check } from './kit.mjs';
 import { compile, Writer, Reader, list, opt } from '../../shared/net/codec.js';
 import { GameSchema } from '../../shared/net/Schema.js';
-import { loadModules } from '../../shared/modules.js';
+import { loadModules } from '../../vanilla/modules.js';
 const { ok, end } = check('codec');
 const rt = (schema, v) => {
   const c = compile(schema),
@@ -80,7 +80,7 @@ ok(threw, 'two modules declaring the same component is an error naming the modul
 const g1 = await loadModules(null),
   g2 = await loadModules(null, [...g1.manifests.map(m => m.name)].reverse());
 ok(g1.schema.fingerprint === g2.schema.fingerprint,
-  'the module order in game/modules.js does not change the protocol: ' + g1.schema.fingerprint);
+  'the module order in vanilla/modules.js does not change the protocol: ' + g1.schema.fingerprint);
 const g3 = await loadModules(null, g1.manifests.map(m => m.name).filter(n => n !== 'combat' && n !== 'goblins' &&
   n !== 'trolls' && n !== 'mimes' && n !== 'feel' && n !== 'zoo' && n !== 'buried' && n !== 'succubi' && n !==
   'mermaids'));

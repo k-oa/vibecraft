@@ -1,4 +1,4 @@
-// Spawner (game/spawner, spawn.json): which creatures appear by themselves, where, when, how many, how far apart.
+// Spawner (vanilla/spawner, spawn.json): which creatures appear by themselves, where, when, how many, how far apart.
 import { check, testServer, fakeClient, quick } from './kit.mjs';
 const { ok, end } = check('spawner');
 // ---- the table: a name that does not exist is an error, not silence

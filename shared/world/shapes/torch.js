@@ -1,5 +1,5 @@
 // A torch. State 0: on the block below, 1..4: on a wall, the block it hangs on is at TORCH_WALL[state - 1].
-// Only on a face the block fills completely, never below a ceiling, never into water. Its box is only for the finger (no collision); drawn by game/torches.
+// Only on a face the block fills completely, never below a ceiling, never into water. Its box is only for the finger (no collision); drawn by vanilla/torches.
 import { canHang } from './common.js';
 export const TORCH_WALL = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 // tapped face -> torch state (the tapped block is the support): +x face -> support at -x = state 2, ...

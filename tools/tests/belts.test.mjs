@@ -14,7 +14,7 @@ import {
 } from '../../shared/world/belts.js';
 import { mesh, crankOn, turnRotor, AXLE } from '../../shared/world/rotors.js';
 import { resolvePlacement } from '../../shared/world/placement.js';
-import { key, kx, ky, kz } from '../../game/physics/cells.js';
+import { key, kx, ky, kz } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('belt');
 const all = [];
 for (let a = 0; a < 3; a++)

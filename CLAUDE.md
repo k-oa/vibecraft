@@ -1,7 +1,7 @@
 # Contributor guide
 
 VibeCraft targets browsers and Android WebView. Use English for documentation, code comments
-and test descriptions. Read the [architecture](ARCHITECTURE.md) section for the subsystem being changed.
+and test descriptions. Read the [engine reference](docs/ENGINE.md) section for the subsystem being changed.
 
 ## Working agreements
 
@@ -21,7 +21,7 @@ and test descriptions. Read the [architecture](ARCHITECTURE.md) section for the 
 
 - `node tools/index.mjs glassBroke` traces senders and listeners.
 - `node tools/index.mjs systems` lists system declarations.
-- `node tools/index.mjs find 'cover' --in game/mimes` searches one feature.
+- `node tools/index.mjs find 'cover' --in vanilla/mimes` searches one feature.
 - Use [the module guide](docs/MODULES.md) for registration and [animation guide](docs/ANIMATION.md)
   before changing clips. A block shape belongs in `shared/world/shapes/`.
 - After Rust changes, rebuild with `node tools/rust.mjs` and review the generated WebAssembly.
@@ -97,16 +97,16 @@ ordinary development. A release command can rewrite files and build packages.
 - In a browser film the server goes on in real time. For what the server does quickly use `film(..., {lock: true})`: it goes tick by tick with the picture (`vc.lock(true)`, `await vc.walk(seconds)`); or use a `stone` troll and set `troll.act` / `n`.
 - A hand on the head is a place (`p.rh`, `p.hand`), not angles: docs/ANIMATION.md. Angles put arms through heads.
 - A thing of a mime is never a child of the mime: it stands on a stage or is an entity. A direction that is `undefined` makes a thing invisible without an error.
-- Whoever is sent to blocks that were built this very moment falls through them: his client has to get them first (game/zoo/server.js, `due`).
+- Whoever is sent to blocks that were built this very moment falls through them: his client has to get them first (vanilla/zoo/server.js, `due`).
 - Java: anonymous classes only, no lambdas (dx cannot translate them).
 - Poses are not filtered (animator.js only melts changes from clip to clip, and the `cuts` a clip names): write curves as they should look, a shaky one shows.
 - Wings, a long tail and a fish tail are part of the pose (`p.wings`, `p.coil`, `p.lash`; `m.extra` of the model wears them). A mermaid's tail does what the legs of a clip do, so any clip works on her.
 - One rule for everybody (`docs/RULES.md`): harm, pushes, taps, blocks on machines, minds and effects each have one system and one table. Never `hp -=`, a message to push a player, a new `_fx` message or an own walk; `tools/test.mjs` names the lines that do.
-- Charmed, held, stunned, in silk, soothed, safe: `status.apply(e, name, {secs, by})` (game/status, status.json), never a flag of your own. Who may not think does not: `minds.run` and game/critters take care of it.
-- Who notices whom: `senses.sense` and `senses.noise` (game/senses, senses.json), never a distance of your own.
-- Who appears where, when and how many: spawn.json (game/spawner), never dice in a creature's own file.
-- Who is whose enemy: `game/relations` (relations.json, `rel.of`, `rel.like`, `rel.turn`), three levels: this one, its group, its kind. Never the name of a kind in an `if`.
-- `m.drive` of an animal replaces the physics of game/critters for it (mermaids: out of the water, onto a rock).
+- Charmed, held, stunned, in silk, soothed, safe: `status.apply(e, name, {secs, by})` (vanilla/status, status.json), never a flag of your own. Who may not think does not: `minds.run` and vanilla/critters take care of it.
+- Who notices whom: `senses.sense` and `senses.noise` (vanilla/senses, senses.json), never a distance of your own.
+- Who appears where, when and how many: spawn.json (vanilla/spawner), never dice in a creature's own file.
+- Who is whose enemy: `vanilla/relations` (relations.json, `rel.of`, `rel.like`, `rel.turn`), three levels: this one, its group, its kind. Never the name of a kind in an `if`.
+- `m.drive` of an animal replaces the physics of vanilla/critters for it (mermaids: out of the water, onto a rock).
 - Do not redraw a movement that exists while changing something else (`docs/ANIMATION.md`, "Before you change a movement that exists"). Players, goblins and mimes share one walk; they differ by `GAITS`.
 - Goblins melt their parts into one mesh (`bake`, looks.js): anything that moves by itself must be in `nodes` or be skipped there, as the face is.
 - Terrain must stay the same on every side: `genPacked` and `fill` agree (caves.test.mjs), and a column may follow only from the seed and its place, never from what was asked before.

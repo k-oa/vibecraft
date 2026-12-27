@@ -9,7 +9,7 @@ import { Ecs, EventBus } from '../../shared/ecs/index.js';
 import { Replica } from '../../client/world/Replica.js';
 import { CellStateMirror } from '../../client/world/CellStateMirror.js';
 import { ClientWorld } from '../../client/world/ClientWorld.js';
-import { count } from '../../game/player/inventory.js';
+import { count } from '../../vanilla/player/inventory.js';
 
 const { ok, end } = check('multiplayer');
 const serverErrors = [];
@@ -206,7 +206,7 @@ ok(!!arrow, "alice sees bob's arrow");
 ticks(40);
 ok(arrow && A.ecs.has(arrow[0], 'stuck'), 'and sees it stuck in the log');
 
-// ---- appearance (game/avatar): set by its owner, validated by the server, seen by everyone
+// ---- appearance (vanilla/avatar): set by its owner, validated by the server, seen by everyone
 {
   const opts = k.get('resources').appearance;
   ok(A.ecs.c.appearance.get(ea) && A.ecs.c.appearance.get(ea).outfit === opts.defaults.outfit,

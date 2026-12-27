@@ -1,6 +1,6 @@
 // Ownership and cancellation across real server ticks and two loopback clients.
 import { arena, check, fakeClient } from './kit.mjs';
-import { count } from '../../game/player/inventory.js';
+import { count } from '../../vanilla/player/inventory.js';
 import { makeLiq, LIQ_FULL } from '../../shared/world/coords.js';
 
 const { ok, end } = check('lifecycle');

@@ -3,7 +3,7 @@
 // systems that query components:
 //   for (const [e, pos] of ecs.query('prefab', 'pos')) ...      ecs.onAdd('prefab', (e, p) => ...)
 // Component objects are updated in place (views may keep references). `net` {id} holds the server id; `netAge`
-// {t} the seconds since the last pos update (views extrapolate with it, see game/entities/client.js).
+// {t} the seconds since the last pos update (views extrapolate with it, see vanilla/entities/client.js).
 // The local player's server entity is bound to the client's own player entity (bind()): it receives the
 // components only its owner sees (inventory, abilities) but never the ones the client predicts (pos, avatar).
 // Events: 'replica:spawn' (e), 'replica:remove' (e), 'replica:<component>' (e, data) on every change of a component.

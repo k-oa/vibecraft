@@ -2,9 +2,9 @@
 import { arena, check } from './kit.mjs';
 import { makeLiq, LIQ_FULL } from '../../shared/world/coords.js';
 import { mesh, network, axleAt, boxSides, boxOf, AXLE, TEETH, TOUCH, COORD } from '../../shared/world/rotors.js';
-import { ways } from '../../game/glue/smart.js';
+import { ways } from '../../vanilla/glue/smart.js';
 import { resolvePlacement } from '../../shared/world/placement.js';
-import { key, kx, ky, kz } from '../../game/physics/cells.js';
+import { key, kx, ky, kz } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('gearbox');
 // ---- the rules
 ok([...Array(12).keys()].every(q => {

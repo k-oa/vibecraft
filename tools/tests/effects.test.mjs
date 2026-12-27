@@ -1,10 +1,10 @@
-// The table of moments (shared/resources/effects.json, game/effects): every name that is used exists, everything it asks for exists, and it reaches everybody.
+// The table of moments (shared/resources/effects.json, vanilla/effects): every name that is used exists, everything it asks for exists, and it reaches everybody.
 import fs from 'node:fs';
 import path from 'node:path';
 import { check, arena } from './kit.mjs';
 const { ok, end } = check('effects'), { get, cl: client, s: session, p: playerPosition, X, Y, Z, ticks, floor, res: resources } = await arena(), fx = get('system:effects'), T = resources.effects;
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : /\.js$/.test(e.name) ? [d + '/' + e.name] : []),
-  code = walk('game').filter(f => !f.startsWith('game/effects/')).map(f => [f, fs.readFileSync(f, 'utf8')]);
+  code = walk('vanilla').filter(f => !f.startsWith('vanilla/effects/')).map(f => [f, fs.readFileSync(f, 'utf8')]);
 ok(fx.names.length > 30 && fx.names.length < 256, `${fx.names.length} moments have a name`);
 
 // ---- names in the code

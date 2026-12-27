@@ -1,11 +1,11 @@
-// What all creatures with a mind of their own share (game/critters/minds.js): who may decide for them, how they find somebody, how they get about.
+// What all creatures with a mind of their own share (vanilla/critters/minds.js): who may decide for them, how they find somebody, how they get about.
 import { check, arena } from './kit.mjs';
 const { ok, end } = check('minds'), { get, c: components, s: session, p: playerPosition, X, Y, Z, ticks, floor, put, ents: entities, status } = await arena(), minds = get('system:minds'), crit = get('system:critters'), fire = get('system:fire'), time =
   get('system:time');
 floor();
 Object.assign(playerPosition, { x: X + 10, y: Y, z: Z + 10 });
-const ST = (await import('../../game/critters/states.js')).ST,
-  { GOBLIN } = await import('../../game/critters/path.js');
+const ST = (await import('../../vanilla/critters/states.js')).ST,
+  { GOBLIN } = await import('../../vanilla/critters/path.js');
 const body = (x, z, name = 'sheep') => {
     const e = crit.add(name, X + x + .5, Y, Z + z + .5),
       m = crit.all.get(e);

@@ -5,7 +5,7 @@ const load = f => import('../../' + f),
   { THREE } = await load('client/lib/three.js'),
   { buildCharacter, updateJoint, PX } = await load('client/render/models/character.js'),
   { CLIPS, Animator, humanoid, partsOf, demoOf } = await load('client/anim/index.js'),
-  { buildTroll } = await load('game/trolls/client/model.js');
+  { buildTroll } = await load('vanilla/trolls/client/model.js');
 let bad = 0;
 const ok = (c, t) => {
     console.log((c ? 'ok   ' : 'FAIL ') + t);
@@ -109,9 +109,9 @@ for (const [who, make] of Object.entries(bodies)) {
   ok(floats[0] < .25, `${who}: nobody floats: ${s(floats)} m`);
 }
 
-// soft bodies (game/avatar/client/soft.js): the chest trails behind a sudden bend, comes to rest, never leaves its limits, and does the same at 12 pictures a second as at 60
+// soft bodies (vanilla/avatar/client/soft.js): the chest trails behind a sudden bend, comes to rest, never leaves its limits, and does the same at 12 pictures a second as at 60
 {
-  const { chest } = await load('game/avatar/client/soft.js');
+  const { chest } = await load('vanilla/avatar/client/soft.js');
   const run = (fps, move, T = 3) => {
     const root = new THREE.Group(),
       body = new THREE.Group(),
@@ -220,7 +220,7 @@ for (const [who, make] of Object.entries(bodies)) {
 
 // a troll that runs evenly holds its body still although its place comes only 20 times a second (it once trembled: half a block at the head); it does lean into a start
 {
-  const { ahead } = await load('game/trolls/client/model.js'), v = { quick: 0, want: 0, sp: 0 }, lean = [];
+  const { ahead } = await load('vanilla/trolls/client/model.js'), v = { quick: 0, want: 0, sp: 0 }, lean = [];
   let p = 0,
     r = 0;
   for (let i = 0; i < 180; i++) {
@@ -312,7 +312,7 @@ for (const [who, make] of Object.entries(bodies)) {
 
 // nothing jumps: played at 60 frames a second no hand, knee or head is suddenly somewhere else. Where a long act goes on from another place it says so (`cuts`), then the body carries itself over
 {
-  const { Stage } = await load('game/mimes/client/props.js'), b = bodies.player(), st = new Stage(new THREE.Scene(), 0, 0, 0, 0),
+  const { Stage } = await load('vanilla/mimes/client/props.js'), b = bodies.player(), st = new Stage(new THREE.Scene(), 0, 0, 0, 0),
     found = [], pts = () => {
       b.root.updateMatrixWorld(true);
       const o = [];
@@ -405,7 +405,7 @@ for (const [who, make] of Object.entries(bodies)) {
 
 // the things of the mimes: on the stage they are where the mime is, visible, and each act that says it uses something shows it
 {
-  const { Stage, PROPS, stillFor } = await load('game/mimes/client/props.js'), scene = new THREE.Scene();
+  const { Stage, PROPS, stillFor } = await load('vanilla/mimes/client/props.js'), scene = new THREE.Scene();
   let threw = false;
   try {
     new Stage(scene, 0, 0, 0, undefined);

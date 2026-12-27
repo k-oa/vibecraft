@@ -1,4 +1,4 @@
-// Status (game/status): what somebody is under for a while, the same for players and creatures; and that anything may charm, not only a succubus.
+// Status (vanilla/status): what somebody is under for a while, the same for players and creatures; and that anything may charm, not only a succubus.
 import { check, arena } from './kit.mjs';
 const { ok, end } = check('status'), { get, c: components, s: session, p: playerPosition, X, Y, Z, ticks, floor, ents: entities, res: resources, status } = await arena(), crit = get('system:critters'), harm = get('system:harm'), fire = get('system:fire'), sv = get(
   'system:survival'), goblins = get('system:goblins'), E = get('events');
