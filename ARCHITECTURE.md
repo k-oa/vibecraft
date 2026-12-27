@@ -8,7 +8,7 @@ This JavaScript prototype tests design choices for the Rust rewrite. The [engine
 
 ## 2. Load vanilla through the module API
 
-[The catalog](vanilla/modules.js) supplies sources to [the resolver](shared/modules.js). Each source declares dependencies, definitions and any side-specific systems. The resolver can load an independent [copper pack](tools/tests/fixtures/copper/module.js) without a special case. Existing base tables and some presentation code still live in the engine.
+[The catalog](vanilla/modules.js) supplies sources to [the resolver](shared/modules.js). Each source declares dependencies, definitions and any side-specific systems. The resolver can load an independent [copper pack](tools/tests/fixtures/copper/module.js) without a special case. [DevTest](games/devtest/index.js) boots the same engine protocol without registering vanilla gameplay systems. Existing base tables and some presentation code still live in the engine.
 
 ## 3. Use one simulation
 
@@ -36,10 +36,12 @@ Chunks store ordinary voxels compactly. Sparse layers track exceptional states. 
 
 ## 9. Protect compatibility and state
 
-Validate namespaced additions and stable block IDs before matching client and server fingerprints. [Column snapshots](server/world/entitySnapshot.js) identify components by name, owner and layout. Unknown entity records and cell layers stay dormant across column reloads. Storage is in memory. General disk migrations and missing-block placeholders remain open.
+Give blocks stable names. The registry assigns free numeric IDs, and each unloaded column keeps a [name palette](server/world/palette.js). A missing name stops restoration before the stored edits are discarded. Server-only behavior can opt out of client matching if it declares no shared data. [Column snapshots](server/world/entitySnapshot.js) identify components by name, owner and layout. Unknown entity records and cell layers stay dormant across column reloads. Storage is in memory. General disk migrations and missing-block placeholders remain open.
 
 ## 10. Test independent combinations
 
-Run `node tools/test.mjs architecture movement harm` on Node 24. The architecture scenario uses a local peer and two WebSocket guests, including a late joiner. It checks copper with and without electricity, wet wood, ignition and column reload. Run `node tools/test.mjs --all --jobs 3` for the full suite.
+[Tick order](shared/ecs/schedule.js) uses numeric phases and explicit ordering edges. The catalog test compares the live server schedule and welcome packet across seven input orders. Optional dependencies participate only when installed.
+
+Run `node tools/test.mjs catalog architecture movement harm` on Node 24. The architecture scenario uses a local peer and two WebSocket guests, including a late joiner. It checks copper with and without electricity, wet wood, ignition and column reload. Run `node tools/test.mjs --all --jobs 3` for the full suite.
 
 See [module authoring](docs/MODULES.md), [chemistry](docs/CHEMISTRY.md), [rules](docs/RULES.md) and [animation](docs/ANIMATION.md).

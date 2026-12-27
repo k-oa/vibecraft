@@ -23,8 +23,10 @@ const resources = await loadGameResources(game);
 ```
 
 The [example pack](../tools/tests/fixtures/copper/module.js) contributes a material and a
-block through `definitions`. Each addition uses the module name as a namespace. Block IDs
-must be unique integers from 1 to 255. Reserve stable IDs across releases. For Android,
+block through `definitions`. Each addition uses the module name as a namespace. Omit the numeric block ID for new content. The loader reserves explicit IDs first,
+then assigns remaining names in sorted order above the base table. The current byte format
+leaves 12 automatic slots (244 through 255). Existing explicit IDs still work. Use
+`registry.id('demo:copper_block')` at runtime. Never store that number as the block's identity. For Android,
 include any external pack in the assets copied by `build.sh`. Test fixtures are excluded by default.
 
 Use `node tools/test.mjs architecture` to run the independent copper scenario on Node 24.
@@ -90,8 +92,17 @@ Remove the example folder and its list entry together when finished.
 ## Dependencies and ownership
 
 - `requires` lists mandatory module names. Missing names, cycles and duplicate entries fail loading.
+- `optional` lists modules that should load first when installed. Cycles are errors.
+- `serverOnly: true` marks a behavior-only server pack. It can use existing services and
+  messages. It cannot declare client code, components, packets, layers, shared tables or new
+  definitions. Omitting a server pack on the client requires separate catalogs. This flag
+  does not distribute code or data.
 - `deps` lists services needed by the factory. Request another system as `system:name`.
-- `order` schedules updates. Keep creation dependencies separate from tick order.
+- `order` defines a numeric phase. Use `before` and `after` arrays of system names for tick
+  constraints or `afterIfPresent` for optional peers. Missing required systems, cycles and
+  conflicts with numeric phases fail at startup. Factory dependencies remain separate.
+- Unconstrained ties retain canonical installation order. Vanilla pins the built-in catalog.
+  Independent sources default to name order. Reordering input lists cannot reorder ticks.
 - `sides` selects entry points. A shared declaration must load without browser globals.
 - `resources` lists extra JSON files by base name. Include new shared data in `sharedTables`
   if the client and server must interpret it identically.
@@ -122,7 +133,7 @@ Use a distinctive prefix for new declarations. The engine does not merge rival d
 
 The [schema](../shared/net/Schema.js) assigns protocol IDs by sorted name. The
 [content check](../shared/net/compatibility.js) combines the protocol fingerprint with the game
-version, module names, their simulation versions and selected shared tables. Both startup paths
+version, shared module names, their simulation versions and selected shared tables. Both startup paths
 bind this value before connecting. LAN discovery and the server handshake use the bound value.
 
 Module list order alone does not change this value. Keep the ordering of entries inside shared

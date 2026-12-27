@@ -12,10 +12,12 @@
 //   'columnLoaded' (column, savedExtra)   savedExtra: whatever systems stored when it unloaded (see 'columnUnloading')
 //   'columnUnloading' (column, extra)     systems may put data into extra (e.g. fallen apples); it comes back on load
 import { Column, localIndex } from './Column.js';
+import { saveEdits, restoreCell } from './palette.js';
 import { COL, colKey, packCell, cellId, cellState, cellLiquid } from '../../shared/world/coords.js';
 
 export class ServerWorld {
-  constructor({ terrain, events }) {
+  constructor({ terrain, events, registry }) {
+    this.registry = registry;
     this.terrain = terrain; this.events = events;
     this.H = terrain.H;
     this.columns = new Map();
@@ -30,7 +32,14 @@ export class ServerWorld {
   loadColumn(cx, cz, part = null) {
     const key = colKey(cx, cz); if (this.columns.has(key)) return this.columns.get(key);
     const col = Column.from(cx, cz, part || this.terrain.column(cx, cz)), sv = this.saved.get(key);
-    if (sv) { for (const [i, v] of sv.edits) col.set(i, cellId(v), cellState(v), cellLiquid(v)); col.changed = new Set(sv.edits.keys()); this.saved.delete(key); }
+    if (sv) {
+      for (const [index, packed] of sv.edits) {
+        const value = restoreCell(sv, packed, this.registry);
+        col.set(index, cellId(value), cellState(value), cellLiquid(value));
+      }
+      col.changed = new Set(sv.edits.keys());
+      this.saved.delete(key);
+    }
     this.columns.set(key, col);
     this.events.emit('columnLoaded', col, sv ? sv.extra : {});
     return col;
@@ -39,8 +48,8 @@ export class ServerWorld {
     const col = this.columns.get(key); if (!col) return;
     const extra = {};
     this.events.emit('columnUnloading', col, extra);
-    const edits = new Map(); for (const i of col.changed) edits.set(i, col.cell(i));
-    if (edits.size || Object.keys(extra).length) this.saved.set(key, { edits, extra });
+    const { palette, edits } = saveEdits(col, this.registry);
+    if (edits.size || Object.keys(extra).length) this.saved.set(key, { palette, edits, extra });
     this.columns.delete(key);
   }
   /** packed cell (id | state << 16 | liquid << 24) */
@@ -48,7 +57,7 @@ export class ServerWorld {
     if (y < 0) return this.terrain.B.STONE; if (y >= this.H) return 0;
     const key = colKey(Math.floor(x / COL), Math.floor(z / COL)), col = this.columns.get(key), i = localIndex(x, y, z);
     if (col) return col.cell(i);
-    const sv = this.saved.get(key); if (sv && sv.edits.has(i)) return sv.edits.get(i);
+    const sv = this.saved.get(key); if (sv && sv.edits.has(i)) return restoreCell(sv, sv.edits.get(i), this.registry);
     return this.terrain.genPacked(x, y, z);
   }
   id(x, y, z) { return cellId(this.cell(x, y, z)); }
@@ -84,7 +93,7 @@ export class ServerWorld {
     if (col) return col.changed.size ? { cx, cz, ...col.edits() } : null;
     const sv = this.saved.get(key); if (!sv || !sv.edits.size) return null;
     const n = sv.edits.size, idx = new Uint32Array(n), cells = new Uint32Array(n); let k = 0;
-    for (const [i, v] of sv.edits) { idx[k] = i; cells[k++] = v; }
+    for (const [i, v] of sv.edits) { idx[k] = i; cells[k++] = restoreCell(sv, v, this.registry); }
     return { cx, cz, idx, cells };
   }
 }

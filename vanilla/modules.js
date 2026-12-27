@@ -53,6 +53,9 @@ export const MODULES = [
 
 // External packs supply the same source interface as built-in folders.
 export function loadModules(side, names = MODULES, extensions = []) {
-  const sources = names.map(name => moduleSource(name, new URL('./' + name + '/', import.meta.url)));
+  const sources = names.map(name => ({
+    ...moduleSource(name, new URL('./' + name + '/', import.meta.url)),
+    rank: MODULES.indexOf(name),
+  }));
   return resolveModules(side, [...sources, ...extensions]);
 }

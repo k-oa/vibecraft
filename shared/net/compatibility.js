@@ -10,7 +10,7 @@ const SHARED_TABLES = [
 
 export function gameFingerprint(game, resources) {
   const names = new Set(SHARED_TABLES);
-  const modules = game.manifests.map(module => {
+  const modules = game.manifests.filter(m => !m.serverOnly).map(module => {
     for (const name of module.sharedTables || []) names.add(name);
     return [module.name, module.simulationVersion ?? 1];
   });

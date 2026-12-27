@@ -122,7 +122,9 @@ matter.near('fire', x, y, z, r)     // is there any around a point?
 A poured liquid affects the six face neighbors. The sparse layer prevents ignition at
 `rules.wet.noFire`, clears fire at `rules.wet.out` and allows strong shocks at
 `rules.wet.conducts` unless the block insulates. Replacing a block removes stale moisture.
-A late joiner receives the current reading. See `tools/tests/architecture.test.mjs`.
+The server computes current moisture from a drying deadline. Clients receive the latest
+threshold reading, including on late join. Unloading stores the exact integer moisture.
+Drying pauses while the column is unloaded. See `tools/tests/architecture.test.mjs`.
 
 ## Regression checks
 

@@ -203,10 +203,11 @@ adds the difference of `shift`. World blocks are never taken along by a machine'
 
 ## 5. Systems and frame order
 
-Server tick (20 Hz, independent of any client's frame rate), engine systems in **bold**:
-time 3 → weather 3 → debugCommands 4 → physicsCommands 4 → currents 4.5 → players 5 → appearance 6 → **chunkLoader 10** → **randomTick 20** → **scheduler 22** → fluids 30 →
-liquidItems 31 → matter 34 → places 34.5 → chemistry 35 → (push, effects, harm, use: no tick of their own) → updraft 41 → attachments 46 → structure 48 → glue 51.9 → physicsWorld 52 → tnt 53 → anchors 54 → bodies 55 → fire 55.5 → rotation 55.55 → shock 55.6 → lifetimes 56 →
-minds 56.9 → goblins 57 → pickups 57 → mimes, trolls 57.5 → succubi 57.7 → mermaids 57.8 → critters 58 → apples 60 → bow 65 → **replication 900**.
+The server runs at 20 Hz by default. Factories resolve service dependencies before
+the first tick. Numeric phases sequence updates, with explicit edges for ordering
+inside a phase. Weather precedes time at 3. Physics precedes survival at 52.
+Replication runs last at 900. See [the schedule compiler](../shared/ecs/schedule.js)
+and [the catalog test](../tools/tests/catalog.test.mjs) for the executable contract.
 
 Client frame: input 1 → debugCommands 2 → sky 3 → weather 3 → creator 4 → currents 17 → grids 18 → climb 19 → movement 20 (predict + send state) → mining 25 →
 entityMotion 30 → entityPicker 31 → fireView 40 → updraft 41 → chargeView 50 → appleView 60 → fallingBlockView 61 → gridView 61 → wheelBlocks 61 → rotorView 61.5 → torches 62 → tntView 62 → critterView 62 → lightning 63 → tools 64 →

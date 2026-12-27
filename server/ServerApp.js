@@ -54,7 +54,7 @@ export async function createServer(resources, { seed, game, onError, onPerf, hel
     .register('ecs', () => new Ecs(1))
     .register('tiles', k => new TileShare(k.get('terrain')))   // rivers worked out by one thread for all
     .register('generator', k => new Generator({ terrain: k.get('terrain'), tiles: k.get('tiles'), onError: report, worker: helper ? helper({ type: 'init', blocks: resources.blocks, liquids: resources.liquids, worldgen: resources.worldgen, seed: worldgenCfg.seed, native: compiled() }) : null }))
-    .register('world', k => new ServerWorld(k.pick(['terrain', 'events'])))
+    .register('world', k => new ServerWorld(k.pick(['terrain', 'events', 'registry'])))
     .register('cellStates', k => new CellStates(k.pick(['schema', 'events'])))
     .register('entities', k => new Entities(k.pick(['ecs', 'prefabs', 'schema', 'events'])))
     .register('physics', k => new VoxelPhysics(k.get('registry'), k.get('shapes'), k.get('world')))
