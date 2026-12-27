@@ -1,51 +1,107 @@
-// Desktop test of the Android LAN layer (platform/android/java/app/vibecraft/Lan.java): discovery, join, messages
-// both ways, a large message, disconnect. Run by tools/check.sh:
-//   javac -d build/lantest platform/android/java/app/vibecraft/Lan.java tools/tests/java/LanTest.java && java -cp build/lantest LanTest
+// Exercise the Android LAN transport on a desktop JVM.
 import app.vibecraft.Lan;
 import java.net.InetAddress;
-import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Random;
 
 public class LanTest {
-  static int fails = 0;
-  static void ok(boolean c, String m) { System.out.println((c ? "ok   " : "FAIL ") + m); if (!c) fails++; }
-  static String waitFor(Lan l, String prefix, List<String> seen) throws Exception {
-    for (int i = 0; i < 300; i++) {
-      for (String e : l.poll().split("\n")) if (!e.isEmpty()) seen.add(e);
-      for (Iterator<String> it = seen.iterator(); it.hasNext(); ) { String e = it.next(); if (e.startsWith(prefix)) { it.remove(); return e; } }
-      Thread.sleep(10);
-    }
-    return null;
+  private static final String VERSION = "fp123";
+  private static final int LARGE_MESSAGE_SIZE = 3 << 20;
+
+  private static void check(boolean condition, String description) {
+    if (!condition) throw new AssertionError(description);
+    System.out.println("ok   " + description);
   }
-  public static void main(String[] a) throws Exception {
-    int dport = 18125 + new Random().nextInt(1000);
-    Lan host = new Lan("Host Phone"), guest = new Lan("guest");
-    host.discoveryPort = guest.discoveryPort = dport;
-    guest.extraProbes.add(InetAddress.getByName("127.0.0.1"));
-    int port = host.host("fp123");
-    ok(port > 0, "host listens on port " + port);
-    guest.discover(600); Thread.sleep(800);
-    String found = guest.found();
-    ok(found.contains("\"port\":" + port) && found.contains("\"fp\":\"fp123\"") && found.contains("Host_Phone"), "discovery finds the host: " + found);
-    ok(guest.join("127.0.0.1", port), "guest joins");
-    List<String> hs = new ArrayList<>(), gs = new ArrayList<>();
-    String open = waitFor(host, "o ", hs);
-    ok(open != null, "host sees the connection: " + open);
-    int id = Integer.parseInt(open.split(" ")[1]);
-    guest.send(0, Base64.getEncoder().encodeToString("hello".getBytes()));
-    String m = waitFor(host, "m " + id + " ", hs);
-    ok(m != null && new String(Base64.getDecoder().decode(m.split(" ")[2])).equals("hello"), "guest -> host message arrives");
-    byte[] big = new byte[3 << 20]; new Random(1).nextBytes(big);
-    for (int i = 0; i < 5; i++) host.send(id, Base64.getEncoder().encodeToString(new byte[] { (byte) i }));
-    host.send(id, Base64.getEncoder().encodeToString(big));
-    boolean order = true; for (int i = 0; i < 5; i++) { String e = waitFor(guest, "m 0 ", gs); order &= e != null && Base64.getDecoder().decode(e.split(" ")[2])[0] == i; }
-    String bm = waitFor(guest, "m 0 ", gs);
-    ok(order && bm != null && Arrays.equals(Base64.getDecoder().decode(bm.split(" ")[2]), big), "host -> guest: 5 small messages in order, then a 3 MB message intact");
-    guest.close(0);
-    ok(waitFor(host, "c " + id, hs) != null && waitFor(guest, "c 0", gs) != null, "closing reaches both sides");
-    host.stop();
-    Lan late = new Lan("late"); late.discoveryPort = dport; late.extraProbes.add(InetAddress.getByName("127.0.0.1"));
-    late.discover(400); Thread.sleep(600);
-    ok(late.found().equals("[]"), "a stopped host no longer answers");
-    System.out.println(fails == 0 ? "all passed" : fails + " FAILED"); System.exit(fails == 0 ? 0 : 1);
+
+  // Retain unrelated events so waiting for one message cannot swallow another.
+  private static class Phone {
+    final Lan lan;
+    final List<String> pending = new ArrayList<>();
+
+    Phone(String name, int port) throws Exception {
+      lan = new Lan(name);
+      lan.discoveryPort = port;
+      lan.extraProbes.add(InetAddress.getByName("127.0.0.1"));
+    }
+
+    String await(String prefix) throws InterruptedException {
+      for (int attempt = 0; attempt < 300; attempt++) {
+        for (String event : lan.poll().split("\n")) {
+          if (!event.isEmpty()) pending.add(event);
+        }
+        for (Iterator<String> it = pending.iterator(); it.hasNext();) {
+          String event = it.next();
+          if (event.startsWith(prefix)) {
+            it.remove();
+            return event.substring(prefix.length());
+          }
+        }
+        Thread.sleep(10);
+      }
+      throw new AssertionError("Timed out waiting for " + prefix + " with pending events " + pending);
+    }
+
+    byte[] receive(int connection) throws InterruptedException {
+      return Base64.getDecoder().decode(await("m " + connection + " ").split(" ")[0]);
+    }
+
+    void send(int connection, byte[] bytes) {
+      lan.send(connection, Base64.getEncoder().encodeToString(bytes));
+    }
+
+    String discover(int milliseconds) throws InterruptedException {
+      lan.discover(milliseconds);
+      Thread.sleep(milliseconds + 200);
+      return lan.found();
+    }
+  }
+
+  private static void checkMessages(Phone host, Phone guest, int connection) throws Exception {
+    byte[] greeting = "hello".getBytes(StandardCharsets.UTF_8);
+    guest.send(0, greeting);
+    check(Arrays.equals(host.receive(connection), greeting), "Host receives the greeting");
+
+    byte[] payload = new byte[LARGE_MESSAGE_SIZE];
+    new Random(1).nextBytes(payload);
+    for (byte i = 0; i < 5; i++) host.send(connection, new byte[] {i});
+    host.send(connection, payload);
+    for (byte i = 0; i < 5; i++) {
+      check(Arrays.equals(guest.receive(0), new byte[] {i}), "Ordered delivery of packet " + i);
+    }
+    check(Arrays.equals(guest.receive(0), payload), "The 3 MiB packet arrives intact");
+  }
+
+  public static void main(String[] args) throws Exception {
+    int discoveryPort = 18125 + new Random().nextInt(1000);
+    Phone host = new Phone("Host Phone", discoveryPort);
+    Phone guest = new Phone("guest", discoveryPort);
+    try {
+      int port = host.lan.host(VERSION);
+      check(port > 0, "Host listens on port " + port);
+      String found = guest.discover(600);
+      check(found.contains("\"port\":" + port) && found.contains("\"fp\":\"" + VERSION + "\"")
+          && found.contains("Host_Phone"), "Discovery finds the expected host");
+      check(guest.lan.join("127.0.0.1", port), "Guest connects");
+      int connection = Integer.parseInt(host.await("o ").split(" ")[0]);
+      checkMessages(host, guest, connection);
+      guest.lan.close(0);
+      host.await("c " + connection);
+      guest.await("c 0");
+      System.out.println("ok   Both peers observe disconnect");
+    } finally {
+      guest.lan.stop();
+      host.lan.stop();
+    }
+    Phone late = new Phone("late", discoveryPort);
+    try {
+      check(late.discover(400).equals("[]"), "Stopped host disappears from discovery");
+    } finally {
+      late.lan.stop();
+    }
   }
 }

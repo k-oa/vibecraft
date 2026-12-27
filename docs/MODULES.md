@@ -1,95 +1,115 @@
-# Writing a module
+# Extending VibeCraft
 
-A module is one folder in `game/` that owns a feature on both sides. This page builds a small one, **mud**
-(cells next to water get muddy, and whoever walks there gets dirty for a while), to show every piece. Read ARCHITECTURE.md §3 first.
-(It is an exercise: this module does not exist. For elements that act on materials read docs/CHEMISTRY.md too.)
+A built-in module owns a feature from its declarations to its server rules and client presentation.
+The loader reads a source tree. There is no external package installer or automatic mod download.
 
-## 1. Declare it: `game/mud/module.js`
+## Choose the smallest extension
 
-Loaded by the server and every client, so it may not import code that needs the DOM or three.js.
+| Goal | Start with |
+| --- | --- |
+| A different sword that shares the moveset | Register an item with `kind: 'sword'` and its own material |
+| A material interaction | Add a property and a reaction using an existing effect |
+| A new source of help when air runs out | Register a rescue provider on the survival service |
+| A new persistent visual state during play | Declare a replicated component or cell layer |
+| A one-shot visual response | Use the effects service |
+| An independent simulation | Declare a module with a server system |
+
+Use an identity check for a specific authored object. Use a capability, item kind, material or
+relationship when unrelated content should be able to participate.
+
+## Walkthrough: add a server rule
+
+This example adds an operator command that counts active players. It needs the existing
+command and session services. It has no custom packet, client system or save data.
+
+Create a folder named `attendance` under `game/`. Put this declaration in its `module.js`.
 
 ```js
 export default {
-  name: 'mud',                          // = folder name
-  requires: ['core', 'player'],         // loaded first; refused with a clear error if missing
-  sides: ['server', 'client'],          // which of server.js / client.js exist
-  cellStates: {
-    mud: { type: 'u8' },                // sparse per-cell value, replicated (0 = clean)
-  },
-  components: {
-    // replicated to every client near the entity; 'owner' would send it only to the owning player
-    dirty: { sync: 'all', persist: true, fields: { seconds: 'f32' } },
-  },
-  messages: {
-    splat: { dir: 's2c', fields: { x: 'f32', y: 'f32', z: 'f32' } },   // a one-off event
-  },
-  resources: [],                        // extra shared/resources/*.json files it reads
+  name: 'attendance',
+  requires: ['core'],
+  sides: ['server'],
+  simulationVersion: 1,
 };
 ```
 
-Field types: `bool u8 u16 u32 i8 i16 i32 f32 f64 str`, typed arrays `u8[] … f64[]`, nested structs `{…}`,
-`{ $list: T }`, `{ $opt: T }` (see `shared/net/codec.js`). Field names may not start with `$`.
-
-## 2. Simulate it: `game/mud/server.js`
+Add a sibling `server.js` with a named system.
 
 ```js
-const mud = {
-  name: 'mud', order: 42,
-  deps: ['world', 'cellStates', 'ecs', 'events', 'sessions', 'system:chemistry', 'system:scheduler'],
-  create({ world, cellStates, ecs, events, sessions, 'system:chemistry': chemistry, 'system:scheduler': scheduler }) {
-    const layer = cellStates.layer('mud'), c = ecs.c;
-    events.on('block', (x, y, z, id, st, liq) => { if (liq) layer.set(x, y, z, 1); });
-    layer.onChange((x, y, z, v, old) => { if (v && !old) { scheduler.schedule('dry', x, y, z, 30); chemistry.emit('mud', x, y, z); } });
-    scheduler.on('dry', (x, y, z) => { if (!world.liquid(x, y, z)) layer.set(x, y, z, 0); });
-    return {
-      update(dt) {
-        for (const [e, s] of ecs.query('dirty')) if ((s.seconds -= dt) <= 0) c.dirty.delete(e);
+const attendance = {
+  name: 'attendance',
+  order: 5,
+  deps: ['commands', 'sessions'],
+  create({ commands, sessions }) {
+    commands.register('attendance', {
+      usage: '/attendance',
+      help: 'show connected player count',
+      op: true,
+      run() {
+        return String(sessions.size);
       },
-    };
+    });
+    return {};
   },
 };
-export default { systems: [mud] };
+
+export default { systems: [attendance] };
 ```
 
-Rules of thumb:
-- **Write state into components and layers; never send your own sync message for state.** Replication finds what
-  changed (it compares every replicated component with the previous tick) and sends it to the clients in range,
-  including snapshots for late joiners. Removing a component (`c.dirty.delete(e)`) is replicated too.
-- Handle client requests with `sessions.on('name', (session, msg) => …)`. Never trust `msg`: check reach and
-  inventory through `validator`. Item actions: `actions.register('name', (session, msg, item) => …)`.
-- Commands: `commands.register('dry', { usage, help, op: true, run(session, args) { return 'text'; } })`.
-- What is hurt, thrown, tapped, or seen and heard: `docs/RULES.md` has a system and a table for each. Do not decide it in the module.
-- Talk to other modules through `'system:<name>'` deps, services and events, never by importing their files.
-- Delays: `scheduler.schedule(kind, x, y, z, seconds, data)`; slow random changes: `randomTick.onBlock(id, fn)`.
-- Spawning things: add a prefab to `entities.json` and call `entities.spawn('name', pos, { vel, components })`.
+Add `'attendance'` once to `MODULES` in `game/modules.js`. Start a host and connect a guest.
+Check that the command reports two players, then one after the guest leaves.
+Remove the example folder and its list entry together when finished.
 
-## 3. Show it: `game/mud/client.js`
+## Dependencies and ownership
+
+- `requires` lists mandatory module names. Missing names, cycles and duplicate entries fail loading.
+- `deps` lists services needed by the factory. Request another system as `system:name`.
+- `order` schedules updates. Keep creation dependencies separate from tick order.
+- `sides` selects entry points. A shared declaration must load without browser globals.
+- `resources` lists extra JSON files by base name. Include new shared data in `sharedTables`
+  if the client and server must interpret it identically.
+- For optional interactions, publish a status or register a handler. Avoid requiring a species
+  just because it can receive a status. A successful manifest load still needs a runtime test.
+
+## Ownership across the connection
+
+Use components for state attached to a network entity. Use a cell layer for sparse state at a
+world position. Use messages for requests and transient information. A late joiner needs to
+see lasting state even if it missed the event that originally caused it.
 
 ```js
-const mudView = {
-  name: 'mudView', order: 45, deps: ['cellStates', 'ecs', 'renderer', 'net', 'ui'],
-  create({ cellStates, ecs, renderer, net, ui }) {
-    cellStates.layer('mud').onChange((x, y, z, v) => { /* add or remove a darker overlay at the cell */ });
-    ecs.onAdd('dirty', e => { /* drip particles on that entity (its model / rpos) */ });
-    net.on('splat', m => { /* one-off effect */ });
-    return { update(dt) { /* animate */ } };
-  },
-};
-export default { systems: [mudView] };
+components: {
+  toolCharge: { sync: 'owner', fields: { amount: 'u16' } },
+  lantern: { sync: 'all', fields: { lit: 'bool' } },
+},
+cellStates: {
+  residue: { type: 'u8' },
+},
 ```
 
-Client rules: replicated components appear in the client ECS with the same names (plus `net.id` = server id and
-`rpos` = smoothed position for prefab entities); the local player's own entity receives its `owner` components.
-Talk to the HUD only through `ui.set(key, value)` / `ui.say(text)`. Local, view-only console commands:
-`console.register(...)`. A client module may provide services: `export default { services: { name: k => value }, systems }`.
+The schema supports scalar types, arrays, nested structures, optional fields and lists.
+See [the codec](../shared/net/codec.js) for exact encodings. Names within a registry must be unique.
+Use a distinctive prefix for new declarations. The engine does not merge rival definitions.
 
-## 4. Turn it on
+## Compatibility at startup
 
-Add `'mud'` to `game/modules.js`. That is all: the server installs its systems, every client installs its own, the
-protocol includes its messages, components and layer, and the fingerprint changes so old clients are refused.
+The [schema](../shared/net/Schema.js) assigns protocol IDs by sorted name. The
+[content check](../shared/net/compatibility.js) combines the protocol fingerprint with the game
+version, module names, their simulation versions and selected shared tables. Both startup paths
+bind this value before connecting. LAN discovery and the server handshake use the bound value.
 
-## 5. Test it
+Module list order alone does not change this value. Keep the ordering of entries inside shared
+tables stable because registration order can affect numeric IDs. Documentation keys named
+`_doc` are skipped. Server options such as the listening port are local.
 
-`tools/tests/kit.mjs` gives `check('mud')` (`ok`, `end`) and `await arena()`: a real server whose errors fail the test, a fake client, and an empty stone floor to build on;
-`tools/tests/multiplayer.test.mjs` shows clients built from the real client mirrors. A module is done when it works
-with two clients and a late joiner, not just one: add a case there. Run `node tools/test.mjs`.
+Bump `simulationVersion` when a module changes shared behavior without changing a declaration
+or a checked table. The default is 1. The check cannot infer changes in arbitrary JavaScript.
+It checks compatibility, not authorship.
+
+## Verify the integration
+
+1. Run `node tools/test.mjs contracts codec` for loading and schema checks.
+2. Add a scenario under `tools/tests/` with a name ending in `.test.mjs`.
+3. Exercise two clients, a late join and a disconnect during an active action.
+4. Remove an unrelated optional module and verify the same behavior with the remaining dependencies.
+5. Run `node tools/test.mjs --all` and inspect any intermittent failures.

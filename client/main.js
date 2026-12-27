@@ -5,6 +5,7 @@ import { THREE } from './lib/three.js';
 import { loadResources } from '../shared/resources/index.js';
 import { ready } from '../shared/native/load.js';
 import { loadModules, systemsOf } from '../shared/modules.js';
+import { bindGameContent } from '../shared/net/compatibility.js';
 import { Container, Ecs, EventBus, Scheduler, installSystems } from '../shared/ecs/index.js';
 import { registerContent } from '../shared/registry/content.js';
 import { createTerrain } from '../shared/worldgen/Terrain.js';
@@ -52,6 +53,7 @@ addEventListener('unhandledrejection', e => showError(String(e.reason && e.reaso
 async function start() {
   const game = await loadModules('client');
   const resources = await loadResources(game.resources); await ready();   // the world generator (Rust)
+  bindGameContent(game, resources);
   const options = new Options();
   const net = await connect(game.schema);
   net.hold();   // keep messages until every system listens

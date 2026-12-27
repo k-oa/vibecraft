@@ -1,23 +1,32 @@
-# Working on VibeCraft
+# Contributor guide
 
-Voxel sandbox for Android (WebView) and the browser: plain ES modules, three.js r160, no build step, no dependencies; the heavy arithmetic is Rust, built and committed. ARCHITECTURE.md explains
-everything and has a table "to change X, look in Y": read the part you need, not the whole file.
+VibeCraft targets browsers and Android WebView. Use English for documentation, code comments
+and test descriptions. Read the [architecture](ARCHITECTURE.md) section for the subsystem being changed.
 
-## Where things are
-`shared/` rules both sides use, numbers in `shared/resources/*.json` · `server/` engine · `client/` engine, drawing, HUD · `game/<name>/` one feature
-each: `module.js` (what is sent), `server.js`, `client.js`. Systems are `{name, order, deps, create}`; ask for services by name in `deps`.
-Look in the JSON first: most tuning needs no code. Lines are long: search with the index, not with grep:
-```
-node tools/index.mjs glassBroke         who sends it, who hears it, with what (events messages components layers commands systems clips; also a whole kind: index.mjs events)
-node tools/index.mjs find 'cover\(' --in game/mimes     where it stands, with a little of the line around it
-```
-**Rust** (`rust/src`: world generator, caves, rivers, light, meshes, shadow maps, sight lines; ARCHITECTURE.md §7a): after a change `node tools/rust.mjs` (10 s) writes `shared/native/wasm.js`, commit it too.
-No Rust here? `apt install rustc-1.97 cargo-1.97 libstd-rust-1.97-dev-wasm32`. Numbers, blocks, biomes and trees need none of it.
-**The world must not change by accident**: `rust.test.mjs` compares it with `tools/tests/world.json`; meant: `node tools/tests/rust.test.mjs --write`.
-A block shape is one file in `shared/world/shapes/` (boxes, placing, turning, light, icon).
-**Animation**: read `docs/ANIMATION.md` before you touch one. A movement is a clip in `client/anim/clips/`; nothing else turns joints. In the game: `/zoo`.
-Everything has a material (`materials.json`): burning, conducting, wetness, floating follow from it for blocks, machine blocks, things and creatures alike
-(`docs/CHEMISTRY.md`). Never test a block, item or prefab name for that; give it a material or `props`, or ask `system:matter`.
+## Working agreements
+
+1. Describe the player-visible rule and its owner before adding a special case. Check the
+   [rule catalogue](docs/RULES.md) and [material model](docs/CHEMISTRY.md).
+2. Prefer a small data change when an existing service already implements the rule.
+   Declare real dependencies. Keep optional reactions independent of unrelated species.
+3. Use descriptive names for actors, targets, jobs and clocks. Reserve short names for local
+   coordinates and small mathematical expressions. Use two spaces, single quotes and one
+   statement per line. Prefer a named helper to a nested conditional with side effects.
+4. Keep server decisions separate from rendering. Test permissions and active state independently.
+   Reserve exclusive resources before delayed work. Finish each task through a cleanup path.
+5. Write a failing scenario first when possible. Include the unhappy path and verify resource
+   ownership after the action ends. Avoid changing balance, art or world generation by accident.
+
+## Navigate
+
+- `node tools/index.mjs glassBroke` traces senders and listeners.
+- `node tools/index.mjs systems` lists system declarations.
+- `node tools/index.mjs find 'cover' --in game/mimes` searches one feature.
+- Use [the module guide](docs/MODULES.md) for registration and [animation guide](docs/ANIMATION.md)
+  before changing clips. A block shape belongs in `shared/world/shapes/`.
+- After Rust changes, rebuild with `node tools/rust.mjs` and review the generated WebAssembly.
+  Check it with `node tools/rust.mjs --check`. Only regenerate the terrain baseline with
+  `node tools/tests/rust.test.mjs --write` after confirming a deliberate terrain change.
 
 ## Look at the game without clicking
 `node tools/dev/vc.mjs` starts a server and a headless Chrome by itself (about 10 s) and quits. Pictures go to /tmp/vc.
@@ -49,21 +58,33 @@ Console commands (`/help`; how they work: `server/services/Commands.js`), always
 command wants a position or mobs: `/tp river /go goblin /kill goblin 20`. Sums: `/fill me me+20 stone /tp me+0,20,0 /kill mobs-troll me.y`. Pipes: `/goblin 3 + me /go river` (new ones), `/goblin.1 + me /go river` (the nearest; `.3` = the nearest three), `/list goblin /go me` (all). `/go` lists places, `/spawn` mobs. Useful: `/fly /god /time 12:00
 /weather storm now /testriver /chem fire|wet|dry|shock /hitbox /eyes /ears /mind /sneak /troll forest hungry|neutral|playful|stone|angry|friend /mime showman|copycat|trickster|angry|friend|scared|balloons|two [act] /succubus shorts|trousers face|dip|behind|lift kiss|leap|smoke|claw /mermaid friend|shy splash|steal|tug|sing /go mermaid_rock /biome /zoo`. Biomes: edit the table in `tools/dev/biomes.py`, run it.
 
-## Test
-```
-node tools/test.mjs                  only what the changes since the last good run can concern (it knows which functions each test ran)
-node tools/test.mjs belts gob        by name    --all everything (6 to 7 minutes)    --quick smaller worlds    --list what would run and why    -v all output
-node tools/test.mjs belts --seeds 5  with other dice: does it only pass by luck? The dice are the same every time otherwise, also with node tools/tests/belts.test.mjs
-```
-A new test: `import { check, arena } from './kit.mjs'` (server, player and an empty floor in one line); it is found by its name `*.test.mjs`. Limits on time: times `pace()`.
+## Test a change
 
-## Before finishing
-- `node tools/release.mjs 0.49.0`: version in both files, versionCode, all checks, network test, APK, source zip. Longer than 10 minutes in one go here: run `node tools/test.mjs --all` and
-  then `release.mjs 0.49.0 --quick`.
-- `node tools/release.mjs merge 'Title' text.md` after committing, and only when asked to merge.
-- Update README.md / ARCHITECTURE.md when behaviour changes.
+| Command | Scope |
+| --- | --- |
+| `node tools/test.mjs --list` | Show selected suites and reasons |
+| `node tools/test.mjs contracts lifecycle` | Shared rules, clock, two players and task cleanup |
+| `node tools/test.mjs --quick` | Smaller checks during iteration |
+| `node tools/test.mjs mermaids --seeds 5` | Repeat a scenario with controlled random sequences |
+| `node tools/test.mjs --all --jobs 3` | All Node suites, with physics and stress measured separately |
+| `sh tools/check.sh` | Node, Rust source stamp and desktop LAN when a JDK is available |
 
-## Things that have bitten before
+Use `check` and `arena` from `tools/tests/kit.mjs`. Call `floor()` to place a clean test floor.
+Use named scenarios with a setup, one action and observable assertions. Check the log for intermittent
+failures even after a successful exit. Reproduce the original seed before changing a timing budget.
+
+For the browser LAN check, serve the repository on port 8123 and run
+`node tools/tests/browser/lan.mjs` with Playwright and Chromium installed. Set `VC_PLAYWRIGHT`
+to an importable module path and `VC_CHROME` to a browser executable when using a custom installation.
+The browser test uses a fake LAN bridge. The Java test exercises the transport itself.
+
+## Review before delivery
+
+Check the diff for accidental assets, cache files and unrelated changes. Report tests actually run,
+including skipped platforms. Keep release tooling, version changes and publishing separate from
+ordinary development. A release command can rewrite files and build packages.
+
+## Implementation pitfalls
 - No graphics card: a drawn frame is slow. Freeze, `vc.step` (draws only the last frame), small pictures. Thousands of drawn frames lose the GPU context.
 - `Math.sin(x) ** .7` is NaN for negative sines and makes characters vanish: wrap it in `Math.max(0, ...)`.
 - A `//` comment inside a shader or a long line eats the rest of the line: use `/* */` there. `tools/test.mjs` finds it and fails.

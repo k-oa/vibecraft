@@ -12,6 +12,7 @@ import { Current } from '../shared/physics/Current.js';
 import { Carry } from '../shared/physics/Carry.js';
 import { Courses } from '../shared/physics/Courses.js';
 import { loadModules, systemsOf } from '../shared/modules.js';
+import { bindGameContent } from '../shared/net/compatibility.js';
 import { ServerWorld } from './world/ServerWorld.js';
 import { Generator } from './world/Generator.js';
 import { TileShare } from '../shared/worldgen/TileShare.js';
@@ -42,6 +43,7 @@ export const newSeed = () => (Math.random() * 4294967296 | 0) || 1;
  */
 export async function createServer(resources, { seed, game, onError, onPerf, helper } = {}) {
   game ||= await loadModules('server');
+  bindGameContent(game, resources);
   const report = onError || ((where, err) => console.error(where + ':', err));
   const k = new Container(), schema = game.schema;
   const worldgenCfg = { ...resources.worldgen, seed: seed ?? resources.worldgen.seed };
@@ -83,7 +85,7 @@ export async function createServer(resources, { seed, game, onError, onPerf, hel
   let nextSession = 1;
   function onHello(ep, m) {
     if (m.fingerprint !== schema.fingerprint) {
-      ep.send('kick', { reason: `Client and server differ (protocol ${m.fingerprint} vs ${schema.fingerprint}): update the game or check game/modules.js.` });
+      ep.send('kick', { reason: `Client and server differ (game data or protocol ${m.fingerprint} vs ${schema.fingerprint}): update the game or check game/modules.js.` });
       return null;
     }
     const id = nextSession++, e = ecs.spawn(), c = ecs.c;
