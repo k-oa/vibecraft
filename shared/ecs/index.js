@@ -1,3 +1,5 @@
+import { tickOrder } from './schedule.js';
+
 // ECS + events + a tiny dependency-injection container. Used by both the client and the server.
 //
 // Entities are numbers. Components live in stores: ecs.c.<name> is a Map<entity, data> created on first use
@@ -109,7 +111,11 @@ export class Container {
  * depends on 'system:<x>' is created after x (install order no longer has to be maintained by hand).
  */
 export function installSystems(container, scheduler, defs) {
-  const byName = new Map(defs.map(d => [d.name, d])), done = new Set(), out = [];
+  const byName = new Map(), done = new Set(), out = [];
+  for (const def of defs) {
+    if (byName.has(def.name) || container.has('system:' + def.name)) throw new Error('Two systems named ' + def.name);
+    byName.set(def.name, def);
+  }
   const visit = (d, stack) => {
     if (done.has(d.name)) return;
     if (stack.includes(d.name)) throw new Error('System dependency cycle: ' + [...stack, d.name].join(' -> '));
@@ -121,12 +127,12 @@ export function installSystems(container, scheduler, defs) {
     done.add(d.name); out.push(d);
   };
   for (const d of defs) visit(d, []);
+  const order = tickOrder(out);
   for (const def of out) {
-    if (container.has('system:' + def.name)) throw new Error('Two systems named ' + def.name);
     let sys;
     try { sys = def.create(container.pick(def.deps || []), container); } catch (e) { e.message = `creating system ${def.name}: ${e.message}`; throw e; }
     sys.name = def.name; sys.order = def.order ?? 50; sys.module = def.module;
-    scheduler.add(sys);
     container.value('system:' + def.name, sys);
   }
+  for (const name of order) scheduler.add(container.get('system:' + name));
 }

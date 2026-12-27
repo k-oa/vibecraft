@@ -5,7 +5,7 @@ export default {
   definitions: {
     materials: { 'demo:copper': { conducts: true } },
     blocks: [{
-      name: 'demo:copper_block', id: 244, material: 'demo:copper',
+      name: 'demo:copper_block', material: 'demo:copper',
       label: 'Copper', hardness: 2, textures: { all: 'iron' }, cat: 'stone',
     }],
   },

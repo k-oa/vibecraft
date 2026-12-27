@@ -4,6 +4,7 @@ import { createRescueRegistry } from './rescue.js';
 const survival = {
   name: 'survival',
   order: 52,
+  afterIfPresent: ['physicsWorld'],
   deps: ['ecs', 'events', 'sessions', 'world', 'terrain', 'registry', 'items', 'resources', 'commands', 'wind',
     'cellStates', 'spawn', 'system:players', 'system:weather', 'system:time', 'system:matter', 'system:fire',
     'system:harm', 'system:status'

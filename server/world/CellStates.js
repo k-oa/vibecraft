@@ -57,7 +57,7 @@ export class CellStates {
       const ck = colKey(col.cx, col.cz);
       for (const L of this.layers.values()) {
         const keys = [...L.inColumn(ck)]; if (!keys.length) continue;
-        if (L.def.persist) (extra.cellStates ||= {})[L.name] = keys.map(k => { cellFromKey(k, c); return [localIndex(c[0], c[1], c[2]), L.cells.get(k)]; });
+        if (L.def.persist) (extra.cellStates ||= {})[L.name] = keys.map(k => { cellFromKey(k, c); return [localIndex(c[0], c[1], c[2]), L.snapshotValue?.(k) ?? L.cells.get(k)]; });
         for (const k of keys) { cellFromKey(k, c); L.set(c[0], c[1], c[2], 0); }
       }
     });

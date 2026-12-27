@@ -7,6 +7,7 @@
 //   client.js   flames, drips, wet prints and sparks on whatever burns, is wet or live
 export default {
   name: 'chemistry',
+  simulationVersion: 2,
   requires: ['core', 'player', 'entities'],
   sides: ['server', 'client'],
   resources: ['reactions'],

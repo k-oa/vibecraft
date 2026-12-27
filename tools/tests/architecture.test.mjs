@@ -63,7 +63,7 @@ async function checkWithoutElectricity() {
   }
   const { server } = await testServer({ modules, extensions, animals: false });
   server.tick();
-  ok(server.container.get('registry').id('demo:copper_block') === 244, 'copper loads without electricity or its dependents');
+  ok(server.container.get('registry').id('demo:copper_block') > 0, 'copper loads without electricity or its dependents');
 }
 
 async function connect(schema, transport, name) {
@@ -112,8 +112,9 @@ async function checkWorld() {
     await join('one');
     for (let i = 0; i < 40; i++) server.tick();
     const [x, , z] = server.spawn.map(Math.floor), y = 150;
+    const copper = get('registry').id('demo:copper_block');
     const pos = [x, y, z], wood = get('registry').id('wood');
-    world.set(...pos, 244, 0);
+    world.set(...pos, copper, 0);
     ok(shock.shock(...pos), 'electricity discovers copper through material properties');
     world.set(...pos, wood, 0);
     ok(fire.ignite(...pos, 2), 'dry wood ignites');
@@ -130,13 +131,22 @@ async function checkWorld() {
     ok(value > 0 && [localCells, ...clients.map(t => t.cells)].every(m => wet(m) === value),
       'local client and two WebSocket clients agree on block moisture');
     const cx = Math.floor(x / 16), cz = Math.floor(z / 16);
+    matter.moisture.update(5);
+    const partial = matter.moisture.get(...pos);
+    ok(partial < value && partial > 80, 'exact moisture decreases between replicated thresholds');
     world.unloadColumn(colKey(cx, cz));
     world.loadColumn(cx, cz);
-    ok(matter.moisture.get(...pos) === value, 'column reload restores block moisture');
+    ok(matter.moisture.get(...pos) === partial, 'column reload restores exact block moisture');
+    matter.moisture.soak(...pos);
+    matter.moisture.update(4);
+    matter.moisture.soak(...pos);
+    matter.moisture.update(19);
+    ok(matter.moisture.get(...pos) < 60 && matter.moisture.get(...pos) >= 40,
+      'repeated pours reset the deadline before the ignition threshold');
     matter.moisture.update(50);
     ok(!matter.moisture.get(...pos) && fire.ignite(...pos, 2), 'drying restores ignition');
     matter.moisture.soak(...pos);
-    world.set(...pos, 244, 0);
+    world.set(...pos, copper, 0);
     ok(!matter.moisture.get(...pos), 'replacement block starts dry');
   } finally {
     for (const { transport } of clients) transport.close();

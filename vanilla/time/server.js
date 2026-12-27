@@ -5,6 +5,7 @@ import { cyclePosition, formatClock, parseClock } from './clock.js';
 const time = {
   name: 'time',
   order: 3,
+  afterIfPresent: ['weather'],
   deps: ['sessions', 'events', 'commands', 'rules'],
   create({ sessions, events, commands, rules }) {
     let cycle = rules.time.daySeconds,
