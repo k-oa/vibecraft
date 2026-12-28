@@ -21,6 +21,7 @@ export const MODULES = [
   'harm',          // the one way to be hurt: blows, blasts, falls, fire, for animals, players and glass alike
   'electricity',   // shock waves through conductors
   'rotation',      // water wheels, shafts, generators
+  'yellow',        // experimental power and numeric signals
   'windmill',      // blocks on a windmill are its sails: the wind turns them
   'belts',         // belts over shafts: they turn them, and carry what lies on them
   'glue',          // the slimeball: joins machines to each other and to the world

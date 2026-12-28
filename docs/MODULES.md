@@ -25,7 +25,7 @@ const resources = await loadGameResources(game);
 The [example pack](../tools/tests/fixtures/copper/module.js) contributes a material and a
 block through `definitions`. Each addition uses the module name as a namespace. Omit the numeric block ID for new content. The loader reserves explicit IDs first,
 then assigns remaining names in sorted order above the base table. The current byte format
-leaves 12 automatic slots (244 through 255). Existing explicit IDs still work. Use
+leaves 12 automatic slots (244 through 255). The yellow module uses seven, leaving five for other packs. Existing explicit IDs still work. Use
 `registry.id('demo:copper_block')` at runtime. Never store that number as the block's identity. For Android,
 include any external pack in the assets copied by `build.sh`. Test fixtures are excluded by default.
 

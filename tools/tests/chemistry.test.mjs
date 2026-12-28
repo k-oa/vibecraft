@@ -8,16 +8,17 @@ import { stateCells, unpack } from '../../vanilla/physics/cells.js';
 const { ok, end } = check('chemistry');
 // ---- what does not exist yet: only JSON
 const patch = res => {
+  const nextId = Math.max(...res.blocks.blocks.map(block => block.id)) + 1;
   res.blocks = {
     ...res.blocks,
     blocks: [...res.blocks.blocks, {
-      id: 250,
+      id: nextId,
       name: 'door',
       material: 'wood',
       shape: 'slab',
       textures: { all: 'wood_side' }
     }, {
-      id: 251,
+      id: nextId + 1,
       name: 'rubber_block',
       material: 'rubber',
       textures: { all: 'iron' }

@@ -22,6 +22,11 @@ A seed recreates terrain. It does not restore a previous session's structures or
 For Android, see the toolchain requirements in [build.sh](build.sh). Running `./build.sh` produces
 `VibeCraft.apk`. The app can discover a compatible host on the same Wi-Fi network. Keep the host open.
 
+## Try yellow electricity
+
+[Build a test circuit](docs/YELLOW.md) with a battery, a lamp and a variable-speed motor.
+The same yellow cable supplies power and displays a signal from 0 to 15.
+
 ## Play together
 
 Keep the HTTP server running and start the dedicated simulation in another terminal.

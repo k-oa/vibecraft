@@ -73,6 +73,7 @@ const rotation = {
     }
 
     function step(dt) {
+      events.emit('beforeRotationStep', dt);
       if (!placed.size && !matter.grids.size) { if (speeds.size) speeds.clear(); return; }
       const all = nodes(), wheels = [...all.values()].filter(n => n.kind === 'wheel'), done = new Set(), gens = new Map(), next = new Map(), near = (n, d) => beside(all, n, d); let watch = null; if (hands.size) letGo(all); before?.(all);
       for (const n0 of all.values()) {
