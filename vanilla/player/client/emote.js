@@ -19,7 +19,7 @@ export default {
   create({ ecs, player, ui, net, replica }) {
     const c = ecs.c; let rsel = -1;
     const radial = EMOTES.map((e, i) => ({ icon: e.icon, label: e.label, on: true, run: () => play(i) }));
-    ui.set('emotes', radial);   // the social panel lists the same entries (client/ui/Hud.js)
+    ui.set('emotes', radial);   // the corner button shows the same entries (client/ui/Hud.js)
     net.on('emote_play', m => { const e = replica.local(m.entity); if (e !== undefined && c.model.has(e)) play(m.id, e); });
     function play(i, who = player) {
       const e = EMOTES[i]; if (!e) return;

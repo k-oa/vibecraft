@@ -13,10 +13,10 @@ export default {
         const p = c.transform.get(player).pos, v = c.view.get(player), cp = Math.cos(v.pitch);
         fwd.set(-Math.sin(v.yaw) * cp, Math.sin(v.pitch), -Math.cos(v.yaw) * cp);
         const d = c.model.get(player)?.dims, eh = d ? d.eye : 1.62;   // eye height follows the character's size
-        eye.set(p.x, p.y + (c.transform.get(player).stepOffset || 0) + (v.first || v.aim ? eh : eh - .07) - .24 * (c.model.get(player)?.crouch || 0) - .2 * (v.first ? 0 : v.calm || 0) - (v.first || v.aim ? v.low || 0 : 0), p.z);   // eased over stair steps (movement.js). low: one sits (life.js)
+        eye.set(p.x, p.y + (c.transform.get(player).stepOffset || 0) + (v.first || v.aim ? eh : eh - .07) - .24 * (c.model.get(player)?.crouch || 0) - (v.first || v.aim ? v.low || 0 : 0), p.z);   // eased over stair steps (movement.js). low: one sits (life.js)
         // v.soft: on the back of something that moves (vanilla/trolls) the camera follows softly, so one sees how one is flung about
         if (v.soft) lag.add(was).sub(eye).clampLength(0, 1.4); lag.multiplyScalar(Math.exp(-dt * (v.soft ? 9 : 13))); was.copy(eye); eye.add(lag);
-        const far = Math.max(1.6, v.dist - (v.near || 0)) + (v.pull || 0) + 1.1 * (v.calm || 0) ** 2; let dist = far;   // pull: a move may ask for more room (vanilla/combat)
+        const far = Math.max(1.6, v.dist - (v.near || 0)) + (v.pull || 0); let dist = far;   // pull: a move may ask for more room (vanilla/combat)
         // v.outside (dying, waking up): never from one's own eyes. Large things do not count then, and in a tight spot it looks for a side with room
         const out = v.outside > 0; if (out) { v.outside -= dt; const room = (yaw, pitch) => { const c = Math.cos(pitch); for (let d = .1; d < 2.4; d += .15) if (physics.pointSolid(eye.x + Math.sin(yaw) * c * d, eye.y - Math.sin(pitch) * d, eye.z + Math.cos(yaw) * c * d)) return d; return 2.4; };
           if (room(v.yaw, v.pitch) < 1.6) { let best = 0, by = v.yaw, bp = v.pitch; for (const pt of [-.35, -.8, -1.25]) for (const a of [0, .8, -.8, 1.6, -1.6, 3.1]) { const k = room(v.yaw + a, pt) - Math.abs(a) * .1; if (k > best) { best = k; by = v.yaw + a; bp = pt; } } v.yaw += (by - v.yaw) * Math.min(1, dt * 6); v.pitch += (bp - v.pitch) * Math.min(1, dt * 6); } }

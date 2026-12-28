@@ -17,41 +17,35 @@ export function loadSaved(opts) { try { const s = JSON.parse(localStorage.getIte
 function save(app) { try { localStorage.setItem(STORE, JSON.stringify({ ...app, v: 2 })); } catch (e) { /* storage unavailable (private mode): the look still applies this session */ } }
 
 const CSS = `
-#creator{position:fixed;inset:0;z-index:50;display:none;font-size:14px}
+#creator{position:fixed;inset:0;z-index:50;display:none;font-size:var(--t)}
 #creator .cr-view{position:absolute;inset:0;touch-action:none}
-#creator .cr-panel{position:absolute;right:10px;top:10px;bottom:10px;width:min(440px,48vw);background:var(--panel);border-radius:24px;box-shadow:inset 0 0 0 2px var(--line);display:flex;flex-direction:column;overflow:hidden}
+#creator .cr-panel{position:absolute;right:10px;top:10px;bottom:10px;width:min(440px,48vw);display:flex;flex-direction:column;overflow:hidden}
 #creator .cr-tabs{display:flex;gap:4px;padding:10px 10px 8px}
-#creator .cr-tabs b{flex:1;min-width:0;padding:5px 2px 6px;border-radius:14px;background:var(--raise);display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;transition:transform .15s cubic-bezier(.2,1.6,.4,1)}
-#creator .cr-tabs b.on{background:var(--accSoft);box-shadow:inset 0 0 0 2px var(--acc)}
+#creator .cr-tabs b{flex:1;min-width:0;padding:5px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:var(--t);cursor:pointer;white-space:nowrap}
 #creator .cr-body{flex:1;overflow:auto;padding:0 14px 12px;touch-action:pan-y;overscroll-behavior:contain}
-#creator h4{margin:14px 0 7px;font-size:14px;font-weight:800;color:var(--dim)}
+#creator h4{margin:14px 0 7px;font-size:var(--t);color:var(--pDim)}
 #creator .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#creator .chip{padding:8px 13px;border-radius:13px;background:var(--raise);cursor:pointer;display:flex;align-items:center;gap:6px}
-#creator .chip.on,#creator .seg b.on,#creator .cell.on{background:var(--accSoft);box-shadow:inset 0 0 0 2px var(--acc)}
+#creator .chip{padding:8px 13px;cursor:pointer;display:flex;align-items:center;gap:6px}
 #creator .grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
-#creator .cell{background:var(--raise);border-radius:14px;padding:8px 3px 7px;text-align:center;cursor:pointer;font-size:11px;line-height:1.1;color:var(--dim);min-width:0}
-#creator .cell.on{color:var(--ink)}
+#creator .cell{background:var(--row);padding:8px 3px 7px;text-align:center;cursor:pointer;font-size:var(--ts);line-height:1.1;color:var(--dim);min-width:0}
 #creator .cell img{width:64px;height:64px;display:block;margin:0 auto 2px}
 #creator .cell img:not([src]){opacity:0}
 #creator .cell img.doll{width:60px;height:120px;margin-top:-6px}
-#creator .hint{margin:8px 0 0;font-size:12px;color:var(--dim)}
-#creator .sw{width:34px;height:34px;border-radius:11px;cursor:pointer;box-shadow:inset 0 0 0 2px #0003}
+#creator .hint{margin:8px 0 0;font-size:var(--t);color:var(--pDim)}
+#creator .sw{width:34px;height:34px;cursor:pointer;box-shadow:inset 0 0 0 2px #2e222f33}
 #creator .sw.on{box-shadow:0 0 0 2px var(--panel),0 0 0 5px var(--acc)}
 #creator input[type=color]{width:38px;height:38px;border:none;background:none;padding:0;cursor:pointer}
-#creator input[type=color]::-webkit-color-swatch{border:2px dashed #fff9;border-radius:11px}
-#creator .lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+#creator input[type=color]::-webkit-color-swatch{border:2px dashed #fff9;}
+#creator .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:var(--t);color:var(--pDim)}#creator .lbl h4{color:inherit}
 #creator .seg{display:flex;gap:6px;width:max-content}
-#creator .seg b{padding:8px 16px;border-radius:13px;background:var(--raise);cursor:pointer;display:flex;align-items:center;gap:6px}
-#creator .chip:active,#creator .seg b:active,#creator .cell:active,#creator .sw:active,#creator .btn:active,#creator .cr-tabs b:active{transform:scale(.93)}
-#creator .chip,#creator .seg b,#creator .cell,#creator .sw,#creator .btn{transition:transform .14s cubic-bezier(.2,1.6,.4,1)}
+#creator .seg b{padding:8px 16px;cursor:pointer;display:flex;align-items:center;gap:6px}
 #creator .cr-foot{display:flex;gap:8px;padding:10px}
-#creator .btn{flex:1;height:48px;border-radius:15px;background:var(--raise2);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:15px;cursor:pointer}
-#creator .btn.ok{background:#3f7d1f;box-shadow:inset 0 0 0 2px var(--green)}
+#creator .btn{flex:1;height:48px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:var(--t);cursor:pointer}
+#creator .btn.ok{color:#fff;background:#239063;box-shadow:inset 0 0 0 var(--d) var(--ink0),inset 0 calc(var(--d)*2) 0 #1ebc73,inset 0 calc(var(--d)*-2) 0 #165a4c}
 #creator .cr-tool{position:absolute;left:12px;top:12px;bottom:12px;display:flex;gap:6px}
 #creator .cr-tool .row{flex-direction:column;flex-wrap:wrap;max-height:100%;align-content:flex-start}
-#creator .cr-tool .chip{background:var(--glass);padding:5px}
-#creator .cr-tool .chip.on{background:#4d4420e6}
-@media (max-height:460px){#creator .cr-tool .ic{width:16px;height:16px}#creator .cr-tool .chip{padding:9px}#creator .cr-tool .row{gap:4px}}
+#creator .cr-tool .chip{padding:5px}
+@media (max-height:460px){#creator .cr-tool .chip{padding:6px}#creator .cr-tool .row{gap:4px}}
 @media (max-aspect-ratio:1/1){#creator .cr-panel{left:10px;top:auto;width:auto;height:55vh}#creator .cr-tool{bottom:calc(55vh + 20px)}}
 `;
 
@@ -132,14 +126,15 @@ export default {
 
     // ---- controls
     const set = (patch, full = true) => { Object.assign(work, patch); work = sanitize(work, opts); rebuildPreview(); if (full) render(); };
+    const tall = i => ['Small', 'Medium', 'Tall'][i] ?? i + 1;
     const chips = (field, list, label = x => x.label) => `<div class="row">${list.map((x, i) => `<b class="chip${work[field] === i ? ' on' : ''}" data-f="${field}" data-v="${i}">${label(x, i)}</b>`).join('')}</div>`;
     const seg = (field, items) => `<div class="seg">${items.map(([v, l]) => `<b class="${work[field] === v ? 'on' : ''}" data-f="${field}" data-v="${v}">${l}</b>`).join('')}</div>`;
     const colors = (field, palette) => `<div class="row">${palette.map(col => `<div class="sw${work[field] === col ? ' on' : ''}" style="background:${hex(col)}" data-f="${field}" data-v="${col}"></div>`).join('')}<input type="color" data-color="${field}" value="${hex(work[field])}"></div>`;
-    const slider = (field, label) => `<div class="lbl"><span>${label}</span><span>${work[field]}%</span></div><input type="range" min="0" max="100" data-range="${field}" value="${work[field]}">`;
+    const slider = (field, label) => `<div class="lbl"><span>${label}</span><span>${work[field]}%</span></div><input type="range" style="--v:${work[field]}%" min="0" max="100" data-range="${field}" value="${work[field]}">`;
     const grid = (field, list, img) => `<div class="grid ${img}">${list.map((x, i) => x.mob ? '' : `<div class="cell${work[field] === i ? ' on' : ''}" data-f="${field}" data-v="${i}">${img ? thumbHTML(sanitize({ ...work, [field]: i, ...(field === 'outfit' ? wearing(i) : {}) }, opts), img) : ''}${x.label}</div>`).join('')}</div>`;
     const TABS = {
       body: () => `<h4>Body</h4>${seg('gender', opts.genders.map((g, i) => [i, icon(g.icon) + g.label]))}
-        <h4>Height</h4><div class="lbl"><span>${opts.sizes.join(' · ')} px</span><span>${opts.sizes[work.size]} px</span></div><input type="range" min="0" max="${opts.sizes.length - 1}" step="1" data-range="size" value="${work.size}">
+        <div class="lbl"><h4>Height</h4><span>${tall(work.size)}</span></div><input type="range" style="--v:${work.size / (opts.sizes.length - 1) * 100}%" min="0" max="${opts.sizes.length - 1}" step="1" data-range="size" value="${work.size}">
         <h4>Skin</h4>${colors('skin', opts.palettes.skin)}`,
       face: () => `<h4>Eyes</h4>${grid('eyes', opts.eyes, 'head')}<h4>Eye color</h4>${colors('eyeColor', opts.palettes.eyes)}
         <h4>Eye position</h4>${seg('eyeY', [[-1, 'Up'], [0, 'Middle'], [1, 'Down']])} <div style="height:6px"></div>${seg('eyeGap', [[0, 'Apart'], [1, 'Close']])}
@@ -175,8 +170,8 @@ export default {
       set(patch);
     });
     root.addEventListener('input', e => {
-      const r = e.target.dataset.range, col = e.target.dataset.color;
-      if (r) { set({ [r]: +e.target.value }, false); const l = e.target.previousElementSibling; if (l && r !== 'size') l.lastChild.textContent = work[r] + '%'; else if (l) l.lastChild.textContent = opts.sizes[work.size] + ' px'; }
+      const r = e.target.dataset.range, col = e.target.dataset.color; if (r) e.target.style.setProperty('--v', (e.target.value - e.target.min) / (e.target.max - e.target.min) * 100 + '%');
+      if (r) { set({ [r]: +e.target.value }, false); const l = e.target.previousElementSibling; if (l && r !== 'size') l.lastChild.textContent = work[r] + '%'; else if (l) l.lastChild.textContent = tall(work.size); }
       if (col) set({ [col]: parseInt(e.target.value.slice(1), 16) }, false);
     });
     root.addEventListener('change', e => { if (e.target.dataset.color || e.target.dataset.range) render(); });

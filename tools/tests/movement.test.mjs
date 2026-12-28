@@ -251,4 +251,10 @@ ok(ledge.airborne > 5, `walking off a ledge still falls (${ledge.airborne} frame
   physics.extraBoxes = old;
 }
 
+{ // a jump pressed a moment after running off an edge still counts; pressed later, it does not
+  const y = 200; for (let x = X - 1; x <= X + 1; x++) for (let z = Z; z <= Z + 6; z++) world.set(x, y - 1, z, id('stone'));
+  const off = wait => { const p = { x: X + .5, y, z: Z + 1.5 }, b = { vx: 0, vy: 0, vz: 0, ground: true, wet: false, jumps: 0, baseY: y, jumpPrev: false }, dt = 1 / 60, go = jump => movement.step(p, b, { mx: 0, mz: -1, jump }, 0, dt); let n = 0; while (b.ground && n++ < 200) go(false); for (let t = dt; t < wait; t += dt) go(false); go(true); return b; };
+  const soon = off(.06), late = off(.3); ok(soon.vy > 5 && soon.jumps === 1 && !soon.glide, `pressed .06 s after the edge: jumps (${soon.vy.toFixed(1)})`); ok(late.vy < 0, 'pressed .3 s after it: too late to jump');
+  const again = off(.06); let n = 0; const p = { x: X + .5, y: y + 5, z: Z + 1.5 }; movement.step(p, again, { mx: 0, mz: 0, jump: false }, 0, 1 / 60); movement.step(p, again, { mx: 0, mz: 0, jump: true }, 0, 1 / 60); n = again.vy; ok(n < soon.vy, 'only once'); 
+}
 end();

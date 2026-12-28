@@ -150,7 +150,7 @@ shapes drawn as rows of characters. After a change: `node tools/dev/vc.mjs flick
 **Going down** is `vanilla/survival/deaths.js`: one table entry per cause (`WAYS`), started by `plight.d` = cause + 16 * a die, so everybody sees the same
 fall; its clip (layer `FULL`) leaves nothing to the others, and `m.dead` tells the other systems to stay out. `m.soot` (0..1) blackens a character, `m.flash` whitens it.
 **Sitting**: `sitting.js` finds the ledge, the clips `sit.*` do the rest. `view.calm` (0..1) is the quiet
-view while seated: the HUD fades (`body.calm`), `vista()` picks an open angle, music and drifting petals thicken.
+view while seated: music and drifting petals thicken; camera and HUD stay as they are.
 
 **Events.** Server: `'block' (x,y,z,id,state,liq)` after every world write, `'blockChanged' (x,y,z,id,oldId)` when the block itself changed, `'columnLoaded'`, `'columnUnloading'`,
 `'join'`, `'leave'`, `'unanchored'`, `'pickedUp'`, `'cooked'`, `'entitySpawned'`. Client: `'tool'` (selection changed),
@@ -907,8 +907,13 @@ a force at the block in `forces`), steering (a seat that turns wheels), ropes (R
 damage from heavy fast bodies, and meshing big grids in the mesher worker (today: one simple mesh per grid on the main
 thread, rebuilt when its blocks change).
 
-**UI.** Redesigned: pixel outline icons (`client/ui/icons.js`, no emoji anywhere) on smooth panels, tokens at the top of
-`client/style.css`, Nunito embedded (OFL). Systems talk to it only through `UiState` keys and events.
+**UI.** Rule: show what is of use now, answer every touch, explain nothing that explains itself. What one plays with (class `ctl`) is smooth and round; windows are flat and square. Being read comes before style. Text is Nunito, embedded (OFL).
+Signs: `client/ui/glyphs.js`; pictures of things: `client/ui/icons.js`; looks of the windows: `client/ui/themes.js` (option `theme`, readable by test). Tokens at the top of `client/style.css`. Systems talk to the HUD only through `UiState` keys and events.
+Right thumb: jump keeps its corner whatever is in the hand and shows what a press does now (ui `jumpDoes`); the low move (sneak, dodge) is below it; the big button (`#attack`) is the sword's, and with the option `handButton` everything else's.
+Stick: appears where the thumb comes down and stays; the runner (sprint lock) stands 74 px above its ring while one pushes straight forward, and counts at once. The corner button (`Hud.corner`): a tap opens the menu; held or pulled, it shows the emotes on a quarter of a circle.
+Camera: only the player's finger turns it. Nothing takes the view or the buttons away. Signs in the world (`vanilla/player/client/coach.js`) are left out where they would cover somebody.
+Android's back closes the open window or opens the menu (`vibecraftBack`, client/main.js). `SIDE=ui sh build.sh` builds a second app beside the installed one.
+**Two bags.** `/debug` is creative (`abilities.creative`, granted by the server to operators): every block without end, `Hud.js` shows the creative bag. Everybody else survives: `vanilla/bag`, see docs/SURVIVAL.md.
 
 **Player model.** Done: see §12.
 

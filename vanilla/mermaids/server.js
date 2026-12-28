@@ -568,7 +568,7 @@ const mermaids = {
     // ---- something from the land for something from the deep
     function offer(u, s, item) {
       if (sessions.get(s.id) !== s || u.hop || u.loot || !WANTS[item] || ['save', 'trade', 'tug'].includes(u.job?.k)) return;
-      const counted = items.byName.get(item)?.kind === 'food';
+      const counted = items.byName.get(item)?.kind === 'food' || !players.creative(s);
       if (counted && players.take(s, item, 1) === false) return;
       const value = WANTS[item];
       fx('fond', at(u.e), u.e);
@@ -911,7 +911,7 @@ const mermaids = {
           if (!s.robbed && d < 3 && held(s) === J.item) {
             const heldItem = items.byName.get(J.item);
             const item = heldItem?.consumes || J.item;
-            const counted = heldItem?.kind === 'food' || !!heldItem?.consumes;
+            const counted = heldItem?.kind === 'food' || !!heldItem?.consumes || !players.creative(s);
             if (counted && !players.take(s, item, 1)) return rest(u);
             u.loot = { s, item, counted };
             s.robbed = J.item;

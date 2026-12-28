@@ -16,7 +16,7 @@ const STEP_EASE = 18;   // 1/s: how fast the camera catches up after a step (Min
 export default {
   name: 'movement', order: 20, deps: ['events', 'registry', 'world', 'ecs', 'player', 'movement', 'system:climb', 'net', 'serverConfig', 'flight', 'physics', 'rules', 'hotbar', 'ui', 'options'],
   create({ events, registry, world, ecs, player, movement, 'system:climb': climb, net, serverConfig, flight, physics, rules, hotbar, ui, options }) {
-    let wasGlide = false, firstBefore = false, lastStamina = -1;
+    let jumpDoes = '', wasGlide = false, firstBefore = false, lastStamina = -1;
     const c = ecs.c, hooks = { tryClimb: p => options.values.ledgeClimb && climb.tryClimb(p) }, every = 1 / serverConfig.playerStateRate; let acc = 0;
     const P = rules.player, min = [0, 0, 0], max = [0, 0, 0], AX = ['x', 'y', 'z'];
     function fly(p, b, i, yaw, dt) {
@@ -57,12 +57,15 @@ export default {
         }
         const st = b.glide || b.stamina < 1 ? Math.round(b.stamina * 100) / 100 : -1;
         if (st !== lastStamina) { lastStamina = st; ui.set('stamina', st < 0 ? null : { value: st, glide: !!b.glide || !!b.sprinting, tired: !!b.tired }); }
+        // the jump button shows what a press would do right now (ui 'jumpDoes': a sign of client/ui/glyphs.js)
+        const does = flight.isFlying ? 'jump' : b.glide ? 'fold' : b.wet ? 'up' : !b.ground && !(b.late > 0) && !c.climb.has(player) && b.vy < 1 && movement.canOpen(t.pos, b) ? 'glide' : 'jump'; if (does !== jumpDoes) ui.set('jumpDoes', jumpDoes = does);
+        if (b.crouch !== undefined) ui.set('sneaking', !!b.crouch); if (b.glide) events.emit('did', 'glide');
         if (b.stepped) { t.stepOffset = Math.max(-1, Math.min(1, (t.stepOffset || 0) - b.stepped)); b.stepped = 0; }
         if (t.stepOffset) { t.stepOffset *= Math.exp(-dt * STEP_EASE); if (Math.abs(t.stepOffset) < 1e-3 || flight.isFlying || c.climb.has(player)) t.stepOffset = 0; }
         if (t.pos.y < -10 && !flight.isFlying) { const s = c.spawnPoint.get(player); t.pos.set(s[0], s[1] + 2, s[2]); b.vy = 0; }
         if ((acc += dt) >= every) {
           acc = 0; const em = c.emote.get(player);
-          net.send('player_state', { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1, held: hotbar.current()?.name || '', face: c.expression.get(player)?.id || 0, glide: !!b.glide, crouch: !!b.crouch, fly: flight.isFlying, sprint: !!b.sprinting, tired: !!b.tired, cling: !!b.cling });
+          net.send('player_state', { x: t.pos.x, y: t.pos.y, z: t.pos.z, yaw: t.yaw, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground, anim: em ? em.id : -1, slot: hotbar.index, held: hotbar.current()?.name || '', face: c.expression.get(player)?.id || 0, glide: !!b.glide, crouch: !!b.crouch, fly: flight.isFlying, sprint: !!b.sprinting, tired: !!b.tired, cling: !!b.cling });
         }
       },
     };

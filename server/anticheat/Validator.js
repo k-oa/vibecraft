@@ -6,7 +6,7 @@
 //   - acceptMove: compare with shared/physics/movement.js run on the server (speed, flying, noclip)
 //   - canReach:   distance from the player's eyes to the cell vs rules.player.reach (+ latency margin)
 //   - canBreak:   mining time vs block hardness (track BREAK start/finish)
-//   - canUse:     item cooldowns, inventory
+//   - canUse:     item cooldowns (that he has the thing is asked: owns, set by vanilla/player)
 import { inWorld } from '../../shared/world/coords.js';
 
 export class Validator {
@@ -16,5 +16,5 @@ export class Validator {
   acceptGlide(session, stamina) { return stamina > -.05; }
   canReach(session, x, y, z) { return inWorld(x, y, z); }
   canBreak(session, x, y, z) { return true; }
-  canUse(session, item) { return true; }
+  canUse(session, item) { return !this.owns || this.owns(session, item); }
 }

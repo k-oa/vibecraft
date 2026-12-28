@@ -1,5 +1,6 @@
 #!/usr/bin/env node
  // Every check in one place, two or more tests at a time, all failures at the end (node tools/test.mjs --help).
+import { readable } from '../client/ui/themes.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -61,6 +62,25 @@ const run = (args, env = {}) => new Promise(done => {
   if (fs.existsSync('tools/lib/lists.mjs')) {
     const l = await (await import('./lib/lists.mjs')).check();
     if (l.length) bad.push(['lists that do not agree', l.join('\n')]);
+  }
+  // a style sheet with a brace too few loses every rule after it
+  {
+    let depth = 0, at = 0;
+    fs.readFileSync('client/style.css', 'utf8').split('\n').forEach((l, i) => {
+      for (const c of l) {
+        if (c === '{' && !depth++) at = i + 1;
+        if (c === '}') depth--;
+      }
+    });
+    if (depth) bad.push(['a brace is missing: every style after it is ignored', `client/style.css: the rule in line ${at} never ends`]);
+  }
+  // words on the windows have to be readable in every theme
+  const light = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
+    .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
+  for (const [theme, a, b, x, y] of readable()) {
+    const p = light(x), q = light(y), contrast = (Math.max(p, q) + .05) / (Math.min(p, q) + .05);
+    if (contrast < 4.5) bad.push(['a theme one cannot read well (contrast under 4.5)', `client/ui/themes.js ${theme}: ${a} on ${b} ${contrast.toFixed(1)}`]);
   }
   console.log(
     `${bad.length ? 'FAIL' : 'ok  '} ${sources.length} files: syntax, swallowed code, lists (${secs(t0)} s)`);

@@ -19,6 +19,7 @@ import { Courses } from '../shared/physics/Courses.js';
 import { connect, showError } from './net/connect.js';
 import { deviceName } from './net/lan.js';
 import { Options } from './config/Options.js';
+import { setTheme, TAB_THEMES, candle } from './ui/themes.js';
 import { ClientWorld } from './world/ClientWorld.js';
 import { Replica } from './world/Replica.js';
 import { CellStateMirror } from './world/CellStateMirror.js';
@@ -62,6 +63,7 @@ async function start() {
   const welcome = await net.once('welcome');
 
   const reported = new Set();
+  const dot = () => document.documentElement.style.setProperty('--d', Math.max(1, Math.round(2 * devicePixelRatio)) / devicePixelRatio + 'px'); dot(); addEventListener('resize', dot);   // one dot of the pixel art windows (style.css): 2 css px, in whole dots of the screen
   const k = new Container(), scheduler = new Scheduler({ onError: (sys, err) => { console.error(err); if (!reported.has(sys.name)) { reported.add(sys.name); showError(`System ${sys.name} (${sys.module || 'engine'}): ${err && err.stack || err}`); } } });
   registerContent(k, resources);
   k.value('options', options).value('net', net).value('welcome', welcome).value('scheduler', scheduler).value('schema', game.schema).value('game', game)
@@ -101,7 +103,17 @@ async function start() {
   installWidgets(k.get('ui'));
   if (net.mode === 'lan-host') k.get('ui').say('Hosting on your Wi-Fi: friends who start VibeCraft on the same network join your world');
   else if (net.mode === 'lan-guest') k.get('ui').say(`Joined ${net.host.name}'s world`);
-  const hud = new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui']));
+  const hud = new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui', 'options'])); hud.survivalBag = k.has?.('system:bagWindow') === false ? null : k.get('system:bagWindow'); k.get('debugPanel').onApply = () => hud.renderBar();
+  hud.onGo = go => { if (go === 'settings') k.get('debugPanel').open(); else if (go === 'report') k.get('debugPanel').openReport(); };
+  const skin = tab => { const O = k.get('options').values; setTheme(O.tabThemes && TAB_THEMES[tab] || O.theme); candle(O.candle ? Math.max(0, Math.min(1, (.12 - k.get('sky').sun[1]) * 5)) : 0); }; hud.skin = skin; k.get('debugPanel').skin = skin; k.get('ui').on('creator', on => skin(on ? 'creator' : null));   // what the windows are made of, and the evening on light pages (ui/themes.js)
+  hud.where = { 'lan-host': 'Friends on the same Wi-Fi can join: they only have to start VibeCraft.', 'lan-guest': `You are in ${net.host?.name}'s world.`, server: 'You are on a server.' }[net.mode] || '';
+  k.get('debugPanel').hintsAgain = () => k.get('system:coach').again();
+  // Android's back (platform/android Main.java): away with whatever covers the world, otherwise the menu
+  globalThis.vibecraftBack = () => {
+    const shown = id => { const e = document.getElementById(id); return e && getComputedStyle(e).display !== 'none' ? e : null; }, report = shown('report'), creator = shown('creator');
+    if (report) report.querySelector('[data-no]').click(); else if (creator) creator.querySelector('[data-act=cancel]').click(); else if (shown('console')) k.get('console').toggle(false); else if (shown('menu')) k.get('debugPanel').close(); else if (shown('debugMenu')) shown('debugMenu').classList.remove('open'); else if (hud.isOpen) hud.close(); else hud.open('menu');
+    return true;
+  };
   k.value('recorder', new Recorder(k)); k.get('debugPanel').openReport = () => reportDialog(k.get('recorder'), t => k.get('ui').say(t));
   k.get('console').register('report', { usage: '/report', help: 'report a problem: the last two minutes as a file', run() { k.get('console').toggle(false); k.get('debugPanel').openReport(); } });
   k.get('debugPanel').measure = opts => measureSpeed(k, opts).catch(e => k.get('ui').say('Could not measure: ' + e.message));

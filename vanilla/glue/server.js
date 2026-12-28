@@ -8,8 +8,8 @@ import { AXLE, RING } from '../rotation/shared.js';
 const HOME = { t: { x: 0, y: 0, z: 0 }, q: { x: 0, y: 0, z: 0, w: 1 } };
 
 const glue = {
-  name: 'glue', order: 51.9, deps: ['world', 'registry', 'rules', 'events', 'actions', 'sessions', 'cellStates', 'system:structure', 'system:physicsWorld', 'system:places'],
-  create({ world, registry, rules, events, actions, sessions, cellStates, 'system:structure': structure, 'system:physicsWorld': ph, 'system:places': places }) {
+  name: 'glue', order: 51.9, deps: ['world', 'registry', 'rules', 'events', 'actions', 'sessions', 'cellStates', 'system:structure', 'system:physicsWorld', 'system:places', 'system:players'],
+  create({ world, registry, rules, events, actions, sessions, cellStates, 'system:structure': structure, 'system:physicsWorld': ph, 'system:places': places, 'system:players': players }) {
     const R = rules.glue, P = rules.physics, layer = cellStates.layer('glue'), picks = new Map(), pulls = new Set();   // picks: session id -> side; side = {e: machine or 0, cell, face, shift}
     structure.sticky = (x, y, z) => layer.has(x, y, z);
     events.on('blockChanged', (x, y, z, id, old) => { if (id !== old) layer.set(x, y, z, 0); });
@@ -66,7 +66,7 @@ const glue = {
         j = join(a.cell, a.face, b.cell, b.face, q0); if (!j) return s.say(N6[a.face][1] && N6[b.face][1] ? 'A top only sticks to an underside' : 'A wall only sticks to a wall, a top to an underside');
         no = trouble(ph.moved(body, j.turns, j.at), b.e); if (no) return s.say(no);
       }
-      pick(s, null); pulls.add({ s, a, b, j, q0, t0, t: 0, late: 0 });
+      players.spend(s, 'slimeball'); pick(s, null); pulls.add({ s, a, b, j, q0, t0, t: 0, late: 0 });
       sessions.broadcast('glue_pull', { a: [a.e, ...a.cell, a.face], b: [b.e, ...b.cell, b.face], t: R.time });
     });
 

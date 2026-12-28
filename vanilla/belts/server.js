@@ -5,8 +5,8 @@ import { kx, ky, kz, key } from '../physics/cells.js';
 import { beltField } from './shared.js';
 
 const belts = {
-  name: 'belts', order: 55.5, deps: ['world', 'registry', 'physics', 'rules', 'events', 'cellStates', 'carry', 'sessions', 'actions', 'system:rotation', 'system:physicsWorld', 'system:places'],
-  create({ world, registry, physics, rules, events, cellStates, carry, sessions, actions, 'system:physicsWorld': bodies, 'system:places': places }) {
+  name: 'belts', order: 55.5, deps: ['world', 'registry', 'physics', 'rules', 'events', 'cellStates', 'carry', 'sessions', 'actions', 'system:rotation', 'system:physicsWorld', 'system:places', 'system:players'],
+  create({ world, registry, physics, rules, events, cellStates, carry, sessions, actions, 'system:physicsWorld': bodies, 'system:places': places, 'system:players': players }) {
     const B = rules.belts, field = beltField({ world, physics, registry, spin: cellStates.layer('spin'), carry, rules }), { ID } = field, SHAFT = registry.id('shaft'), F = Math.floor, c3 = [0, 0, 0];
     let broken = new Set();
     events.on('blockChanged', (x, y, z, id, old) => {
@@ -42,6 +42,7 @@ const belts = {
       const list = beltBetween(a.cell, cell, axis, at => shaftAt(e, at)?.state % 3 === axis, B.max); if (typeof list === 'string') return s.say(list);
       const way = list.slice(1, -1).find(({ at }) => { const o = blockAt(e, at); return o && !registry.replaceable[o.id] && !(o.id === SHAFT && o.state % 3 === axis); }); if (way) return s.say('Something is in the way of the belt');
       if (!e) for (const o of sessions) { const p = sessions.pos(o), w = rules.player.halfWidth; if (p && list.slice(1, -1).some(({ at: [x, y, z] }) => p.x + w > x && p.x - w < x + 1 && p.z + w > z && p.z - w < z + 1 && p.y + rules.player.height > y && p.y < y + .8)) return s.say('Somebody is in the way'); }
+      if (!players.spend(s, 'belt', list.length)) return s.say(`That takes ${list.length} pieces of belt`);
       pick(s, null);
       if (e) { const map = new Map(bodies.bodies.get(e).cells); for (const { at, state } of list) map.set(key(...at), { id: ID, state }); bodies.setCells(e, map); }
       else for (const { at, state } of list) world.set(...at, ID, state);

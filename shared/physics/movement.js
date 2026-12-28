@@ -90,12 +90,12 @@ export function createMovement({ physics, shapes, rules, wind = null, current = 
       if (-dn > P.stepHeight) p.y -= dn;                       // nothing within a step: walk off the edge and fall
       else if (dn < -1e-4) b.stepped = (b.stepped || 0) + dn;
     }
-    if (b.ground) { b.jumps = 0; b.baseY = p.y; }
+    if (b.ground) { b.jumps = 0; b.baseY = p.y; b.late = P.lateJump ?? .12; } else b.late = Math.max(0, (b.late || 0) - dt);   // a jump pressed just after running off an edge still counts
     b.vy -= (wet ? P.waterGravity : P.gravity * (hold ? .5 : b.grav || 1)) * dt; b.held = hold;
     if (hold) { b.vy = Math.max(b.vy, hold === 2 ? -.55 : -1.6); if (edge) b.vy = hold === 2 ? 2.7 : 4; b.jumps = 2; } else   // every press of jump pulls you up a little
     if (wet && b.pitch !== undefined) swim(p, b, i, tilt, dt); else
     if (wet) { b.vy = Math.max(b.vy, -2); if (i.jump) b.vy = P.swimUpSpeed; }
-    else if (b.ground && (i.jump || autoJump)) { b.vy = P.jumpSpeed; b.jumps = 1; }
+    else if (b.ground && (i.jump || autoJump) || edge && b.late > 0 && b.jumps === 0 && b.vy <= 0) { b.vy = P.jumpSpeed; b.jumps = 1; b.late = 0; }
     else if (edge && b.jumps === 1 && hooks.tryClimb && hooks.tryClimb(p)) { b.jumps = 2; return; }
     else if (edge && canOpen(p, b)) { b.glide = true; b.jumps = 2; }
     const dy = b.vy * dt, my = move(p, 1, dy);

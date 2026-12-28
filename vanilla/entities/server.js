@@ -85,6 +85,7 @@ const pickups = {
     function take(e, s) {
       const pk = c.pickup.get(e); if (!pk) return false;
       const item = c.cooked.has(e) && pk.cookedItem ? pk.cookedItem : pk.item;
+      if (!players.hasRoom(s, item)) return false;
       players.give(s, item, 1);
       events.emit('pickedUp', e, s, item);
       entities.remove(e); return true;

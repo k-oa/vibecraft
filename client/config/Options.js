@@ -19,6 +19,13 @@ export const DEFAULTS = {
   clouds: true, cloudShadows: true, sunFlare: true, airflow: true,
   // controls: the target button next to the sword's (off: you aim by looking, moves still find the nearest enemy)
   targetButton: false,
+  // how fast a finger turns the camera
+  lookSpeed: 1,
+  // the big button beside jump for whatever is in the hand (bow, blocks, tools), aimed with the middle of the screen; the sword has it always. Off: one taps and holds the world
+  handButton: false,
+  // how the signs look (client/ui/glyphs.js STYLES): in menus, and on the buttons one plays with (colour or pixel)
+  // The windows are neutral (dusk, white signs): what lies in them is what has colour. The other looks are there to choose; places of their own (tabThemes) wait for containers
+  iconStyle: 'pixel', buttonIcons: 'flat', pixelFont: false, theme: 'dusk', tabThemes: false, candle: true,
   // sound (audio/Sound.js) and things in the air (vanilla/ambience): particles = how many, 0..1
   volume: .7, music: true, voice: true, particles: 1, shake: true,
   // vanilla/feel: slow motion on finishing blows, a wider view and streaks at speed, phone vibration (off until wanted)

@@ -10,6 +10,8 @@ const sleep = ms => new Promise(f => (globalThis.realTimeout || setTimeout)(f, m
 export function installTestKit(V) {
   const k = V.container, g = n => k.get(n), c = g('ecs').c, P = g('player'), pos = () => c.transform.get(P).pos, body = () => c.body.get(P), view = () => c.view.get(P), opts = g('resources').appearance, idle = { mx: 0, mz: 0, jump: false, down: false, sprint: false };
   let held = null, pinned = null;
+  // scripts take whatever they need into the hand; those about surviving switch it off: await vc.survive()
+  g('net').send('creative', { on: !new URLSearchParams(location.search).has('survive') });
   const errors = []; addEventListener('error', e => errors.push(e.message)); const ce = console.error; console.error = (...a) => { errors.push(a.map(x => x && x.stack || String(x)).join(' ').slice(0, 600)); ce.apply(console, a); };
   const lists = { outfit: 'outfits', headwear: 'headwear', hair: 'hair', ears: 'ears', tail: 'tails', gender: 'genders', size: 'sizes', eyes: 'eyes', cheeks: 'cheeks', hairAccent: 'hairAccents' };
   const index = (key, v) => { if (typeof v !== 'string' || !lists[key]) return v; const i = opts[lists[key]].findIndex(x => x.id === v); if (i < 0) throw new Error(`no ${key} "${v}": ${opts[lists[key]].map(x => x.id).join(' ')}`); return i; };
@@ -32,11 +34,13 @@ export function installTestKit(V) {
     step(sec = .0167, dt = 1 / 60, draw = true) { V.paused = true; const R = g('renderer').R, real = R.render, n = Math.max(1, Math.round(sec / dt)); for (let i = 0; i < n; i++) { if (draw && i === n - 1) { R.render = real; g('terrainRenderer').settle?.(); } else R.render = () => {}; if (held) Object.assign(c.intent.get(P), held); if (pinned) pinned(); V.scheduler.update(dt); } R.render = real; return n; },
     // ---- the screen
     /** every window closed: inventory, settings, debug, console, creator, report */
-    closeAll() { document.getElementById('inv').style.display = 'none'; for (const id of ['menu', 'debugMenu']) document.getElementById(id)?.classList.remove('open'); g('console').toggle(false); document.querySelector('#creator [data-act=cancel]')?.click(); document.getElementById('report')?.remove(); document.activeElement?.blur(); },
-    open(what) { vc.closeAll(); if (what === 'creator') return g('events').emit('creator:open'); if (what === 'settings') return document.getElementById('menu').classList.add('open'); if (what === 'debug') { g('debugPanel').setDebug(true); return document.getElementById('debugMenu').classList.add('open'); } if (what === 'console') return g('console').toggle(true); if (what === 'report') return g('debugPanel').openReport(); V.hud.open(what); },
+    closeAll() { V.hud.close(); g('debugPanel').close(); document.getElementById('debugMenu').classList.remove('open'); g('console').toggle(false); document.querySelector('#creator [data-act=cancel]')?.click(); document.getElementById('report')?.remove(); document.activeElement?.blur(); },
+    open(what) { vc.closeAll(); if (what === 'creator') return g('events').emit('creator:open'); if (what === 'settings') return g('debugPanel').open(); if (what === 'debug') { g('debugPanel').setDebug(true); return document.getElementById('debugMenu').classList.add('open'); } if (what === 'console') return g('console').toggle(true); if (what === 'report') return g('debugPanel').openReport(); V.hud.open(what); },
     hud(on = true) { document.querySelectorAll('.u').forEach(e => { e.style.visibility = on ? '' : 'hidden'; }); },
     tap(target) { const el = typeof target === 'string' ? document.querySelector(target) : document.elementFromPoint(...target), r = el.getBoundingClientRect(), [x, y] = typeof target === 'string' ? [r.x + r.width / 2, r.y + r.height / 2] : target; touch('pointerdown', x, y); touch('pointerup', x, y); return el.id || el.className; },
     // ---- the player
+    /** creative off (or on again): blocks run out, the bag is the survival one */
+    async survive(on = true) { g('net').send('creative', { on: !on }); await sleep(250); },
     hold(o) { held = o ? { ...idle, ...o } : null; Object.assign(c.intent.get(P), held || idle); },
     /** camera: side = degrees around the player (0 from behind, 180 the face), or yaw; dist, pitch, first */
     cam({ side, yaw, pitch = -.2, dist = 4, first = false } = {}) { const v = view(); v.yaw = side !== undefined ? c.transform.get(P).yaw + Math.PI + side * Math.PI / 180 : yaw ?? v.yaw; v.pitch = pitch; v.dist = dist; v.first = first; v.cur = first ? 0 : dist; },
