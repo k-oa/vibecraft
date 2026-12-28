@@ -1,3 +1,4 @@
+import { paintYellow } from './yellow.js';
 import { paintMore } from './painters2.js';
 
 // Procedural 16x16 block textures: clean, soft and vibrant. Rules: big smooth shapes instead of single random pixels,
@@ -107,6 +108,7 @@ export function paintTiles(names) {
   each('burner_top', (x, y) => { const rim = Math.min(x, y, 15 - x, 15 - y); if (rim === 0) return '#fbd05c'; if (rim === 1) return '#c07a24'; if (x % 4 === 3 || y % 4 === 3) return '#4a4062'; const d = Math.hypot(x - 7.5, y - 7.5); return d < 3.4 ? '#fff08a' : d < 5.6 ? '#ffb03a' : '#f56a2c'; });
 
   paintMore({ each, put, get, buf, blobs, cells, field, mix, W });
+  paintYellow(each);
 
   const T = {}; for (const n of names) T[n] = buf[n] || Array(256).fill('#ff00ff');   // iron_ore: Atlas draws it over the stone tile (oreOverlay)
   return T;
