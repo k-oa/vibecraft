@@ -15,6 +15,10 @@ const debugCommands = {
         return label.split(' (')[0] + ': ' + (on ? 'ON' : 'OFF');
       },
     });
+    sessions.on('creative', (s, m) => {
+      if (!s.op) return m.on && s.say('Only an operator can play in creative mode');
+      c.abilities.get(s.e).creative = m.on;
+    });
     commands.register('fly', ability('fly', 'noclip', 'Flight with collision (double-tap jump: fly/walk; jump = up, ⤓ = down)'));
     commands.register('noclip', ability('noclip', 'fly', 'Noclip flight through blocks (double-tap jump: fly/walk)'));
     commands.register('god', ability('god', null, 'Invincible (nothing hurts, no heat, cold or drowning, stamina never ends)'));

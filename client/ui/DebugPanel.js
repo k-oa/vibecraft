@@ -99,7 +99,7 @@ export class DebugPanel {
   }
   /** every switch shows what is true now */
   refresh() { for (const f of this.fresh) f(); }
-  setDebug(on) { this.options.values.debug = on; this.options.save(); this.apply(); if (!on) this.debugMenu.classList.remove('open'); }
+  setDebug(on) { this.options.values.debug = on; this.options.save(); this.apply(); this.onDebug?.(on); if (!on) this.debugMenu.classList.remove('open'); }
   apply() {
     document.documentElement.dataset.font = this.options.values.pixelFont ? 'pixel' : 'smooth';
     this.debugBtn.style.display = this.options.values.debug ? 'flex' : 'none';

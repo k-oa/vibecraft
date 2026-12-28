@@ -45,11 +45,18 @@ const players = {
       s.stamina = 1;
       s.cheatT = 0;
       c.inventory.set(s.e, { items: [], bucket: 0 });
-      c.abilities.set(s.e, { fly: false, noclip: false, god: false });
+      c.abilities.set(s.e, { fly: false, noclip: false, god: false, creative: false });
+      s.slot = 0;
       c.owner.get(s.e).predicts.push('pos', 'vel', 'avatar');
       sessions.broadcast('say', { text: s.name + ' joined the game' }, s);
     });
     events.on('leave', s => sessions.broadcast('say', { text: s.name + ' left the game' }, s));
+    /** may he hold that? In creative anything, otherwise only what he carries */
+    function holds(s, name) {
+      const it = items.byName.get(name);
+      return !!it && it.kind !== 'none' && (api.creative(s) || Inv.count(c.inventory.get(s.e), it.consumes || it.name) > 0);
+    }
+    validator.owns = (s, it) => holds(s, it.name);
     sessions.on('player_state', (s, m) => {
       if (!validator.acceptMove(s, m)) return;
       const p = c.pos.get(s.e),
@@ -64,7 +71,8 @@ const players = {
       a.yaw = m.yaw;
       a.ground = m.ground;
       a.anim = m.anim;
-      a.held = m.held.slice(0, 32);
+      s.slot = m.slot;
+      a.held = holds(s, m.held) ? m.held : '';
       a.face = m.face;
       a.crouch = m.crouch;
       a.fly = m.fly && !!(c.abilities.get(s.e)?.fly || c.abilities.get(s.e)?.noclip);
@@ -94,10 +102,11 @@ const players = {
     sessions.on('break', (s, { x, y, z, sub }) => {
       if (y <= rules.bedrockY || !validator.canReach(s, x, y, z) || !validator.canBreak(s, x, y, z)) return;
       const id = world.id(x, y, z),
+        state = world.state(x, y, z),
         left = registry.shape[id] === SHAPE.CHUNKS ? maskOf(world.state(x, y, z)) & ~(1 << (sub & 7)) :
         0; // small blocks go one by one
       world.set(x, y, z, left ? id : 0, left);
-      if (id) events.emit('broke', s, x, y, z, id);
+      if (id) events.emit('broke', s, x, y, z, id, state);
     });
     sessions.on('place', (s, m) => {
       const it = items.get(m.item);
@@ -110,6 +119,7 @@ const players = {
       events.emit('beforePlace', q);
       if (q.why) return s.say(q.why);
       world.set(ch.x, ch.y, ch.z, ch.id, ch.state);
+      api.spend(s, it.name);
       events.emit('placed', s, ch.x, ch.y, ch.z);
     });
     sessions.on('action', (s, m) => {
@@ -133,7 +143,7 @@ const players = {
     });
     sessions.on('emote', (s, m) => sessions.broadcast('emote_play', { entity: s.e, id: m.id }, s));
     const G = rules.glider;
-    return {
+    const api = {
       update(dt) { // glider stamina, counted like the client does (a little slack for latency)
         if (!G) return;
         for (const s of sessions) {
@@ -149,11 +159,20 @@ const players = {
         interactors.push(fn);
       },
       inventory: s => c.inventory.get(s.e),
+      /** /debug: every block without end, nothing is used up (vanilla/debug). Everybody else lives on what is in the bag */
+      creative: s => !!c.abilities.get(s.e)?.creative,
+      /** gives n of it; what has no room is announced as 'noRoom' (vanilla/bag lays it down) */
       give(s, name, n = 1) {
-        Inv.add(c.inventory.get(s.e), name, n);
+        const rest = Inv.add(c.inventory.get(s.e), items, name, n);
+        if (rest) events.emit('noRoom', s, name, rest);
       },
+      hasRoom: (s, name) => Inv.hasRoom(c.inventory.get(s.e), items, name),
       take(s, name, n = 1) {
-        return Inv.take(c.inventory.get(s.e), name, n);
+        return Inv.take(c.inventory.get(s.e), name, n, s.slot);
+      },
+      /** uses n of it up, from the hand first; nothing in creative. false: not that many */
+      spend(s, name, n = 1) {
+        return api.creative(s) || api.take(s, name, n);
       },
       /** move a player from the server (a push: system:push) */
       teleport(s, x, y, z) {
@@ -165,6 +184,7 @@ const players = {
         s.send('correct', { set: true, x, y, z, vx: 0, vy: 0, vz: 0 });
       },
     };
+    return api;
   },
 };
 

@@ -23,7 +23,7 @@ export default {
       device('solar', 'Solar Generator'),
       device('motor', 'Motor', { rotor: 'yellowMotor', axis: true }),
       device('lamp', 'Lamp'),
-      device('lamp_on', 'Lamp', { yellow: 'lamp', hidden: true, light: { emit: [15, 12, 2] } }),
+      device('lamp_on', 'Lamp', { yellow: 'lamp', drops: 'yellow:lamp', hidden: true, light: { emit: [15, 12, 2] } }),
     ],
   },
 };

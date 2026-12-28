@@ -1,5 +1,5 @@
 {
-  "_doc": "Every placeable block (except air) is an item automatically (kind 'block'). Extra items are listed here. wide = pixels beside machines that still count as on them, and all of a wheel or cog counts. kind: tap (use on tap), charge (hold to draw, release), liquid (pours 8/8 of a liquid, infinite), bucket (scoop/pour up to 8/8), sword (vanilla/combat: tap, hold, dodge), food (counted in the inventory, picked up from the world). 'action' names a server action handler (registered by a module: actions.register(name, fn)). material = what it is made of (materials.json; blocks have their own): metal in the hand draws electricity. 'how' = one line in the bag: how to use it (kinds have their own line in client/ui/Hud.js). 'consumes' = item taken from the inventory per use. 'hotbar' is what the seven slots hold at first; everything else is in the bag.",
+  "_doc": "Every placeable block (except air) is an item automatically (kind 'block'). Extra items are listed here. wide = pixels beside machines that still count as on them, and all of a wheel or cog counts. kind: tap (use on tap), charge (hold to draw, release), liquid (pours 8/8 of a liquid, infinite), bucket (scoop/pour up to 8/8), sword (vanilla/combat: tap, hold, dodge), food (counted in the inventory, picked up from the world), wear (put on in the bag), none (the empty hand). stack = how many lie in one slot of the bag (blocks and food 50, others 1), wear = the slot it is worn in, room = the slots it adds, hearts = what eating it gives back. 'action' names a server action handler (registered by a module: actions.register(name, fn)). material = what it is made of (materials.json; blocks have their own): metal in the hand draws electricity. 'how' = one line in the bag: how to use it (kinds have their own line in client/ui/Hud.js). 'consumes' = item taken from the inventory per use. 'hotbar' is what the seven slots hold at first; everything else is in the bag.",
   "hotbar": ["grass", "sword", "bow", "wood", "torch_orange", "wrench", "throw"],
   "items": [
     {"name": "sword", "label": "Sword", "image": "sword", "material": "metal", "kind": "sword", "pose": -0.45, "model": "sword"},
@@ -49,8 +49,8 @@
       "kind": "tap",
       "action": "assemble"
     },
-    {"name": "belt", "label": "Belt", "how": "Tap one shaft, then the shaft it should turn.", "image": "belt", "pose": -0.6, "material": "cloth", "kind": "tap", "action": "belt", "cat": "machine"},
-    {"name": "slimeball", "label": "Slimeball", "how": "Tap a machine where something should stick to it.", "image": "slimeball", "pose": -0.6, "material": "slime", "kind": "tap", "action": "glue", "wide": 26},
+    {"name": "belt", "label": "Belt", "how": "Tap one shaft, then the shaft it should turn.", "image": "belt", "pose": -0.6, "material": "cloth", "kind": "tap", "action": "belt", "stack": 50, "cat": "machine"},
+    {"name": "slimeball", "label": "Slimeball", "how": "Tap a machine where something should stick to it.", "image": "slimeball", "pose": -0.6, "material": "slime", "kind": "tap", "action": "glue", "stack": 50, "wide": 26},
     {
       "name": "shock",
       "label": "Shock",
@@ -76,6 +76,8 @@
       "label": "Apple",
       "image": "apple",
       "kind": "food",
+      "how": "Throw it, or eat it: one heart back.",
+      "hearts": 1,
       "hideInInventory": true
     },
     {
@@ -83,7 +85,16 @@
       "label": "Baked Apple",
       "image": "baked_apple",
       "kind": "food",
+      "how": "Eat it: two hearts back.",
+      "hearts": 2,
       "hideInInventory": true
-    }
+    },
+    {"name": "hand", "label": "Hand", "kind": "none", "hideInInventory": true},
+    {"name": "satchel", "label": "Satchel", "how": "One more row of room", "image": "satchel", "material": "cloth", "kind": "wear", "wear": "back", "room": 7, "hideInInventory": true},
+    {"name": "backpack", "label": "Backpack", "how": "Two more rows of room", "image": "backpack", "material": "cloth", "kind": "wear", "wear": "back", "room": 14, "hideInInventory": true},
+    {"name": "belt_pouch", "label": "Belt pouch", "how": "Three more slots at the belt", "image": "belt_pouch", "material": "cloth", "kind": "wear", "wear": "belt", "room": 3, "hideInInventory": true},
+    {"name": "iron_helmet", "label": "Iron helmet", "how": "Stops part of every blow", "image": "iron_helmet", "material": "metal", "kind": "wear", "wear": "head", "props": {"resists": {"blow": 0.12, "sword": 0.12, "stab": 0.12, "arrow": 0.12, "claw": 0.12, "troll": 0.12}}, "hideInInventory": true},
+    {"name": "iron_chestplate", "label": "Iron chestplate", "how": "Stops part of every blow", "image": "iron_chestplate", "material": "metal", "kind": "wear", "wear": "body", "props": {"resists": {"blow": 0.2, "sword": 0.2, "stab": 0.2, "arrow": 0.2, "claw": 0.2, "troll": 0.2}}, "hideInInventory": true},
+    {"name": "iron_leggings", "label": "Iron leggings", "how": "Stops part of every blow", "image": "iron_leggings", "material": "metal", "kind": "wear", "wear": "legs", "props": {"resists": {"blow": 0.15, "sword": 0.15, "stab": 0.15, "arrow": 0.15, "claw": 0.15, "troll": 0.15}}, "hideInInventory": true}
   ]
 }

@@ -45,6 +45,7 @@ export const MODULES = [
   'mermaids',      // sing on the rocks, play tricks, trade treasures, save who drowns
   'combat',        // the sword: combos, charged spins, dodges, targeting
   'survival',      // heat, cold, breath, quicksand, sparks: the thermometer
+  'bag',           // survival: broken blocks drop, building uses them up, slots, bags one wears, making things by hand
   'avatar',        // character appearance, creator, expressions
   'feel',          // finishing blows, speed, vibration, voices, plants that give way (client only)
   'zoo',           // the hall where every animation is shown (/zoo)

@@ -13,8 +13,11 @@ export default {
       usage: '/' + name, help: label,
       run(args) { debug[name] = args[0] === 'on' ? true : args[0] === 'off' ? false : !debug[name]; if (after) after(debug[name]); debugPanel.refresh(); return label + ': ' + (debug[name] ? 'ON' : 'OFF'); },
     });
+    // /debug is creative mode: endless blocks and the creative bag, for whoever the server allows it
+    debugPanel.onDebug = on => net.send('creative', { on });
+    if (options.values.debug) debugPanel.onDebug(true);
     const cmds = {
-      debug: { usage: '/debug', help: 'show or hide the Debug button (flying, invincible, hitboxes, performance switches...)', run() { const on = !options.values.debug; debugPanel.setDebug(on); return on ? 'Debug button shown (top left). /debug hides it' : 'Debug button hidden'; } },
+      debug: { usage: '/debug', help: 'creative mode on or off: endless blocks, the bag with everything in it, and the Debug button', run() { const on = !options.values.debug; debugPanel.setDebug(on); return on ? 'Creative: every block without end, and the Debug button. /debug again to survive' : 'Survival: what you find is what you have'; } },
       lod: sets('showLod', '/lod', 'colour the detail levels', 'Detail colours'), greedy: sets('showGreedy', '/greedy', 'colour merged faces', 'Merged faces'),
       freeze: flag('freeze', 'Freeze culling + LOD at the current camera', on => { if (on) terrainRenderer.freeze(renderer.cam); else terrainRenderer.freeze(null); }),
       hitbox: flag('hitbox', 'Show entity hitboxes'),

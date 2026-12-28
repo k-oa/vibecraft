@@ -102,6 +102,14 @@
         }
       }
     },
+    "drop": {
+      "material": "none",
+      "persist": true,
+      "components": {
+        "phys": {"radius": 0.16, "gravity": 16, "bounce": 0.2, "friction": 0.4},
+        "lifetime": {"seconds": 900}
+      }
+    },
     "goblin_loot": {
       "material": "wood",
       "components": {

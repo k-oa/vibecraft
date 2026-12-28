@@ -421,7 +421,8 @@ const physicsWorld = {
     sessions.on('grid_break', (s, m) => {
       const b = bodies.get(m.e), k = key(m.x, m.y, m.z); if (!b || !b.cells.has(k) || !reachable(s, b, k)) return;
       const map = new Map(b.cells), blk = map.get(k), left = small(blk.id) ? maskOf(blk.state) & ~(1 << (m.sub & 7)) : 0;
-      if (left) map.set(k, { id: blk.id, state: left }); else map.delete(k); setCells(m.e, map);
+      if (left) map.set(k, { id: blk.id, state: left }); else map.delete(k); const w = cellWorld(b, k); setCells(m.e, map);
+      events.emit('brokeOff', s, w.x, w.y, w.z, blk.id, blk.state);
     });
     sessions.on('grid_place', (s, m) => {
       let k = key(m.x, m.y, m.z); const b = bodies.get(m.e), it = items.get(m.item); if (!b || !it || it.kind !== 'block' || !b.cells.has(k) || !reachable(s, b, k)) return;
@@ -437,15 +438,15 @@ const physicsWorld = {
       { const why = placing.map(f => f(m.e, x, y, z)).find(Boolean); if (why) return s.say(why); }
       // growing below its local origin: move every cell up one and the origin down one (the blocks stay where they are)
       if (x < 0 || y < 0 || z < 0) { const by = [Math.max(0, -x), Math.max(0, -y), Math.max(0, -z)]; if (!grow(m.e, by)) return s.say('The machine cannot grow that way'); x += by[0]; y += by[1]; z += by[2]; }
-      const map = new Map(b.cells); { const o = map.get(k); if (rotor === 'shaft' && registry.def(o.id).rotor === 'belt' && partOf(o.state) === PART.MIDDLE) { map.set(k, { id: o.id, state: o.state + 12 * (PART.PULLEY - PART.MIDDLE) }); return setCells(m.e, map); } }   // an axle in the middle of a belt
+      const map = new Map(b.cells); { const o = map.get(k); if (rotor === 'shaft' && registry.def(o.id).rotor === 'belt' && partOf(o.state) === PART.MIDDLE) { map.set(k, { id: o.id, state: o.state + 12 * (PART.PULLEY - PART.MIDDLE) }); players.spend(s, it.name); return setCells(m.e, map); } }   // an axle in the middle of a belt
       const nk = key(x, y, z);
-      if (tiny) { const was = map.get(nk), n = addPiece(registry, it.block, x, y, z, was ? was.id : 0, was ? was.state : 0, tiny.i); if (n) { map.set(nk, { id: n.id, state: n.state }); setCells(m.e, map); } return; }
+      if (tiny) { const was = map.get(nk), n = addPiece(registry, it.block, x, y, z, was ? was.id : 0, was ? was.state : 0, tiny.i); if (n) { map.set(nk, { id: n.id, state: n.state }); setCells(m.e, map); players.spend(s, it.name); } return; }
       if (map.has(nk) && !(hung(map.get(nk).id) && registry.replaceable[map.get(nk).id] && map.get(nk).id !== it.block)) return;   // a block takes the place of a plant
       const def = registry.def(it.block);
       if (registry.breaksInLiquid[it.block]) { const w = cellWorld(b, nk); if (world.liquid(Math.floor(w.x), Math.floor(w.y), Math.floor(w.z))) return; }
       const state = lever(it.block) ? switchState(m.face, from()) : torch(it.block) ? TORCH_STATE_OF_FACE[m.face] : spot ? def.axis ? spot.axis : 0 : registry.shape[it.block] === SHAPE.POST || def.axis ? axleFor(def, AXIS_OF_FACE[m.face], { z: 1 }) : registry.shape[it.block] === SHAPE.PISTON ? m.face : 0;
       if (rotor && !fits(rotor, state, d => { const q = [x + d[0], y + d[1], z + d[2]], o = q.some(v => v < 0 || v > 255) ? null : map.get(key(...q)), r = o && registry.def(o.id).rotor; return r ? { kind: r, axis: o.state } : null; })) return s.say('No room for it there');
-      map.set(nk, { id: it.block, state }); setCells(m.e, map);
+      map.set(nk, { id: it.block, state }); setCells(m.e, map); players.spend(s, it.name);
     });
     // using an item on a machine is using it: the same handlers as in the world (services/Actions), which get `grid` {e, k} (the block) beside `hit` (the
     // cell of the world in front of the tapped face, for what is poured there)

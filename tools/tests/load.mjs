@@ -83,6 +83,14 @@ export async function testServer(opts = {}) {
     },
     ...opts
   });
+  // tests build with whatever they need; those about surviving ask for it: { survival: true }
+  if (!opts.survival) {
+    const { c } = server.container.get('ecs');
+    server.container.get('events').on('join', s => {
+      const abilities = c.abilities?.get(s.e);
+      if (abilities) abilities.creative = true;
+    });
+  }
   return { server, res, game };
 }
 
