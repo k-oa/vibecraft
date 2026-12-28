@@ -1,4 +1,4 @@
-// The succubus and what she does to others (game/succubi). She is a cat: she plays with whoever she hunts. Hips wiggle before a leap, paws bat, the head tilts and holds still, she stretches, washes, purrs, rubs her cheek on him.
+// The succubus and what she does to others (vanilla/succubi). She is a cat: she plays with whoever she hunts. Hips wiggle before a leap, paws bat, the head tilts and holds still, she stretches, washes, purrs, rubs her cheek on him.
 // Two ways to carry herself, each a stance and a walk: flirt, and hunter (a cat before the mouse hole) once her kiss has caught somebody. Four ways to hold a victim: face, dip, behind, lift; the victim has a clip for each.
 // SOFT LINES: no elbow or knee near a right angle in anything she shows for long (elbows under about 65 degrees, knees under 70; only a cat sitting on its haunches folds up completely). A box bent by 90 degrees looks
 // broken; a long arc looks like a cat. tools/tests/clips.test.mjs measures it. Her wings are part of the pose: p.wings(open, up, wrap).

@@ -2,6 +2,13 @@
 //   browser/worker: loadResources()                                   (fetch, relative to this file)
 //   node:           loadResources(names, name => JSON.parse(fs.readFileSync(...)))   (see nodeReader in tools/ and server/node/)
 // Modules can ask for more resources (module.js "resources": [...]); loadModules() returns those names.
+import { applyDefinitions } from '../registry/extensions.js';
+
+export async function loadGameResources(game, read = fetchReader) {
+  const resources = await loadResources(game.resources, read);
+  return applyDefinitions(resources, game.manifests);
+}
+
 export const RESOURCE_NAMES = ['blocks', 'liquids', 'items', 'materials', 'entities', 'worldgen', 'rules', 'server', 'sky', 'biomes'];
 
 const BASE = new URL('./', import.meta.url);

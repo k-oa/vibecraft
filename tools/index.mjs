@@ -2,11 +2,11 @@
 // Who sends it, who listens, what is in it? Read from the code every time, so it is never out of date and there is no file to keep in step.
 //   node tools/index.mjs blow              everything called blow (or with blow in its name): events, messages, components, layers, commands, systems, services, clips, blocks, items
 //   node tools/index.mjs events            all of a kind: events messages components layers commands systems services modules shapes clips
-//   node tools/index.mjs find 'text'       where it stands in the code, with a little of the line around it (lines here are long). A regular expression; --in game/mimes
+//   node tools/index.mjs find 'text'       where it stands in the code, with a little of the line around it (lines here are long). A regular expression; --in vanilla/mimes
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-const ROOT = fileURLToPath(new URL('..', import.meta.url)), DIRS = ['game', 'server', 'client', 'shared'];
+const ROOT = fileURLToPath(new URL('..', import.meta.url)), DIRS = ['vanilla', 'server', 'client', 'shared'];
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : /\.m?js$/.test(e.name) && !/three\.min|rapier/.test(d + e.name) ? [path.join(d, e.name)] : []);
 /** the text inside the bracket that opens at i (which may be long: cut) */
 function inside(s, i, max = 170) { let n = 0, q = null, j = i; for (; j < s.length && j - i < 4000; j++) { const ch = s[j]; if (q) { if (ch === '\\') j++; else if (ch === q) q = null; continue; } if ('\'"`'.includes(ch)) q = ch; else if ('([{'.includes(ch)) n++; else if (')]}'.includes(ch) && !--n) break; } const t = s.slice(i + 1, j).replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max) + '…' : t; }
@@ -14,7 +14,7 @@ function inside(s, i, max = 170) { let n = 0, q = null, j = i; for (; j < s.leng
 export async function build() {
   const X = { events: new Map(), messages: new Map(), components: new Map(), layers: new Map(), commands: new Map(), systems: new Map(), services: new Map(), modules: new Map(), shapes: new Map(), clips: new Map() };
   const at = (kind, name) => { const m = X[kind]; if (!m.has(name)) m.set(name, { about: '', from: [], to: [] }); return m.get(name); }, put = (l, v) => { if (!l.includes(v)) l.push(v); };
-  const { loadModules } = await import('../shared/modules.js'), { manifests } = await loadModules(null), fields = f => JSON.stringify(f ?? {}).replace(/"/g, '').slice(0, 240);
+  const { loadModules } = await import('../vanilla/modules.js'), { manifests } = await loadModules(null), fields = f => JSON.stringify(f ?? {}).replace(/"/g, '').slice(0, 240);
   for (const m of manifests) {
     at('modules', m.name).about = [`on ${(m.sides || []).join(' + ')}`, m.requires?.length ? 'needs ' + m.requires.join(' ') : ''].filter(Boolean).join(', ');
     for (const [n, d] of Object.entries(m.messages || {})) at('messages', n).about = `${d.dir === 'c2s' ? 'player to server' : 'server to players'}, ${m.name}: ${fields(d.fields)}`;

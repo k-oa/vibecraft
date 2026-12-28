@@ -26,7 +26,7 @@ export function createMovement({ physics, shapes, rules, wind = null, current = 
   function move(p, axis, d) { setBox(p); const m = physics.sweep(min, max, axis, d); p[AX[axis]] += m; return m; }
 
   // ---- what the ground does to you (blocks.json): slip (ice: you keep your speed), bounce (slime, cotton, mushrooms: you
-  // spring back up), slow (mud, ash). b.wetness 0..1 (game/weather): soaked clothes are heavy.
+  // spring back up), slow (mud, ash). b.wetness 0..1 (vanilla/weather): soaked clothes are heavy.
   const under = p => { if (!registry) return 0; const y = Math.floor(p.y - .06), x = Math.floor(p.x), z = Math.floor(p.z); let id = cellId(physics.access.cell(x, y, z)); if (!id || !registry.collision[id]) { const sx = p.x - x, sz = p.z - z; id = cellId(physics.access.cell(x + (sx < HW ? -1 : sx > 1 - HW ? 1 : 0), y, z + (sz < HW ? -1 : sz > 1 - HW ? 1 : 0))); } return registry.collision[id] ? id : 0; };
   /** a storm shoves whoever stands in it: extra ground velocity from wind above `gale` (nothing under a roof) */
   function gale(p, out) {
@@ -37,7 +37,7 @@ export function createMovement({ physics, shapes, rules, wind = null, current = 
   // inside a block that holds you: 1 = cobweb, 2 = quicksand (feet or chest in it)
   const heldBy = p => { if (!registry) return 0; const x = Math.floor(p.x), z = Math.floor(p.z), a = cellId(physics.access.cell(x, Math.floor(p.y + .15), z)), b = cellId(physics.access.cell(x, Math.floor(p.y + .95), z)); return registry.mire[a] || registry.mire[b] ? 2 : registry.sticky[a] || registry.sticky[b] ? 1 : 0; };
   const push = { x: 0, z: 0 }, belt = { x: 0, y: 0, z: 0, top: 0 };
-  // ---- stamina: b.stamina 0..1. Spending it (sprint, glide, a dash in game/combat) sets b.rest: the bar waits that long before it fills.
+  // ---- stamina: b.stamina 0..1. Spending it (sprint, glide, a dash in vanilla/combat) sets b.rest: the bar waits that long before it fills.
   // At nothing left the body is b.tired: it can only walk until the bar is full again.
   const spend = (b, n, rest = .15) => { b.stamina = Math.max(0, b.stamina - n); b.rest = rest; if (b.stamina <= 0) { b.tired = true; b.rest = 0; } };
   function recover(b, dt) { if (b.stamina >= 1) { b.tired = false; return; } if (b.stamina <= 0) b.tired = true; if ((b.rest = (b.rest || 0) - dt) > 0) return; b.stamina = Math.min(1, b.stamina + dt / (b.tired ? P.emptySeconds : P.regenSeconds)); if (b.stamina >= 1) b.tired = false; }
@@ -48,6 +48,8 @@ export function createMovement({ physics, shapes, rules, wind = null, current = 
    * Glider state: b.glide (bool), b.stamina (0..1, starts full).
    */
   function step(p, b, i, yaw, dt, hooks = {}) {
+    const support = b.ground && b.supportVelocity;
+    b.supportVelocity = null;
     const wet = isWet(p), hold = wet ? 0 : heldBy(p), s = Math.sin(yaw), c = Math.cos(yaw);
     if (b.stamina === undefined) b.stamina = 1;
     let edge = i.jump && !b.jumpPrev; b.jumpPrev = i.jump;
@@ -65,7 +67,7 @@ export function createMovement({ physics, shapes, rules, wind = null, current = 
     const k = tilt > 0 ? top / tilt : 0;
     const tvx = (i.mx * c + i.mz * s) * k + push.x, tvz = (-i.mx * s + i.mz * c) * k + push.z, dvx = tvx - b.vx, dvz = tvz - b.vz, dl = Math.hypot(dvx, dvz);
     const acc = (b.ground || wet ? (tilt > 0 ? 24 : 30) * (slip ? Math.max(.03, (1 - slip) * (tilt > 0 ? 1.7 : .9)) : 1) : 7) * dt, sc = dl > acc && dl > 1e-6 ? acc / dl : 1;
-    b.wet = wet; b.vx += dvx * sc; b.vz += dvz * sc; if (b.drive && !hold) { b.vx = b.drive.x; b.vz = b.drive.z; }   // a sword move carries the body (game/combat)
+    b.wet = wet; b.vx += dvx * sc; b.vz += dvz * sc; if (b.drive && !hold) { b.vx = b.drive.x; b.vz = b.drive.z; }   // a sword move carries the body (vanilla/combat)
     let autoJump = false;
     for (const [axis, vel] of [[0, b.vx], [2, b.vz]]) {
       const d = vel * dt; if (!d) continue;
@@ -101,6 +103,12 @@ export function createMovement({ physics, shapes, rules, wind = null, current = 
     if (Math.abs(my - dy) > 1e-6) {
       const hit = b.vy; b.ground = dy < 0; b.vy = 0;
       if (b.ground && registry && hit < -4) { const id = under(p), spring = id && !b.heavy ? registry.bounce[id] : 0; if (spring) { b.vy = Math.min(16, -hit * spring + (i.jump ? 2.5 : 0)); if (b.vy > 2.5) { b.ground = false; b.jumps = 1; b.bounced = b.vy; } else b.vy = 0; } }
+    }
+    // While supported, the frame already moved the feet. Transfer momentum once on release.
+    if (support && !b.ground && !wet && !hold) {
+      b.vx += support.x;
+      b.vy += support.y;
+      b.vz += support.z;
     }
   }
   /**

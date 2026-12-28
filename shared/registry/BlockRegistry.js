@@ -55,7 +55,7 @@ export class BlockRegistry {
     this.faceTile = new Uint16Array(MAX_BLOCKS * 6);
     for (let d of json.blocks) {
       // SAND LAYERS ARE OFF FOR NOW (blocks.json "layeredSand": true brings them back). Nothing was deleted: partial sand is the
-      // "fluid" shape + "flows" (game/fluids moves it, shapes.js and the mesher draw its 8 levels). Off, sand is an ordinary cube.
+      // "fluid" shape + "flows" (vanilla/fluids moves it, shapes.js and the mesher draw its 8 levels). Off, sand is an ordinary cube.
       if (d.shape === 'fluid' && !json.layeredSand) d = { ...d, shape: 'cube', flows: false };
       if (d.id < 0 || d.id >= MAX_BLOCKS || this.defs[d.id]) throw new Error('Bad or duplicate block id ' + d.id);
       const def = { ...d };

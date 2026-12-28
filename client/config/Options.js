@@ -15,7 +15,7 @@ export const DEFAULTS = {
   // looks: leaves you can see through (off: opaque leaves, fewer faces), tiles turned per block (grass, sand, snow, stone)
   // leafDepth: inside a crown a leaf's face is left out when the next so many blocks that way are leaves too (0: draw them all)
   fancyLeaves: true, leafDepth: 2, variedTextures: true,
-  // sky (render/sky): 3D clouds, their shadows on the ground, lens ghosts and rays, airflow strings (game/weather)
+  // sky (render/sky): 3D clouds, their shadows on the ground, lens ghosts and rays, airflow strings (vanilla/weather)
   clouds: true, cloudShadows: true, sunFlare: true, airflow: true,
   // controls: the target button next to the sword's (off: you aim by looking, moves still find the nearest enemy)
   targetButton: false,
@@ -26,9 +26,9 @@ export const DEFAULTS = {
   // how the signs look (client/ui/glyphs.js STYLES): in menus, and on the buttons one plays with (colour or pixel)
   // The windows are neutral (dusk, white signs): what lies in them is what has colour. The other looks are there to choose; places of their own (tabThemes) wait for containers
   iconStyle: 'pixel', buttonIcons: 'flat', pixelFont: false, theme: 'dusk', tabThemes: false, candle: true,
-  // sound (audio/Sound.js) and things in the air (game/ambience): particles = how many, 0..1
+  // sound (audio/Sound.js) and things in the air (vanilla/ambience): particles = how many, 0..1
   volume: .7, music: true, voice: true, particles: 1, shake: true,
-  // game/feel: slow motion on finishing blows, a wider view and streaks at speed, phone vibration (off until wanted)
+  // vanilla/feel: slow motion on finishing blows, a wider view and streaks at speed, phone vibration (off until wanted)
   cinema: true, speedFx: true, vibration: false,
   // pulling oneself up a ledge two blocks high with a second press of jump (off: it went off by accident while hopping up hills)
   ledgeClimb: false,

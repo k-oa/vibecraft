@@ -1,4 +1,4 @@
-// Courses: rivers that go downhill. Their water rests (it is finite, as all water: game/fluids), but not level: a course says for every column how high it stands there, and river
+// Courses: rivers that go downhill. Their water rests (it is finite, as all water: vanilla/fluids), but not level: a course says for every column how high it stands there, and river
 // water keeps to that height instead of to its neighbours. Service `courses`, the same on both sides.
 //   courses.at(x, z) -> {x, z: the way it runs (length 1), k: how hard, top: height of its surface, part: number of the stretch, source, mouth: it begins / ends here,
 //                        fall: {top, x, z} below an edge: the height of the river above, and the step up to it; key: which fall it belongs to} or null

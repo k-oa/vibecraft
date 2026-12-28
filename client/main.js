@@ -1,10 +1,12 @@
-// Client composition root. Loads the game modules (game/modules.js), connects to the server (a Web Worker in single
+// Client composition root. Loads the game modules (vanilla/modules.js), connects to the server (a Web Worker in single
 // player, a WebSocket with ?server=ws://...), builds the engine services, installs the engine systems and every
 // module's client systems, then runs the frame loop. It names no gameplay feature: a module adds itself.
 import { THREE } from './lib/three.js';
-import { loadResources } from '../shared/resources/index.js';
+import { loadGameResources } from '../shared/resources/index.js';
 import { ready } from '../shared/native/load.js';
-import { loadModules, systemsOf } from '../shared/modules.js';
+import { loadModules } from '../vanilla/modules.js';
+import { systemsOf } from '../shared/modules.js';
+import { bindGameContent } from '../shared/net/compatibility.js';
 import { Container, Ecs, EventBus, Scheduler, installSystems } from '../shared/ecs/index.js';
 import { registerContent } from '../shared/registry/content.js';
 import { createTerrain } from '../shared/worldgen/Terrain.js';
@@ -52,7 +54,8 @@ addEventListener('unhandledrejection', e => showError(String(e.reason && e.reaso
 
 async function start() {
   const game = await loadModules('client');
-  const resources = await loadResources(game.resources); await ready();   // the world generator (Rust)
+  const resources = await loadGameResources(game); await ready();   // the world generator (Rust)
+  bindGameContent(game, resources);
   const options = new Options();
   const net = await connect(game.schema);
   net.hold();   // keep messages until every system listens
@@ -125,7 +128,7 @@ async function start() {
   if (new URLSearchParams(location.search).has('dev')) import('./debug/TestKit.js').then(m => m.installTestKit(V));   // globalThis.vc, see tools/dev
   (function frame(now) {
     // the first rAF timestamp can be earlier than `last` on Android, so dt is clamped to [0, 0.05]
-    const real = now - last, dt = Math.max(0, Math.min(.05, real / 1000)) * (V.pace ?? 1); last = now;   // pace: slow motion (game/feel/client/cinema.js)
+    const real = now - last, dt = Math.max(0, Math.min(.05, real / 1000)) * (V.pace ?? 1); last = now;   // pace: slow motion (vanilla/feel/client/cinema.js)
     if (loading && !loading.done && tr.readyAt(pos.x, pos.z)) { loading.done = true; loading.style.opacity = 0; setTimeout(() => { loading.style.display = 'none'; }, 500); }
     if (!V.paused) { const t0 = performance.now(); scheduler.update(dt); recorder.frame(dt, real, performance.now() - t0); }
     requestAnimationFrame(frame);

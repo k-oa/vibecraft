@@ -10,8 +10,8 @@ export class Sky {
   constructor({ renderer, options, resources, terrain }) {
     this.r = renderer; this.O = options.values; this.terrain = terrain;
     this.palette = new SkyPalette(resources.sky); this.angle = 0; this.sun = [.45, .8, .35]; this.time = 0;
-    this.weather = { cover: .34, gloom: 0, ox: 0, oz: 0 };   // game/weather replaces it with the replicated state
-    // the air between things (game/ambience writes it): fog colour + density per block, under water 0..1, wet ground 0..1,
+    this.weather = { cover: .34, gloom: 0, ox: 0, oz: 0 };   // vanilla/weather replaces it with the replicated state
+    // the air between things (vanilla/ambience writes it): fog colour + density per block, under water 0..1, wet ground 0..1,
     // aurora and rainbow strength 0..1, breeze = how much plants sway, feet = the player's position (plants lean away)
     this.air = { fog: [1, 1, 1, 0], cave: [0, 0, 0, 0], under: 0, wet: 0, aurora: 0, rainbow: 0, breeze: .2, feet: null };
     this.hidden = false;   // deep under the ground: nothing of the sky is drawn

@@ -63,7 +63,7 @@ export class VoxelPhysics {
             else { const gap = o[axis] + b[axis + 3] - min[axis]; if (gap <= EPS && gap > best) best = Math.min(0, gap); }
           }
         }
-    // moving things (game/physics grids on the client): world-space boxes from a provider; boxes the mover already
+    // moving things (vanilla/physics grids on the client): world-space boxes from a provider; boxes the mover already
     // overlaps are ignored (a log that rolled into the player does not trap them)
     if (this.extraBoxes) for (const b of this.extraBoxes(lo, hi)) {
       let sep = false;

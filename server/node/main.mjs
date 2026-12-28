@@ -5,15 +5,15 @@
 // --ops makes every player an operator (/tp, /fly, /cycle...); otherwise only the first player to join is.
 import fs from 'node:fs';
 import { Worker } from 'node:worker_threads';
-import { loadResources } from '../../shared/resources/index.js';
-import { loadModules } from '../../shared/modules.js';
+import { loadGameResources } from '../../shared/resources/index.js';
+import { loadModules } from '../../vanilla/modules.js';
 import { createServer, newSeed } from '../ServerApp.js';
 import { createWebSocketServer } from './WebSocketServer.js';
 
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n); return i < 0 ? undefined : args[i + 1]; };
 const dir = new URL('../../shared/resources/', import.meta.url);
 const game = await loadModules('server');
-const res = await loadResources(game.resources, n => JSON.parse(fs.readFileSync(new URL(n + '.json', dir), 'utf8')));
+const res = await loadGameResources(game, n => JSON.parse(fs.readFileSync(new URL(n + '.json', dir), 'utf8')));
 if (args.includes('--ops')) res.server.opsByDefault = true;
 const seed = opt('seed') !== undefined ? +opt('seed') : newSeed(), port = +(opt('port') || res.server.port);
 /** land is made in a thread of its own */

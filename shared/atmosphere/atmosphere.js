@@ -1,5 +1,5 @@
 // Sky maths shared by the server and clients (no DOM, no three.js): the sun's path, the wind and the cloud map.
-// Everything is a pure function of replicated numbers (game/time, game/weather), so every player sees the same sun,
+// Everything is a pure function of replicated numbers (vanilla/time, vanilla/weather), so every player sees the same sun,
 // feels the same wind and glides through the same clouds.
 
 /** Day fraction (0 = noon, .25 = 18:00, .5 = midnight, .75 = 06:00) -> sun angle in turns. The sun slows down near the

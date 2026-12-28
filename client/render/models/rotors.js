@@ -1,4 +1,4 @@
-// Models of things that turn (game/rotation): shaft, water wheel, cog, large cog, gearbox (a box, two times `gear`, two times `stub`); the axle along +y, 1 = one block, with teeth at angle 0 and every 360 / teeth degrees
+// Models of things that turn (vanilla/rotation): shaft, water wheel, cog, large cog, gearbox (a box, two times `gear`, two times `stub`); the axle along +y, 1 = one block, with teeth at angle 0 and every 360 / teeth degrees
 // (that is what shared/world/rotors.js counts on). Boxes with the game's own block textures, 16 pixels to a block, shaded by vertex colours.
 import { THREE } from '../../lib/three.js';
 import { TEETH, TOUCH, AXLE, axleAt, boxSides } from '../../../shared/world/rotors.js';

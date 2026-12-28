@@ -25,7 +25,7 @@ const LOST = Symbol('not there'), AXES = ['x', 'y', 'z'], bad = t => { throw new
 export class Commands {
   constructor() { this.map = new Map(); this.things = new Map(); this.finders = []; this.where = () => ({ x: 0, y: 0, z: 0 }); }   // where(session): `~`
   register(name, cmd) { if (this.map.has(name)) throw new Error('Two commands named ' + name); this.map.set(name, { name, op: false, ...cmd }); }
-  /** a thing, or more about one that is known already (the way trolls are made: game/trolls) */
+  /** a thing, or more about one that is known already (the way trolls are made: vanilla/trolls) */
   thing(name, t) { this.things.set(name, Object.assign(this.things.get(name) || { name, label: name.replace(/_/g, ' ') }, t)); }
   /** things that come and go, like players: fn(name, session) -> thing or undefined */
   finder(fn) { this.finders.push(fn); }

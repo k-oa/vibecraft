@@ -1,9 +1,9 @@
 // DOM HUD: hotbar, the big button for what is in the hand, the bag and the menu. It reads the hotbar, the player's inventory component (replicated from the server), UiState and
 // events; other widgets: ui/widgets.js. Slots are built once and then only updated, so presses and transitions are never cut off by a re-render.
-//   'panel' event (name) when one opens    'creator:open' event -> character creator (game/avatar)    ui 'emotes' = what the menu lists under Emotes (game/player emote.js)
-//   body.busy while a window covers the world: the HUD is away and nothing explains itself (game/player/client/coach.js)
+//   'panel' event (name) when one opens    'creator:open' event -> character creator (vanilla/avatar)    ui 'emotes' = what the menu lists under Emotes (vanilla/player emote.js)
+//   body.busy while a window covers the world: the HUD is away and nothing explains itself (vanilla/player/client/coach.js)
 import { LIQ_EIGHTH } from '../../shared/world/coords.js';
-import { count } from '../../game/player/inventory.js';
+import { count } from '../../vanilla/player/inventory.js';
 import { icon } from './icons.js';
 import { glyph } from './glyphs.js';
 

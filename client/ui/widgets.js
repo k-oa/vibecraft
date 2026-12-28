@@ -16,7 +16,7 @@ export function installWidgets(ui) {
   });
   // wet: 0..1, null when dry
   const wet = $('wet'); ui.on('wet', v => { wet.style.display = v ? 'block' : 'none'; if (v) wet.style.setProperty('--w', v); });
-  // a sign with its verb on what one can use nearby (game/player/client/coach.js), and the ring around a finger that digs (mining.js): places as parts of the screen, 0..1
+  // a sign with its verb on what one can use nearby (vanilla/player/client/coach.js), and the ring around a finger that digs (mining.js): places as parts of the screen, 0..1
   const prompt = $('prompt'), dig = $('dig'), digRing = dig.querySelector('.fg');
   ui.on('prompt', p => { prompt.style.display = p ? 'block' : 'none'; if (!p) return; prompt.style.left = p.x * 100 + '%'; prompt.style.top = p.y * 100 + '%'; if (prompt.firstChild.textContent !== p.text) prompt.firstChild.textContent = p.text; });
   // dots on everything else in reach: a few elements, moved with transform only
