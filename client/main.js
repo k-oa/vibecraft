@@ -103,7 +103,7 @@ async function start() {
   installWidgets(k.get('ui'));
   if (net.mode === 'lan-host') k.get('ui').say('Hosting on your Wi-Fi: friends who start VibeCraft on the same network join your world');
   else if (net.mode === 'lan-guest') k.get('ui').say(`Joined ${net.host.name}'s world`);
-  const hud = new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui', 'options'])); k.get('debugPanel').onApply = () => hud.renderBar();
+  const hud = new Hud(k.pick(['hotbar', 'items', 'itemViews', 'events', 'ecs', 'player', 'ui', 'options'])); hud.survivalBag = k.has?.('system:bagWindow') === false ? null : k.get('system:bagWindow'); k.get('debugPanel').onApply = () => hud.renderBar();
   hud.onGo = go => { if (go === 'settings') k.get('debugPanel').open(); else if (go === 'report') k.get('debugPanel').openReport(); };
   const skin = tab => { const O = k.get('options').values; setTheme(O.tabThemes && TAB_THEMES[tab] || O.theme); candle(O.candle ? Math.max(0, Math.min(1, (.12 - k.get('sky').sun[1]) * 5)) : 0); }; hud.skin = skin; k.get('debugPanel').skin = skin; k.get('ui').on('creator', on => skin(on ? 'creator' : null));   // what the windows are made of, and the evening on light pages (ui/themes.js)
   hud.where = { 'lan-host': 'Friends on the same Wi-Fi can join: they only have to start VibeCraft.', 'lan-guest': `You are in ${net.host?.name}'s world.`, server: 'You are on a server.' }[net.mode] || '';

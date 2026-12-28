@@ -79,7 +79,7 @@ body.hurt #picked{bottom:calc(94px + var(--sb))}#picked.show{opacity:1;transitio
 /* menus have white signs: the coloured pictures there are cut out of the colour of the words */
 [data-icons=pixel] #creator img.ic,.arc img.ic{object-position:-999px 0;background:currentColor;-webkit-mask:var(--u) 0 0/100% 100%;mask:var(--u) 0 0/100% 100%}
 /* none left of it */
-#bar .hs.empty>:not(em){opacity:.4}
+#bar .hs.empty>:not(em){opacity:.4}#bar .hs.none{background:#ffffff12}#bar .hs.none.on{background:#ffffff2e}
 /* the sword: charge around its button, the blade's energy inside; hearts */
 body.sword #attack::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(var(--ch,#8ff8e2) calc(var(--c,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
 body.sword #attack::after{content:"";position:absolute;inset:3px;border-radius:50%;background:conic-gradient(#8fd3ff calc(var(--e,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}#attack.full{background:#4d65b4e6}#attack.rage{background:#0b8a8fe6}

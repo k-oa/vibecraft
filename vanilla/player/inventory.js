@@ -63,8 +63,12 @@ export function add(inv, items, name, n = 1, { made = false } = {}) {
     n -= k;
     if (made) s.fresh = true;
   }
+  // what one wears has no business in the hotbar
+  const wear = !!items.byName.get(name)?.wear;
   while (n > 0) {
-    const at = freeSlot(inv, items);
+    const open = openSlots(inv, items), bag = wear ? open.filter(at => at >= HOTBAR) : open;
+    let at = freeSlot(inv, items, bag);
+    if (at < 0) at = freeSlot(inv, items, open);
     if (at < 0) return n;
     const k = Math.min(size, n);
     inv.items.push({ name, count: k, at, fresh: true });

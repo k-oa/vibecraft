@@ -44,7 +44,7 @@ const bag = {
     /** puts it down before the player's feet */
     function putDown(s, stack) {
       if (!stack) return;
-      const p = sessions.pos(s), yaw = c.avatar.get(s.e)?.yaw || 0, x = Math.sin(yaw), z = Math.cos(yaw);
+      const p = sessions.pos(s), yaw = (c.avatar.get(s.e)?.yaw || 0) + (Math.random() - .5) * 1.1, x = Math.sin(yaw), z = Math.cos(yaw);
       lay(stack, { x: p.x + x * .4, y: p.y + 1.1, z: p.z + z * .4 }, { vel: { x: x * 1.8, y: 1.6, z: z * 1.8 }, by: s.e });
     }
 

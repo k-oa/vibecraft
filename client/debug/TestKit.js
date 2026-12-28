@@ -10,6 +10,8 @@ const sleep = ms => new Promise(f => (globalThis.realTimeout || setTimeout)(f, m
 export function installTestKit(V) {
   const k = V.container, g = n => k.get(n), c = g('ecs').c, P = g('player'), pos = () => c.transform.get(P).pos, body = () => c.body.get(P), view = () => c.view.get(P), opts = g('resources').appearance, idle = { mx: 0, mz: 0, jump: false, down: false, sprint: false };
   let held = null, pinned = null;
+  // scripts take whatever they need into the hand; those about surviving switch it off: await vc.survive()
+  g('net').send('creative', { on: !new URLSearchParams(location.search).has('survive') });
   const errors = []; addEventListener('error', e => errors.push(e.message)); const ce = console.error; console.error = (...a) => { errors.push(a.map(x => x && x.stack || String(x)).join(' ').slice(0, 600)); ce.apply(console, a); };
   const lists = { outfit: 'outfits', headwear: 'headwear', hair: 'hair', ears: 'ears', tail: 'tails', gender: 'genders', size: 'sizes', eyes: 'eyes', cheeks: 'cheeks', hairAccent: 'hairAccents' };
   const index = (key, v) => { if (typeof v !== 'string' || !lists[key]) return v; const i = opts[lists[key]].findIndex(x => x.id === v); if (i < 0) throw new Error(`no ${key} "${v}": ${opts[lists[key]].map(x => x.id).join(' ')}`); return i; };
@@ -37,6 +39,8 @@ export function installTestKit(V) {
     hud(on = true) { document.querySelectorAll('.u').forEach(e => { e.style.visibility = on ? '' : 'hidden'; }); },
     tap(target) { const el = typeof target === 'string' ? document.querySelector(target) : document.elementFromPoint(...target), r = el.getBoundingClientRect(), [x, y] = typeof target === 'string' ? [r.x + r.width / 2, r.y + r.height / 2] : target; touch('pointerdown', x, y); touch('pointerup', x, y); return el.id || el.className; },
     // ---- the player
+    /** creative off (or on again): blocks run out, the bag is the survival one */
+    async survive(on = true) { g('net').send('creative', { on: !on }); await sleep(250); },
     hold(o) { held = o ? { ...idle, ...o } : null; Object.assign(c.intent.get(P), held || idle); },
     /** camera: side = degrees around the player (0 from behind, 180 the face), or yaw; dist, pitch, first */
     cam({ side, yaw, pitch = -.2, dist = 4, first = false } = {}) { const v = view(); v.yaw = side !== undefined ? c.transform.get(P).yaw + Math.PI + side * Math.PI / 180 : yaw ?? v.yaw; v.pitch = pitch; v.dist = dist; v.first = first; v.cur = first ? 0 : dist; },

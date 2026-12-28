@@ -63,8 +63,8 @@ ok(at('apple') === 1, 'without a bag on the back there are no more slots');
 clear();
 players.give(s, 'satchel');
 send('bag_move', { from: at('satchel'), to: Inv.WORN.head, n: 0 });
-ok(at('satchel') === 0, 'a satchel is no hat');
-send('bag_move', { from: 0, to: Inv.WORN.back, n: 0 });
+ok(at('satchel') === 7, 'a satchel is no hat, and goes into the pockets, not into the hotbar');
+send('bag_move', { from: 7, to: Inv.WORN.back, n: 0 });
 ok(Inv.openSlots(inv(), items).length === 35, 'a satchel adds seven slots');
 players.give(s, 'sand', 3);
 send('bag_move', { from: at('sand'), to: 34, n: 0 });
@@ -119,11 +119,11 @@ const made = new Set(bag.recipes.map(r => r.name)), grown = new Set();
 ok(bag.recipes.every(r => r.parts.every(q => q.names.length)), `${made.size} things can be made`);
 
 // ---- eating and armour
-c.vitals.get(s.e).hp = 4;
+get('system:survival').on = true;
 s.v.hp = 4;
 players.give(s, 'apple', 2);
 send('bag_eat', { from: at('apple') });
-ok(s.v.hp === 6 && n('apple') === 1, 'an apple gives a heart back');
+ok(s.v.hp >= 6 && s.v.hp < 7 && n('apple') === 1, `an apple gives a heart back (${s.v.hp}, ${n('apple')} left)`);
 const harm = get('system:harm'), bare = harm.through(s.e, 'blow');
 players.give(s, 'iron_chestplate');
 send('bag_move', { from: at('iron_chestplate'), to: Inv.WORN.body, n: 0 });

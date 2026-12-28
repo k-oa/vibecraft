@@ -47,27 +47,30 @@ export class Hud {
     };
     this.panel.oninput = e => { if (!e.target.closest('.find')) return; this.find = e.target.value; this.pane(); }; this.panel.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
     events.on('tool', () => { this.shown = hotbar.current().id; this.renderBar(); if (this.isOpen && this.tab === 'items') this.render(); else this.showPicked(); });
+    events.on('replica:abilities', () => this.renderBar());
     events.on('replica:inventory', () => { this.renderBar(); if (this.isOpen && this.tab === 'items') this.render(); });
     events.on('atlas', () => { this.views.refresh(); this.html = []; this.renderBar(); });
     this.renderBar();
   }
   get inv() { return this.ecs.c.inventory.get(this.player); }
-  get isOpen() { return this.panel.style.display === 'block'; }
+  get isOpen() { return this.panel.style.display === 'block' || !!this.survivalBag?.isOpen; }
   eighths() { return Math.round((this.inv.bucket || 0) / LIQ_EIGHTH) + '/8'; }
+  /** the number on a slot of the bar */
+  noteAt(t, i) { const s = this.hotbar.stack(i); return !s || t.kind === 'bucket' ? (t.kind === 'none' ? '' : this.note(t)) : s.count > 1 ? s.count : ''; }
   note(t) { return t.kind === 'bucket' ? this.eighths() : t.consumes ? count(this.inv, t.consumes) : t.kind === 'food' ? count(this.inv, t.name) : ''; }
   renderBar() {
     const H = this.hotbar, n = H.slots.length;
     if (this.bar.children.length !== n + 1) { this.bar.innerHTML = H.slots.map((_, i) => `<div class="hs" data-i="${i}"></div>`).join('') + `<div class="hs more" aria-label="Bag">${glyph('bag')}</div>`; this.html = []; }
-    H.slots.forEach((id, i) => { const it = this.items.get(id), c = this.note(it), d = this.bar.children[i], h = this.views.iconHTML(it) + (c !== '' ? `<em>${c}</em>` : ''); if (this.html[i] !== h) { this.html[i] = h; d.innerHTML = h; d.classList.toggle('empty', c === 0); } d.classList.toggle('on', i === H.index); });
+    H.slots.forEach((id, i) => { const it = this.items.get(id), c = this.noteAt(it, i), d = this.bar.children[i], h = it.kind === 'none' ? '' : this.views.iconHTML(it) + (c !== '' ? `<em>${c}</em>` : ''); if (this.html[i] !== h) { this.html[i] = h; d.innerHTML = h; d.classList.toggle('empty', c === 0); } d.classList.toggle('on', i === H.index); d.classList.toggle('none', it.kind === 'none'); });
     // the big button: the sword's, and with the option "Use button" everything else's
-    const it = H.current(), use = it.kind === 'sword' || !!this.options.values.handButton, c = this.note(it), h = use ? this.views.iconHTML(it) + (c !== '' ? `<em>${c}</em>` : '') : ''; this.act.classList.toggle('on', use); this.act.classList.toggle('none', c === 0); if (this.actH !== h) this.act.innerHTML = this.actH = h;
+    const it = H.current(), use = it.kind === 'sword' || !!this.options.values.handButton, c = this.noteAt(it, H.index), h = use && it.kind !== 'none' ? this.views.iconHTML(it) + (c !== '' ? `<em>${c}</em>` : '') : ''; this.act.classList.toggle('on', use); this.act.classList.toggle('none', c === 0); if (this.actH !== h) this.act.innerHTML = this.actH = h;
   }
-  showPicked() { this.picked.textContent = this.hotbar.current().label; this.picked.classList.add('show'); clearTimeout(this.pickT); this.pickT = setTimeout(() => this.picked.classList.remove('show'), 1100); }
+  showPicked() { if (this.hotbar.current().kind === 'none') { this.picked.classList.remove('show'); return; } this.picked.textContent = this.hotbar.current().label; this.picked.classList.add('show'); clearTimeout(this.pickT); this.pickT = setTimeout(() => this.picked.classList.remove('show'), 1100); }
   /** the group an item says it belongs to: its block's cat (blocks.json), tools otherwise */
   catOf(t) { return t.kind === 'block' ? this.views.reg.def(t.block).cat || 'build' : t.cat || 'tools'; }
   slots(list) { const cur = this.hotbar.current(); return `<div class="grid">${list.map(t => { const n = this.note(t); return `<div class="slot${(t.id === cur.id) ? ' on' : ''}" data-k="${t.id}" aria-label="${t.label}">${this.views.iconHTML(t)}${n !== '' ? `<em>${n}</em>` : ''}</div>`; }).join('')}</div>`; }
   things() {
-    const mine = this.inv.items.filter(s => s.count).map(s => this.items.byName.get(s.name)).filter(Boolean), all = this.items.list.filter(t => !t.hideInInventory), q = this.find.trim().toLowerCase();
+    const mine = [...new Set(this.inv.items.map(s => this.items.byName.get(s.name)))].filter(t => t?.kind === 'food'), all = this.items.list.filter(t => !t.hideInInventory), q = this.find.trim().toLowerCase();
     if (q) { const hit = [...mine, ...all].filter(t => t.label.toLowerCase().includes(q)); return hit.length ? this.slots(hit) : `<p>Nothing is called “${q.replace(/[<&]/g, '')}”.</p>`; }
     const G = GROUPS.find(g => g[0] === this.cat), part = cats => Object.entries(cats).map(([c, name]) => { const l = all.filter(t => this.catOf(t) === c); return l.length ? (name ? `<h5>${name}</h5>` : '') + this.slots(l) : ''; }).join('');
     if (G[3]) return (this.cat === 'tools' && mine.length ? '<h5>Gathered</h5>' + this.slots(mine) + '<h5>Tools</h5>' : '') + part(G[3]);
@@ -108,6 +111,8 @@ export class Hud {
     btn.onclick = () => { if (!(performance.now() - done < 400)) this.open('menu'); };
   }
   /** 'items' = the bag, 'menu' = the menu */
-  open(tab) { this.tab = tab === 'craft' ? 'items' : tab; this.find = ''; this.shown = this.hotbar.current().id; this.panel.innerHTML = ''; this.render(); this.panel.style.display = 'block'; document.body.classList.add('busy'); this.events.emit('panel', tab); }
-  close() { this.panel.style.display = 'none'; this.skin?.(null); document.activeElement?.blur?.(); document.body.classList.remove('busy', 'bag'); }
+  open(tab) {
+    if (tab !== 'menu' && this.survivalBag && !this.hotbar.creative) { this.close(); this.survivalBag.open(tab === 'craft' ? 'craft' : 'bag'); this.events.emit('panel', tab); return; }   // who survives has a bag of his own (vanilla/bag)
+    this.tab = tab === 'craft' ? 'items' : tab; this.find = ''; this.shown = this.hotbar.current().id; this.panel.innerHTML = ''; this.render(); this.panel.style.display = 'block'; document.body.classList.add('busy'); this.events.emit('panel', tab); }
+  close() { this.survivalBag?.close(); this.panel.style.display = 'none'; this.skin?.(null); document.activeElement?.blur?.(); document.body.classList.remove('busy', 'bag'); }
 }

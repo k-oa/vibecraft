@@ -111,4 +111,6 @@ ordinary development. A release command can rewrite files and build packages.
 - Goblins melt their parts into one mesh (`bake`, looks.js): anything that moves by itself must be in `nodes` or be skipped there, as the face is.
 - Terrain must stay the same on every side: `genPacked` and `fill` agree (caves.test.mjs), and a column may follow only from the seed and its place, never from what was asked before.
 - Views of WebAssembly memory (`io()`, `u8(...)`) die with the next call: read or copy first.
+- Scripts and tests play in creative (endless blocks). Whatever is about surviving says so: `await vc.survive()` in a script, `arena({ survival: true })` in a test; `/give iron 5` fills the bag.
+- Taking something from a player or giving it: `players.spend`, `players.take`, `players.give` (vanilla/player/server.js), never `inventory.items`.
 - No emoji in the interface (pixel icons in `client/ui/icons.js`), pixelated effects, no screen shake when building.
